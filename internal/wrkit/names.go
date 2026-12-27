@@ -57,19 +57,22 @@ const (
 )
 
 var (
-	guest  = regexp.MustCompile(`(?i)\s*(` + guestInBrackets + `)`)
-	dash   = regexp.MustCompile(` [-–—] `)
-	guests = map[GuestEnd]*regexp.Regexp{
+	guest = regexp.MustCompile(`(?i)\s*(` + guestInBrackets + `)`)
+	// What in the brackets of a guest may name a version: a dash (no hyphen, as
+	// in "Jay-Z") or brackets within.
+	version = regexp.MustCompile(`[–—]| - |.[(\[]`)
+	joins   = regexp.MustCompile(`(?i)\b(feat\.?|ft\.|featuring) `)
+	guests  = map[GuestEnd]*regexp.Regexp{
 		GuestToDash:    regexp.MustCompile(`(?i)\s*(` + guestInBrackets + `|` + guestUnbraced + `(?P<next>\s*[(\[]| [-–—] |$))`),
 		GuestToBracket: regexp.MustCompile(`(?i)\s*(` + guestInBrackets + `|` + guestUnbraced + `(?P<next>\s*[(\[]|$))`),
 	}
 )
 
 // BareTitle is a title without the guests that surely hide nothing: those in
-// brackets with no dash in them. One that is nothing else stays.
+// brackets with no dash or brackets in them. One that is nothing else stays.
 func BareTitle(title string) string {
 	bare := guest.ReplaceAllStringFunc(title, func(found string) string {
-		if dash.MatchString(found) {
+		if version.MatchString(strings.TrimSpace(found)) {
 			return found
 		}
 		return ""
@@ -79,6 +82,10 @@ func BareTitle(title string) string {
 	}
 	return bare
 }
+
+// GuestKey is TitleKey with each way to write a guest as one: "Fog ft. Bo" and
+// "Fog (feat. Bo)" share it.
+func GuestKey(title string) string { return TitleKey(joins.ReplaceAllString(title, "feat ")) }
 
 // LooseTitle is a title without any guest. It may lose a version ("Fog feat.
 // Bo Remix" is "Fog"), so what is the same only by it is not surely the same.

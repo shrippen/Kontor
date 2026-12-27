@@ -138,3 +138,48 @@ func TestShortfallsNames(t *testing.T) {
 		t.Errorf("unmeasured: %+v, want %+v", got, want)
 	}
 }
+
+// What a guest in a title may hide is asked about; the same guest written
+// another way is not (Z-12).
+func TestShortfallsHidden(t *testing.T) {
+	album := func(codec, title string) model.AlbumCopy {
+		return model.AlbumCopy{Cuts: []model.Cutoff{{Hz: 21800, Drop: 80, Rest: -80}}, Tracks: []model.Track{{
+			Audio: model.Audio{Codec: codec, Bitrate: 192, SampleRate: 44100}, Length: 200 * time.Second,
+			Tags: model.Tags{model.TagTitle: {title}}}}}
+	}
+	for _, c := range []struct {
+		old, next string
+		asks      bool
+	}{
+		{"Fog (feat. Bo)", "Fog", false},
+		{"Fog feat. Bo", "Fog (ft. Bo)", false},
+		{"Fog feat. Bo Remix", "Fog", true},
+		{"Fog (feat. Bo—Live)", "Fog", true},
+		{"Fog (feat. Bo–Live)", "Fog", true},
+		{"Fog (feat. Jay-Z)", "Fog", false},
+		{"Fog (feat. Bo [Live])", "Fog", true},
+		{"Fog (feat. Bo)", "Fog (feat. Cy)", true},
+	} {
+		if got := Shortfalls(album("mpeg", c.old), album("flac", c.next)); (len(got) > 0) != c.asks {
+			t.Errorf("%q, %q: %+v, want a doubt: %v", c.old, c.next, got, c.asks)
+		}
+	}
+}
+
+// Quiet pieces go unsaid only while most of the album was measured.
+func TestShortfallsMostQuiet(t *testing.T) {
+	for quiet, want := range map[int]int{1: 0, 2: 0, 3: 1} {
+		next := model.AlbumCopy{}
+		for i := range 4 {
+			next.Tracks = append(next.Tracks, model.Track{Audio: model.Audio{Codec: "flac"}})
+			next.Quiet = append(next.Quiet, i < quiet)
+			next.Cuts = append(next.Cuts, model.Cutoff{})
+			if i >= quiet {
+				next.Cuts[i] = model.Cutoff{Hz: 21800, Drop: 80, Rest: -80}
+			}
+		}
+		if got := unsound(next); len(got) != want {
+			t.Errorf("%d of 4 quiet: %+v, want %d", quiet, got, want)
+		}
+	}
+}

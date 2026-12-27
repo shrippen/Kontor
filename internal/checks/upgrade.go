@@ -61,10 +61,10 @@ func Shortfalls(old, next model.AlbumCopy) (out []model.Doubt) {
 
 // unsound is why the lossless files of next may be none: each suspect one is
 // named, as one is enough to lose by it, and in one line those not measured. A
-// quiet one, short or silent, counts so only if no other could be measured.
+// quiet one, short or silent, counts so only if fewer others were measured.
 func unsound(next model.AlbumCopy) (out []model.Doubt) {
 	var blind, quiet []string
-	told := false
+	told := 0
 	for i, track := range next.Tracks {
 		cut := model.Cutoff{}
 		if i < len(next.Cuts) {
@@ -72,11 +72,11 @@ func unsound(next model.AlbumCopy) (out []model.Doubt) {
 		}
 		switch {
 		case SharpCut(cut):
-			told = true
+			told++
 			out = append(out, model.Doubt{Kind: model.DoubtFake, Name: calledAs(track)})
 		case !isLossless(track.Audio.Codec):
 		case cut.Hz != 0:
-			told = true
+			told++
 		case i < len(next.Quiet) && next.Quiet[i]:
 			quiet = append(quiet, calledAs(track))
 		default:
@@ -84,7 +84,7 @@ func unsound(next model.AlbumCopy) (out []model.Doubt) {
 		}
 	}
 
-	if !told {
+	if len(quiet) > told {
 		blind = append(blind, quiet...)
 	}
 	if len(blind) > 0 {
