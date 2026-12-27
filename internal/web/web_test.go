@@ -317,7 +317,7 @@ func TestSpeed(t *testing.T) {
 
 	folders := testkit.Folders(t)
 	server, _ := serveInbox(t, d, library.New(albums, repos.NewMark(d), folders, rules(t)), folders, nil)
-	for _, path := range []string{"/eingang", "/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012", "/wartung", "/wartung?art=noid"} {
+	for _, path := range []string{"/eingang", "/", "/?farbe=words", "/bibliothek", "/bibliothek?ansicht=liste&sortierung=artist", "/bibliothek?q=album%2012", "/wartung", "/wartung?art=noid", "/gesundheit/diagnose"} {
 		timed(t, server, path)
 	}
 	if err := albums.SetShut(speedShut("Artist")); err != nil {

@@ -76,3 +76,23 @@ func (r *Albums) Wanted() (map[string]model.Wanted, error) {
 	}
 	return out, rows.Err()
 }
+
+// Added returns when each album was taken in, in seconds since 1970, by folder.
+func (r *Albums) Added() (map[string]int64, error) {
+	rows, err := r.db.Query("SELECT folder, added FROM album_notes")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]int64{}
+	for rows.Next() {
+		var folder string
+		var added int64
+		if err := rows.Scan(&folder, &added); err != nil {
+			return nil, err
+		}
+		out[folder] = added
+	}
+	return out, rows.Err()
+}

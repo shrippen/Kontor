@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/services/jobs"
 )
 
@@ -17,13 +18,30 @@ const exampleWait = 150 * time.Millisecond
 // ErrCounting means the example is still worked out.
 var ErrCounting = errors.New("the example is still worked out")
 
-// Example is one album of the catalogue under some path rules.
+// Example is an album of one kind under some path rules.
 type Example struct {
-	Folder, Artist, Title string // Folder is "" without an example
+	Kind                  model.ExampleKind
+	Folder, Artist, Title string // Folder is "" for an invented album
 	Color                 string // of its cover; "" without one
-	New                   string // the folder the rules want; Folder when it stays
+	New                   string // the folder the rules want; Folder when it stays; "" without a path
 	File                  string // the name of its first file then
+	Rule                  int    // the number of the rule that did it, from 1
+	When                  string // its condition; "" without one
 	Clash                 bool   // New is taken: the album would stay
+}
+
+// Idle is a rule that places no album.
+type Idle struct {
+	Rule int
+	When string
+	By   int // the earlier rule that always takes its place; 0: none of the albums fits
+}
+
+// Shown is how some path rules look on the library.
+type Shown struct {
+	Examples []Example // one of each model.ExampleKinds
+	Idle     []Idle
+	Counted  int // the albums Idle was told from
 }
 
 // askExample is the job that works the example out.
@@ -43,7 +61,7 @@ type exampleJob struct {
 	text string
 	beat int64
 	done chan struct{} // closed when out and err are there
-	out  Example
+	out  Shown
 	err  error
 }
 
@@ -54,25 +72,25 @@ func (s *Service) UseJobs(queue *jobs.Queue, beat func() (int64, error)) {
 	s.shown.queue, s.shown.beat = queue, beat
 }
 
-// Example shows on one album what the rules in text do. It is that of Try,
+// Shown shows by examples what the rules in text do. It is that of Try,
 // worked out once; ErrCounting while that takes longer than a page may.
-func (s *Service) Example(text string) (Example, error) {
+func (s *Service) Shown(text string) (Shown, error) {
 	if _, err := rulesOf(text); err != nil {
-		return Example{}, err
+		return Shown{}, err
 	}
 	if s.shown.queue == nil {
 		trial, err := s.Try(text)
-		return trial.Example, err
+		return trial.Shown, err
 	}
 
 	job, err := s.exampleJob(text)
 	if err != nil {
-		return Example{}, err
+		return Shown{}, err
 	}
 	select {
 	case <-job.done:
 	case <-time.After(exampleWait):
-		return Example{}, ErrCounting
+		return Shown{}, ErrCounting
 	}
 	if job.err != nil {
 		s.shown.forget(job)
@@ -98,7 +116,7 @@ func (s *Service) exampleJob(text string) (*exampleJob, error) {
 	run := func(context.Context) error {
 		defer close(job.done)
 		trial, err := s.Try(job.text)
-		job.out, job.err = trial.Example, err
+		job.out, job.err = trial.Shown, err
 		return err
 	}
 	s.shown.queue.Stop(askExample, "")
@@ -118,45 +136,65 @@ func (r *remembered) forget(job *exampleJob) {
 	}
 }
 
-// rank says how well an album serves as the example.
-type rank int
-
-const (
-	unfit      rank = iota
-	staysTaken      // the folder it wants is taken
-	staysPut        // it is where it belongs
-	moves           // it would move
-	movesAnew       // and would not under today's rules
-)
-
-// pick chooses the album the example shows. One in a folder that is not all
-// seen is none, as the maintenance leaves it alone.
-func pick(firsts []first, thens []spot, listed []Move, users users, hidden model.ShutSet) Example {
-	anew := map[string]bool{}
-	for _, m := range listed {
-		anew[m.Folder] = true
+// examples picks of each kind the album taken in last; an invented one where
+// there is none. One in a folder that is not all seen is none, as the
+// maintenance leaves it alone.
+func examples(rules *paths.Rules, sorted []first, thens []spot, among *paths.Catalogue, added map[string]int64, users users, hidden model.ShutSet) ([]Example, error) {
+	latest := map[model.ExampleKind]int{} // kind → index in sorted
+	for i, f := range sorted {
+		if thens[i].dir == "" || hidden.Touches(f.folder) {
+			continue
+		}
+		kind := paths.KindOf(f.tags)
+		if at, ok := latest[kind]; !ok || added[f.folder] > added[sorted[at].folder] {
+			latest[kind] = i
+		}
 	}
 
-	var out Example
-	best := unfit
-	for i, f := range firsts {
-		to := thens[i]
-		if to.dir == "" || hidden.Touches(f.folder) {
+	out := make([]Example, 0, len(model.ExampleKinds))
+	for _, kind := range model.ExampleKinds {
+		i, ok := latest[kind]
+		if !ok {
+			made, err := invented(rules, kind, among)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, made)
 			continue
 		}
 
-		got := moves
-		switch {
-		case to.dir == f.folder:
-			got = staysPut
-		case users.clash(f.folder, to.dir) || hidden.Touches(to.dir):
-			got = staysTaken
-		case anew[f.folder]:
-			got = movesAnew
+		folder, to := sorted[i].folder, thens[i]
+		clash := to.dir != folder && (users.clash(folder, to.dir) || hidden.Touches(to.dir))
+		out = append(out, Example{Kind: kind, Folder: folder, New: to.dir, File: to.file, Rule: to.rule, When: rules.Condition(to.rule), Clash: clash})
+	}
+	return out, nil
+}
+
+// invented is the example of a kind the library has no album of.
+func invented(rules *paths.Rules, kind model.ExampleKind, among *paths.Catalogue) (Example, error) {
+	tags := paths.Invented(kind)
+	to, err := place(rules, first{name: "1.flac", tags: tags}, among)
+	out := Example{Kind: kind, Title: tags[model.TagAlbum][0], Artist: tags[model.TagAlbumArtist][0], New: to.dir, File: to.file, Rule: to.rule}
+	if to.rule > 0 {
+		out.When = rules.Condition(to.rule)
+	}
+	return out, err
+}
+
+// idle lists the rules that place none of the albums, told by thens.
+func idle(rules *paths.Rules, thens []spot) []Idle {
+	used := map[int]bool{}
+	for _, to := range thens {
+		used[to.rule] = true
+	}
+
+	var out []Idle
+	for n := 1; n <= rules.Count(); n++ {
+		by := rules.ShadowedBy(n)
+		if by == 0 && (used[n] || len(thens) == 0) {
+			continue
 		}
-		if got > best {
-			best, out = got, Example{Folder: f.folder, New: to.dir, File: to.file, Clash: got == staysTaken}
-		}
+		out = append(out, Idle{Rule: n, When: rules.Condition(n), By: by})
 	}
 	return out
 }

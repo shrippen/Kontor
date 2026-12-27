@@ -100,6 +100,7 @@ type Parts struct {
 // Service measures and reports.
 type Service struct {
 	Parts
+	diag Diagnosis // see UseDiagnosis
 	now  func() time.Time
 	room func(dir string) (files.Room, error)
 	wait time.Duration

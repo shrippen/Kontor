@@ -142,19 +142,45 @@ func (r *Rules) Track(tags model.Tags, ext string) (string, error) {
 // TrackAmong is Track among the albums of a catalogue; self is the
 // album's own folder there, "" for one not in it.
 func (r *Rules) TrackAmong(tags model.Tags, ext string, among *Catalogue, self string) (string, error) {
+	track, _, err := r.TrackBy(tags, ext, among, self)
+	return track, err
+}
+
+// TrackBy is TrackAmong that also tells which rule did it: its number from 1,
+// or 0 when the tags lack what every rule needs.
+func (r *Rules) TrackBy(tags model.Tags, ext string, among *Catalogue, self string) (string, int, error) {
 	have := r.words.read(tags)
 	for _, need := range r.words.needs {
 		if have[need] == "" {
-			return "", fmt.Errorf("%w: %s", ErrTags, need)
+			return "", 0, fmt.Errorf("%w: %s", ErrTags, need)
 		}
 	}
 
-	for _, rule := range r.rules {
+	for i, rule := range r.rules {
 		if rule.fits(have) {
-			return r.build(rule, scope{have: have, among: among, self: self}, ext)
+			track, err := r.build(rule, scope{have: have, among: among, self: self}, ext)
+			return track, i + 1, err
 		}
 	}
-	return "", fmt.Errorf("%w: none fits", ErrRule)
+	return "", 0, fmt.Errorf("%w: none fits", ErrRule)
+}
+
+// Condition is the "when" of rule n (from 1), e.g. "comp: 1"; "" without one.
+func (r *Rules) Condition(n int) string { return r.rules[n-1].condition() }
+
+// Count is the number of rules.
+func (r *Rules) Count() int { return len(r.rules) }
+
+// ShadowedBy names the earlier rule that takes every track rule n (from 1)
+// would fit, or 0: each of its conditions is met where that of n is. One without
+// a condition before the end is refused by New.
+func (r *Rules) ShadowedBy(n int) int {
+	for i, earlier := range r.rules[:n-1] {
+		if earlier.covers(r.rules[n-1]) {
+			return i + 1
+		}
+	}
+	return 0
 }
 
 // Special names the album's special rule and the folder the general rule
@@ -190,6 +216,17 @@ func (r rule) condition() string {
 func (r rule) fits(have values) bool {
 	for name, text := range r.when {
 		if !strings.Contains(strings.ToLower(have[name]), text) {
+			return false
+		}
+	}
+	return true
+}
+
+// covers says whether the rule fits wherever other does: "genre: pop" covers
+// "genre: pop rock, comp: 1".
+func (r rule) covers(other rule) bool {
+	for name, text := range r.when {
+		if narrower, ok := other.when[name]; !ok || !strings.Contains(narrower, text) {
 			return false
 		}
 	}

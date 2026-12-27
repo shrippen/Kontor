@@ -1,0 +1,9 @@
+{{define "page"}}{{$l := .Lang}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "diagnosis.title"}}</h1>
+<p class="sub">{{t $l "diagnosis.sub"}}</p></div>
+<a class="btn btn-outline btn-sm" href="/gesundheit">{{t $l "health.title"}}</a></div>
+{{template "know" (list $l (t $l "diagnosis.about") (t $l "diagnosis.left"))}}
+<p><a class="btn btn-accent" href="/gesundheit/diagnose.yaml" download>{{t $l "diagnosis.download"}}</a></p>
+<div class="cmd-row is-plain report-text"><pre class="cmd-box codeblock" tabindex="0" aria-label="{{t $l "diagnosis.title"}}">{{.Data}}</pre>
+<button type="button" class="copy-btn" title="{{t $l "diagnosis.copy"}}" aria-label="{{t $l "diagnosis.copy"}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11"></rect><path d="M5 15H4V4h11v1"></path></svg></button></div>
+{{end}}

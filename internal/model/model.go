@@ -518,6 +518,20 @@ type Note struct {
 	Instrumental []string // names of the files without singing
 }
 
+// ExampleKind is a sort of album the path rules often treat apart.
+type ExampleKind string
+
+const (
+	ExampleAlbum      ExampleKind = "album"
+	ExampleSingle     ExampleKind = "single" // or EP
+	ExampleDiscs      ExampleKind = "discs"  // more than one
+	ExampleSampler    ExampleKind = "sampler"
+	ExampleSoundtrack ExampleKind = "soundtrack"
+)
+
+// ExampleKinds are all of them, in the order pages show them.
+var ExampleKinds = []ExampleKind{ExampleAlbum, ExampleSingle, ExampleDiscs, ExampleSampler, ExampleSoundtrack}
+
 // LyricsKind says what lyrics a track has.
 type LyricsKind int
 

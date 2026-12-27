@@ -27,7 +27,7 @@ type Trial struct {
 	Clashes int // of Moves: the folder is another album's, several want it, or nobody can look into it
 	NoPath  int // albums whose tags give no path, also where it is so today
 	Moves   []Move
-	Example Example // an album that moves, of Moves if one can, else one that stays
+	Shown
 }
 
 // Move is an album the other rules want elsewhere than today's do.
@@ -111,6 +111,11 @@ func (s *Service) Try(text string) (Trial, error) {
 
 	slices.SortFunc(firsts, func(a, b first) int { return cmp.Compare(a.folder, b.folder) })
 
+	added, err := s.albums.Added()
+	if err != nil {
+		return Trial{}, err
+	}
+
 	users := usersOf(folders)
 	out := Trial{Albums: len(firsts)}
 	thens := make([]spot, len(firsts))
@@ -139,12 +144,17 @@ func (s *Service) Try(text string) (Trial, error) {
 			out.Clashes++
 		}
 	}
-	return out, s.name(&out, pick(firsts, thens, out.Moves, users, hidden))
+	out.Counted, out.Idle = len(firsts), idle(rules, thens)
+	out.Examples, err = examples(rules, firsts, thens, among, added, users, hidden)
+	if err != nil {
+		return Trial{}, errors.Join(ErrRules, err)
+	}
+	return out, s.name(&out)
 }
 
-// name adds what the albums of a trial and its example are called, and the
-// colour of the example's cover.
-func (s *Service) name(out *Trial, example Example) error {
+// name adds what the albums of a trial and its examples are called, and the
+// colour of the examples' covers.
+func (s *Service) name(out *Trial) error {
 	names := map[string]Example{}
 	err := s.albums.Names(func(folder, artist, title string) {
 		names[folder] = Example{Artist: artist, Title: title}
@@ -156,12 +166,18 @@ func (s *Service) name(out *Trial, example Example) error {
 		out.Moves[i].Title = names[m.Folder].Title
 	}
 
-	if example.Folder == "" {
-		return nil
+	var folders []string
+	for _, e := range out.Examples {
+		if e.Folder != "" {
+			folders = append(folders, e.Folder)
+		}
 	}
-	colors, err := s.albums.Colors([]string{example.Folder})
-	example.Artist, example.Title, example.Color = names[example.Folder].Artist, names[example.Folder].Title, colors[example.Folder]
-	out.Example = example
+	colors, err := s.albums.Colors(folders)
+	for i, e := range out.Examples {
+		if e.Folder != "" {
+			out.Examples[i].Artist, out.Examples[i].Title, out.Examples[i].Color = names[e.Folder].Artist, names[e.Folder].Title, colors[e.Folder]
+		}
+	}
 	return err
 }
 
@@ -198,21 +214,24 @@ func (t *Trial) count(f first, now, then spot) {
 	}
 }
 
-// spot is where rules want a track; empty when its tags give no path.
-type spot struct{ dir, file string }
+// spot is where rules want a track; without dir and file when its tags give no path.
+type spot struct {
+	dir, file string
+	rule      int // that did it, see paths.Rules.TrackBy
+}
 
 // place works out where rules want an album, told by its first track. An
 // album in that very folder, however its letters are written, stays in it.
 func place(rules *paths.Rules, f first, among *paths.Catalogue) (spot, error) {
-	track, err := rules.TrackAmong(f.tags, path.Ext(f.name), among, f.folder)
+	track, rule, err := rules.TrackBy(f.tags, path.Ext(f.name), among, f.folder)
 	if errors.Is(err, paths.ErrTags) {
-		return spot{}, nil
+		return spot{rule: rule}, nil
 	}
 	dir := path.Dir(track)
 	if model.SameFolder(dir, f.folder) {
 		dir = f.folder
 	}
-	return spot{dir: dir, file: path.Base(track)}, err
+	return spot{dir: dir, file: path.Base(track), rule: rule}, err
 }
 
 // users counts for a folder the album in it, read or not, and those that want
