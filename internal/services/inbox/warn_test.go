@@ -43,6 +43,7 @@ func declared(t *testing.T) (out []Warning) {
 var warning = map[Warning]func(*Result){
 	WarnDamaged:   func(r *Result) { r.Damaged = []model.Damaged{{File: "1.flac", What: model.Cut}} },
 	WarnUnchecked: func(r *Result) { r.Damaged = nil },
+	WarnEnding:    func(r *Result) { r.Misnamed = []model.Misnamed{{File: "1.mp3", Format: model.FormatFLAC}} },
 	WarnMixed:     func(r *Result) { r.Albums = []model.Group{{Name: "a"}, {Name: "b"}} },
 	WarnLacking:   func(r *Result) { r.Candidates[0].Missing = 2 },
 	WarnReplaces:  func(r *Result) { r.Replaces = "Bo/x" },
@@ -58,7 +59,7 @@ var warning = map[Warning]func(*Result){
 // A new one fails here until it is one of both.
 func TestWarningsAll(t *testing.T) {
 	sure := func() Result {
-		return Result{Found: model.Found{Folder: "auto/x", Damaged: []model.Damaged{}, Tries: 1, Candidates: []model.Candidate{{ReleaseID: "r", Match: 99}}}}
+		return Result{Found: model.Found{Folder: "auto/x", Damaged: []model.Damaged{}, Misnamed: []model.Misnamed{}, Tries: 1, Candidates: []model.Candidate{{ReleaseID: "r", Match: 99}}}}
 	}
 	clean := sure()
 	if got := clean.Warnings(); len(got) != 0 || !takes(clean.Found, 95) {

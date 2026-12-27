@@ -14,7 +14,7 @@ import (
 
 // ready is a folder of the music whose preview a click would store.
 func ready(folder string, change func(*inbox.Result)) inbox.Result {
-	r := inbox.Result{Found: model.Found{Folder: folder, Damaged: []model.Damaged{}, Candidates: []model.Candidate{{Title: "x", Match: 99}}}, Sure: true, Askable: true, PlanID: 1}
+	r := inbox.Result{Found: model.Found{Folder: folder, Damaged: []model.Damaged{}, Misnamed: []model.Misnamed{}, Candidates: []model.Candidate{{Title: "x", Match: 99}}}, Sure: true, Askable: true, PlanID: 1}
 	if change != nil {
 		change(&r)
 	}

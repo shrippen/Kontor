@@ -234,7 +234,7 @@ func (p *Planner) wishesOf(ctx context.Context, tracks []model.Track, release []
 	var among *paths.Catalogue
 	for i := range wishes {
 		track := wishes[i].Track
-		tags, ext := plan.Merge(track.Tags, wishes[i].Tags), filepath.Ext(track.Place.Rel)
+		tags, ext := plan.Merge(track.Tags, wishes[i].Tags), track.Ending()
 		if among == nil {
 			var err error
 			if among, err = p.namesakes(tags, ext, by.old); err != nil {
@@ -286,13 +286,13 @@ func (p *Planner) wanted(track model.Track, proposal model.Tags, by terms) model
 		by.kept.apply(track.Tags, proposal)
 		return proposal
 	}
-	want := p.rules.Tags.Wish(track.Tags, p.rules.Tags.OfferGenres(proposal, track.Place.Rel))
+	want := p.rules.Tags.Wish(track.Tags, p.rules.Tags.OfferGenres(proposal, track.Named()))
 	if by.tidy {
 		want = p.rules.Tags.Tidy(want)
 	}
 	by.kept.apply(track.Tags, want)
 	if !plan.KeepsGenre(by.kept.tags) {
-		p.rules.Tags.OwnGenres(track.Tags, want, track.Place.Rel)
+		p.rules.Tags.OwnGenres(track.Tags, want, track.Named())
 	}
 	return want
 }

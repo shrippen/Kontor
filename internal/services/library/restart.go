@@ -28,4 +28,5 @@ func (s *Service) pictureWork(_ string, w writing) func(context.Context) error {
 func (s *Service) resumes() {
 	jobs.ResumeData(s.edits.queue, runEdit, s.editWork)
 	jobs.ResumeData(s.edits.queue, runPictures, s.pictureWork)
+	jobs.ResumeData(s.edits.queue, runRename, s.renameWork)
 }

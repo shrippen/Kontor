@@ -32,8 +32,12 @@ func (r *Matches) Set(f model.Found) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Exec(`INSERT OR REPLACE INTO matches (folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, unheard)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, f.Folder, f.Changed.UnixNano(), f.Files, f.Bytes, f.Searched.UnixNano(), candidates, f.Problem, sound, f.Existing, albums, damaged, f.Tries, f.Unheard)
+	misnamed, err := json.Marshal(f.Misnamed)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec(`INSERT OR REPLACE INTO matches (folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, unheard, misnamed)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, f.Folder, f.Changed.UnixNano(), f.Files, f.Bytes, f.Searched.UnixNano(), candidates, f.Problem, sound, f.Existing, albums, damaged, f.Tries, f.Unheard, misnamed)
 	return err
 }
 
@@ -45,6 +49,16 @@ func (r *Matches) SetDamaged(folder string, damaged []model.Damaged) error {
 		return err
 	}
 	_, err = r.db.Exec("UPDATE matches SET damaged = ? WHERE folder = ? AND CAST(damaged AS TEXT) IN ('', 'null')", string(data), folder)
+	return err
+}
+
+// SetMisnamed is SetDamaged for the files with a wrong ending (#288).
+func (r *Matches) SetMisnamed(folder string, misnamed []model.Misnamed) error {
+	data, err := json.Marshal(misnamed)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec("UPDATE matches SET misnamed = ? WHERE folder = ? AND CAST(misnamed AS TEXT) IN ('', 'null')", string(data), folder)
 	return err
 }
 
@@ -114,7 +128,7 @@ func (r *Matches) Folders() (out []string, err error) {
 
 // All returns what was found, by folder.
 func (r *Matches) All() (map[string]model.Found, error) {
-	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, unheard, before_m4b FROM matches")
+	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, unheard, before_m4b, misnamed FROM matches")
 	if err != nil {
 		return nil, err
 	}
@@ -124,8 +138,8 @@ func (r *Matches) All() (map[string]model.Found, error) {
 	for rows.Next() {
 		var f model.Found
 		var changed, searched int64
-		var candidates, sound, albums, damaged string
-		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing, &albums, &damaged, &f.Tries, &f.Unheard, &f.BeforeM4B); err != nil {
+		var candidates, sound, albums, damaged, misnamed string
+		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing, &albums, &damaged, &f.Tries, &f.Unheard, &f.BeforeM4B, &misnamed); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(candidates), &f.Candidates); err != nil {
@@ -143,6 +157,11 @@ func (r *Matches) All() (map[string]model.Found, error) {
 		}
 		if damaged != "" { // old rows: not known
 			if err := json.Unmarshal([]byte(damaged), &f.Damaged); err != nil {
+				return nil, err
+			}
+		}
+		if misnamed != "" { // old rows: not looked at
+			if err := json.Unmarshal([]byte(misnamed), &f.Misnamed); err != nil {
 				return nil, err
 			}
 		}
