@@ -194,8 +194,8 @@ edit, cover, lyrics, moving folders, undo):
   music (`services/library/many*.go` and `move*.go`: changed tags, merged spellings, loudness, lyrics,
   moves by the path rules, taking them back) have one too: a preview in memory, then per album a
   change of its own that keeps the number of its run. A move that was started is stored
-  (`repos/moves.go`), so what is left of it survives a restart. The limit of one request per
-  second to MusicBrainz holds per process.
+  (`repos/moves.go`), so what is left of it survives a restart. The limit of requests to
+  MusicBrainz (`musicbrainz.per_second`) holds per process.
 - Of the books on the shelf `books` only saves `desc.txt` anew and moves folders.
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the

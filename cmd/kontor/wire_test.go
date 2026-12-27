@@ -5,10 +5,13 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/testkit"
 )
@@ -91,4 +94,37 @@ func TestKeyNotesAtServe(t *testing.T) {
 			t.Errorf("serve lacks %q: %s", note, log.String())
 		}
 	}
+}
+
+// The server and the pace of kontor.yaml are those that are used.
+func TestMusicBrainzMirror(t *testing.T) {
+	const publicPace = time.Second
+	asked := make(chan time.Time, 100)
+	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked <- time.Now()
+		w.Write([]byte(`{"releases":[]}`))
+	}))
+	t.Cleanup(mirror.Close)
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".mp3", 2)
+	config(t, folders, true)
+	settingsText(t, func(old string) string {
+		return "musicbrainz: { url: " + mirror.URL + "/ws/2/, per_second: 50 }\n" + old
+	})
+
+	// It finds nothing, which may be told as an error.
+	_ = run(context.Background(), []string{"search", "new album"}, io.Discard)
+	close(asked)
+
+	last, ok := <-asked
+	if !ok {
+		t.Fatal("the mirror was not asked")
+	}
+	for next := range asked {
+		if next.Sub(last) < publicPace/2 {
+			return
+		}
+		last = next
+	}
+	t.Error("the pace is not that of kontor.yaml")
 }
