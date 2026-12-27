@@ -68,6 +68,7 @@ var reported = map[string]rule{
 
 	"Paths.Rules": {how: number}, "Paths.Replace": {how: number}, "Paths.MaxName": {how: shown},
 	"Tags.Keep": {how: number}, "Tags.Ignore": {how: number}, "Tags.Remove": {how: number},
+	"Tags.Genres.Map": {how: number}, "Tags.Genres.Drop": {how: number},
 }
 
 var artistNames = []string{string(model.NamesEnglish), string(model.NamesScript), string(model.NamesOriginal)}
