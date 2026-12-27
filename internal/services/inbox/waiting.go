@@ -3,7 +3,6 @@ package inbox
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 
@@ -93,38 +92,6 @@ func (s *Service) next(f model.Found) time.Time {
 	return f.Searched.Add(s.rules.Again[wait])
 }
 
-// heardBefore are the releases an earlier search found by the sound of a
-// folder and this one lacks.
-func heardBefore(before model.Found, candidates []model.Candidate) []model.Candidate {
-	return slices.DeleteFunc(slices.Clone(before.Candidates), func(old model.Candidate) bool {
-		return !old.ByFingerprint || slices.ContainsFunc(candidates, func(c model.Candidate) bool { return c.ReleaseID == old.ReleaseID })
-	})
-}
-
-// keepHeard adds to the candidates of a folder of so many tracks what an
-// earlier search heard, for one that could not ask about the sound.
-func keepHeard(f *model.Found, before model.Found, candidates []model.Candidate, tracks, sure int) []model.Candidate {
-	// The wider search may now find what was heard: that stays confirmed.
-	for i, c := range candidates {
-		known := func(old model.Candidate) bool {
-			return old.ReleaseID == c.ReleaseID && old.ByFingerprint && !old.Untold
-		}
-		if c.Wide && slices.ContainsFunc(before.Candidates, known) {
-			candidates[i].Wide, candidates[i].ByFingerprint = false, true
-		}
-	}
-	kept := heardBefore(before, candidates)
-	if len(kept) > 0 {
-		f.Problem = "" // only the names were missing
-	}
-	candidates = append(candidates, kept...)
-	prepare.Rank(candidates, tracks, sure)
-	prepare.Doubt(candidates, tracks, sure, func(c model.Candidate) bool {
-		return slices.ContainsFunc(kept, func(k model.Candidate) bool { return k.ReleaseID == c.ReleaseID })
-	})
-	return candidates
-}
-
 // unheard says whether the sound of a folder is still to be asked about, and
 // can be.
 func (s *Service) unheard(f model.Found) bool {
@@ -164,9 +131,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 		f.Problem, f.Existing = "", ""
 	}
 	s.unmiss(f.Folder)
-	if seen.Unheard {
-		candidates = keepHeard(&f, before, candidates, seen.Sound.Tracks, s.rules.Sure)
-	}
+	candidates = keepEarlier(&f, before, candidates, seen, s.rules.Sure)
 	// Reported first: a sure folder is not searched again, so a crash after
 	// the search is stored would lose the hit.
 	f.Candidates = candidates

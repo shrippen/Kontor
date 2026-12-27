@@ -57,6 +57,7 @@ func (p *Planner) group(ctx context.Context, candidates []model.Candidate, track
 		slog.Warn("ask for the editions of a release group", "group", id, "err", err)
 		return nil, ctx.Err()
 	}
+	confirmed(candidates, editions, len(tracks))
 
 	editions = slices.DeleteFunc(editions, func(e model.Edition) bool {
 		known := func(c model.Candidate) bool { return c.ReleaseID == e.ID }
@@ -78,6 +79,17 @@ func (p *Planner) group(ctx context.Context, candidates []model.Candidate, track
 		more[i] = described(c, loaded[c.ReleaseID].Tracks[0].Tags)
 	}
 	return more, nil
+}
+
+// confirmed counts a guess of the wider search that the group names, with as
+// many tracks as the folder, as an edition of the best one: not Wide any more.
+func confirmed(candidates []model.Candidate, editions []model.Edition, tracks int) {
+	for i, c := range candidates {
+		named := func(e model.Edition) bool { return e.ID == c.ReleaseID && e.Tracks == tracks }
+		if c.Wide && slices.ContainsFunc(editions, named) {
+			candidates[i].Wide = false
+		}
+	}
 }
 
 // settle orders the candidates, and marks the best ones Tied, sure or not, when
@@ -111,20 +123,6 @@ func (p *Planner) settle(candidates []model.Candidate, tracks []model.Track, ord
 	// All of them: whoever goes first later stays tied.
 	for i := range top {
 		top[i].Tied = true
-	}
-}
-
-// Doubt marks the best of ranked candidates Tied when another matches as well
-// and no search compared the two: only one of them was added after it, as
-// added says.
-func Doubt(candidates []model.Candidate, have, sure int, added func(model.Candidate) bool) {
-	if len(candidates) == 0 {
-		return
-	}
-	rank, best := ranked(candidates, have, sure), candidates[0]
-	rival := func(c model.Candidate) bool { return added(c) != added(best) && rank(best, c) == 0 }
-	if slices.ContainsFunc(candidates, rival) {
-		candidates[0].Tied = true
 	}
 }
 

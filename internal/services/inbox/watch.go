@@ -265,7 +265,7 @@ func same(last, now model.Found) bool {
 // store searches one folder and keeps what it found, or why the folder
 // cannot be searched, until the folder changes. A failure of MusicBrainz
 // (busy, gone, refusing) is only logged, so the next run tries again.
-// before is the stored row: of the same files, what was heard is kept.
+// before is the stored row: of the same files, see keepEarlier.
 func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time, fresh prepare.Freshness) (outcome, error) {
 	found.Searched, found.Tries = now, 1
 	if prepare.IsBootleg(found.Folder) {
@@ -291,8 +291,8 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 		return missed, nil
 	}
 	s.unmiss(found.Folder)
-	if seen.Unheard && same(before, found) {
-		candidates = keepHeard(&found, before, candidates, seen.Sound.Tracks, s.rules.Sure)
+	if unchanged(before, found) {
+		candidates = keepEarlier(&found, before, candidates, seen, s.rules.Sure)
 	}
 	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.Sound, seen.Albums, seen.Unheard
 	return out, s.keepFound(ctx, found)
