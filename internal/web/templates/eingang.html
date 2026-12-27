@@ -4,6 +4,7 @@
 {{if .All}}<nav class="tabs" aria-label="{{t $l "care.switch"}}"><a href="/eingang"{{if not .Art}} aria-current="page"{{end}}>{{t $l "inbox.all"}} {{num $l .All}}</a><a href="/eingang?art=musik"{{if eq .Art "musik"}} aria-current="page"{{end}}>{{t $l "nav.library"}} {{num $l .Music}}</a>{{if or .Books $.Data.Libraries}}<a href="/eingang?art=hoerbuecher"{{if eq .Art "hoerbuecher"}} aria-current="page"{{end}}>{{t $l "nav.books"}} {{num $l .Books}}</a>{{end}}</nav>{{end}}{{end}}
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
 {{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
+{{if .Data.Resting}}<form class="callout callout-warn" method="post" action="/eingang/freigeben"><p>{{t $l "inbox.resting"}}</p><button class="btn btn-sm">{{t $l "inbox.resting.end"}}</button></form>{{end}}
 {{with .Data.Stalled}}<p class="callout callout-warn">{{t $l "inbox.stalled"}} {{.}}</p>{{end}}
 {{if .Data.Empty}}<p class="callout callout-warn">{{t $l "inbox.newlibrary"}} <code>kontor adopt</code></p>
 {{else}}{{with .Data.Refused}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}

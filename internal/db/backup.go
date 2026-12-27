@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/url"
 	"os"
@@ -45,6 +46,39 @@ func Backup(d *sql.DB, dir string, now time.Time) error {
 		}
 	}
 	return errors.Join(closed, prune(dir, now))
+}
+
+// Mirror brings the day's copy from dir to another folder too, best on another
+// disk, and removes all but the last keepDays there. The folder must be there:
+// made here, it could lie below the mount point of a disk that is not mounted.
+func Mirror(dir, to string, now time.Time) error {
+	info, err := os.Stat(to)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s is no folder", to)
+	}
+
+	name := copyPrefix + now.Format(copyDay) + copyExt
+	path := filepath.Join(to, name)
+	if exists(path) {
+		return prune(to, now)
+	}
+	part := path + partExt
+	removeParts(part)
+	defer removeParts(part)
+	if err := copyFile(filepath.Join(dir, name), part); err != nil {
+		return err
+	}
+	// Read back: the other disk may be the bad one.
+	if err := verify(part); err != nil {
+		return err
+	}
+	if err := os.Rename(part, path); err != nil {
+		return err
+	}
+	return prune(to, now)
 }
 
 // beforeName is the copy made before the catalogue is built anew. It has no
@@ -128,6 +162,9 @@ func copyTo(d *sql.DB, part string) error {
 	if err := shrink(part); err != nil {
 		return err
 	}
+	if err := verify(part); err != nil {
+		return err
+	}
 	return os.Rename(part, part[:len(part)-len(partExt)])
 }
 
@@ -146,10 +183,11 @@ func shrink(part string) error {
 	return errors.Join(err, d.Close())
 }
 
-// removeParts removes a part and the journal SQLite keeps beside it.
+// removeParts removes a part and what SQLite keeps beside it.
 func removeParts(part string) {
-	os.Remove(part)
-	os.Remove(part + journalExt)
+	for _, ext := range []string{"", journalExt, walExt, shmExt} {
+		os.Remove(part + ext)
+	}
 }
 
 // prune removes parts left by a copy broken off, and all but the last

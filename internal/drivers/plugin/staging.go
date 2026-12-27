@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"golang.org/x/sys/unix"
 )
@@ -40,6 +41,21 @@ func (s Staging) Make(id int64) (string, error) {
 	}
 	dir := filepath.Join(s.dir, s.Fresh(id))
 	return dir, os.MkdirAll(dir, 0o700)
+}
+
+// Last is the highest number a folder of a download has, 0 without any.
+func (s Staging) Last() (last int64, err error) {
+	entries, err := os.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, unix.ENOTDIR) {
+		return 0, nil // the download itself tells what is wrong
+	}
+	for _, entry := range entries {
+		number, _, _ := strings.Cut(entry.Name(), "-") // e.g. 12-new
+		if id, err := strconv.ParseInt(number, 10, 64); err == nil {
+			last = max(last, id)
+		}
+	}
+	return last, err
 }
 
 func (s Staging) old(id int64) string { return filepath.Join(s.dir, s.Name(id)+"-old") }

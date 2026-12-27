@@ -367,3 +367,20 @@ func TestFetchShut(t *testing.T) {
 		t.Errorf("queued %q", w.getter.queued)
 	}
 }
+
+// After a copy of the database was put back nothing is fetched by itself until
+// the owner says so: what came since is not in it.
+func TestFetchNewRests(t *testing.T) {
+	w := newWorld(t)
+	watchToFetch(t, w, model.WatchFetch)
+	w.getter.ready, w.getter.resting = true, true
+	w.pass(t, time.Now())
+	if len(w.getter.queued) != 0 {
+		t.Fatalf("queued %q", w.getter.queued)
+	}
+	w.getter.resting = false
+	w.pass(t, time.Now())
+	if len(w.getter.queued) != 1 {
+		t.Errorf("queued %q", w.getter.queued)
+	}
+}

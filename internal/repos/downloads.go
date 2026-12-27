@@ -37,6 +37,15 @@ func (r *Downloads) Add(d model.Download) (int64, error) {
 	return done.LastInsertId()
 }
 
+// Skip has the numbers of new downloads begin above last.
+func (r *Downloads) Skip(last int64) error {
+	if _, err := r.db.Exec("UPDATE sqlite_sequence SET seq = max(seq, ?) WHERE name = 'downloads'", last); err != nil {
+		return err
+	}
+	_, err := r.db.Exec("INSERT INTO sqlite_sequence (name, seq) SELECT 'downloads', ? WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'downloads')", last)
+	return err
+}
+
 // nanos keeps "no time" as 0.
 func nanos(t time.Time) int64 {
 	if t.IsZero() {

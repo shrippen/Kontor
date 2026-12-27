@@ -214,6 +214,10 @@ func ContentSum(content string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// NoteRestored is the note of a change that was at work when the copy of the
+// database was made that is in use again. It is stuck until the files were asked.
+const NoteRestored = "was at work when the copy of kontor.db was made that is in use again"
+
 // StateCut is how a running change that was interrupted is told; it is not stored.
 const StateCut ChangeState = "interrupted"
 

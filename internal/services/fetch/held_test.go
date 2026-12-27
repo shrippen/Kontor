@@ -283,3 +283,23 @@ func TestNothingBeforeSettled(t *testing.T) {
 		t.Error("hand over:", err)
 	}
 }
+
+// A copy of the database put back does not know the last downloads: files that
+// wait of one stay when its number would come again.
+func TestRestoredKeepsStaged(t *testing.T) {
+	r := newRig(t, "one")
+	r.music("one", 1)
+	r.start("", fetch.Fetching)
+	r.queue()
+	r.ended(model.DownloadHeld)
+	r.stop()
+	r.stop = func() {}
+	_, err := r.db.Exec("DELETE FROM downloads; DELETE FROM sqlite_sequence WHERE name = 'downloads'")
+	check(t, err)
+
+	r.start("", fetch.Fetching)
+	r.queue()
+	if got := r.ended(model.DownloadHeld); got.ID != 2 || !slices.Contains(r.staged(), "1/01.flac") {
+		t.Errorf("number %d, %v", got.ID, r.staged())
+	}
+}

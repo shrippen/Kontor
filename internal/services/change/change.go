@@ -316,7 +316,11 @@ func (s *Service) Retry(id int64) error {
 // other writing repairs first by itself.
 func (s *Service) Repair() error {
 	ids, err := s.changes.Unfinished()
-	if err != nil || len(ids) == 0 {
+	if err != nil {
+		return err
+	}
+	restored, err := s.changes.Restored()
+	if err != nil || len(ids)+len(restored) == 0 {
 		return err
 	}
 
@@ -374,12 +378,12 @@ func (s *Service) lock() (unlock func(), err error) {
 }
 
 func (s *Service) repairLocked() error {
+	errs := []error{s.settleRestored()}
 	ids, err := s.resumed()
 	if err != nil {
-		return err
+		return errors.Join(errs[0], err)
 	}
 
-	var errs []error
 	for _, id := range ids {
 		change, err := s.changes.Full(id)
 		if err != nil {
@@ -682,7 +686,11 @@ func (s *Service) run(change model.Change) error {
 	if err := s.sameBackup(change); err != nil {
 		return err
 	}
+	return s.ended(change)
+}
 
+// ended notes a change whose files are done as applied.
+func (s *Service) ended(change model.Change) error {
 	// A change of inbox and trash leaves the catalogue as it is.
 	if !touchesLibrary(change) {
 		if err := s.changes.End(change); err != nil {

@@ -79,6 +79,8 @@ type Sender interface {
 type Getter interface {
 	// Ready says whether any source could fetch.
 	Ready() bool
+	// Resting says whether nothing may be fetched without the owner.
+	Resting() (bool, error)
 	// Queue returns the number of the download.
 	Queue(artist, title string, quality model.Quality) (int64, error)
 	Retry(download int64) error

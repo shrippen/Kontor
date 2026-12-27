@@ -278,9 +278,23 @@ func answersFor(book model.WaitingBook) bool {
 	return auto.ASIN != "" && auto.ASIN == asinOf(book)
 }
 
+// resting says whether the owner has yet to let books be taken in again, after a
+// copy of the database was put back.
+func (s *Service) resting() (bool, error) {
+	for _, library := range s.shelves {
+		if library.Changes != nil {
+			return library.Changes.Resting() // of all libraries alike
+		}
+	}
+	return false, nil
+}
+
 func (s *Service) queueTake(folder string) error {
 	if folder == "" || s.in.auto.taking {
 		return nil
+	}
+	if resting, err := s.resting(); err != nil || resting {
+		return err
 	}
 	// As an import of the owner: he can ask nothing of the book meanwhile.
 	err := s.in.Queue.Add(jobs.Job{Kind: askStore, Key: folder, Run: func(ctx context.Context) error { return s.take(ctx, folder) }})

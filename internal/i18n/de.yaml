@@ -832,6 +832,8 @@ history.why.later: "Erst muss diese spätere Änderung zurück:"
 history.newer: "Für diesen Ort gibt es eine neuere Änderung, nimm sie besser zuerst zurück:"
 history.why.open: "Erst muss diese Änderung zu Ende gehen:"
 history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
+inbox.resting: "Die Datenbank ist eine zurückgespielte Kopie. Was du seither zurückgenommen hast, weiß Kontor nicht mehr; deshalb lagert es nichts von selbst ein und holt nichts Neues; angefangene Downloads sind angehalten. Sieh nach, was in „auto“ liegt, verschiebe, was nicht in die Bibliothek soll, und gib es dann frei."
+inbox.resting.end: Wieder von selbst einlagern
 inbox.upload: Hochladen
 inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, einzelne Dateien oder ein ZIP; das packt Kontor aus. Er erscheint im Eingang erst, wenn alles übertragen ist, und in der Liste nach der Wartezeit (quiet_for). Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Musik darunter, die Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
 inbox.upload.lane: Fach

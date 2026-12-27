@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"kontor/internal/match"
 	"kontor/internal/model"
@@ -62,6 +63,10 @@ const usage = `usage:
   kontor rebuild                     read every album and book anew from the
                                      files, after a copy of kontor.db; only
                                      while the server is stopped
+  kontor restore                     list the copies of kontor.db
+  kontor restore <copy>              put one in its place, by its name or path;
+                                     only while the server is stopped; the
+                                     database there was stays beside it
   kontor beets <library.db>          take over what only beets knows, and
                                      list where it differs from the files
   kontor token                       list the tokens of the HTTP API
@@ -87,6 +92,9 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 			return err
 		}
 		return healthy(ctx, set.Listen)
+	case "restore":
+		// Before the database is opened: it may be damaged or gone.
+		return restore(out, args[1:], time.Now())
 	}
 
 	a, err := open()
