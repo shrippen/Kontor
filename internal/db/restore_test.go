@@ -144,6 +144,66 @@ func TestRestoreRefuses(t *testing.T) {
 	}
 }
 
+// What was at work when a copy was made has ended since, one way or another: a
+// repair at the next start would move music nobody asked it to.
+func TestRestoreHoldsOpenChanges(t *testing.T) {
+	dir := t.TempDir()
+	from := filepath.Join(dir, "copy.db")
+	d := marked(t, from, "x")
+	for _, state := range []string{"running", "reverting", "applied", "planned"} {
+		if _, err := d.Exec("INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', ?1, ?1, ?1, 0)", state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.Close()
+
+	path := filepath.Join(dir, "kontor.db")
+	if _, err := Restore(path, from, restoreDay); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for title, want := range map[string]string{"running": "stuck", "reverting": "stuck", "applied": "applied", "planned": "planned"} {
+		var state, note string
+		if err := d.QueryRow("SELECT state, note FROM changes WHERE title = ?", title).Scan(&state, &note); err != nil || state != want || (note != "") != (want == "stuck") {
+			t.Errorf("%s: %q %q %v, want %s", title, state, note, err, want)
+		}
+	}
+}
+
+// Two within a second: the second ends without a loss.
+func TestRestoreTwiceAtOnce(t *testing.T) {
+	dir := t.TempDir()
+	path, from := filepath.Join(dir, "kontor.db"), filepath.Join(dir, "copy.db")
+	marked(t, path, "mine").Close()
+	marked(t, from, "copy").Close()
+	kept, err := Restore(path, from, restoreDay)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Restore(path, from, restoreDay); err == nil {
+		t.Error("no error")
+	}
+	if got := markOf(t, kept); got != "mine" {
+		t.Errorf("kept %q", got)
+	}
+}
+
+// A folder that cannot be read hides no copy of another.
+func TestCopiesOneFolderBroken(t *testing.T) {
+	dir := t.TempDir()
+	good := filepath.Join(dir, copyPrefix+"2026-12-20"+copyExt)
+	if err := os.WriteFile(good, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if copies, err := Copies(good, dir); err == nil || len(copies) != 1 {
+		t.Errorf("%v %v", copies, err)
+	}
+}
+
 // Without a database there is nothing to keep.
 func TestRestoreIntoNothing(t *testing.T) {
 	dir := t.TempDir()

@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"kontor/internal/model"
 )
 
 const (
@@ -36,13 +38,15 @@ type Stored struct {
 }
 
 // Copies lists the copies in the folders, the newest first. A folder that is
-// not there has none.
+// not there has none; one that cannot be read is an error beside those found.
 func Copies(dirs ...string) ([]Stored, error) {
 	var out []Stored
+	var failed error
 	for _, dir := range dirs {
 		entries, err := os.ReadDir(dir)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
+			failed = errors.Join(failed, err)
+			continue
 		}
 		for _, e := range entries {
 			if !strings.HasPrefix(e.Name(), copyPrefix) || !strings.HasSuffix(e.Name(), copyExt) {
@@ -50,13 +54,14 @@ func Copies(dirs ...string) ([]Stored, error) {
 			}
 			info, err := e.Info()
 			if err != nil {
-				return nil, err
+				failed = errors.Join(failed, err)
+				continue
 			}
 			out = append(out, Stored{Path: filepath.Join(dir, e.Name()), Size: info.Size(), Made: info.ModTime()})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Stored) int { return cmp.Or(b.Made.Compare(a.Made), cmp.Compare(a.Path, b.Path)) })
-	return out, nil
+	return out, failed
 }
 
 // Restore puts a copy in the place of the database at path. No program may have
@@ -75,9 +80,15 @@ func Restore(path, from string, now time.Time) (kept string, err error) {
 	if err := verify(part); err != nil {
 		return "", fmt.Errorf("%s: %w", from, err)
 	}
+	if err := holdOpen(part); err != nil {
+		return "", err
+	}
 
 	if exists(path) {
 		kept = path + replacedMark + now.Format(replacedTime)
+		if exists(kept) {
+			return "", fmt.Errorf("%w: %s", fs.ErrExist, kept)
+		}
 		if err := duplicate(path, kept); err != nil {
 			removeParts(kept)
 			return "", fmt.Errorf("keep the database there is: %w", err)
@@ -132,6 +143,22 @@ func syncDir(dir string) error {
 		return err
 	}
 	return errors.Join(d.Sync(), d.Close())
+}
+
+// heldNote is what the history says of a change holdOpen stopped.
+const heldNote = "was at work when the copy of kontor.db was made that is in use again; the files may have changed since"
+
+// holdOpen leaves the changes that were at work when the copy was made to the
+// owner. The program would finish them at its start, but they ended since, and
+// what came after them is not in the copy: an album the owner took back would
+// be imported again.
+func holdOpen(path string) error {
+	d, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: path}).String())
+	if err != nil {
+		return err
+	}
+	_, err = d.Exec("UPDATE changes SET state = ?, note = ? WHERE state IN (?, ?)", model.StateStuck, heldNote, model.StateRunning, model.StateReverting)
+	return errors.Join(err, d.Close())
 }
 
 // verify reads a whole copy and says whether it is a sound database of this

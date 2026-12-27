@@ -24,9 +24,9 @@ func restore(out io.Writer, args []string, now time.Time) error {
 	if set.DatabaseCopy != "" {
 		dirs = append(dirs, set.DatabaseCopy)
 	}
-	copies, err := db.Copies(dirs...)
-	if err != nil {
-		return err
+	copies, unread := db.Copies(dirs...)
+	if unread != nil {
+		fmt.Fprintln(out, "not every folder could be read: "+oneLine(unread.Error()))
 	}
 
 	switch len(args) {
