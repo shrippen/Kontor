@@ -6,9 +6,34 @@ import (
 	"os"
 	"time"
 
+	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 )
+
+// The names of the queues that outlive a restart, in the journal.
+const (
+	changesQueue = "changes"
+	followsQueue = "follows"
+)
+
+// restoreJobs has the owner's requests kept from now on and queues those a
+// restart cut off. Call it after the repair and before anything is served.
+// Read-only, the queue that writes is not served: its jobs stay as they are.
+func (a *app) restoreJobs() {
+	journal := repos.NewJobs(a.db)
+	restore := func(queue *jobs.Queue, name string) {
+		queue.Keep(name, journal)
+		if err := queue.Restore(); err != nil {
+			slog.Error("restore the jobs", "queue", name, "err", err)
+		}
+	}
+	restore(a.follows, followsQueue)
+	if !a.set.ReadOnly {
+		restore(a.queue, changesQueue)
+	}
+}
 
 // revisedBeat is how often some albums are compared with MusicBrainz.
 const revisedBeat = time.Hour

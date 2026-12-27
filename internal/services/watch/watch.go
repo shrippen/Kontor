@@ -11,6 +11,7 @@ package watch
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"slices"
@@ -123,7 +124,10 @@ func New(store *repos.Watched, albums *repos.Albums, source Catalogue, sender Se
 }
 
 // UseJobs has the owner's requests wait in queue, which Run serves.
-func (s *Service) UseJobs(queue *jobs.Queue) { s.queue = queue }
+func (s *Service) UseJobs(queue *jobs.Queue) {
+	s.queue = queue
+	s.resumes()
+}
 
 // UseFavourites has the suggestions name the artists the owner likes.
 func (s *Service) UseFavourites(likes Favourites) { s.likes = likes }
@@ -313,11 +317,16 @@ func (s *Service) AskReleases(id string) error {
 	if s.queue.Busy(runReleases, id) {
 		return nil
 	}
-	return s.queue.Add(jobs.Job{Kind: runReleases, Key: id, Run: func(ctx context.Context) error {
+	return s.queue.Add(jobs.Job{Kind: runReleases, Key: id, Data: []byte(noData), Run: s.releasesRun(id)})
+}
+
+// releasesRun asks for the releases of one artist.
+func (s *Service) releasesRun(id string) func(context.Context) error {
+	return func(ctx context.Context) error {
 		err := s.releases(ctx, id, time.Now())
 		s.poke() // to tell what is new
 		return err
-	}})
+	}
 }
 
 // searchKey is what a search looks for.
@@ -351,7 +360,16 @@ func (s *Service) AskSearch(kind model.WatchKind, query string) error {
 	if s.queue.Busy(runSearch, key.job()) {
 		return nil
 	}
-	return s.queue.Add(jobs.Job{Kind: runSearch, Key: key.job(), Run: func(ctx context.Context) error {
+	data, err := json.Marshal(wanted{Kind: key.kind, Name: key.name})
+	if err != nil {
+		return err
+	}
+	return s.queue.Add(jobs.Job{Kind: runSearch, Key: key.job(), Data: data, Run: s.searchRun(key)})
+}
+
+// searchRun does a search and keeps the answer.
+func (s *Service) searchRun(key searchKey) func(context.Context) error {
+	return func(ctx context.Context) error {
 		found, err := s.find(ctx, key)
 		if err != nil {
 			return err
@@ -360,7 +378,7 @@ func (s *Service) AskSearch(kind model.WatchKind, query string) error {
 		defer s.mu.Unlock()
 		s.query, s.found = key, found
 		return nil
-	}})
+	}
 }
 
 // Search is where the search for a name stands. Only the last answer is

@@ -276,14 +276,24 @@ func (s *Service) AskPictureWrite(owner, folder string, id int64) error {
 	if id == 0 || planned.ID != id {
 		return ErrNoEdit
 	}
-	return s.edits.queue.Add(jobs.Job{Kind: runPictures, Key: folder, Run: func(context.Context) error {
-		// A second click asks for what the first has done.
-		if done, err := s.edits.changes.Get(id); err != nil || done.State == model.StateApplied {
+	return s.addWrite(runPictures, folder, writing{Change: id, Owner: []byte(owner)}, s.pictureRun(owner, id))
+}
+
+// pictureRun writes a preview of pictures and forgets those offered.
+func (s *Service) pictureRun(owner string, id int64) func(context.Context) error {
+	return func(context.Context) error {
+		// A second click, a job repeated after a restart, or one whose change
+		// the repair applied: nothing to write, but the offers may be there.
+		done, err := s.edits.changes.Get(id)
+		if err != nil {
 			return err
+		}
+		if done.State == model.StateApplied {
+			return s.pictures.Offers.Drop(owner)
 		}
 		if err := s.written(id, s.edits.changes.Apply(id)); err != nil {
 			return err
 		}
 		return s.pictures.Offers.Drop(owner)
-	}})
+	}
 }
