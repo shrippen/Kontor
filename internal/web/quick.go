@@ -45,6 +45,7 @@ var quickActions = []quickLink{
 	{key: "quick.do.move", link: rulesPath}, {key: "quick.do.tags", link: wallPath + "?" + pickParam + "=1"},
 	{key: "quick.do.genres", link: tagRulesPath}, {key: "quick.do.spellings", link: spellingsPath}, {key: "quick.do.doubles", link: doublesPath},
 	{key: "quick.do.loud", link: loudPath}, {key: "quick.do.lyrics", link: plainPath}, {key: "quick.do.watch", link: watchedPath},
+	{key: "ending.title", link: "/wartung?art=" + string(model.HintEnding) + "#liste"},
 }
 
 type quickHit struct{ Name, Sub, Link string }
