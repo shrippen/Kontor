@@ -184,6 +184,15 @@ func (a *app) findFakes(ctx context.Context) {
 	})
 }
 
+// suggest asks for music the library lacks, a few artists each night (#285).
+func (a *app) suggest(ctx context.Context) {
+	a.quietly(ctx, func(context.Context) {
+		if err := a.finds.Ask(); err != nil {
+			slog.Error("look for suggestions", "err", err)
+		}
+	})
+}
+
 // quietly runs work once in each span of quiet hours; its ctx ends with them.
 func (a *app) quietly(ctx context.Context, work func(hours context.Context)) {
 	if a.set.CheckHours.Off() {

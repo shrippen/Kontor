@@ -129,7 +129,8 @@ func outsideOf(set settings.Settings) []model.OutsideService {
 		}
 	}
 	add(len(set.LyricsSources) > 0, model.ServiceLyrics)
-	add(set.Genres && os.Getenv(lastfmKeyEnv) != "", model.ServiceLastfm)
+	add(set.Discover, model.ServiceListenBrainz)
+	add((set.Genres || set.Discover) && os.Getenv(lastfmKeyEnv) != "", model.ServiceLastfm)
 	add(set.Fingerprint && os.Getenv(acoustidKeyEnv) != "" && os.Getenv(acoustidUserEnv) != "", model.ServiceAcoustID)
 	add(os.Getenv(discogsEnv) != "", model.ServiceDiscogs)
 	add(len(set.Libraries) > 0, model.ServiceAudible)

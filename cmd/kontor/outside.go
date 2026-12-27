@@ -128,7 +128,8 @@ func (e *ear) name(at *url.URL) (model.OutsideService, bool) {
 func hostsOf(set settings.Settings) map[string]model.OutsideService {
 	out := map[string]model.OutsideService{
 		"coverartarchive.org": model.ServiceCoverArt, "archive.org": model.ServiceCoverArt, ".archive.org": model.ServiceCoverArt,
-		"api.deezer.com": model.ServiceDeezer, ".dzcdn.net": model.ServiceDeezer,
+		"api.deezer.com": model.ServiceDeezer, "labs.api.listenbrainz.org": model.ServiceListenBrainz,
+		".dzcdn.net": model.ServiceDeezer,
 		"lrclib.net": model.ServiceLyrics, "lrc.red": model.ServiceLyrics, "api.lrcmux.dev": model.ServiceLyrics,
 		"unison.boidu.dev": model.ServiceLyrics, "genius.com": model.ServiceLyrics, "www.musixmatch.com": model.ServiceLyrics,
 		"ws.audioscrobbler.com": model.ServiceLastfm,

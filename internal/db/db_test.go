@@ -669,3 +669,38 @@ func TestMigrationsHaveNoGap(t *testing.T) {
 		}
 	}
 }
+
+// A database from before 0075 gets the album artists from its tags: those of
+// the album, and the names of track artists whose ID is among them.
+func TestOpenOldAlbumArtists(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old := openAt(t, path, "0075_discover.sql")
+
+	tags := `{"ALBUMARTIST":["Ann & Bo"],"MUSICBRAINZ_ALBUMARTISTID":["a","b"],"ARTISTS":["Ann","Guest","Bo"],"MUSICBRAINZ_ARTISTID":["a","g","b"]}`
+	for _, query := range []string{
+		`INSERT INTO albums (folder, artist, title, comment, year, original_year, type, label, country, genre, release_id, codec, cover,
+			length_ms, tracks, expected, lyrics, synced, instrumental, bit_depth, problems)
+			VALUES ('f', 'Ann & Bo', 't', '', 0, 0, '', '', '', '', '', '', '', 0, 1, 0, 0, 0, 0, 0, 0)`,
+		`INSERT INTO tracks (folder, name, disc, track, title, artist, length_ms, codec, bitrate, sample_rate, bit_depth, pictures, lyrics, problem)
+			VALUES ('f', '01.flac', 1, 1, '', '', 0, '', 0, 0, 0, 0, 0, '')`,
+		`INSERT INTO track_tags (track_id, tags) SELECT id, '` + tags + `' FROM tracks`,
+	} {
+		if _, err := old.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	var got string
+	err = d.QueryRow(`SELECT group_concat(artist_id || '=' || name, ', ') FROM
+		(SELECT artist_id, name FROM album_artists WHERE folder = 'f' ORDER BY artist_id, name)`).Scan(&got)
+	if want := "=Ann, =Ann & Bo, =Bo, a=, b="; err != nil || got != want {
+		t.Errorf("%q %v, want %q", got, err, want)
+	}
+}

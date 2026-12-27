@@ -79,6 +79,7 @@ var funcs = template.FuncMap{
 	"inboxListURL": inboxListURL, "bookListURL": bookListURL, "arrivalListURL": arrivalListURL,
 	"stateURL":    stateURL,
 	"scanText":    scanText,
+	"series":      series,
 	"people":      func(names []string) string { return strings.Join(names, ", ") },
 	"path":        escapePath,
 	"base":        path.Base,

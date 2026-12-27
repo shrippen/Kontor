@@ -29,7 +29,7 @@ der Albumseite leuchtet das Cover den Kopf aus.
 
 ## Menü
 
-Regal · Musik · Hörbücher · Eingang · Neues · Wartung · Verlauf, „Abmelden“ abgesetzt am Ende.
+Regal · Musik · Hörbücher · Eingang · Neues · Entdecken · Wartung · Verlauf, „Abmelden“ abgesetzt am Ende.
 Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
 
 - „Hörbücher“ erscheint, wenn es eine solche Bibliothek gibt; mehrere wechseln über Reiter.
@@ -77,6 +77,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Buch** | Kopf mit Befunden als Weg zur Wartung, Kapitel (ab zehn eingeklappt), weitere Bände, Dateien |
 | **Eingang** | Reiter Alle, Musik, Hörbücher; Blöcke „Bereit“, „Braucht dich“, „In Arbeit“. Je Zeile Cover, Name, Etikett, ein Knopf; der Rest dahinter. Ein Knopf für alle nimmt nur Alben ohne Warnung. „Titel zuordnen“ führt auf eine Seite: je Datei der Titel des gewählten Releases oder „gehört nicht dazu“, dann „Vorschau“ |
 | **Neues** | Erschienen und Angekündigt als Cover · Beobachtet: Suche oben, dann die Künstler, dann Vorschläge · Holen: Warteschlange, Durchgefallenes, Plugins |
+| **Entdecken** | Ähnliche Künstler als Tabelle mit Grund, „Beobachten“ und „Ausblenden“; fehlende Alben als Cover mit „Holen“; Ausgeblendetes eingeklappt |
 | **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
 | **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |
 | **Wartung** | Musik und Hörbücher gleich, oben umschaltbar. Links die Befunde mit Zahl, darunter die Werkzeuge; rechts die Alben oder Bücher des Befunds. Was Kontor aufhält, steht im Kopf beider Seiten |
