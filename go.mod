@@ -35,4 +35,4 @@ require (
 	golang.org/x/net v0.65.0 // indirect
 )
 
-replace go.senan.xyz/wrtag => github.com/shrippen/wrtag v0.34.1-0.20261225213349-bf00dd7abf9b
+replace go.senan.xyz/wrtag => github.com/shrippen/wrtag v0.34.1-0.20261226233612-1d6fa50e0290
