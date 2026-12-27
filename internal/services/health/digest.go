@@ -29,6 +29,11 @@ const (
 	// reportWait is how long after a start the report waits for the disks to be
 	// measured; longer than cmd/kontor waits for the first copy of the database.
 	reportWait = 15 * time.Minute
+	// wakeWait is the same after a standby: longer than cmd/kontor leaves between
+	// two copies of the database, each of which it measures after.
+	wakeWait = 75 * time.Minute
+	// staleAfter is how much standby since a measuring makes it too old to tell of.
+	staleAfter = 2 * time.Hour
 	// clockWait is how long a mark must lie ahead before it counts as wrong: a
 	// clock that lags at the start is set right sooner.
 	clockWait = time.Hour
@@ -131,11 +136,28 @@ func (s *Service) note() error {
 	return nil
 }
 
-// early says whether the report waits for the first measuring since the start,
-// which follows the copy of the database: an old one would be warned of that is
-// about to be renewed. If either hangs, it waits no longer than reportWait.
+// early says whether the report waits for the disks to be measured, after a
+// start or a standby: the measuring follows the copy of the database, and an
+// old one would be warned of that is about to be renewed. If either hangs, it
+// waits no longer than reportWait or wakeWait.
 func (s *Service) early(now time.Time) bool {
-	return !s.measured.Load() && now.Sub(s.began) < reportWait
+	at := s.measured.Load()
+	switch {
+	case at == nil:
+		return now.Sub(s.began) < reportWait
+	case s.slept(*at, now) < staleAfter:
+		s.waiting = time.Time{}
+		return false
+	case s.waiting.IsZero():
+		s.waiting = now
+	}
+	return now.Sub(s.waiting) < wakeWait
+}
+
+// sleptBetween is how long the machine stood by between two times of time.Now:
+// only the clock on the wall goes on meanwhile.
+func sleptBetween(from, to time.Time) time.Duration {
+	return to.Round(0).Sub(from.Round(0)) - to.Sub(from)
 }
 
 // due is when the report after the mark goes: that was set reportLag before

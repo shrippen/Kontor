@@ -100,27 +100,29 @@ type Parts struct {
 // Service measures and reports.
 type Service struct {
 	Parts
-	diag Diagnosis // see UseDiagnosis
-	now  func() time.Time
-	room func(dir string) (files.Room, error)
-	wait time.Duration
+	diag  Diagnosis // see UseDiagnosis
+	now   func() time.Time
+	slept func(from, to time.Time) time.Duration // faked by tests
+	room  func(dir string) (files.Room, error)
+	wait  time.Duration
 
 	mu       sync.Mutex
 	busy     map[string]bool // folders with a probe or a walk that has not ended
 	heard    map[model.OutsideService]heard
 	sizing   sync.WaitGroup
-	measured atomic.Bool // since the start
+	measured atomic.Pointer[time.Time] // last; nil: not since the start
 
 	// Of the report; only Tell uses them.
 	began   time.Time // first call
 	ahead   time.Time // since when the mark lies ahead of the clock
+	waiting time.Time // since when the report waits for a measuring
 	tried   time.Time // of the last try to send
 	unnoted time.Time // of a report that went and is yet to be noted
 }
 
 // New returns the service; nothing is measured yet.
 func New(parts Parts) *Service {
-	return &Service{Parts: parts, now: time.Now, room: roomAt, wait: patience,
+	return &Service{Parts: parts, now: time.Now, slept: sleptBetween, room: roomAt, wait: patience,
 		busy: map[string]bool{}, heard: map[model.OutsideService]heard{}}
 }
 

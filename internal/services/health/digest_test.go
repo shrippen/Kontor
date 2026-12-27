@@ -336,6 +336,25 @@ func TestClockBehind(t *testing.T) {
 	p.at(day(29, 9, 0), 1)
 }
 
+// After a standby the last measuring is old: the report waits for the next one,
+// which follows the backup.
+func TestStandbyWaits(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	if err := p.Measure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.slept = func(from, to time.Time) time.Duration { return to.Sub(from) } // all the time since
+	p.at(day(31, 12, 0), 0)
+	p.at(day(31, 12, 59), 0)
+	if err := p.Measure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.at(day(31, 13, 0), 1)
+
+	p.at(day(33, 8, 0), 1) // and if none comes, it goes all the same
+	p.at(day(33, 9, 30), 2)
+}
+
 // A mark ahead of the clock, which was wrong, does not silence the report.
 func TestClockAhead(t *testing.T) {
 	p := newPost(t, model.ReportDaily)
