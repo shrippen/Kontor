@@ -19,6 +19,8 @@ const (
 	settingsLimit = 64 << 10
 	// settingField starts the name of a plugin's field in the form.
 	settingField = "f."
+	// betterKey asks a search for a lossless copy only.
+	betterKey = "besser"
 )
 
 func (s *server) fetchRoutes(mux *http.ServeMux) {
@@ -67,7 +69,11 @@ func (s *server) fetchSearch(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	s.goOn(w, r, getPath+"#holen", s.fetch.Search(r.PostFormValue("artist"), r.PostFormValue("title")))
+	search := s.fetch.Search
+	if r.PostFormValue(betterKey) != "" {
+		search = s.fetch.Better
+	}
+	s.goOn(w, r, getPath+"#holen", search(r.PostFormValue("artist"), r.PostFormValue("title")))
 }
 
 func (s *server) fetchQueue(w http.ResponseWriter, r *http.Request) {

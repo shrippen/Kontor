@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"kontor/internal/checks"
 	"log/slog"
 	"net/http"
 	"os"
@@ -290,6 +291,9 @@ func wireChanges(d *sql.DB, dir string, set settings.Settings, folders files.Fol
 	return changes, libraries, refresh, history.New(libraries, log, queue)
 }
 
+// judge is what checks knows about a replacement (Z-12).
+var judge = prepare.Judge{Measurable: checks.MayBeFaked, Shortfalls: checks.Shortfalls}
+
 // wireInbox wires what takes in albums, with what the settings ask of it.
 func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue, client *lyrics.Client, fm *lastfm.Client) (*prepare.Planner, *inbox.Service) {
 	var words prepare.Lyrics
@@ -302,6 +306,11 @@ func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules pr
 	prep.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(prep, set)
 	useFingerprint(prep, set)
+	prep.UseJudge(judge)
+	// Without ffmpeg a replacement says that nobody measured it (Z-12).
+	if spectrum, err := ffmpeg.New(ffmpeg.Program); err == nil {
+		prep.UseSpectrum(spectrum)
+	}
 	return prep, inbox.New(prep, folders, changes, repos.NewMatches(d), albums, rules, queue)
 }
 

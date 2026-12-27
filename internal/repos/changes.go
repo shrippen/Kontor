@@ -34,7 +34,7 @@ func (r *Changes) Of(library string) *Changes { return &Changes{db: r.db, librar
 // Library is the one the store is for.
 func (r *Changes) Library() string { return r.library }
 
-const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins, run, spared"
+const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins, run, spared, doubts"
 
 // ofLibrary picks the changes that count for a folder of one library: its
 // own, and every shelve or undo of one, whose folder is one of the inbox.
@@ -57,10 +57,14 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	doubts, err := doubtsText(change.Doubts)
+	if err != nil {
+		return 0, err
+	}
 	err = db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run, spared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run, spared)
+		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run, spared, doubts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run, spared, doubts)
 		if err != nil {
 			return err
 		}
@@ -77,24 +81,6 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 		return nil
 	})
 	return id, err
-}
-
-// joinsText is how Change.Joins is stored: a JSON list, "" for none.
-func joinsText(joins []string) (string, error) {
-	if len(joins) == 0 {
-		return "", nil
-	}
-	text, err := json.Marshal(joins)
-	return string(text), err
-}
-
-// sparedText is how Change.Proposed and Spared are stored.
-func sparedText(change model.Change) (string, error) {
-	if !change.Proposed {
-		return "", nil
-	}
-	text, err := json.Marshal(append([]string{}, change.Spared...))
-	return string(text), err
 }
 
 func addStep(tx execer, id int64, seq int, step model.Step) error {
@@ -773,14 +759,17 @@ type scanner interface{ Scan(dest ...any) error }
 func scanChange(row scanner) (model.Change, error) {
 	var change model.Change
 	var created int64
-	var joins, spared string
-	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run, &spared)
+	var joins, spared, doubts string
+	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run, &spared, &doubts)
 	change.Created = time.Unix(created, 0)
 	if change.State == model.StateRunning && change.Note == cutNote {
 		change.Cut, change.Note = true, "" // no text of a failure
 	}
 	if change.Proposed = spared != ""; err == nil && change.Proposed {
 		err = json.Unmarshal([]byte(spared), &change.Spared)
+	}
+	if err == nil && doubts != "" {
+		err = json.Unmarshal([]byte(doubts), &change.Doubts)
 	}
 	if err != nil || joins == "" {
 		return change, err
