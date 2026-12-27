@@ -22,7 +22,7 @@ func TestGenresRun(t *testing.T) {
 	w.audio(t, "Cy/Ice/1.flac", model.Tags{"ALBUM": {"Ice"}, "ALBUMARTIST": {"Cy"}, "GENRE": {"live"}})
 	w.audio(t, "Di/Own/1.flac", model.Tags{"ALBUM": {"Own"}, "ALBUMARTIST": {"Di"}, "GENRE": {"Pop Rock"}})
 	w.scan(t, library.Result{Albums: 4, Read: 4})
-	if err := repos.NewAlbums(w.db).Keep("Di/Own", "GENRE"); err != nil {
+	if err := repos.NewAlbums(w.db).Keep("Di/Own", "GENRES"); err != nil {
 		t.Fatal(err)
 	}
 	w.library.UseTags(settings.Tags{Keep: []string{"GENRE"}, Genres: settings.Genres{

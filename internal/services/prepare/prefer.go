@@ -159,7 +159,9 @@ func (p *Planner) written(tracks []model.Track, release model.Release) []model.T
 	files := assigned(tracks, release)
 	out := make([]model.Tags, min(len(files), len(release.Tracks)))
 	for i := range out {
-		out[i] = plan.Merge(files[i], p.rules.Tags.Wish(files[i], release.Tracks[i].Tags))
+		want := p.rules.Tags.Wish(files[i], p.rules.Tags.OfferGenres(release.Tracks[i].Tags, ""))
+		p.rules.Tags.OwnGenres(files[i], want, "")
+		out[i] = plan.Merge(files[i], want)
 		maps.DeleteFunc(out[i], func(name string, _ []string) bool {
 			return strings.HasPrefix(name, "MUSICBRAINZ_") && strings.HasSuffix(name, "ID")
 		})

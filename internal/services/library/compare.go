@@ -184,8 +184,7 @@ func (s *Service) fieldsAgainst(entry model.Entry, release model.Release) ([]mod
 			lacking++
 			continue
 		}
-		wanted[f] = s.source.rules.Only(rows[f].Tags, proposal.Tracks[t].Tags)
-		s.source.rules.OfferGenres(wanted[f], rows[f].Name)
+		wanted[f] = s.source.rules.Only(rows[f].Tags, s.source.rules.OfferGenres(proposal.Tracks[t].Tags, rows[f].Name))
 	}
 	fields := checks.Compare(rows, wanted)
 	checks.HoldOriginals(fields, release, s.source.names)

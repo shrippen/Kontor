@@ -223,7 +223,7 @@ func TestGenresCancelled(t *testing.T) {
 }
 
 // The owner's genre rules apply to what an import writes, from the file's own
-// tags as from Last.fm; a genre left out altogether is removed.
+// tags as from Last.fm; a track that has none left gets some.
 func TestImportGenreRules(t *testing.T) {
 	folders := testkit.Folders(t)
 	inbox := folders[model.RootInbox]
@@ -241,7 +241,7 @@ func TestImportGenreRules(t *testing.T) {
 	a.prep.UseGenres(&lastFM{album: []string{"Seen Live", "Pop Rock", "Rock", "Folk"}})
 
 	importAlbum(t, a)
-	want := []string{"1:Rock;Folk", "2:Rock", "3:"}
+	want := []string{"1:Rock;Folk", "2:Rock", "3:Rock;Folk"}
 	if got := genresBelow(t, folders[model.RootLibrary]); !slices.Equal(got, want) {
 		t.Errorf("genres %q, want %q", got, want)
 	}

@@ -31,11 +31,6 @@ func (p *Planner) protectedIn(mode PreviewMode, releaseID, old string) (protecte
 	return protected{applies: true, tags: tags, tracks: found.Tracks}, err
 }
 
-// covers says whether a tag is protected.
-func (k protected) covers(tag string) bool {
-	return slices.ContainsFunc(k.tags, func(kept string) bool { return plan.SameKept(kept, tag) })
-}
-
 // apply puts the album's own values into the wish of a track: what all its
 // tracks share, else that of the track with the same number. Without one the
 // file keeps what it has.

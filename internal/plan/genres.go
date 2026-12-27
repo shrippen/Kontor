@@ -2,6 +2,7 @@ package plan
 
 import (
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -16,6 +17,9 @@ import (
 //
 //	map: {Pop Rock: Rock}, drop: [seen live]
 //	"pop-rock", "Seen Live", "Rock" ─► Rock
+
+// genreSep stands between genres some programs write as one value.
+const genreSep = ";"
 
 // genreList is the list of genres some write beside the single one.
 const genreList = "GENRES"
@@ -81,27 +85,55 @@ func (r genreRules) chained(names map[string]string) error {
 	return nil
 }
 
-// apply maps and drops, then leaves out repeats; the order stays.
+// named says whether a rule is about a genre.
+func (r genreRules) named(genre string) bool {
+	key := wrkit.TitleKey(genre)
+	return r.drop[key] || r.to[key] != nil
+}
+
+// split takes "Pop Rock; Live" for two genres where a rule names one of them.
+func (r genreRules) split(genres []string) []string {
+	var out []string
+	for _, genre := range genres {
+		parts := strings.Split(genre, genreSep)
+		for i := range parts {
+			parts[i] = strings.TrimSpace(parts[i])
+		}
+		if r.named(genre) || !slices.ContainsFunc(parts, r.named) {
+			parts = []string{genre}
+		}
+		out = append(out, parts...)
+	}
+	return out
+}
+
+// apply maps and drops; the order stays. What a rule gives is there once, but
+// repeats no rule is about are left alone.
 func (r genreRules) apply(genres []string) []string {
-	if len(r.to) == 0 && len(r.drop) == 0 {
+	all := r.split(genres)
+	if !slices.ContainsFunc(all, r.named) {
 		return genres
 	}
 	var out []string
-	seen := map[string]bool{}
-	for _, genre := range genres {
+	given, there := map[string]bool{}, map[string]bool{} // by a rule; at all
+	for _, genre := range all {
 		key := wrkit.TitleKey(genre)
-		if r.drop[key] {
+		if r.drop[key] || genre == "" {
 			continue
 		}
 		targets := r.to[key]
 		if targets == nil {
-			targets = []string{genre}
+			if !given[key] {
+				there[key], out = true, append(out, genre)
+			}
+			continue
 		}
 		for _, target := range targets {
-			if next := wrkit.TitleKey(target); !seen[next] {
-				seen[next] = true
+			next := wrkit.TitleKey(target)
+			if !there[next] {
 				out = append(out, target)
 			}
+			given[next], there[next] = true, true
 		}
 	}
 	return out
@@ -129,6 +161,9 @@ func (r TagRules) Regenre(tags model.Tags, file string) model.Tags {
 			continue
 		}
 		if OneGenre(file) && len(will) > 1 {
+			if len(now) > 1 {
+				continue // one would be lost that no rule is about
+			}
 			will = will[:1]
 		}
 		if !slices.Equal(now, will) {
@@ -138,26 +173,36 @@ func (r TagRules) Regenre(tags model.Tags, file string) model.Tags {
 	return out
 }
 
-// OfferGenres applies the genre rules to the tags a release proposes. A genre
-// left out is no longer proposed; that clears nothing.
-func (r TagRules) OfferGenres(proposed model.Tags, file string) {
+// OfferGenres is what a release proposes after the genre rules. A genre left
+// out is no longer proposed; that clears nothing. It comes before Wish, which
+// may take the list away.
+func (r TagRules) OfferGenres(proposed model.Tags, file string) model.Tags {
+	out := maps.Clone(proposed)
 	for name, values := range r.Regenre(proposed, file) {
 		if len(values) == 0 {
-			delete(proposed, name)
+			delete(out, name)
 			continue
 		}
-		proposed[name] = values
+		out[name] = values
+	}
+	return out
+}
+
+// OwnGenres applies the genre rules on import to the genres a file keeps, as
+// the wish names no others. keep leaves them.
+func (r TagRules) OwnGenres(now, want model.Tags, file string) {
+	for name, values := range r.Regenre(now, file) {
+		wished := slices.ContainsFunc(slices.Collect(maps.Keys(want)), func(tag string) bool { return SameTag(tag, name) })
+		if !wished && r.byName[name] != ruleKeep {
+			want[name] = values
+		}
 	}
 }
 
-// MapGenres applies the genre rules to the wish of an import: to what the
-// file would have, wherever its genres come from. keep wins for what the file
-// has.
-func (r TagRules) MapGenres(now, want model.Tags, file string) {
-	for name, values := range r.Regenre(Merge(now, want), file) {
-		if r.byName[name] == ruleKeep && wrkit.Get(now, name) != "" {
-			continue
-		}
-		want[name] = values
-	}
+// KeepsGenre says whether one of the protected fields is a genre: then the
+// rules leave all genres of the album.
+func KeepsGenre(kept []string) bool {
+	return slices.ContainsFunc(kept, func(tag string) bool {
+		return slices.ContainsFunc(genreTags, func(genre string) bool { return SameKept(tag, genre) })
+	})
 }

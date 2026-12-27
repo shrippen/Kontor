@@ -32,6 +32,9 @@ func TestGenres(t *testing.T) {
 		{[]string{"Hip Hop"}, []string{"Hip-Hop"}},
 		{[]string{"SEEN-LIVE"}, nil},
 		{[]string{"Folk"}, []string{"Folk"}},
+		{[]string{"Trip-Hop", "Trip Hop"}, []string{"Trip-Hop", "Trip Hop"}},
+		{[]string{"Pop Rock; Seen Live; Folk"}, []string{"Rock", "Folk"}},
+		{[]string{"Folk; Jazz"}, []string{"Folk; Jazz"}},
 	} {
 		got := rules.Genres(c.in)
 		if !slices.Equal(got, c.want) {
@@ -78,6 +81,9 @@ func TestRegenre(t *testing.T) {
 	if got := rules.Regenre(model.Tags{"GENRE": {"a"}}, "1.WMA"); !reflect.DeepEqual(got, model.Tags{"GENRE": {"b"}}) {
 		t.Errorf("wma %v", got)
 	}
+	if got := rules.Regenre(model.Tags{"GENRE": {"a", "e"}}, "1.wma"); len(got) != 0 {
+		t.Errorf("a wma loses e: %v", got)
+	}
 	if got := rules.Regenre(model.Tags{"GENRE": {"d", "e"}}, "1.wma"); len(got) != 0 {
 		t.Errorf("an untouched wma %v", got)
 	}
@@ -89,11 +95,29 @@ func TestRegenre(t *testing.T) {
 	kept := genred(t, settings.Tags{Keep: []string{"GENRE"}, Genres: genres})
 	for _, c := range []struct{ now, want, will model.Tags }{
 		{model.Tags{"GENRE": {"a"}}, model.Tags{}, model.Tags{}},
-		{model.Tags{}, model.Tags{"GENRE": {"a"}}, model.Tags{"GENRE": {"b", "c"}}},
+		{model.Tags{"GENRES": {"a"}}, model.Tags{}, model.Tags{"GENRES": {"b", "c"}}},
+		{model.Tags{"GENRES": {"a"}}, model.Tags{"GENRES": {"d"}}, model.Tags{"GENRES": {"d"}}},
 	} {
-		kept.MapGenres(c.now, c.want, "1.flac")
+		kept.OwnGenres(c.now, c.want, "1.flac")
 		if !reflect.DeepEqual(c.want, c.will) {
 			t.Errorf("%v: %v, want %v", c.now, c.want, c.will)
+		}
+	}
+}
+
+// A release that proposes only what is left out leaves the genre of the file;
+// the next of its list steps in, though ignore takes the list itself.
+func TestOfferGenres(t *testing.T) {
+	rules := genred(t, settings.Tags{Ignore: []string{"GENRES"}, Genres: settings.Genres{Drop: []string{"live"}}})
+	for _, c := range []struct{ proposed, want model.Tags }{
+		{model.Tags{"GENRE": {"live"}, "GENRES": {"live", "folk"}}, model.Tags{"GENRE": {"folk"}}},
+		{model.Tags{"GENRE": {"live"}, "GENRES": {"live"}}, model.Tags{}},
+	} {
+		now := model.Tags{"GENRE": {"Jazz"}}
+		want := rules.Wish(now, rules.OfferGenres(c.proposed, "1.flac"))
+		rules.OwnGenres(now, want, "1.flac")
+		if !reflect.DeepEqual(want, c.want) {
+			t.Errorf("%v: %v, want %v", c.proposed, want, c.want)
 		}
 	}
 }

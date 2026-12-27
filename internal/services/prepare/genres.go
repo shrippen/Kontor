@@ -77,17 +77,6 @@ func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshn
 	return nil
 }
 
-// mapGenres applies the owner's genre rules, but not to a protected genre
-// nor to the tags of a bootleg (E-03).
-func (p *Planner) mapGenres(wishes []plan.Wish, by terms) {
-	if by.releaseID == "" && IsBootleg(by.folder) || by.kept.covers(model.TagGenre) {
-		return
-	}
-	for _, wish := range wishes {
-		p.rules.Tags.MapGenres(wish.Track.Tags, wish.Tags, wish.Track.Place.Rel)
-	}
-}
-
 // mayFill says whether the owner's rules let a genre into the file.
 func (p *Planner) mayFill(wish plan.Wish) bool {
 	return len(p.rules.Tags.Only(wish.Track.Tags, model.Tags{model.TagGenre: {"any"}})[model.TagGenre]) > 0

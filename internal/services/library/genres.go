@@ -3,7 +3,6 @@ package library
 import (
 	"cmp"
 	"context"
-	"slices"
 	"strings"
 
 	"kontor/internal/model"
@@ -74,7 +73,7 @@ func (s *Service) AskGenres() error {
 			}
 			kept, err := s.albums.Kept(entry.Album.Folder)
 			failed = cmp.Or(failed, err)
-			if err != nil || slices.ContainsFunc(kept, func(tag string) bool { return plan.SameKept(tag, model.TagGenre) }) {
+			if err != nil || plan.KeepsGenre(kept) {
 				return nil
 			}
 			return wish

@@ -330,7 +330,7 @@ tags:
   remove: [COMMENT]
   # Genres merged or left out, told without case and signs: on import, and
   # over the library from the page "Tag-Regeln". Applied once, so no chains.
-  # keep and ignore above and protected fields win.
+  # ignore above and protected fields win, keep only on import.
   # genres:
   #   map:
   #     Pop Rock: Rock
