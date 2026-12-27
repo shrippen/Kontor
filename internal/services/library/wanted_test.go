@@ -187,7 +187,14 @@ func TestMisplacedWhileWorkedOut(t *testing.T) {
 
 	// Stands for one that has read what there is.
 	begun, end := make(chan struct{}), make(chan struct{})
-	job := jobs.Job{Kind: "library.wanted", Run: func(context.Context) error { close(begun); <-end; return nil }}
+	job := jobs.Job{Kind: "library.wanted", Run: func(ctx context.Context) error {
+		close(begun)
+		select {
+		case <-end:
+		case <-ctx.Done(): // the test failed before
+		}
+		return nil
+	}}
 	if err := queue.Add(job); err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +209,7 @@ func TestMisplacedWhileWorkedOut(t *testing.T) {
 	}
 	close(end)
 
-	for deadline := time.Now().Add(5 * time.Second); !slices.Equal(w.rows(t, all), before); time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(editWait); !slices.Equal(w.rows(t, all), before); time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("wanted %q, want %q", w.rows(t, all), before)
 		}
