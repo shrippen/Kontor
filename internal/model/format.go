@@ -29,6 +29,26 @@ const (
 	FormatAAC     FileFormat = "aac" // ADTS
 )
 
+// behindID3 marks a format that TagLib cannot read under its own ending while
+// an ID3 tag is in front of it: such a file is told, and keeps its name.
+const behindID3 = "+id3"
+
+// hidden are the formats this is so for.
+var hidden = []FileFormat{FormatMP4, FormatWMA, FormatWAV, FormatAIFF, FormatWavPack}
+
+// BehindID3 is the format of a file that has an ID3 tag in front.
+func (f FileFormat) BehindID3() FileFormat {
+	if !slices.Contains(hidden, f) {
+		return f
+	}
+	return f + behindID3
+}
+
+// Hidden says whether an ID3 tag hides the format from TagLib.
+func (f FileFormat) Hidden() bool { return strings.HasSuffix(string(f), behindID3) }
+
+func (f FileFormat) plain() FileFormat { return FileFormat(strings.TrimSuffix(string(f), behindID3)) }
+
 // endings are the extensions a format may have; the first is the one a
 // wrongly named file gets.
 var endings = map[FileFormat][]string{
@@ -57,11 +77,11 @@ var labels = map[FileFormat]string{
 }
 
 // Label names the format.
-func (f FileFormat) Label() string { return labels[f] }
+func (f FileFormat) Label() string { return labels[f.plain()] }
 
 // Fits says whether a file of this format may have this name.
 func (f FileFormat) Fits(name string) bool {
-	return f == FormatUnknown || slices.Contains(endings[f], strings.ToLower(path.Ext(name)))
+	return f == FormatUnknown || slices.Contains(endings[f.plain()], strings.ToLower(path.Ext(name)))
 }
 
 // Ext is the extension a file of this format should have, "" if unknown.
@@ -69,12 +89,13 @@ func (f FileFormat) Ext() string {
 	if f == FormatUnknown {
 		return ""
 	}
-	return endings[f][0]
+	return endings[f.plain()][0]
 }
 
 // Renamable says whether Kontor still reads the file once it has the ending
-// of its content: it does not take ".dsf" for music.
-func (f FileFormat) Renamable() bool { return f != FormatUnknown && f != FormatDSF }
+// of its content: it does not take ".dsf" for music, nor finds its way behind
+// an ID3 tag.
+func (f FileFormat) Renamable() bool { return f != FormatUnknown && f != FormatDSF && !f.Hidden() }
 
 // Rename is the name with the ending of the format: "01.mp3" gives "01.flac".
 func (f FileFormat) Rename(name string) string {
@@ -133,7 +154,7 @@ func Sniff(head []byte) FileFormat {
 	case at(head, 4, "ftyp"):
 		return FormatMP4
 	case (at(head, 0, "RIFF") || at(head, 0, "RF64")) && at(head, 8, "WAVE"):
-		return FormatWAV
+		return sniffWave(head)
 	case at(head, 0, "FORM") && (at(head, 8, "AIFF") || at(head, 8, "AIFC")):
 		return FormatAIFF
 	case frames(head, mp3Frame):
@@ -146,6 +167,29 @@ func Sniff(head []byte) FileFormat {
 
 func at(head []byte, pos int, magic string) bool {
 	return len(head) >= pos+len(magic) && string(head[pos:pos+len(magic)]) == magic
+}
+
+// sniffWave looks for the kind of sound in the "fmt " chunk. MPEG in a RIFF
+// frame is rightly called ".mp3", so it is not told.
+//
+//	"RIFF" size "WAVE" [ id size data ]...
+func sniffWave(head []byte) FileFormat {
+	const (
+		first, chunkHead = 12, 8
+		mpeg, layer3     = 0x50, 0x55
+	)
+	for pos := int64(first); pos+chunkHead+2 <= int64(len(head)); {
+		size := int64(binary.LittleEndian.Uint32(head[pos+4:]))
+		if string(head[pos:pos+4]) != "fmt " {
+			pos += chunkHead + size + size&1 // chunks start at even places
+			continue
+		}
+		if tag := binary.LittleEndian.Uint16(head[pos+chunkHead:]); tag == mpeg || tag == layer3 {
+			return FormatUnknown
+		}
+		return FormatWAV
+	}
+	return FormatUnknown
 }
 
 // sniffOgg looks at the first packet of the first page.

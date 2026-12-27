@@ -68,6 +68,7 @@ var funcs = template.FuncMap{
 	"lyricLines":   lines,
 	"compareError": compareError,
 	"editError":    editError,
+	"wrongEnding":  wrongEnding,
 	"tagLabel":     tagLabel,
 	"shelfURL":     shelfPath,
 	"careURL":      carePath,

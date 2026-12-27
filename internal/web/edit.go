@@ -182,6 +182,8 @@ func editError(lang i18n.Lang, err error) string {
 		return i18n.T(lang, "loud.other.held")
 	case errors.Is(err, jobs.ErrGivenUp):
 		return i18n.T(lang, "job.givenup")
+	case errors.Is(err, change.ErrEnding):
+		return i18n.T(lang, "edit.ending")
 	case errors.Is(err, library.ErrSame):
 		return i18n.T(lang, "edit.same")
 	}

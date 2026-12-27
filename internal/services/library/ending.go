@@ -32,6 +32,12 @@ type NameTaken struct{ Name string }
 
 func (e *NameTaken) Error() string { return "a file of this name is there already: " + e.Name }
 
+// NameLong is why an album is not corrected: the new name would be longer than
+// the system takes.
+type NameLong struct{ Name string }
+
+func (e *NameLong) Error() string { return "the new name of this file would be too long: " + e.Name }
+
 // Ending is where correcting the endings of an album stands.
 type Ending struct {
 	Title   string
@@ -139,6 +145,9 @@ func (s *Service) previewRename(ctx context.Context, folder, title string) error
 			return err
 		}
 		to := file.Format.Rename(file.File)
+		if len(to) > longestName {
+			return &NameLong{Name: file.File}
+		}
 		if held[model.AnyCaseForm(to)] {
 			return &NameTaken{Name: to}
 		}

@@ -3,6 +3,7 @@
 <p class="sub"><a href="{{albumURL .Folder}}">{{.Title}}</a> · <a href="/wartung?art=ending#liste">{{t $l "hint.ending"}}</a></p></div></div>
 <div class="stack">
 {{if .Taken}}<p class="callout callout-warn" role="status">{{t $l "ending.taken" .Taken}}</p>
+{{else if .Long}}<p class="callout callout-warn" role="status">{{t $l "ending.long" .Long}}</p>
 {{else if .Failed}}<p class="callout callout-warn" role="status">{{t $l "history.refused" (editError $l .Failed)}}</p>{{end}}
 {{if .Waiting}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="{{endingURL .Folder}}">{{t $l "edit.reload"}}</a></p>
 {{else if not .Files}}<p class="callout" role="status">{{t $l "ending.none"}}</p>
@@ -10,7 +11,7 @@
 {{if not .Planned}}<div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "folders.file"}}</th><th>{{t $l "ending.content"}}</th><th>{{t $l "ending.becomes"}}</th></tr></thead>
   <tbody>{{range .Files}}<tr><td data-label="{{t $l "folders.file"}}"><code>{{.File}}</code></td><td data-label="{{t $l "ending.content"}}">{{.Format.Label}}</td>
-    <td data-label="{{t $l "ending.becomes"}}">{{if .Format.Renamable}}<code>{{.Format.Rename .File}}</code>{{else}}{{t $l "ending.unread"}}{{end}}</td></tr>{{end}}</tbody>
+    <td data-label="{{t $l "ending.becomes"}}">{{if .Format.Renamable}}<code>{{.Format.Rename .File}}</code>{{else if .Format.Hidden}}{{t $l "ending.hidden"}}{{else}}{{t $l "ending.unread"}}{{end}}</td></tr>{{end}}</tbody>
 </table></div>{{end}}
 {{if .Cue}}<p class="callout callout-warn">{{t $l "ending.cue"}}</p>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>
@@ -21,7 +22,7 @@
 <p class="sub">{{t $l "edit.undo"}}</p>
 <form class="btn-row" method="post" action="/wartung/endungen/schreiben"><input type="hidden" name="album" value="{{.Folder}}"><input type="hidden" name="change" value="{{.Planned}}">
   <button class="btn btn-accent btn-sm">{{t $l "ending.write"}}</button></form>
-{{else}}
+{{else if .Some}}
 <form class="btn-row" method="post" action="/wartung/endungen"><input type="hidden" name="album" value="{{.Folder}}"><button class="btn btn-accent btn-sm">{{t $l "ending.ask"}}</button></form>
 {{end}}{{end}}
 </div>

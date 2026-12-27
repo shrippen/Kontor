@@ -134,7 +134,7 @@ func (s *Service) complete(ctx context.Context, f model.Found) error {
 	if prepare.IsBootleg(f.Folder) {
 		// Read again after a restart, a pipe may show that no list of files does.
 		if err := s.readBootleg(f); errors.As(err, new(*scan.OddError)) && (Result{Found: f}).Odd() == "" {
-			f.Problem, f.Damaged = problemOf(err), nil
+			f.Problem, f.Damaged, f.Misnamed = problemOf(err), nil, nil
 			return s.matches.Set(f)
 		}
 	}
@@ -142,6 +142,9 @@ func (s *Service) complete(ctx context.Context, f model.Found) error {
 		return nil // not read, so not checked
 	}
 	if err := s.keepAlbums(f); err != nil {
+		return err
+	}
+	if err := s.keepMisnamed(f); err != nil {
 		return err
 	}
 	return s.keepDamaged(ctx, f)
@@ -181,6 +184,19 @@ func (s *Service) keepAlbums(f model.Found) error {
 		read.Sound = model.SoundOf(found.Tracks, 0)
 	}
 	return s.matches.SetAlbums(f, read)
+}
+
+// keepMisnamed looks at the endings of a stored search that was made before
+// they were looked at (#288).
+func (s *Service) keepMisnamed(f model.Found) error {
+	if f.Misnamed != nil {
+		return nil
+	}
+	misnamed := s.misnamed(f.Folder)
+	if misnamed == nil {
+		return nil // the next pass tries again
+	}
+	return s.matches.SetMisnamed(f.Folder, misnamed)
 }
 
 // keepDamaged checks the files of a stored search that was made before

@@ -66,7 +66,7 @@ type turn struct {
 func turns() []turn {
 	now := time.Now()
 	found := func(folder string, change ...func(*model.Found)) model.Found {
-		f := model.Found{Folder: folder, Searched: now, Tries: 1, Damaged: []model.Damaged{}}
+		f := model.Found{Folder: folder, Searched: now, Tries: 1, Damaged: []model.Damaged{}, Misnamed: []model.Misnamed{}}
 		for _, do := range change {
 			do(&f)
 		}

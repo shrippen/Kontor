@@ -10,6 +10,10 @@ func putMisnamed(tx execer, folder string, t model.TrackRow) error {
 	return err
 }
 
+// Reread returns the albums the next scan reads though their files are as
+// they were.
+func (r *Albums) Reread() ([]string, error) { return r.folders("SELECT folder FROM reread") }
+
 // Misnamed returns, per album, the files whose extension does not fit their
 // content (#288).
 func (r *Albums) Misnamed() (map[string][]model.Misnamed, error) {

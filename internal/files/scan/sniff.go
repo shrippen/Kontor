@@ -10,6 +10,9 @@ import (
 	"kontor/internal/model"
 )
 
+// mostID3 is how many ID3 tags in front of each other are read past.
+const mostID3 = 4
+
 // Format tells what a file is by its first bytes, behind the ID3 tags in front.
 // ID3 before nothing known tells nothing.
 func Format(abs string) (model.FileFormat, error) {
@@ -21,17 +24,22 @@ func Format(abs string) (model.FileFormat, error) {
 
 	head := make([]byte, model.SniffLen)
 	var from int64
-	for {
+	for tags := 0; tags <= mostID3; tags++ {
 		n, err := f.ReadAt(head, from)
 		if err != nil && !errors.Is(err, io.EOF) {
 			return model.FormatUnknown, err
 		}
 		skip := model.ID3Size(head[:n])
-		if skip == 0 {
-			return model.Sniff(head[:n]), nil
+		if skip > 0 {
+			from += skip
+			continue
 		}
-		from += skip
+		if tags > 0 {
+			return model.Sniff(head[:n]).BehindID3(), nil
+		}
+		return model.Sniff(head[:n]), nil
 	}
+	return model.FormatUnknown, nil
 }
 
 // Misnamed returns the format of a file whose extension says another, else
@@ -64,7 +72,7 @@ func MisnamedIn(folders files.Folders, place model.Place) ([]model.Misnamed, err
 		return nil, err
 	}
 
-	var out []model.Misnamed
+	out := []model.Misnamed{} // none, which is not the same as not looked at
 	for _, name := range names {
 		if !isAudio(name) {
 			continue
@@ -79,13 +87,14 @@ func MisnamedIn(folders files.Folders, place model.Place) ([]model.Misnamed, err
 
 // Named gives the path under which TagLib and the like, which go by the name,
 // take a file for what it is: abs itself, or for a misnamed one a link with the
-// right ending among the temporary files. done removes the link.
+// right ending among the temporary files. done removes the link. A format an
+// ID3 tag hides is taken by its name, as that is all TagLib can.
 //
 //	inbox/a/01.mp3 (FLAC) ◄─ /tmp/kontor-named-x/01.flac
 func Named(abs string) (path string, done func(), err error) {
 	none := func() {}
 	format, err := misnamed(abs)
-	if err != nil || format == model.FormatUnknown {
+	if err != nil || format == model.FormatUnknown || format.Hidden() {
 		return abs, none, err
 	}
 
@@ -96,7 +105,8 @@ func Named(abs string) (path string, done func(), err error) {
 	done = func() { _ = os.RemoveAll(dir) }
 	target, err := filepath.Abs(abs)
 	if err == nil {
-		path = filepath.Join(dir, format.Rename(filepath.Base(abs)))
+		// A short name: that of the file may have no room for a longer ending.
+		path = filepath.Join(dir, "x"+format.Ext())
 		err = os.Symlink(target, path)
 	}
 	if err != nil {

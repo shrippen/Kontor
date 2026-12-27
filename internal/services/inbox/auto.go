@@ -292,7 +292,7 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 	// A pipe that came after the search is said like one the search found.
 	if errors.Is(err, files.ErrOdd) {
 		if name, _ := s.oddIn(f.Folder); name != "" {
-			f.Problem, f.Damaged = oddProblem+name, nil
+			f.Problem, f.Damaged, f.Misnamed = oddProblem+name, nil, nil
 		}
 	}
 	// Nothing was tried: the folder waits for the owner to mend the file.

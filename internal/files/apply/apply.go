@@ -478,7 +478,7 @@ func prepare(from, half string, tags model.Tags, images model.ImageAction, other
 	if err != nil {
 		return err
 	}
-	if !format.Fits(half) {
+	if !format.Fits(half) && !format.Hidden() {
 		return fmt.Errorf("%w: %s", ErrEnding, strings.TrimPrefix(filepath.Base(half), model.OwnPrefix))
 	}
 	// Reading goes by the name too, and from may have a wrong one.

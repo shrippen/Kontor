@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.senan.xyz/taglib"
@@ -56,5 +57,60 @@ func TestImportMisnamed(t *testing.T) {
 	must(t, err)
 	if got := testkit.Tree(t, w.folders[model.RootInbox]); !maps.Equal(got, before) {
 		t.Error("the inbox differs after undo")
+	}
+}
+
+// A search from before the endings were looked at has them looked at by the
+// next pass; until then it counts as not checked.
+func TestEndingsOfOldSearch(t *testing.T) {
+	w := mixedWorld(t)
+	last := w.inInbox("auto/Mix/12.flac")
+	must(t, os.Rename(last, w.inInbox("auto/Mix/12.mp3")))
+	w.passes(t, 2)
+	_, err := w.db.Exec("UPDATE matches SET misnamed = ''")
+	must(t, err)
+	if got := w.rowOf(t, "auto/Mix").Warnings(); !slices.Contains(got, WarnUnchecked) {
+		t.Errorf("warnings %v", got)
+	}
+
+	w.passes(t, 1)
+	if got := w.rowOf(t, "auto/Mix").Misnamed; len(got) != 1 {
+		t.Errorf("misnamed %v", got)
+	}
+}
+
+// An M4A behind an ID3 tag is read and taken in under the name it has: under
+// ".m4a" its tags could be neither read nor written (#288).
+func TestImportBehindID3(t *testing.T) {
+	w := mixedWorld(t)
+	last := w.inInbox("auto/Mix/12.flac")
+	must(t, os.Remove(last))
+	tags := model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Song 12"}, "TRACKNUMBER": {"12"}}
+	mp3, m4a := w.inInbox("auto/Mix/12.mp3"), w.inInbox("auto/Mix/12.m4a")
+	testkit.Audio(t, mp3, tags)
+	testkit.Audio(t, m4a, nil)
+	front, err := os.ReadFile(mp3)
+	must(t, err)
+	sound, err := os.ReadFile(m4a)
+	must(t, err)
+	must(t, os.Remove(m4a))
+	must(t, os.WriteFile(mp3, append(front[:model.ID3Size(front)], sound...), 0o644))
+	w.passes(t, 2)
+
+	p, err := w.Preview(context.Background(), "auto/Mix", foggy, model.OriginOwner)
+	must(t, err)
+	at := slices.IndexFunc(p.Change.Steps, func(s model.Step) bool { return s.Kind == model.StepCopy && s.From.Rel == "auto/Mix/12.mp3" })
+	if at < 0 {
+		t.Fatalf("no copy of the file: %+v", p.Change.Steps)
+	}
+	to := p.Change.Steps[at].To
+	if !strings.HasSuffix(to.Rel, ".mp3") {
+		t.Errorf("renamed: %s", to.Rel)
+	}
+	must(t, w.changes.Apply(p.Change.ID))
+	got, err := taglib.ReadTags(w.folders[model.RootLibrary] + "/" + to.Rel)
+	must(t, err)
+	if fmt.Sprint(got["MUSICBRAINZ_ALBUMID"]) != "["+foggy+"]" {
+		t.Errorf("%v", got)
 	}
 }

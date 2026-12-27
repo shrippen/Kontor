@@ -1,10 +1,16 @@
 package scan_test
 
 import (
+	"bytes"
 	"encoding/binary"
+	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+
+	"go.senan.xyz/taglib"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -147,6 +153,100 @@ func TestReadMisnamed(t *testing.T) {
 		}
 		if got := testkit.Tree(t, folders[model.RootLibrary]); len(got) != len(before) || got[file] != before[file] {
 			t.Errorf("%s as %s: files changed", is, named)
+		}
+	}
+}
+
+// titled is an ID3v2.4 tag that names the title "Old".
+func titled() []byte {
+	return []byte{'I', 'D', '3', 4, 0, 0, 0, 0, 0, 14, 'T', 'I', 'T', '2', 0, 0, 0, 4, 0, 0, 3, 'O', 'l', 'd'}
+}
+
+// riffed wraps MPEG audio into RIFF WAVE, as some MP3 files are.
+func riffed(tag uint16, mpeg []byte) []byte {
+	out := []byte("RIFF\x00\x00\x00\x00WAVEfmt \x10\x00\x00\x00")
+	out = binary.LittleEndian.AppendUint16(out, tag)
+	out = append(out, make([]byte, 14)...)
+	out = append(out, "data"...)
+	out = binary.LittleEndian.AppendUint32(out, uint32(len(mpeg)))
+	out = append(out, mpeg...)
+	binary.LittleEndian.PutUint32(out[4:], uint32(len(out)-8))
+	return out
+}
+
+// readAs writes data as one file and reads it as the scan does.
+func readAs(t *testing.T, name string, data []byte) (model.Track, string) {
+	t.Helper()
+	folders := testkit.Folders(t)
+	file := filepath.Join(folders[model.RootLibrary], "Fog", name)
+	if err := errors.Join(os.Mkdir(filepath.Dir(file), 0o755), os.WriteFile(file, data, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	found, err := scan.Here(folders, model.Place{Root: model.RootLibrary, Rel: "Fog"})
+	if err != nil || len(found.Tracks) != 1 {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return found.Tracks[0], file
+}
+
+// An MP3 in a RIFF frame is rightly called ".mp3": it is read as before.
+func TestReadRIFFMP3(t *testing.T) {
+	mp3 := sample(t, ".mp3")
+	frames := mp3[model.ID3Size(mp3):]
+	v1 := append([]byte("TAGOld"), make([]byte, 122)...)
+	for name, data := range map[string][]byte{
+		"layer III":    riffed(0x55, frames),
+		"MPEG":         riffed(0x50, frames),
+		"behind ID3v2": append(titled(), riffed(0x55, frames)...),
+		"ID3v1 at end": append(riffed(0x55, frames), v1...),
+	} {
+		track, file := readAs(t, "1.mp3", data)
+		tags, err := taglib.ReadTags(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		props, err := taglib.ReadProperties(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if track.Actual != model.FormatUnknown || track.Length != props.Length || !maps.EqualFunc(track.Tags, model.Tags(tags), slices.Equal) {
+			t.Errorf("%s: %q %v %v, TagLib by its name %v %v", name, track.Actual, track.Length, track.Tags, props.Length, tags)
+		}
+	}
+}
+
+// Behind an ID3 tag, TagLib cannot read these under their right ending: they
+// are read under the old name, told, and keep it.
+func TestReadBehindID3(t *testing.T) {
+	for _, ext := range []string{".m4a", ".wma", ".wav", ".aiff"} {
+		track, _ := readAs(t, "1.mp3", append(titled(), sample(t, ext)...))
+		if track.Problem != "" || !slices.Equal(track.Tags["TITLE"], []string{"Old"}) ||
+			track.Actual == model.FormatUnknown || track.Ending() != ".mp3" {
+			t.Errorf("%s: %q %q %v %q", ext, track.Problem, track.Actual, track.Tags, track.Ending())
+		}
+	}
+	// WavPack too: TagLib finds no length behind the tag.
+	if track, _ := readAs(t, "1.mp3", append(titled(), "wvpk\x0c\x02\x00\x00"...)); track.Ending() != ".mp3" {
+		t.Errorf("wavpack: %q", track.Ending())
+	}
+	// These it can.
+	for ext, data := range map[string][]byte{".flac": sample(t, ".flac"), ".ogg": sample(t, ".ogg"), ".opus": sample(t, ".opus"), ".aac": adts(200)} {
+		if track, _ := readAs(t, "1.mp3", append(titled(), data...)); track.Ending() != ext {
+			t.Errorf("%s: %q %q", ext, track.Actual, track.Ending())
+		}
+	}
+}
+
+// A file of nothing but tags is not read to its end.
+func TestFormatManyID3(t *testing.T) {
+	for tags, want := range map[int]model.FileFormat{4: model.FormatFLAC, 5: model.FormatUnknown} {
+		file := filepath.Join(t.TempDir(), "x.bin")
+		data := append(bytes.Repeat(id3(10), tags), sample(t, ".flac")...)
+		if err := os.WriteFile(file, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := scan.Format(file); got != want || err != nil {
+			t.Errorf("%d tags: %q %v, want %q", tags, got, err, want)
 		}
 	}
 }

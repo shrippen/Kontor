@@ -59,7 +59,7 @@ var warning = map[Warning]func(*Result){
 // A new one fails here until it is one of both.
 func TestWarningsAll(t *testing.T) {
 	sure := func() Result {
-		return Result{Found: model.Found{Folder: "auto/x", Damaged: []model.Damaged{}, Tries: 1, Candidates: []model.Candidate{{ReleaseID: "r", Match: 99}}}}
+		return Result{Found: model.Found{Folder: "auto/x", Damaged: []model.Damaged{}, Misnamed: []model.Misnamed{}, Tries: 1, Candidates: []model.Candidate{{ReleaseID: "r", Match: 99}}}}
 	}
 	clean := sure()
 	if got := clean.Warnings(); len(got) != 0 || !takes(clean.Found, 95) {

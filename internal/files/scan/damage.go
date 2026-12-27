@@ -53,7 +53,7 @@ func check(abs string) (model.Damage, error) {
 		return model.Whole, err
 	}
 	// A FLAC called ".mp3" is no broken MP3.
-	if format != model.FormatUnknown {
+	if format != model.FormatUnknown && !format.Hidden() {
 		ext = format.Ext()
 	}
 	switch ext {

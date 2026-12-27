@@ -617,7 +617,7 @@ inbox.for: "Preview for: %s"
 inbox.computing: Preview is being worked out
 inbox.queued: Kontor is on it.
 inbox.ending: "Wrong file ending: %s"
-inbox.ending.hint: "auto does not import this folder. On import the files get the right ending; in the inbox they keep their names."
+inbox.ending.hint: "auto does not import this folder. On import the files get the right ending where Kontor can still read them then; in the inbox they keep their names."
 inbox.damaged: "Damaged files: %s"
 inbox.damaged.hint: "auto does not store this folder. Best get the files again; you can still store it by hand."
 inbox.damaged.cut: "the end is missing (of an MP3 perhaps only the last fraction of a second)"
@@ -2028,6 +2028,9 @@ ending.ask: Preview
 ending.write: Rename
 ending.none: Every ending of this album fits its content.
 ending.unread: "stays: Kontor does not read this ending"
+ending.hidden: "stays: ID3 tag in front, Kontor could not read the file under the right ending"
+ending.long: "Nothing renamed: the new name of %s would be too long."
+edit.ending: "A file's ending does not fit its content. Correct it first."
 ending.taken: "Nothing renamed: %s is in this folder already."
 ending.navidrome: "Navidrome may lose play counts, ratings and playlist entries of these tracks. Back up its database first."
 ending.cue: "There is a .cue file in the folder. It is not changed and may still name the old files."

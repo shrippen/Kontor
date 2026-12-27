@@ -617,7 +617,7 @@ inbox.for: "Vorschau für: %s"
 inbox.computing: Vorschau wird berechnet
 inbox.queued: Kontor ist dran.
 inbox.ending: "Falsche Dateiendung: %s"
-inbox.ending.hint: "auto lagert diesen Ordner nicht ein. Beim Einlagern bekommen die Dateien die richtige Endung; im Eingang behalten sie ihren Namen."
+inbox.ending.hint: "auto lagert diesen Ordner nicht ein. Beim Einlagern bekommen die Dateien die richtige Endung, wo Kontor sie dann noch liest; im Eingang behalten sie ihren Namen."
 inbox.damaged: "Beschädigte Dateien: %s"
 inbox.damaged.hint: "auto lagert diesen Ordner nicht ein. Lade die Dateien am besten neu; von Hand kannst du ihn trotzdem einlagern."
 inbox.damaged.cut: "das Ende fehlt (bei MP3 kann es auch nur der letzte Bruchteil einer Sekunde sein)"
@@ -2028,6 +2028,9 @@ ending.ask: Vorschau
 ending.write: Umbenennen
 ending.none: In diesem Album passt jede Endung zum Inhalt.
 ending.unread: "bleibt: Kontor liest diese Endung nicht"
+ending.hidden: "bleibt: ID3-Tag davor, mit der richtigen Endung läse Kontor die Datei nicht"
+ending.long: "Nichts umbenannt: Der neue Name von %s wäre zu lang."
+edit.ending: "Die Endung einer Datei passt nicht zum Inhalt. Berichtige sie zuerst."
 ending.taken: "Nichts umbenannt: %s gibt es in diesem Ordner schon."
 ending.navidrome: "Navidrome kann dabei Wiedergabezahlen, Wertungen und Einträge in Playlists dieser Titel verlieren. Sichere vorher seine Datenbank."
 ending.cue: "Im Ordner liegt eine .cue-Datei. Sie wird nicht geändert und kann noch die alten Namen nennen."

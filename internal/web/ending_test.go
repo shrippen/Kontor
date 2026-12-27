@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -70,5 +71,55 @@ func TestEndingPage(t *testing.T) {
 	shown("jede Endung zum Inhalt")
 	if _, err := os.Stat(filepath.Join(album, "1.flac")); err != nil {
 		t.Error(err)
+	}
+}
+
+// A refused edit says why in the owner's language, with the way to correct it.
+func TestEditWrongEnding(t *testing.T) {
+	server, in, _ := editServer(t, func(dir string) {
+		if err := os.Rename(filepath.Join(dir, "1.flac"), filepath.Join(dir, "1.mp3")); err != nil {
+			t.Fatal(err)
+		}
+	})
+	watching(t, in)
+	until(t, queues[in].Serving)
+	_, body := get(t, server, editPath, "de")
+	form := editForm(body)
+	form.Set("t.0.TITLE", "Second")
+	postLocation(t, server, editPath, form)
+
+	body = editShows(t, server, "Die Endung einer Datei passt nicht")
+	if !strings.Contains(body, `href="/wartung/endungen?album=Ann&#43;B%2FFog&#43;%231"`) {
+		t.Errorf("no way to the endings:\n%s", body)
+	}
+}
+
+// The page says why a file keeps its name, and offers nothing then.
+func TestEndingPageKeeps(t *testing.T) {
+	d := testkit.Database(t)
+	folders := testkit.Folders(t)
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	server, in := serveInbox(t, d, lib, folders, nil)
+	file := filepath.Join(folders[model.RootLibrary], "Ann/Fog/1.m4a")
+	testkit.Audio(t, file, model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}})
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id3 := []byte{'I', 'D', '3', 4, 0, 0, 0, 0, 0, 0}
+	if err := errors.Join(os.Remove(file), os.WriteFile(strings.TrimSuffix(file, ".m4a")+".mp3", append(id3, data...), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	watching(t, in)
+	until(t, queues[in].Serving)
+	for lang, want := range map[string]string{"de": "ID3-Tag davor", "en": "ID3 tag in front"} {
+		_, body := get(t, server, "/wartung/endungen?album=Ann%2FFog", lang)
+		if !strings.Contains(body, want) || strings.Contains(body, `action="/wartung/endungen"`) {
+			t.Errorf("%s:\n%s", lang, body)
+		}
 	}
 }

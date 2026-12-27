@@ -46,7 +46,7 @@ func (s *Service) endingsFit(change model.Change) error {
 		if err != nil {
 			return err
 		}
-		if format != model.FormatUnknown {
+		if format != model.FormatUnknown && !format.Hidden() {
 			return fmt.Errorf("%w: %s", ErrEnding, path.Base(step.To.Rel))
 		}
 	}

@@ -52,6 +52,16 @@ func (r *Matches) SetDamaged(folder string, damaged []model.Damaged) error {
 	return err
 }
 
+// SetMisnamed is SetDamaged for the files with a wrong ending (#288).
+func (r *Matches) SetMisnamed(folder string, misnamed []model.Misnamed) error {
+	data, err := json.Marshal(misnamed)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Exec("UPDATE matches SET misnamed = ? WHERE folder = ? AND misnamed IN ('', 'null')", string(data), folder)
+	return err
+}
+
 // SetSearch replaces what the search in the row before found, and nothing
 // else. A row that is gone, was searched or got another problem meanwhile
 // is left as it is.

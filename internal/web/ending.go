@@ -4,8 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
+	"kontor/internal/model"
+	"kontor/internal/services/change"
 	"kontor/internal/services/library"
 )
 
@@ -16,7 +19,12 @@ type endingData struct {
 	Folder string
 	library.Ending
 	Taken string // the name in the way, "" for another failure or none
+	Long  string // the file whose new name is too long, or ""
+	Some  bool   // a file can be renamed
 }
+
+// wrongEnding says whether writing was refused for a wrong ending.
+func wrongEnding(err error) bool { return errors.Is(err, change.ErrEnding) }
 
 // endingURL is the page of an album.
 func endingURL(folder string) string {
@@ -40,6 +48,10 @@ func (s *server) endingPage(w http.ResponseWriter, r *http.Request) {
 	if taken := new(library.NameTaken); errors.As(ending.Failed, &taken) {
 		data.Taken = taken.Name
 	}
+	if long := new(library.NameLong); errors.As(ending.Failed, &long) {
+		data.Long = long.Name
+	}
+	data.Some = slices.ContainsFunc(ending.Files, func(f model.Misnamed) bool { return f.Format.Renamable() })
 	s.render(w, r, "endungen", "ending.title", data)
 }
 

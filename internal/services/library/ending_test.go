@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -147,4 +148,41 @@ func TestCorrectEndingCueAndOff(t *testing.T) {
 	if err := w.library.AskRenameWrite(editFolder, 1); !errors.Is(err, library.ErrReadOnly) {
 		t.Errorf("write while read-only: %v", err)
 	}
+}
+
+// A name of 255 bytes is read; corrected it would be too long, and the preview
+// says so.
+func TestCorrectEndingLong(t *testing.T) {
+	w := editable(t)
+	name := strings.Repeat("a", 251) + ".mp3"
+	w.audio(t, editFolder+"/1.flac", model.Tags{"ALBUM": {"Fog"}, "TITLE": {"One"}})
+	if err := os.Rename(w.path(editFolder+"/1.flac"), w.path(editFolder+"/"+name)); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if entry, err := w.albums.Entry(editFolder); err != nil || entry.Tracks[0].Title != "One" {
+		t.Fatalf("%+v %v", entry.Tracks, err)
+	}
+
+	if err := w.library.AskRename(editFolder); err != nil {
+		t.Fatal(err)
+	}
+	ending := renaming(t, w)
+	long := new(library.NameLong)
+	if !errors.As(ending.Failed, &long) || long.Name != name || ending.Planned != 0 {
+		t.Errorf("%d %v", ending.Planned, ending.Failed)
+	}
+}
+
+// The albums marked by the migration are read by the next scan, once.
+func TestScanReread(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "Ann/Fog/1.flac", model.Tags{"ALBUM": {"Fog"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	w.scan(t, library.Result{Albums: 1})
+	if _, err := w.db.Exec("INSERT INTO reread SELECT folder FROM albums"); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	w.scan(t, library.Result{Albums: 1})
 }

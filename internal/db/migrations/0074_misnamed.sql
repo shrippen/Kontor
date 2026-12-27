@@ -11,6 +11,11 @@ CREATE TABLE misnamed (
 -- rows; '' means none known.
 ALTER TABLE matches ADD COLUMN misnamed TEXT NOT NULL DEFAULT '';
 
--- Every album is read again by the next scan: what was read by a wrong
--- ending has no tags.
-UPDATE files SET changed = 0 WHERE EXISTS (SELECT 1 FROM tracks t WHERE t.folder = files.folder AND t.name = files.name);
+-- Catalogue: albums to read again although their files are as they were; what
+-- was read by a wrong ending has no tags. A row goes when its album is stored
+-- anew. The times of the files stay, so what was measured on them holds.
+CREATE TABLE reread (
+    folder TEXT PRIMARY KEY REFERENCES albums(folder) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+INSERT INTO reread SELECT folder FROM albums;

@@ -34,7 +34,7 @@ func TestBooksAreNoMusic(t *testing.T) {
 	}
 	before := testkit.Tree(t, folders[model.RootInbox])
 	for _, folder := range []string{"auto/Audiobooks", "preview/Audiobooks"} {
-		if err := matches.Set(model.Found{Folder: folder, Tries: 1, Damaged: []model.Damaged{}, Candidates: []model.Candidate{{ReleaseID: "x", Match: 100}}}); err != nil {
+		if err := matches.Set(model.Found{Folder: folder, Tries: 1, Damaged: []model.Damaged{}, Misnamed: []model.Misnamed{}, Candidates: []model.Candidate{{ReleaseID: "x", Match: 100}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
