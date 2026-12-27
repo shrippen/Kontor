@@ -1777,11 +1777,14 @@ trash.sub: "Was Kontor weggelegt hat, das Neueste zuerst."
 trash.hand: "Kontor leert nichts. Geleert wird nur von Hand:"
 trash.bin: "%s:"
 trash.music: Musik
-trash.loose: "Ohne eigene Zeile: %s, %s (etwa Kopien einer gescheiterten Änderung, die Kontor selbst zurückgenommen hat, oder von Hand Abgelegtes)"
+trash.loose: "Ohne eigene Zeile: %s, %s (etwa Kopien einer gescheiterten Änderung, die Kontor selbst zurückgenommen hat, oder von Hand Abgelegtes; nach dem Zurückspielen einer Sicherung auch Originale)"
 trash.at: "Gezählt: %s, %s"
 trash.empty: "Der Papierkorb von %s ist leer. Hast du ihn nicht geleert, ist vielleicht sein Laufwerk nicht eingehängt."
 trash.missing: "Der Ordner fehlt, obwohl dort Dateien liegen müssten. Ist sein Laufwerk eingehängt?"
 trash.shut: "Nicht gelesen, keine Rechte:"
+trash.gone: "Von dem, was zuletzt im Papierkorb von %s lag, ist nichts mehr da. Hast du ihn nicht geleert, ist vielleicht sein Laufwerk nicht eingehängt."
+trash.undoing: "Rückgängig offen (%s): Diese Dateien nicht löschen, solange es offen ist."
+trash.look.undo: Rückgängig ansehen
 trash.partial: "%s von %s Dateien, Zurücklegen geht nicht mehr"
 trash.later: Zahl folgt, wenn die Änderung fertig ist
 trash.open: "Offen (%s): Diese Dateien nicht löschen, solange die Änderung offen ist."

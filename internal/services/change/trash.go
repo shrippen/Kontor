@@ -19,6 +19,16 @@ var ErrNoTrash = errors.New("the folder of the trash is missing")
 // TrashDir is where the trash of this library lies.
 func (s *Service) TrashDir() string { return s.folders[model.RootTrash] }
 
+// TrashDisk is the device the trash lies on, or 0 if that cannot be told. A
+// drive that is not mounted leaves its folder on another.
+func (s *Service) TrashDisk() uint64 {
+	room, err := s.folders.Room(model.RootTrash)
+	if err != nil {
+		return 0
+	}
+	return room.Disk
+}
+
 // Trash returns the files in the trash of this library with their sizes, by
 // their names below it, and the folders below it there is no right to read. A
 // trash that is not there is ErrNoTrash; if the library is away too, or the

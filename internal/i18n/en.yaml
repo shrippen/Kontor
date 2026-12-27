@@ -1777,11 +1777,14 @@ trash.sub: "What Kontor has put away, newest first."
 trash.hand: "Kontor empties nothing. Only you can, by hand:"
 trash.bin: "%s:"
 trash.music: Music
-trash.loose: "Without a row of their own: %s, %s (such as copies of a failed change that Kontor took back itself, or files put there by hand)"
+trash.loose: "Without a row of their own: %s, %s (such as copies of a failed change that Kontor took back itself, or files put there by hand; after a backup was restored also originals)"
 trash.at: "Counted: %s, %s"
 trash.empty: "The trash of %s is empty. If you did not empty it, its drive may not be mounted."
 trash.missing: "The folder is missing, though files should be there. Is its drive mounted?"
 trash.shut: "Not read, no permission:"
+trash.gone: "Nothing is left of what was last in the trash of %s. If you did not empty it, its drive may not be mounted."
+trash.undoing: "Undo not over (%s): do not delete these files while it is open."
+trash.look.undo: See the undo
 trash.partial: "%s of %s files, can no longer be put back"
 trash.later: The number follows once the change is over
 trash.open: "Not over (%s): do not delete these files while the change is open."

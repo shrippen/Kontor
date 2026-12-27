@@ -96,10 +96,14 @@ type TrashRow struct {
 	Counted Counted
 	Held    Held // of CountDone
 	Put     int  // files the change put in the trash, of CountDone
+
+	// Undoing is the undo of the change that is not over, its ID 0 if none:
+	// until then the change needs what it put there.
+	Undoing model.Change
 }
 
-// Open says whether the change is not over: its files must stay.
-func (r TrashRow) Open() bool { return r.State.Open() }
+// Open says whether the change, or its undo, is not over: its files must stay.
+func (r TrashRow) Open() bool { return r.State.Open() || r.Undoing.ID != 0 }
 
 // Partial says whether files of an applied change are gone, so that it cannot
 // be taken back.
@@ -114,6 +118,7 @@ type TrashBin struct {
 	At      time.Time // of the last look, zero before the first
 	Loose   Held      // files that have no row
 	Empty   bool      // nothing at all, though something was: emptied, or not mounted
+	Gone    bool      // nothing of what was there, though something else is
 	Missing bool      // the folder is gone, though files should be there
 	Shut    []string  // folders there is no right to read
 	Wrong   string    // why it could not be read, or ""
@@ -134,7 +139,7 @@ type TrashList struct {
 	Libraries []string   // all, the music first
 	Reasons   map[TrashReason]int
 	Total     int    // rows of the library picked, whatever the reason
-	Emptied   bool   // a bin is Empty
+	Emptied   bool   // a bin is Empty or Gone
 	Counting  bool   // a number of the page is still to come
 	Failed    string // why the last look failed, or ""
 	ReadOnly  bool   // nothing can be put back now
@@ -144,12 +149,19 @@ type TrashList struct {
 type counted struct {
 	mu   sync.Mutex
 	bins map[string]seenBin
+	disk func(*change.Service) uint64 // change.Service.TrashDisk, faked by tests
 }
 
 // seenBin is one look. It is replaced by the next, never altered.
 type seenBin struct {
 	TrashBin // without Library and Dir
 	of       map[int64]seenChange
+
+	// had is what the disk is known by: the files last seen, each with its
+	// change, 0 if loose, and disk the device they were on, 0 if no look saw
+	// one. Both stay while the drive seems to be missing.
+	had  map[string]int64
+	disk uint64
 }
 
 // seenChange is what a look found of a change that was at rest.
@@ -165,7 +177,9 @@ func (c seenChange) emptied() bool { return c.held.Files == 0 && !c.shut }
 
 // UseCounts has the trashes counted in queue, which changes nothing and so may
 // be served while read-only.
-func (s *Service) UseCounts(queue *jobs.Queue) { s.counts = queue }
+func (s *Service) UseCounts(queue *jobs.Queue) {
+	s.counts, s.seen.disk = queue, (*change.Service).TrashDisk
+}
 
 // Trash lists a page of what lies in the trashes, newest first, from page 1
 // on, and has them looked at again. It reads only the database and the last
@@ -220,11 +234,12 @@ func (s *Service) pick(out *TrashList, filter TrashFilter) ([]TrashRow, error) {
 		bin := bins[name].TrashBin
 		bin.Library, bin.Dir = name, s.libraries[name].TrashDir()
 		out.Bins = append(out.Bins, bin)
-		out.Emptied = out.Emptied || bin.Empty
+		out.Emptied = out.Emptied || bin.Empty || bin.Gone
 		out.Counting = out.Counting || bin.At.IsZero()
 	}
 
-	puts, err := s.log.TrashRetired(unknown(heads, bins, func(library string) bool { return s.shows(filter, library) }))
+	undoing := openUndos(heads)
+	puts, err := s.log.TrashRetired(unknown(heads, bins, undoing, func(library string) bool { return s.shows(filter, library) }))
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +249,7 @@ func (s *Service) pick(out *TrashList, filter TrashFilter) ([]TrashRow, error) {
 		if !s.shows(filter, one.Library) {
 			continue
 		}
-		row, shown := rowFor(one, bins[one.Library], puts)
+		row, shown := rowFor(one, undoing[one.ID], bins[one.Library], puts)
 		if !shown {
 			continue
 		}
@@ -254,11 +269,23 @@ func working(state model.ChangeState) bool {
 	return state == model.StateRunning || state == model.StateReverting
 }
 
+// openUndos are the undos that are not over, by the change each takes back.
+func openUndos(heads []model.Trashed) map[int64]int64 {
+	out := map[int64]int64{}
+	for _, one := range heads {
+		if one.Undoes != 0 && one.State.Open() {
+			out[one.Undoes] = one.ID
+		}
+	}
+	return out
+}
+
 // unknown are the changes shown that no look tells of.
-func unknown(heads []model.Trashed, bins map[string]seenBin, shows func(string) bool) []int64 {
+func unknown(heads []model.Trashed, bins map[string]seenBin, undoing map[int64]int64, shows func(string) bool) []int64 {
 	var out []int64
 	for _, one := range heads {
-		if _, known := bins[one.Library].of[one.ID]; shows(one.Library) && (!known || working(one.State)) {
+		_, known := bins[one.Library].of[one.ID]
+		if shows(one.Library) && (!known || working(one.State) || undoing[one.ID] != 0) {
 			out = append(out, one.ID)
 		}
 	}
@@ -266,10 +293,12 @@ func unknown(heads []model.Trashed, bins map[string]seenBin, shows func(string) 
 }
 
 // rowFor makes the row of a change, or none: it put nothing in the trash, or
-// that was emptied by hand.
-func rowFor(one model.Trashed, bin seenBin, puts map[int64]bool) (TrashRow, bool) {
+// that was emptied by hand. undo is its open undo, or 0.
+func rowFor(one model.Trashed, undo int64, bin seenBin, puts map[int64]bool) (TrashRow, bool) {
+	// Its files are moving, or may yet.
+	moving := working(one.State) || undo != 0
 	seen, known := bin.of[one.ID]
-	known = known && !working(one.State)
+	known = known && !moving
 	if known && seen.emptied() {
 		return TrashRow{}, false
 	}
@@ -282,11 +311,11 @@ func rowFor(one model.Trashed, bin seenBin, puts map[int64]bool) (TrashRow, bool
 	}
 
 	one.Retired = seen.retired
-	row := TrashRow{Line: Line{Entry: Entry{Change: model.Change{ID: one.ID, State: one.State}}}, Reason: reasonOf(one), Put: seen.put}
+	row := TrashRow{Line: Line{Entry: Entry{Change: model.Change{ID: one.ID, State: one.State}}}, Reason: reasonOf(one), Put: seen.put, Undoing: model.Change{ID: undo}}
 	switch {
 	case bin.Wrong != "" || bin.Missing || known && seen.shut:
 		row.Counted = CountFailed
-	case working(one.State):
+	case moving:
 		row.Counted = CountOpen
 	case !known:
 		row.Counted = CountWaiting
@@ -311,6 +340,11 @@ func (s *Service) fill(out *TrashList, rows []TrashRow) error {
 		if rows[i].Partial() {
 			rows[i].Action = ActionNone
 		}
+		if undo := rows[i].Undoing.ID; undo != 0 {
+			if rows[i].Undoing, err = s.log.Get(undo); err != nil {
+				return err
+			}
+		}
 	}
 	out.Rows = rows
 	return nil
@@ -326,21 +360,18 @@ func (s *Service) askCounts() error {
 
 // count is the job behind askCounts. Each library is kept once it is done.
 func (s *Service) count(ctx context.Context) error {
-	// Read first: a change that comes while the disk is walked waits for the
-	// next look instead of showing as emptied. So does one a job is at.
-	heads, err := s.log.TrashHeads()
-	if err != nil {
-		return err
-	}
-	changes, err := s.log.Trashed()
+	now, err := s.asStored()
 	if err != nil {
 		return err
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(s.libraries)) {
-		bin := s.lookAt(ctx, name, heads, changes)
+		bin, err := s.lookAt(ctx, name, now)
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if err != nil {
+			return err
 		}
 
 		s.seen.mu.Lock()
@@ -353,41 +384,126 @@ func (s *Service) count(ctx context.Context) error {
 	return nil
 }
 
-// lookAt walks the trash of a library. heads and changes are those of all.
-func (s *Service) lookAt(ctx context.Context, library string, heads, changes []model.Trashed) seenBin {
-	before := s.looked()[library]
-	files, shut, err := s.libraries[library].Trash(ctx)
-	bare := len(files) == 0 && len(shut) == 0
+// stored is what the database says before a walk.
+type stored struct {
+	undos          map[int64]int64 // see repos.Changes.Undos
+	heads, changes []model.Trashed // of all libraries
+}
 
-	found, loose := tally(library, changes, files, shut)
-	out := seenBin{TrashBin: TrashBin{At: time.Now(), Loose: loose, Shut: shut}, of: map[int64]seenChange{}}
-	for _, one := range heads {
-		if one.Library == library && !working(one.State) {
-			out.of[one.ID] = found[one.ID] // zero: it put nothing there
+// asStored is read before the disk is walked: a change that comes meanwhile
+// waits for the next look instead of showing as emptied.
+func (s *Service) asStored() (now stored, err error) {
+	if now.undos, err = s.log.Undos(); err != nil {
+		return now, err
+	}
+	if now.heads, err = s.log.TrashHeads(); err != nil {
+		return now, err
+	}
+	now.changes, err = s.log.Trashed()
+	return now, err
+}
+
+// atRest are the changes of a library no job is, or was, at: not itself, and
+// not an undo of it, also one that came and went during the walk.
+func (s *Service) atRest(library string, now stored) (map[int64]bool, error) {
+	undos, err := s.log.Undos()
+	if err != nil {
+		return nil, err
+	}
+	open := openUndos(now.heads)
+
+	out := map[int64]bool{}
+	for _, one := range now.heads {
+		if one.Library == library && !working(one.State) && open[one.ID] == 0 && undos[one.ID] == now.undos[one.ID] {
+			out[one.ID] = true
 		}
 	}
-	expected := before.Empty || hadFiles(out.of, found, before.of)
+	return out, nil
+}
+
+// lookAt walks the trash of a library.
+func (s *Service) lookAt(ctx context.Context, library string, now stored) (seenBin, error) {
+	before := s.looked()[library]
+	files, shut, walked := s.libraries[library].Trash(ctx)
+	disk := s.seen.disk(s.libraries[library])
+	bare := len(files) == 0 && len(shut) == 0
+	rest, err := s.atRest(library, now)
+	if err != nil {
+		return seenBin{}, err
+	}
+
+	had := hadFiles(library, now, rest, before)
+	lost := len(shut) == 0 && missed(had, files, bare, before.disk, disk)
+
+	found, owners, loose := tally(library, now.changes, files, shut)
+	out := seenBin{TrashBin: TrashBin{At: time.Now(), Loose: loose, Shut: shut}, of: map[int64]seenChange{}, had: owners, disk: before.disk}
+	// A look that saw nothing says nothing of where the files are.
+	if len(owners) > 0 || before.disk == 0 {
+		out.disk = disk
+	}
+	for id := range rest {
+		out.of[id] = found[id] // zero: it put nothing there
+	}
 
 	switch {
-	case errors.Is(err, change.ErrNoTrash):
-		out.Missing = expected
-	case err != nil:
-		out.Wrong = err.Error()
-	case bare:
-		out.Empty = expected || before.Loose.Files > 0
+	case errors.Is(walked, change.ErrNoTrash):
+		out.Missing = len(had) > 0
+	case walked != nil:
+		out.Wrong = walked.Error()
+	case lost:
+		out.Empty, out.Gone = bare, !bare
+	}
+	if lost || out.Missing || out.Wrong != "" {
+		out.had, out.disk = had, before.disk
 	}
 	if out.Missing || out.Wrong != "" {
 		out.of = before.of // nothing was seen
 	}
+	return out, nil
+}
+
+// hadFiles are the files that should be in the trash: those the last look
+// knows of changes still at rest, else those of the changes it has not seen.
+// What Kontor took out again, or is at, does not count.
+func hadFiles(library string, now stored, rest map[int64]bool, before seenBin) map[string]int64 {
+	out := map[string]int64{}
+	for file, id := range before.had {
+		if id == 0 || rest[id] {
+			out[file] = id
+		}
+	}
+	if len(out) > 0 {
+		return out
+	}
+
+	for _, one := range now.changes {
+		if _, seen := before.of[one.ID]; seen || one.Library != library || !rest[one.ID] {
+			continue
+		}
+		for _, file := range one.Files {
+			out[file] = one.ID
+		}
+	}
 	return out
 }
 
-// hadFiles says whether a change at rest should have files in the trash: the
-// last look saw some, or has not seen the change.
-func hadFiles(now map[int64]seenChange, found tallied, before map[int64]seenChange) bool {
-	for id := range now {
-		was, seen := before[id]
-		if found[id].put > 0 && (!seen || !was.emptied()) {
+// missed says whether what was had is gone with its drive rather than emptied by
+// hand: none of it is there, and the trash is on another device than it was.
+// Where no look saw the device yet, only a trash with nothing at all counts.
+func missed(had, there map[string]int64, bare bool, was, is uint64) bool {
+	if len(had) == 0 || anyOf(had, there) {
+		return false
+	}
+	if was == 0 {
+		return bare
+	}
+	return was != is
+}
+
+// anyOf says whether one of the files had is among those there.
+func anyOf(had, there map[string]int64) bool {
+	for file := range had {
+		if _, found := there[file]; found {
 			return true
 		}
 	}
@@ -403,9 +519,10 @@ func below(file string, folders []string) bool {
 }
 
 // tally gives each file found to the newest change of the library that put one
-// there; what is left over is loose. It empties files of what it gave.
-func tally(library string, changes []model.Trashed, files map[string]int64, shut []string) (tallied, Held) {
-	of := tallied{}
+// there; what is left over is loose. owners are the files found, each with its
+// change, 0 if loose. It empties files of what it gave.
+func tally(library string, changes []model.Trashed, files map[string]int64, shut []string) (of tallied, owners map[string]int64, loose Held) {
+	of, owners = tallied{}, map[string]int64{}
 	for _, one := range changes {
 		if one.Library != library {
 			continue
@@ -414,6 +531,7 @@ func tally(library string, changes []model.Trashed, files map[string]int64, shut
 		for _, file := range one.Files {
 			if bytes, there := files[file]; there {
 				seen.held.add(bytes)
+				owners[file] = one.ID
 				delete(files, file)
 				continue
 			}
@@ -422,9 +540,9 @@ func tally(library string, changes []model.Trashed, files map[string]int64, shut
 		of[one.ID] = seen
 	}
 
-	var loose Held
-	for _, bytes := range files {
+	for file, bytes := range files {
+		owners[file] = 0
 		loose.add(bytes)
 	}
-	return of, loose
+	return of, owners, loose
 }

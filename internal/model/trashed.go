@@ -9,5 +9,6 @@ type Trashed struct {
 	State    ChangeState
 	Replaced bool     // it took the place of a library folder
 	Retired  bool     // it took originals out of backup
+	Undoes   int64    // the change it takes back, or 0
 	Files    []string // where it put them, below the trash
 }

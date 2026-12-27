@@ -136,30 +136,19 @@ func TestTrashNoFolder(t *testing.T) {
 	onPage(t, w.page(t, "/papierkorb"), []string{`href="/verlauf/1"`, "Ordner fehlt", "nicht gezählt"}, nil)
 }
 
-// An empty trash that had something may be a disk that is not mounted: the page
-// says so, also the next time, and the rows come back with the files.
+// An empty trash where the first count expects files may be a disk that is not
+// mounted: the page says so, also the next time, until something is there.
 func TestTrashAllGone(t *testing.T) {
 	const maybe = "ist leer. Hast du ihn nicht geleert"
-	for name, counted := range map[string]bool{"after a count": true, "first count": false} {
-		t.Run(name, func(t *testing.T) {
-			w := newTrashWorld(t)
-			w.deleted(t, model.StateApplied, "fog", "1.flac")
-			if counted {
-				w.put(t, "fog/1.flac")
-				w.count(t)
-				if err := os.RemoveAll(filepath.Join(w.folders[model.RootTrash], "fog")); err != nil {
-					t.Fatal(err)
-				}
-			}
-			for range 2 {
-				w.count(t)
-				onPage(t, w.page(t, "/papierkorb"), []string{maybe}, []string{"Hier erscheint", `href="/verlauf/1"`})
-			}
-			w.put(t, "fog/1.flac")
-			w.count(t)
-			onPage(t, w.page(t, "/papierkorb"), []string{`href="/verlauf/1"`, undoOne}, []string{maybe})
-		})
+	w := newTrashWorld(t)
+	w.deleted(t, model.StateApplied, "fog", "1.flac")
+	for range 2 {
+		w.count(t)
+		onPage(t, w.page(t, "/papierkorb"), []string{maybe}, []string{"Hier erscheint", `href="/verlauf/1"`})
 	}
+	w.put(t, "fog/1.flac")
+	w.count(t)
+	onPage(t, w.page(t, "/papierkorb"), []string{`href="/verlauf/1"`, undoOne}, []string{maybe})
 }
 
 // A change applied while it was counted as running is not taken for emptied.
@@ -208,7 +197,7 @@ func TestTrashLoose(t *testing.T) {
 	w.deleted(t, model.StateFailed, "fog", "1.flac")
 	w.put(t, "fog/1.flac")
 	w.count(t)
-	onPage(t, w.page(t, "/papierkorb"), []string{"Ohne eigene Zeile", "Kontor selbst zurückgenommen"}, []string{"zuzuordnen"})
+	onPage(t, w.page(t, "/papierkorb"), []string{"Ohne eigene Zeile", "Kontor selbst zurückgenommen", "Sicherung"}, []string{"zuzuordnen"})
 }
 
 // A page beyond the last is the last, and the time of the count shows.
@@ -221,6 +210,82 @@ func TestTrashBeyond(t *testing.T) {
 	}
 	w.count(t)
 	onPage(t, w.page(t, "/papierkorb?seite=999"), []string{`href="/verlauf/1"`, "seite=1", "Gezählt"}, []string{"Hier erscheint"})
+}
+
+// undoing stores an undo of change id in this state.
+func (w trashWorld) undoing(t *testing.T, id int64, state model.ChangeState) int64 {
+	t.Helper()
+	undo, err := w.log.Add(model.Change{Kind: model.ChangeUndo, State: state, Undoes: id, Title: "fog", Folder: "auto/fog", Created: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return undo
+}
+
+// While its undo is not over, a change still needs what is in the trash.
+func TestTrashUndoing(t *testing.T) {
+	for state, told := range map[model.ChangeState]string{model.StateRunning: "läuft", model.StateReverting: "wird zurückgenommen", model.StateStuck: "hängt"} {
+		t.Run(string(state), func(t *testing.T) {
+			w := newTrashWorld(t)
+			w.undoing(t, w.deleted(t, model.StateApplied, "fog", "1.flac", "2.flac"), state)
+			w.put(t, "fog/1.flac")
+			w.count(t)
+			onPage(t, w.page(t, "/papierkorb"), []string{`href="/verlauf/1"`, "Rückgängig offen (" + told + ")", "nicht löschen", `href="/verlauf/2"`},
+				[]string{"1 von 2", "Zurücklegen geht nicht mehr", undoOne})
+		})
+	}
+}
+
+// Counted while its undo had the files, a change is not gone once that went back.
+func TestTrashUndoWentBack(t *testing.T) {
+	w := newTrashWorld(t)
+	undo := w.undoing(t, w.deleted(t, model.StateApplied, "fog", "1.flac"), model.StateRunning)
+	w.put(t, "other")
+	w.count(t)
+	w.put(t, "fog/1.flac")
+	if err := w.log.SetState(undo, model.StateFailed, ""); err != nil {
+		t.Fatal(err)
+	}
+	onPage(t, w.page(t, "/papierkorb"), []string{`href="/verlauf/1"`, "wird gezählt"}, nil)
+}
+
+// What Kontor took out again itself is no sign of a missing drive.
+func TestTrashPutBackByKontor(t *testing.T) {
+	w := newTrashWorld(t)
+	id := w.deleted(t, model.StateApplied, "fog", "1.flac")
+	w.put(t, "fog/1.flac")
+	w.count(t)
+	if err := os.RemoveAll(filepath.Join(w.folders[model.RootTrash], "fog")); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.log.SetState(id, model.StateUndone, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.count(t)
+	onPage(t, w.page(t, "/papierkorb"), []string{"Hier erscheint"}, []string{"nicht eingehängt"})
+}
+
+// A folder that held only loose files is missed too.
+func TestTrashNoFolderLoose(t *testing.T) {
+	w := newTrashWorld(t)
+	w.put(t, "stray")
+	w.count(t)
+	if err := os.RemoveAll(w.folders[model.RootTrash]); err != nil {
+		t.Fatal(err)
+	}
+	w.count(t)
+	onPage(t, w.page(t, "/papierkorb"), []string{"Ordner fehlt"}, nil)
+}
+
+// An interrupted change is called so.
+func TestTrashInterrupted(t *testing.T) {
+	w := newTrashWorld(t)
+	w.deleted(t, model.StateRunning, "fog", "1.flac")
+	if err := w.log.NoteCut(func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	w.count(t)
+	onPage(t, w.page(t, "/papierkorb"), []string{"Offen (unterbrochen)"}, []string{"Offen (läuft)"})
 }
 
 const (

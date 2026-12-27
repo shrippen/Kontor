@@ -44,7 +44,7 @@ func (r *Changes) Trashed() ([]model.Trashed, error) {
 // TrashHeads returns all changes that may have files in a trash, newest first,
 // without reading their steps: a page asks TrashPuts for those it needs.
 func (r *Changes) TrashHeads() ([]model.Trashed, error) {
-	rows, err := r.db.Query(`SELECT id, library, kind, state, replaces <> '' FROM changes
+	rows, err := r.db.Query(`SELECT id, library, kind, state, replaces <> '', coalesce(undoes, 0) FROM changes
 		WHERE state ` + trashStates + ` ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
@@ -54,10 +54,30 @@ func (r *Changes) TrashHeads() ([]model.Trashed, error) {
 	var out []model.Trashed
 	for rows.Next() {
 		var one model.Trashed
-		if err := rows.Scan(&one.ID, &one.Library, &one.Kind, &one.State, &one.Replaced); err != nil {
+		if err := rows.Scan(&one.ID, &one.Library, &one.Kind, &one.State, &one.Replaced, &one.Undoes); err != nil {
 			return nil, err
 		}
 		out = append(out, one)
+	}
+	return out, rows.Err()
+}
+
+// Undos returns, for each change an undo was begun of, the newest such undo,
+// however it ended.
+func (r *Changes) Undos() (map[int64]int64, error) {
+	rows, err := r.db.Query(`SELECT undoes, max(id) FROM changes WHERE undoes IS NOT NULL AND state <> ? GROUP BY undoes`, model.StatePlanned)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[int64]int64{}
+	for rows.Next() {
+		var of, undo int64
+		if err := rows.Scan(&of, &undo); err != nil {
+			return nil, err
+		}
+		out[of] = undo
 	}
 	return out, rows.Err()
 }

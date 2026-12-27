@@ -83,7 +83,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Ordner der Bibliothek** | Auffällige Ordner und Dateien zuerst, mit Etikett; darunter der Rest ohne |
 | **Pfadregeln** | Oben je Art ein Album, echt oder als erfunden gekennzeichnet: Ordner heute, mit diesen Regeln, und welche greift; dann Regeln, die nie greifen. Der Text der Regeln ist eingeklappt; Ausprobieren zeigt alt → neu |
 | **Geänderte Einträge** | Eine Zeile je Album: „Label: alt → neu“, ab der vierten Änderung eingeklappt; „MusicBrainz“ und „Ausblenden“ am Ende |
-| **Papierkorb** | Von der Wartung aus. Oben je Bibliothek der Pfad, dass nur von Hand geleert wird, wann gezählt wurde und was keine eigene Zeile hat; ein ganz leerer oder fehlender Ordner wird als möglicherweise nicht eingehängt genannt; je Änderung Grund, Datum, Zahl und Größe, „Zurücklegen“ oder warum nicht, offene mit Zustand und Link; Filter nach Bibliothek und Grund |
+| **Papierkorb** | Von der Wartung aus. Oben je Bibliothek der Pfad, dass nur von Hand geleert wird, wann gezählt wurde und was keine eigene Zeile hat; ein fehlender Ordner oder einer, dessen Dateien mit dem Gerät verschwanden, wird als möglicherweise nicht eingehängt genannt; je Änderung Grund, Datum, Zahl und Größe, „Zurücklegen“ oder warum nicht, offene mit Zustand und Link; Filter nach Bibliothek und Grund |
 | **Verlauf** | Je Zeile, was geschehen ist („Orchard Road eingelagert“); Vergangenheit nur, wenn es fertig ist, sonst „einlagern“ mit Etikett |
 | **Änderung** | Woher, wohin und Zahlen; je Angabe eine Zeile; verschiedene alte Werte immer offen; Technisches und einzelne Dateien eingeklappt |
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
