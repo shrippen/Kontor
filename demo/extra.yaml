@@ -1,0 +1,113 @@
+# What the demo of Kontor needs beyond the shared world (world.json).
+# Candidates for the world itself.
+
+# Two albums the library needs: a second spelling of an artist, and two discs.
+albums:
+  - id: kassettenwinter
+    title: Kassettenwinter
+    artist: Neon Kind
+    same_artist: schaufenster   # one artist to MusicBrainz, written two ways
+    year: 1986
+    genre: Synthpop
+    discs:
+      - [["Bandsalat", 214], ["Frostschutz", 188], ["Zweite Seite", 231]]
+  - id: gezeitenbuch
+    title: Gezeitenbuch
+    artist: Sunniva Ekhorn
+    same_artist: elbnebel
+    year: 2023
+    genre: Ambient
+    discs:
+      - [["Flut", 252], ["Stauwasser", 205], ["Ebbstrom", 263]]
+      - [["Nipptide", 241], ["Springtide", 198], ["Kenterpunkt", 276]]
+
+# Which album shows what. Albums of the world not named here lie in the library.
+roles:
+  no_cover: lieder-deich
+  missing_track: {album: last-ferry, track: 3}
+  also_as_mp3: deep-water
+  inbox:
+    clear: slow-light
+    two_editions: lichtverschmutzung
+    bad_tags: seewarte
+    unknown: harbour-lights   # MusicBrainz does not have it
+  upload_folder: dashboard-dust
+  upload_zip: quartett-nebel
+
+# Two releases of one album; all other albums have one.
+editions:
+  lichtverschmutzung:
+    - {country: DE, year: 2017, label: Kolkton, catalog: KT-017, format: CD}
+    - {country: XW, year: 2019, label: Nachtfunk, catalog: NF-103, format: Digital Media, disambiguation: remastered}
+
+labels: [Kolkton, Nachtfunk, Deichplatten, Hafenklang]
+
+lyrics:
+  quais-nuit:
+    - La marée descend sur les quais
+    - Une lampe reste allumée
+    - Personne ne ferme la fenêtre
+  lieder-deich:
+    - Der Wind geht über den Deich
+    - Die Schafe zählen sich selbst
+    - Und unten wartet das Boot
+  slow-light:
+    - Slow light on the water
+    - I count to seven again
+    - Somebody left the harbour open
+
+books:
+  - id: nacht-am-kolk
+    place: library
+    title: Die Nacht am Kolk
+    author: Ilva Brandes
+    narrator: Hinnerk Aalders
+    series: Graufeld
+    part: 1
+    year: 2021
+    asin: B0GRAU0001
+    minutes: 412
+    description: {de: Eine Nacht am Kolk, die länger dauert als die Uhr sagt., en: A night at the Kolk that lasts longer than the clock says.}
+  - id: feuerschiff
+    place: library
+    title: Das Feuerschiff
+    author: Ilva Brandes
+    narrator: Hinnerk Aalders
+    series: Graufeld
+    part: 2
+    year: 2023
+    asin: B0GRAU0002
+    minutes: 388
+    description: {de: Das Feuerschiff liegt seit Jahren still. Sein Licht nicht., en: The lightship has not moved in years. Its light has.}
+  - id: gezeitenrechnung
+    place: library
+    title: Gezeitenrechnung
+    author: Wiebke Thoms
+    narrator: Selin Aydın
+    year: 2019
+    asin: B0DEICH003
+    minutes: 205
+    no_text: true   # no desc.txt and no description: the maintenance finds it
+  - id: sieben-sekunden
+    place: preview
+    folder: Sieben Sekunden
+    title: Sieben Sekunden
+    author: Ilva Brandes
+    narrator: Hinnerk Aalders
+    series: Graufeld
+    part: 3
+    year: 2025
+    asin: B0GRAU0003
+    chapters: 12
+    chapter_seconds: 300
+    description: {de: Das Nebelhorn setzt aus. Sieben Sekunden hört niemand die Elbe., en: The foghorn stops. For seven seconds nobody hears the Elbe.}
+  - id: moorhof
+    place: auto
+    folder: moorhof_hoerbuch_final
+    title: Der Weg am Moorhof
+    author: Ilva Brandes
+    narrator: Hinnerk Aalders
+    year: 2024
+    asin: B0MOOR0004
+    minutes: 171
+    untagged: true   # nothing but a title in the file: author and ASIN are missing
