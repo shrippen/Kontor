@@ -49,31 +49,88 @@ func TestMirrorHangs(t *testing.T) {
 	}
 }
 
-// Where the second copy lies is checked until it was found right once: the
-// check asks every folder of music and books, and one that hangs would hold the
-// copy back for ever.
-func TestMirrorChecksOnce(t *testing.T) {
+// secondCopy is an app with a second folder for copies, beside folders of
+// music that hold something.
+type secondCopy struct {
+	app             *app
+	library, copies string
+}
+
+func newSecondCopy(t *testing.T) secondCopy {
+	t.Helper()
 	root := t.TempDir()
-	library, copies, config := filepath.Join(root, "music"), filepath.Join(root, "copies"), filepath.Join(root, "config")
-	backups := filepath.Join(config, "backups")
-	for _, dir := range []string{library, copies, backups} {
+	out := secondCopy{library: filepath.Join(root, "music"), copies: filepath.Join(root, "copies")}
+	backups := filepath.Join(root, "config", "backups")
+	for _, dir := range []string{filepath.Join(out.library, "Ann"), out.copies, backups} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	a := &app{set: settings.Settings{Library: library, DatabaseCopy: copies}, backups: backups, backedUp: make(chan struct{}, 1)}
+	out.app = &app{set: settings.Settings{Library: out.library, DatabaseCopy: out.copies}, backups: backups, backedUp: make(chan struct{}, 1)}
 	if err := db.Backup(testkit.Database(t), backups, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	m := a.newMirror()
+	return out
+}
+
+// refused runs the mirror and fails if a copy lands in the folder.
+func refused(t *testing.T, m *mirror, dir string) {
+	t.Helper()
+	m.run()
+	if got, err := filepath.Glob(filepath.Join(dir, "kontor-*.db")); err != nil || len(got) != 0 {
+		t.Errorf("a copy in the music: %q %v", got, err)
+	}
+}
+
+// Where the second copy lies is checked until it was found right once: the
+// check asks every folder of music and books, and one that hangs would hold the
+// copy back for ever.
+func TestMirrorChecksOnce(t *testing.T) {
+	c := newSecondCopy(t)
+	m := c.app.newMirror()
 	m.run()
 
 	// A library that the check would now refuse shows whether it is asked again.
-	if err := errors.Join(os.RemoveAll(copies), os.Remove(library), os.Mkdir(copies, 0o755), os.Symlink(copies, library)); err != nil {
+	err := errors.Join(os.RemoveAll(c.copies), os.RemoveAll(c.library), os.Mkdir(c.copies, 0o755), os.Symlink(c.copies, c.library),
+		os.WriteFile(filepath.Join(c.copies, ".kontor-copies"), nil, 0o600))
+	if err != nil {
 		t.Fatal(err)
 	}
 	m.run()
-	if got, err := os.ReadDir(copies); err != nil || len(got) == 0 {
+	if got, err := filepath.Glob(filepath.Join(c.copies, "kontor-*.db")); err != nil || len(got) == 0 {
 		t.Errorf("no second copy: %v %v", got, err)
 	}
+}
+
+// A check made while the second folder leads nowhere yet does not count.
+func TestMirrorLateTarget(t *testing.T) {
+	c := newSecondCopy(t)
+	music := c.library + ".away"
+	if err := errors.Join(os.Rename(c.library, music), os.Remove(c.copies), os.Symlink(filepath.Join(c.library, "db"), c.copies)); err != nil {
+		t.Fatal(err)
+	}
+	m := c.app.newMirror()
+	m.run()
+
+	if err := errors.Join(os.Rename(music, c.library), os.Mkdir(filepath.Join(c.library, "db"), 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, m, filepath.Join(c.library, "db"))
+}
+
+// Nor one made while the music is not there, though the copy went well.
+func TestMirrorLateMusic(t *testing.T) {
+	c := newSecondCopy(t)
+	music := c.library + ".away"
+	if err := errors.Join(os.Rename(c.library, music), os.Mkdir(c.library, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	m := c.app.newMirror()
+	m.run()
+
+	// The music arrives, and it is what the second folder lies in.
+	if err := errors.Join(os.Remove(c.library), os.Symlink(c.copies, c.library), os.Remove(filepath.Join(c.copies, "kontor-"+time.Now().Format("2006-01-02")+".db"))); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, m, c.copies)
 }

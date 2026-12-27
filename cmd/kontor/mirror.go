@@ -29,19 +29,23 @@ func (a *app) newMirror() *mirror {
 	}
 	checked := false // by one copy at a time: see busy
 	return &mirror{wait: mirrorWait, late: a.tellBackup, copy: func() {
-		// Its disk may not have answered at the start. Only until it did: the
-		// check asks every folder of music and books, and one that hangs would
-		// hold back every copy.
+		// Its disk may not have answered at the start. Only until a check
+		// counted: it asks every folder of music and books, and one that hangs
+		// would hold back every copy. It counts if music and books were there,
+		// and the copy went where it was asked.
+		there := false
 		if !checked {
+			there = a.set.LibrariesThere()
 			if err := a.set.CheckCopy(); err != nil {
 				slog.Error("no second copy of kontor.db", "err", err)
 				return
 			}
-			checked = true
 		}
 		if err := db.Mirror(a.backups, dir, time.Now()); err != nil {
 			slog.Error("copy the backup of kontor.db", "dir", dir, "err", err)
+			return
 		}
+		checked = checked || there
 	}}
 }
 

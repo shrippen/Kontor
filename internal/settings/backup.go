@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"kontor/internal/model"
@@ -128,6 +129,20 @@ func (s Settings) CheckCopy() error {
 		}
 	}
 	return nil
+}
+
+// LibrariesThere says whether every folder of music and books holds something:
+// one that is not there, or an empty mount point, may be where the second copy
+// lies once its disk is mounted.
+func (s Settings) LibrariesThere() bool {
+	libraries := []string{s.Library}
+	for _, library := range s.Libraries {
+		libraries = append(libraries, library.Library)
+	}
+	return !slices.ContainsFunc(libraries, func(dir string) bool {
+		entries, err := os.ReadDir(dir)
+		return err != nil || len(entries) == 0
+	})
 }
 
 // within says whether inner is outer or lies in it.
