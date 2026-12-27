@@ -3,11 +3,13 @@ package settings
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"kontor/internal/model"
@@ -139,8 +141,13 @@ func (s Settings) LibrariesThere() bool {
 	for _, library := range s.Libraries {
 		libraries = append(libraries, library.Library)
 	}
-	for _, dir := range s.notForCopies() {
-		if _, err := os.Stat(dir); err != nil {
+	for name, dir := range s.notForCopies() {
+		_, err := os.Stat(dir)
+		// Kontor makes the trash itself, when it needs one.
+		if errors.Is(err, fs.ErrNotExist) && strings.HasSuffix(name, "trash") {
+			_, err = os.Stat(filepath.Dir(dir))
+		}
+		if err != nil {
 			return false
 		}
 	}

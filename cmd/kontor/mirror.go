@@ -31,8 +31,8 @@ func (a *app) newMirror() *mirror {
 	return &mirror{wait: mirrorWait, late: a.tellBackup, copy: func() {
 		// Its disk may not have answered at the start. Only until a check
 		// counted: it asks every folder of music and books, and one that hangs
-		// would hold back every copy. It counts if music and books were there,
-		// and the copy went where it was asked.
+		// would hold back every copy. It counts if music, books and the
+		// other folders were there, and the copy went where it was asked.
 		there := false
 		if !checked {
 			there = a.set.LibrariesThere()

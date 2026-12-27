@@ -41,7 +41,7 @@ const (
 )
 
 // ErrUnmarked means the second folder lost its mark.
-var ErrUnmarked = errors.New("the mark " + mirrorMark + " is missing: is the disk mounted? If this folder is right, put it there as an empty file")
+var ErrUnmarked = errors.New("the mark " + mirrorMark + " is missing or of another place: is the disk mounted? If this folder is right, put it there as an empty file")
 
 // leftOut are the tables the copy has empty: prints are large, and made anew
 // from the files; jobs would be done again when a copy is put back.
@@ -104,6 +104,9 @@ func Mirror(dir, to string, now time.Time) error {
 		return fmt.Errorf("%s is no folder", to)
 	}
 
+	if _, err := notedMarks(dir); err != nil {
+		return err
+	}
 	if Unmarked(dir, to) {
 		return fmt.Errorf("%w %s", ErrUnmarked, filepath.Join(to, mirrorMark))
 	}
@@ -132,35 +135,56 @@ func Mirror(dir, to string, now time.Time) error {
 // Unmarked says whether the second folder got a mark once and has it no more:
 // none, or that of another place. An empty one is laid by the owner.
 func Unmarked(dir, to string) bool {
-	noted, known := notedMarks(dir)[filepath.Clean(to)]
-	if !known {
+	marks, err := notedMarks(dir)
+	noted, known := marks[filepath.Clean(to)]
+	if err != nil || !known {
 		return false
 	}
+	has, laid, err := folderMark(to)
+	return err != nil || !laid || has != "" && has != noted
+}
+
+// folderMark reads the mark of a folder; laid tells an empty one from none.
+func folderMark(to string) (mark string, laid bool, err error) {
 	has, err := os.ReadFile(filepath.Join(to, mirrorMark))
-	return err != nil || len(has) > 0 && string(has) != noted
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", false, nil
+	}
+	return strings.TrimSpace(string(has)), err == nil, err
 }
 
 // layMark marks the second folder, unless it is, and notes its mark. An empty
 // one gets a value, so that one left in the mount point counts no longer; if
 // it cannot be written, it stays as the owner laid it.
 func layMark(dir, to string) error {
-	path := filepath.Join(to, mirrorMark)
-	has, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	mark, laid, err := folderMark(to)
+	if err != nil {
 		return err
 	}
-	laid := err == nil
-	mark := string(has)
-	if mark == "" {
-		mark = rand.Text()
-		if err := os.WriteFile(path, []byte(mark), 0o600); err != nil && !laid {
-			return err
-		} else if err != nil {
-			mark = ""
-		}
+	if mark != "" {
+		return noteMark(dir, to, mark)
 	}
 
-	marks := notedMarks(dir)
+	path, fresh := filepath.Join(to, mirrorMark), []byte(rand.Text())
+	if !laid {
+		return errors.Join(os.WriteFile(path, fresh, 0o600), noteMark(dir, to, string(fresh)))
+	}
+	// Noted first: broken off between the two, the empty mark still counts.
+	if err := noteMark(dir, to, string(fresh)); err != nil {
+		return err
+	}
+	if os.WriteFile(path, fresh, 0o600) != nil {
+		return noteMark(dir, to, "")
+	}
+	return nil
+}
+
+// noteMark notes the mark of a folder, unless it is.
+func noteMark(dir, to, mark string) error {
+	marks, err := notedMarks(dir)
+	if err != nil {
+		return err
+	}
 	if noted, known := marks[filepath.Clean(to)]; known && noted == mark {
 		return nil
 	}
@@ -169,17 +193,31 @@ func layMark(dir, to string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, mirrorNote), out, 0o600)
+	path := filepath.Join(dir, mirrorNote)
+	if err := os.WriteFile(path+partExt, out, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(path+partExt, path)
 }
 
-// notedMarks are the marks laid so far, by folder; none if they cannot be read.
-func notedMarks(dir string) map[string]string {
-	marks := map[string]string{}
-	noted, err := os.ReadFile(filepath.Join(dir, mirrorNote))
-	if err != nil || yaml.Unmarshal(noted, &marks) != nil || marks == nil {
-		return map[string]string{}
+// notedMarks are the marks laid so far, by folder.
+func notedMarks(dir string) (map[string]string, error) {
+	path := filepath.Join(dir, mirrorNote)
+	noted, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return map[string]string{}, nil
 	}
-	return marks
+	if err != nil {
+		return nil, err
+	}
+	var marks map[string]string
+	if err := yaml.Unmarshal(noted, &marks); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if marks == nil {
+		return nil, fmt.Errorf("%s is empty: remove it if the second folder is right", path)
+	}
+	return marks, nil
 }
 
 // beforeName is the copy made before the catalogue is built anew. It has no

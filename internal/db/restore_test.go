@@ -361,3 +361,38 @@ func TestMirrorBackToFirst(t *testing.T) {
 		t.Errorf("back to the first, not mounted: %v", err)
 	}
 }
+
+// A mark laid by hand counts though its value could not be noted; a note that
+// cannot be read is told, not taken for a folder that is new.
+func TestMirrorNoteFails(t *testing.T) {
+	root := t.TempDir()
+	dir, to := filepath.Join(root, "backups"), filepath.Join(root, "to")
+	mark, note := filepath.Join(to, mirrorMark), filepath.Join(dir, mirrorNote)
+	d := marked(t, filepath.Join(root, "kontor.db"), "x")
+	if err := errors.Join(os.Mkdir(to, 0o755), Backup(d, dir, restoreDay), Mirror(dir, to, restoreDay)); err != nil {
+		t.Fatal(err)
+	}
+
+	// A folder in the way of the note stands for a full disk.
+	if err := errors.Join(os.WriteFile(mark, []byte("\n"), 0o600), os.Mkdir(note+partExt, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	if err := Mirror(dir, to, restoreDay); err == nil {
+		t.Error("the note was not written, and nobody said so")
+	}
+	if err := errors.Join(os.Remove(note+partExt), Mirror(dir, to, restoreDay)); err != nil {
+		t.Errorf("after a note that failed: %v", err)
+	}
+
+	if err := os.Remove(mark); err != nil {
+		t.Fatal(err)
+	}
+	for _, broken := range []string{"{", ""} {
+		if err := os.WriteFile(note, []byte(broken), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := Mirror(dir, to, restoreDay); err == nil || exists(mark) {
+			t.Errorf("a broken note %q: %v", broken, err)
+		}
+	}
+}
