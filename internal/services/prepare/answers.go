@@ -138,8 +138,8 @@ func (p *Planner) release(ctx context.Context, id string, fresh Freshness) (mode
 	if err == nil && !found {
 		return release, fmt.Errorf("release %s: %w", id, musicbrainz.ErrNotFound)
 	}
-	if err == nil && p.rules.Names == model.NamesEnglish { // after the memory: the setting may change
-		release = wrkit.EnglishArtists(release)
+	if err == nil { // after the memory: the setting may change
+		release = wrkit.NamedArtists(release, p.rules.Names)
 	}
 	return release, err
 }

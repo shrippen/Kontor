@@ -33,8 +33,8 @@ func english(t *testing.T) (world, *catalogue) {
 	t.Helper()
 	release := joeRelease(t, "2001", "Two")
 	w, from := comparing(t, release, settings.Tags{})
-	w.library.UseReleases(from, model.NamesEnglish, plan.TagRules{})
-	for i, track := range checks.English(release).Tracks {
+	w.library.UseReleases(from, settings.DefaultArtistLanguage(), plan.TagRules{})
+	for i, track := range checks.Named(release, settings.DefaultArtistLanguage()).Tracks {
 		w.audio(t, fmt.Sprintf("%s/%d.flac", editFolder, i+1), track.Tags)
 	}
 	w.scan(t, library.Result{Albums: 1, Read: 1})
@@ -64,7 +64,7 @@ func TestTakenSettlesEnglish(t *testing.T) {
 	}
 	w.take(t, found, date)
 
-	if err := w.library.CheckRevised(context.Background(), from, model.NamesEnglish, time.Now().Add(31*24*time.Hour)); err != nil {
+	if err := w.library.CheckRevised(context.Background(), from, settings.DefaultArtistLanguage(), time.Now().Add(31*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if all, err := w.library.Revised(); err != nil || len(all) != 0 {
@@ -102,7 +102,7 @@ func TestCompareOriginalScript(t *testing.T) {
 	}
 	w, from := comparing(t, fogEntry(), settings.Tags{})
 	from.releases[other] = release
-	w.library.UseReleases(from, model.NamesEnglish, plan.TagRules{})
+	w.library.UseReleases(from, settings.DefaultArtistLanguage(), plan.TagRules{})
 	for i, artist := range []string{"久石譲", "麻衣"} {
 		w.audio(t, fmt.Sprintf("%s/%d.flac", editFolder, i+1), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"久石譲"},
 			"ARTIST": {artist}, "TITLE": {[]string{"One", "Two"}[i]}, "TRACKNUMBER": {fmt.Sprint(i + 1)}})
@@ -126,7 +126,7 @@ func TestCompareLatinName(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, from := comparing(t, release, settings.Tags{})
-	w.library.UseReleases(from, model.NamesEnglish, plan.TagRules{})
+	w.library.UseReleases(from, settings.DefaultArtistLanguage(), plan.TagRules{})
 	for i, title := range []string{"One", "Two"} {
 		w.audio(t, fmt.Sprintf("%s/%d.flac", editFolder, i+1), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Die Ärzte"},
 			"ARTIST": {"Die Ärzte"}, "TITLE": {title}, "TRACKNUMBER": {fmt.Sprint(i + 1)}})
@@ -136,5 +136,48 @@ func TestCompareLatinName(t *testing.T) {
 	found := w.compared(t, fogID)
 	if got := differing(found); strings.Contains(got, "Doctors") || strings.Contains(got, "ALBUMARTIST  ") || strings.Contains(got, "ARTIST  Die") {
 		t.Errorf("%q", got)
+	}
+}
+
+// MusicBrainz has no English name, the album a Latin one: the original script
+// is listed, but not picked beforehand, also for who only wrote (T-02).
+func TestCompareHoldsLatin(t *testing.T) {
+	const joe = `[{"name":"久石譲","artist":{"id":"joe","name":"久石譲","country":"JP"}}]`
+	release, err := wrkit.ParseRelease([]byte(`{"id":"` + fogID + `","title":"Fog","artist-credit":` + joe + `,
+		"media":[{"position":1,"tracks":[{"position":1,"title":"One","artist-credit":` + joe + `,
+		"recording":{"relations":[{"type":"producer","artist":{"id":"mai","name":"麻衣"}}]}},{"position":2,"title":"Two","artist-credit":` + joe + `}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keeping := settings.DefaultArtistLanguage()
+	keeping.Countries["JP"], keeping.Unknown = model.NamesOriginal, model.NamesOriginal
+
+	for name, c := range map[string]struct {
+		rules settings.ArtistLanguage
+		held  bool
+	}{"English wanted": {settings.DefaultArtistLanguage(), true}, "original wanted": {keeping, false}} {
+		w, from := comparing(t, release, settings.Tags{})
+		w.library.UseReleases(from, c.rules, plan.TagRules{})
+		for i, title := range []string{"One", "Two"} {
+			w.audio(t, fmt.Sprintf("%s/%d.flac", editFolder, i+1), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Joe Hisaishi"},
+				"ARTIST": {"Joe Hisaishi"}, "PRODUCER": {"Mai"}, "TITLE": {title}, "TRACKNUMBER": {fmt.Sprint(i + 1)}})
+		}
+		w.scan(t, library.Result{Albums: 1, Read: 1})
+
+		seen := map[string]bool{}
+		for _, field := range w.compared(t, fogID).Fields {
+			if field.Tag != "ALBUMARTIST" && field.Tag != "ARTIST" && field.Tag != "PRODUCER" || !field.Differ {
+				continue
+			}
+			for _, row := range field.Rows {
+				seen[field.Tag] = true
+				if row.Held != c.held {
+					t.Errorf("%s: %s %+v, want held %v", name, field.Tag, row, c.held)
+				}
+			}
+		}
+		if len(seen) != 3 {
+			t.Errorf("%s: rows of %v", name, seen)
+		}
 	}
 }

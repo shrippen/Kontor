@@ -225,13 +225,27 @@ const (
 	ReadAll                    // every one, whatever the catalogue says (A-04)
 )
 
-// ArtistNames says which name an artist gets whose name is in another script.
+// ArtistNames says which name an artist gets; settings.ArtistLanguage picks one
+// by country.
 type ArtistNames string
 
 const (
-	NamesEnglish  ArtistNames = "en"       // the English one, where MusicBrainz has it
+	// NamesEnglish is NamesScript, and for a Latin name too the English one
+	// MusicBrainz has as primary artist name: "Česká filharmonie" becomes
+	// "Czech Philharmonic".
+	NamesEnglish ArtistNames = "en"
+	// NamesScript is the English name of an artist in another script only.
+	NamesScript   ArtistNames = "script"
 	NamesOriginal ArtistNames = "original" // the one MusicBrainz leads with, as beets
 )
+
+// ArtistChoice is what the rules say of one artist of a release.
+type ArtistChoice struct {
+	Name    string // as MusicBrainz leads
+	Named   string // as it is to be written
+	Country string // "": MusicBrainz names none
+	Rule    ArtistNames
+}
 
 // Release is a proposal for the tags of an album, e.g. from MusicBrainz.
 type Release struct {

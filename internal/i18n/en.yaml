@@ -1448,6 +1448,19 @@ tagrules.when: "They apply whenever Kontor writes tags from MusicBrainz: on impo
 tagrules.kinds: "keep only fills empty tags, ignore never touches them, remove always clears them."
 tagrules.saving: "Only the section tags is replaced. The version before stays beside it. Counted by the first track of each album."
 tagrules.unread: "This page cannot read the rules in kontor.yaml: a setting there is wrong, or the section tags is written in an unusual way. These are the rules Kontor is using; saving is off."
+artists.title: "Artist names"
+artists.sub: "Trying changes nothing."
+artists.text: "Rules, as below artist_language in kontor.yaml"
+artists.artist: "Artist"
+artists.country: "Country"
+artists.none: "Artists who are taken in under another name show here. None is known yet."
+artists.more: "More: %s."
+artists.about: "What the rules do"
+artists.values: "original keeps the name of MusicBrainz, script puts only other scripts into English, en also takes the English primary name for Latin names. countries replaces the preset as a whole; unknown counts without a country."
+artists.when: "They apply whenever Kontor writes or offers names from MusicBrainz. No album changes by itself. The list shows only artists of answers still kept."
+artists.saving: "Only the section artist_language is replaced. The version before stays beside it."
+artists.unread: "This page cannot read the rules in kontor.yaml: a setting there is wrong, or the section artist_language is written in an unusual way. These are the rules Kontor is using; saving is off."
+compare.held: "No English name at MusicBrainz."
 
 lyrics.title: Lyrics
 lyrics.edit: Edit lyrics

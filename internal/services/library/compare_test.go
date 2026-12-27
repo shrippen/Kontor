@@ -50,7 +50,7 @@ func comparing(t *testing.T, release model.Release, rules settings.Tags) (world,
 	}
 	from := &catalogue{releases: map[string]model.Release{fogID: release}}
 	w.library.UseJobs(queue, func() (int64, error) { return 0, nil })
-	w.library.UseReleases(from, model.NamesOriginal, byTag)
+	w.library.UseReleases(from, settings.ArtistLanguage{}, byTag)
 	return w, from
 }
 
@@ -256,7 +256,7 @@ func TestProtectedFollows(t *testing.T) {
 	next.Tracks[0].Tags["ALBUM"] = []string{"Fog, again"}
 	next.Tracks[1].Tags["TITLE"] = []string{"Two?"}
 	from.releases[fogID] = next
-	if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, time.Now().Add(31*24*time.Hour)); err != nil {
+	if err := w.library.CheckRevised(context.Background(), from, settings.ArtistLanguage{}, time.Now().Add(31*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	all, err := w.library.Revised()
@@ -285,7 +285,7 @@ func TestTakenSettles(t *testing.T) {
 	from.releases[fogID] = fogEntry()
 	check := func(days int) int {
 		t.Helper()
-		if err := w.library.CheckRevised(context.Background(), from, model.NamesOriginal, at.Add(time.Duration(days)*24*time.Hour)); err != nil {
+		if err := w.library.CheckRevised(context.Background(), from, settings.ArtistLanguage{}, at.Add(time.Duration(days)*24*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 		all, err := w.library.Revised()

@@ -57,6 +57,7 @@ var menuOf = map[string]menuEntry{
 	"ordner":        menuUpkeep,
 	"regeln":        menuUpkeep,
 	"tagregeln":     menuUpkeep,
+	"namen":         menuUpkeep,
 	"eintraege":     menuUpkeep,
 	"lautheit":      menuUpkeep,
 	"doppelte":      menuUpkeep,

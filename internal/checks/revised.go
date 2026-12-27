@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"kontor/internal/model"
+	"kontor/internal/settings"
 	"kontor/internal/wrkit"
 )
 
@@ -84,13 +85,14 @@ func Revised(tracks []model.TrackRow, release model.Release) []model.Revision {
 	return out
 }
 
-// RevisedNamed is Revised for imports that write names this way: with English
-// ones an artist is right in either script, each track for itself.
-func RevisedNamed(tracks []model.TrackRow, release model.Release, names model.ArtistNames) []model.Revision {
-	if names != model.NamesEnglish {
+// RevisedNamed is Revised for imports that name artists by these rules: where
+// they write another name, the original one is right too, each track for
+// itself.
+func RevisedNamed(tracks []model.TrackRow, release model.Release, rules settings.ArtistLanguage) []model.Revision {
+	if !rules.Renames() {
 		return Revised(tracks, release)
 	}
-	english := wrkit.EnglishArtists(release)
+	english := wrkit.NamedArtists(release, rules)
 	named := map[string]string{} // e.g. "久石譲": "Joe Hisaishi"
 	for i, t := range release.Tracks {
 		for _, tag := range artistFacts {

@@ -151,6 +151,9 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+tagRulesPath, s.tagRulesPage)
 	mux.HandleFunc("POST "+tagRulesPath, s.tryTagRules)
 	mux.HandleFunc("POST "+tagRulesSave, s.saveTagRules)
+	mux.HandleFunc("GET "+artistRulesPath, s.artistRulesPage)
+	mux.HandleFunc("POST "+artistRulesPath, s.tryArtistRules)
+	mux.HandleFunc("POST "+artistRulesSave, s.saveArtistRules)
 	mux.HandleFunc("GET "+revisedPath, s.revisedPage)
 	mux.HandleFunc("POST "+revisedPath+"/ausblenden", s.hideRevised)
 	mux.HandleFunc("GET "+comparePath+"{folder...}", s.comparePage)
@@ -163,7 +166,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}

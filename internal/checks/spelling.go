@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"kontor/internal/model"
+	"kontor/internal/settings"
 	"kontor/internal/wrkit"
 )
 
@@ -154,18 +155,27 @@ func groupOf(kind model.NameKind, members []string, all map[string]*spelled) mod
 	return out
 }
 
-// Proposed is the spelling to offer. With English names, that of an artist in
-// another script is the English one: from english (by MusicBrainz ID), else
-// from the files. Else the most frequent.
-func Proposed(group model.SpellingGroup, english map[string]string, language model.ArtistNames) string {
+// Proposed is the spelling to offer, by the rules of the names of artists:
+// from chosen (ArtistChoices, by MusicBrainz ID) the other name the rules give,
+// or the most frequent where they keep the original. Without either an artist
+// in another script gets the Latin spelling of the files; one Latin name is
+// never swapped for another. Else the most frequent.
+func Proposed(group model.SpellingGroup, chosen map[string]model.ArtistChoice, rules settings.ArtistLanguage) string {
 	most := group.Spellings[0].Name
-	if language != model.NamesEnglish || group.Kind != model.NameArtist {
+	if !rules.Renames() || group.Kind != model.NameArtist {
 		return most
 	}
 	for _, id := range group.IDs {
-		if name := english[id]; name != "" {
-			return name
+		one, ok := chosen[id]
+		if ok && one.Rule == model.NamesOriginal {
+			return most
 		}
+		if ok && one.Named != one.Name {
+			return one.Named
+		}
+	}
+	if len(group.IDs) == 0 && rules.Unknown == model.NamesOriginal {
+		return most
 	}
 	foreign := slices.ContainsFunc(group.Spellings, func(s model.Spelling) bool { return !latin(s.Name) })
 	i := slices.IndexFunc(group.Spellings, func(s model.Spelling) bool { return latin(s.Name) })
@@ -177,31 +187,6 @@ func Proposed(group model.SpellingGroup, english map[string]string, language mod
 
 func latin(name string) bool {
 	return !strings.ContainsFunc(name, func(r rune) bool { return unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r) })
-}
-
-// EnglishNames are the artists of a release whose English name is another than
-// the one it leads with, by their MusicBrainz ID.
-func EnglishNames(release model.Release) map[string]string {
-	out := map[string]string{}
-	english := English(release)
-	for t, track := range english.Tracks {
-		if t >= len(release.Tracks) {
-			break
-		}
-		for _, of := range artistTags {
-			names, ids := track.Tags[of.list], track.Tags[of.ids]
-			was := release.Tracks[t].Tags[of.list]
-			if len(names) != len(ids) || len(names) != len(was) {
-				continue
-			}
-			for i, name := range names {
-				if name != was[i] {
-					out[ids[i]] = name
-				}
-			}
-		}
-	}
-	return out
 }
 
 // Rename is a spelling that becomes another.

@@ -8,6 +8,7 @@ import (
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 	"kontor/internal/wrkit"
 )
@@ -35,7 +36,7 @@ func TestCompletedNames(t *testing.T) {
 	}{
 		"searched":      {model.Candidate{Artist: "久石譲"}, tagged, "久石譲", "Joe Hisaishi"},
 		"by its source": {model.Candidate{}, tagged, "Joe Hisaishi", "久石譲"},
-		"in English":    {model.Candidate{Artist: "Joe Hisaishi"}, wrkit.EnglishArtists(release), "Joe Hisaishi", "久石譲"},
+		"in English":    {model.Candidate{Artist: "Joe Hisaishi"}, wrkit.NamedArtists(release, settings.DefaultArtistLanguage()), "Joe Hisaishi", "久石譲"},
 	} {
 		got := completed(c.known, c.release)
 		if got.Artist != c.artist || got.OtherArtist != c.other || got.Tracks != 1 {
