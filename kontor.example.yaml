@@ -94,6 +94,13 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 #         - { find: '\.$', put: _ }
 #         - { find: '\s+$', put: '' }
 
+# A short message over KONTOR_NOTIFY_URL at 8:00 local time (TZ), daily or
+# weekly on Mondays: what came in, what waits in the inbox, what failed, and
+# the warnings of the page "Gesundheit", which shows the next one before it
+# goes. Nothing to tell sends nothing. If Kontor was off at the time, one goes
+# at the next start. Without this line none is sent.
+# report: weekly
+
 # While this is on, Kontor changes no music file.
 read_only: true
 

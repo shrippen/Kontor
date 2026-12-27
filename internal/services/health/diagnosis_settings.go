@@ -64,6 +64,7 @@ var reported = map[string]rule{
 
 	"Navidrome": {how: isSet}, "NavidromeLibrary": {how: shown},
 	"MusicBrainz.URL": {how: isSet}, "MusicBrainz.PerSecond": {how: shown},
+	"Report":     {how: word, words: []string{string(model.ReportDaily), string(model.ReportWeekly)}},
 	"AnswersFor": {how: shown}, "MissesFor": {how: shown},
 
 	"Paths.Rules": {how: number}, "Paths.Replace": {how: number}, "Paths.MaxName": {how: shown},

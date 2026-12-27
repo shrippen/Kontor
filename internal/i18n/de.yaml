@@ -1915,6 +1915,31 @@ twice.confirm.whole: "bleibt: %s · mit: %s"
 twice.confirm.left: "bleibt liegen"
 many.why.linked: "Inzwischen ist ein Link darin"
 many.why.damaged: "Das bleibende Album ist jetzt beschädigt"
+report.title.daily: "Kontor: Tagesbericht"
+report.title.weekly: "Kontor: Wochenbericht"
+report.albums: "%s neue Alben"
+report.albums.one: Ein neues Album
+report.completed: "%s Alben ergänzt"
+report.completed.one: Ein Album ergänzt
+report.replaced: "%s Alben ersetzt"
+report.replaced.one: Ein Album ersetzt
+report.books: "%s neue Hörbücher"
+report.books.one: Ein neues Hörbuch
+report.waiting: "%s warten im Eingang"
+report.waiting.one: Eines wartet im Eingang
+report.failed: "%s Änderungen gescheitert"
+report.failed.one: Eine Änderung gescheitert
+report.warnings: "Warnungen:"
+report.head: Bericht
+report.off: "Aus. Einschalten mit report: daily oder weekly in kontor.yaml."
+report.unsent: Es wird nichts verschickt, da KONTOR_NOTIFY_URL keine Adresse nennt.
+report.every: Wie oft
+report.every.daily: täglich um 8 Uhr
+report.every.weekly: montags um 8 Uhr
+report.next: Nächster Termin
+report.last: Zuletzt verschickt
+report.preview: Vorschau nach jetzigem Stand
+report.nothing: Nichts zu melden, es ginge nichts hinaus.
 diagnosis.title: "Diagnosebericht"
 diagnosis.sub: "Für eine Fehlermeldung. Lies ihn, bevor du ihn weitergibst – Kontor verschickt nichts."
 diagnosis.about: "was bewusst fehlt"

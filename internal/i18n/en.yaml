@@ -1915,6 +1915,31 @@ twice.confirm.whole: "stays: %s · with: %s"
 twice.confirm.left: "stays there"
 many.why.linked: "A link has come into it"
 many.why.damaged: "The album that stays is damaged now"
+report.title.daily: "Kontor: daily report"
+report.title.weekly: "Kontor: weekly report"
+report.albums: "%s new albums"
+report.albums.one: One new album
+report.completed: "%s albums completed"
+report.completed.one: One album completed
+report.replaced: "%s albums replaced"
+report.replaced.one: One album replaced
+report.books: "%s new audiobooks"
+report.books.one: One new audiobook
+report.waiting: "%s wait in the inbox"
+report.waiting.one: One waits in the inbox
+report.failed: "%s changes failed"
+report.failed.one: One change failed
+report.warnings: "Warnings:"
+report.head: Report
+report.off: "Off. Switch it on with report: daily or weekly in kontor.yaml."
+report.unsent: Nothing is sent, as KONTOR_NOTIFY_URL holds no address.
+report.every: How often
+report.every.daily: daily at 8:00
+report.every.weekly: Mondays at 8:00
+report.next: Next time
+report.last: Last sent
+report.preview: Preview as of now
+report.nothing: Nothing to tell, nothing would be sent.
 diagnosis.title: "Diagnosis report"
 diagnosis.sub: "For a bug report. Read it before you pass it on – Kontor sends nothing."
 diagnosis.about: "what is left out on purpose"

@@ -107,6 +107,7 @@
 | B-03 | Release aus mehreren Quellen nur einmal melden; einzelne ausblenden (gebaut: je Veröffentlichungsgruppe einmal, „Ausblenden“; bisher ist MusicBrainz die einzige Quelle, #87) | M | 5 |
 | B-04 | Meldungen über Apprise oder Webhook (gebaut: `KONTOR_NOTIFY_URL`; neue Veröffentlichungen beobachteter Künstler und Treffer im Eingang, #87) | S | 5 |
 | B-05 | Labels und Reihen beobachten, etwa für Spielemusik (gebaut: Labels über die Suche von MusicBrainz ab dem Jahr des Profils, neu ab seinem Tag, Reihen von Release-Gruppen ganz, #96; Reihen einzelner Releases, je Veröffentlichungsgruppe einmal, datiert nach dem Release, geprüft gegen nachgestellte Antworten) | S | 5 |
+| B-06 | Kurzer Bericht über Apprise, täglich oder wöchentlich: neu eingelagert, wartet, gescheitert, Warnungen; Vorschau in der Oberfläche (gebaut: `report` in `kontor.yaml`, Vorschau auf „Gesundheit“, #267) | S | 5 |
 | P-01 | Plugins als eigene Programme, Sprache beliebig, Schnittstelle versioniert (gebaut: Treiber und Beschreibung, #84; Seite „Holen“ unter „Neues“ mit Reihenfolge, an/aus, Einstellungen und Anmeldung, #88) | M | 5 |
 | P-02 | Kein Download-Plugin in Kontor, nur die Schnittstelle (P-01); Plugins liegen außerhalb (Eigentümer 26.12.2026, vorher war hier eines) | M | 5 |
 | P-03 | Reihenfolge der Quellen; schlägt eine fehl, folgt die nächste (gebaut: Adresse und „Ersten Treffer holen“ fragen der Reihe nach, #88) | M | 5 |
