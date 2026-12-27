@@ -105,7 +105,7 @@ func OwnFolder(folder string, entries []model.Entry) bool {
 	for _, entry := range entries {
 		for _, track := range entry.Tracks {
 			for _, tag := range []string{model.TagArtist, model.TagAlbumArtist} {
-				artist := nameWords(wrkit.Get(track.Tags, tag))
+				artist := nameWords(strings.Join(wrkit.Values(track.Tags, tag), " "))
 				if !slices.ContainsFunc(name, func(word string) bool { return !slices.Contains(artist, word) }) {
 					return false
 				}

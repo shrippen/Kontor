@@ -13,7 +13,8 @@ import (
 )
 
 // The HTTP API (A-13), described in openapi.yaml. It reads what the pages show
-// through the same services, and starts two things: a scan and a search. It
+// through the same services, and starts a scan and a search. With a token that
+// may write it also stores a preview and takes a change back (apichange.go). It
 // knows a token alone, no cookie:
 //
 //	Authorization: Bearer kontor_…
@@ -41,28 +42,42 @@ type Runs struct {
 type apiRoute struct {
 	method, path string
 	handle       http.HandlerFunc
+	needs        model.TokenRight
 }
 
 // apiRoutes are all there is below apiRoot.
 func (s *server) apiRoutes() []apiRoute {
 	return []apiRoute{
-		{http.MethodGet, apiRoot + "/openapi.yaml", s.apiOpenAPI},
-		{http.MethodGet, apiRoot + "/albums", s.apiAlbums},
-		{http.MethodGet, apiRoot + "/albums/{folder...}", s.apiAlbum},
-		{http.MethodGet, apiRoot + "/inbox", s.apiInbox},
-		{http.MethodPost, apiRoot + "/inbox/search", s.apiSearch},
-		{http.MethodGet, apiRoot + "/history", s.apiHistory},
-		{http.MethodGet, apiRoot + "/jobs", s.apiJobs},
-		{http.MethodGet, apiRoot + "/news", s.apiNews},
-		{http.MethodPost, apiRoot + "/scan", s.apiScan},
+		{http.MethodGet, apiRoot + "/openapi.yaml", s.apiOpenAPI, model.TokenReads},
+		{http.MethodGet, apiRoot + "/albums", s.apiAlbums, model.TokenReads},
+		{http.MethodGet, apiRoot + "/albums/{folder...}", s.apiAlbum, model.TokenReads},
+		{http.MethodGet, apiRoot + "/inbox", s.apiInbox, model.TokenReads},
+		{http.MethodPost, apiRoot + "/inbox/search", s.apiSearch, model.TokenReads},
+		{http.MethodGet, apiRoot + "/history", s.apiHistory, model.TokenReads},
+		{http.MethodGet, apiRoot + "/jobs", s.apiJobs, model.TokenReads},
+		{http.MethodGet, apiRoot + "/news", s.apiNews, model.TokenReads},
+		{http.MethodPost, apiRoot + "/scan", s.apiScan, model.TokenReads},
+		{http.MethodGet, apiRoot + "/books", s.apiBooks, model.TokenReads},
+		{http.MethodGet, apiRoot + "/books/{library}/{folder...}", s.apiBook, model.TokenReads},
+		{http.MethodGet, apiRoot + "/health", s.apiHealth, model.TokenReads},
+		{http.MethodGet, apiRoot + "/inbox/previews/{id}", s.apiPreview, model.TokenReads},
+		{http.MethodPost, apiRoot + "/inbox/previews/{id}/confirm", s.apiConfirm, model.TokenWrites},
+		{http.MethodPost, apiRoot + "/history/{id}/undo", s.apiUndo, model.TokenWrites},
 	}
 }
 
-// api serves the routes to who shows a token; all answers are JSON.
-func (s *server) api() http.Handler {
+// apiFor are the routes for tokens with a right. What it does not cover is
+// refused.
+func (s *server) apiFor(may model.TokenRight) http.Handler {
 	mux := http.NewServeMux()
 	for _, route := range s.apiRoutes() {
-		mux.HandleFunc(route.method+" "+route.path, route.handle)
+		handle := route.handle
+		if route.needs == model.TokenWrites && may != model.TokenWrites {
+			handle = func(w http.ResponseWriter, _ *http.Request) {
+				apiError(w, http.StatusForbidden, "this token may only read")
+			}
+		}
+		mux.HandleFunc(route.method+" "+route.path, handle)
 		// The same path with another method.
 		mux.HandleFunc(route.path, func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Allow", route.method)
@@ -72,14 +87,21 @@ func (s *server) api() http.Handler {
 	mux.HandleFunc(apiPrefix, func(w http.ResponseWriter, _ *http.Request) {
 		apiError(w, http.StatusNotFound, "no such address")
 	})
+	return mux
+}
+
+// api serves the routes to who shows a token; all answers are JSON.
+func (s *server) api() http.Handler {
+	routes := map[model.TokenRight]http.Handler{model.TokenReads: s.apiFor(model.TokenReads), model.TokenWrites: s.apiFor(model.TokenWrites)}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		secret, _ := strings.CutPrefix(r.Header.Get("Authorization"), bearer)
-		ok, err := s.auth.ValidToken(secret)
+		may, err := s.auth.TokenMay(secret)
 		if err != nil {
 			apiFail(w, err)
 			return
 		}
+		serve, ok := routes[may]
 		if !ok && secret != "" && !s.auth.MayMiss(s.sender(r)) {
 			apiError(w, http.StatusTooManyRequests, "too many wrong tokens; try again later")
 			return
@@ -89,7 +111,7 @@ func (s *server) api() http.Handler {
 			apiError(w, http.StatusUnauthorized, "a valid token is needed: Authorization: Bearer <token>")
 			return
 		}
-		mux.ServeHTTP(w, r)
+		serve.ServeHTTP(w, r)
 	})
 }
 

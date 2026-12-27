@@ -81,10 +81,14 @@ func TestDescriptionHasFields(t *testing.T) {
 	found := description(t).Components.Schemas
 	answers := map[string]map[string]reflect.Type{
 		"AlbumList": list(apiAlbum{}), "InboxList": list(apiFolder{}), "ChangeList": history, "NewsList": list(apiNewsItem{}),
+		"BookList": list(apiBook{}),
 	}
 	for name, v := range map[string]any{"Album": apiAlbum{}, "AlbumFull": apiAlbumFull{}, "Track": apiTrack{}, "Folder": apiFolder{},
 		"Release": apiRelease{}, "Change": apiChange{}, "Run": apiRun{}, "Jobs": apiJobs{}, "Job": apiJob{}, "Scan": apiScan{},
-		"Download": apiDownload{}, "News": apiNewsItem{}} {
+		"Download": apiDownload{}, "News": apiNewsItem{},
+		"Preview": apiPreview{}, "Step": apiStep{}, "Tag": apiTag{}, "Book": apiBook{}, "BookFull": apiBookFull{}, "Series": apiSeries{}, "Chapter": apiChapter{},
+		"Health": apiHealthReport{}, "HealthLibrary": apiLibrary{}, "Place": apiPlace{}, "Disk": apiDisk{}, "Unchecked": apiUnchecked{},
+		"Trash": apiTrash{}, "Service": apiService{}, "Copies": apiCopies{}} {
 		answers[name] = fieldsOfType(reflect.TypeOf(v))
 	}
 
@@ -105,7 +109,10 @@ func TestDescriptionHasFields(t *testing.T) {
 // fieldsOfType are the fields of an answer by their names in JSON.
 func fieldsOfType(of reflect.Type) map[string]reflect.Type {
 	out := map[string]reflect.Type{}
-	for field := range of.Fields() {
+	for _, field := range reflect.VisibleFields(of) {
+		if field.Anonymous { // its fields follow
+			continue
+		}
 		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		out[name] = field.Type
 	}

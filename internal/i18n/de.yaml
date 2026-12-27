@@ -475,6 +475,10 @@ api.title: API-Zugänge
 api.sub: Damit lesen Skripte, was die Seiten zeigen, und starten Einlesen und Suchen.
 api.name: Name
 api.made: Erzeugt
+api.may: Darf
+api.may.read: lesen
+api.may.write: lesen und schreiben
+api.write: Darf auch Vorschauen einlagern und Änderungen zurücknehmen
 api.new: Token erzeugen
 api.revoke: Widerrufen
 api.none: Noch kein Token.
@@ -1825,7 +1829,7 @@ trash.back.edited: "Zurücklegen nimmt die Tag-Änderung zurück: Die Dateien vo
 trash.back.text: "Zurücklegen nimmt die Änderung am Text zurück."
 trash.back.deleted: "Zurücklegen bringt den Ordner in den Eingang zurück."
 trash.back.picture: "Zurücklegen nimmt den Bildwechsel zurück: Die alten Bilder kommen wieder."
-trash.back.removed: "Zurücklegen bringt das Album in die Bibliothek zurück; es ist dann wieder doppelt."
+trash.back.removed: "Zurücklegen bringt das Album in die Bibliothek zurück. Liegt das andere noch dort, ist es wieder doppelt."
 trash.back.retired: "Zurücklegen bringt das Original nach backup zurück."
 trash.back.other: "Zurücklegen nimmt die Änderung zurück."
 health.title: Gesundheit
