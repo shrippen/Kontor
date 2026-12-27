@@ -247,7 +247,7 @@ func TestMirror(t *testing.T) {
 	if err != nil || len(copies) != 2*keepDays {
 		t.Fatalf("%d copies %v", len(copies), err)
 	}
-	if left, _ := os.ReadDir(to); len(left) != keepDays {
+	if left, _ := os.ReadDir(to); len(left) != keepDays+1 || !exists(filepath.Join(to, mirrorMark)) {
 		t.Errorf("left %v", left)
 	}
 
@@ -264,5 +264,42 @@ func TestMirror(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(other); len(left) != 0 {
 		t.Errorf("left %v", left)
+	}
+}
+
+// The second folder is marked at the first copy. Without the mark it is likely
+// the mount point of a disk that is not mounted: it gets no copy.
+func TestMirrorUnmounted(t *testing.T) {
+	d := marked(t, filepath.Join(t.TempDir(), "kontor.db"), "x")
+	dir, root := t.TempDir(), t.TempDir()
+	to := filepath.Join(root, "disk")
+	mirror := func(to string, day int) error {
+		now := restoreDay.AddDate(0, 0, day)
+		return errors.Join(Backup(d, dir, now), Mirror(dir, to, now))
+	}
+	if err := errors.Join(os.Mkdir(to, 0o755), mirror(to, 0)); err != nil {
+		t.Fatal(err)
+	}
+
+	// Unmounted: an empty folder is left at its place.
+	if err := errors.Join(os.Rename(to, to+".away"), os.Mkdir(to, 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	for day := range 2 {
+		if err := mirror(to, day+1); err == nil {
+			t.Error("copied into the mount point")
+		}
+	}
+	if left, _ := os.ReadDir(to); len(left) != 0 {
+		t.Errorf("left %v", left)
+	}
+
+	// The owner says the folder is right, or names another one.
+	if err := errors.Join(os.WriteFile(filepath.Join(to, ".kontor-copies"), nil, 0o600), mirror(to, 3)); err != nil {
+		t.Errorf("marked by hand: %v", err)
+	}
+	other := filepath.Join(root, "other")
+	if err := errors.Join(os.Mkdir(other, 0o755), mirror(other, 4)); err != nil {
+		t.Errorf("another folder: %v", err)
 	}
 }

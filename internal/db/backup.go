@@ -9,8 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
+
+	"kontor/internal/model"
 )
 
 // keepDays is how many daily copies stay; older ones are removed.
@@ -24,6 +27,19 @@ const (
 	partExt    = ".part"
 	journalExt = "-journal"
 )
+
+// The second folder is marked, as the mount point of a disk that is not mounted
+// is a folder too:
+//
+//	other disk/.kontor-copies    laid by the first copy, needed from then on
+//	backups/copy-folder.yaml     the folder that got it; another one is new
+const (
+	mirrorMark = model.OwnPrefix + "copies"
+	mirrorNote = "copy-folder.yaml"
+)
+
+// ErrUnmarked means the second folder lost its mark.
+var ErrUnmarked = errors.New("the mark " + mirrorMark + " is missing: is the disk mounted? If this folder is right, create the empty file")
 
 // leftOut are the tables the copy has empty: prints are large, and made anew
 // from the files; jobs would be done again when a copy is put back.
@@ -86,10 +102,14 @@ func Mirror(dir, to string, now time.Time) error {
 		return fmt.Errorf("%s is no folder", to)
 	}
 
+	if Unmarked(dir, to) {
+		return fmt.Errorf("%w %s", ErrUnmarked, filepath.Join(to, mirrorMark))
+	}
+
 	name := copyPrefix + now.Format(copyDay) + copyExt
 	path := filepath.Join(to, name)
 	if exists(path) {
-		return prune(to, now)
+		return errors.Join(layMark(dir, to), prune(to, now))
 	}
 	part := path + partExt
 	removeParts(part)
@@ -104,8 +124,24 @@ func Mirror(dir, to string, now time.Time) error {
 	if err := os.Rename(part, path); err != nil {
 		return err
 	}
-	return prune(to, now)
+	return errors.Join(layMark(dir, to), prune(to, now))
 }
+
+// Unmarked says whether the second folder got the mark once and lacks it now.
+func Unmarked(dir, to string) bool {
+	noted, err := os.ReadFile(filepath.Join(dir, mirrorNote))
+	return err == nil && string(noted) == noteOf(to) && !exists(filepath.Join(to, mirrorMark))
+}
+
+// layMark marks the second folder and notes that it did.
+func layMark(dir, to string) error {
+	if err := os.WriteFile(filepath.Join(to, mirrorMark), nil, 0o600); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, mirrorNote), []byte(noteOf(to)), 0o600)
+}
+
+func noteOf(to string) string { return "folder: " + strconv.Quote(filepath.Clean(to)) + "\n" }
 
 // beforeName is the copy made before the catalogue is built anew. It has no
 // date, so it is never taken for one of the days. unfinishedName lies beside

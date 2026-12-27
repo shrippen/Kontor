@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"kontor/internal/db"
+	"kontor/internal/services/change"
+	"kontor/internal/services/health"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
@@ -133,4 +135,29 @@ func TestMirrorLateMusic(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused(t, m, c.copies)
+}
+
+// The page on health tells a second folder without its mark as missing.
+func TestMirrorUnmarkedPlace(t *testing.T) {
+	c := newSecondCopy(t)
+	config := filepath.Dir(c.app.backups)
+	c.app.newMirror().run()
+
+	away := func() bool {
+		for _, place := range placesOf(config, c.app.set, change.Libraries{}) {
+			if place.Kind == health.KindCopy {
+				return place.Away != nil && place.Away()
+			}
+		}
+		return false
+	}
+	if away() {
+		t.Error("told as missing with its mark")
+	}
+	if err := os.Remove(filepath.Join(c.copies, ".kontor-copies")); err != nil {
+		t.Fatal(err)
+	}
+	if !away() {
+		t.Error("not told as missing without its mark")
+	}
 }
