@@ -1,6 +1,7 @@
 package repos
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"math"
 	"path"
@@ -135,27 +136,33 @@ func (r *Changes) TriedStates(folders []string) (map[string]model.ChangeState, e
 //
 //	"a/One/" < "a/One/01.flac" < "a/One0"
 func (r *Changes) events(folders []string) (map[string][]event, error) {
-	names, err := json.Marshal(folders)
+	// As hex: a name need not be UTF-8, which JSON would change.
+	hexed := make([]string, len(folders))
+	for i, folder := range folders {
+		hexed[i] = hex.EncodeToString([]byte(folder))
+	}
+	names, err := json.Marshal(hexed)
 	if err != nil {
 		return nil, err
 	}
 	// plan.Clear gives each copy from the inbox a move of its own into the trash, so
 	// a preview with fewer such moves than copies is not cleared (plan.Cleared).
 	// Comparing the places themselves made a full inbox slow.
-	rows, err := r.db.Query(`SELECT t.folder, c.id, c.library, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash),
+	rows, err := r.db.Query(`WITH asked AS (SELECT CAST(unhex(value) AS TEXT) AS folder FROM json_each(?))
+		SELECT t.folder, c.id, c.library, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash),
 			min(t.came) = 0, c.origin = ?, c.created, sum(t.copy) <= sum(t.trash), max(t.via)
 		FROM (
-			SELECT f.value AS folder, s.change_id AS id, 0 AS came, s.kind = ? AND s.to_root = ? AS trash, s.kind = ? AS copy, '' AS via
-			FROM json_each(?) f CROSS JOIN steps s
-			WHERE s.from_root = ? AND s.from_rel > f.value || '/' AND s.from_rel < f.value || '0'
+			SELECT f.folder, s.change_id AS id, 0 AS came, s.kind = ? AND s.to_root = ? AS trash, s.kind = ? AS copy, '' AS via
+			FROM asked f CROSS JOIN steps s
+			WHERE s.from_root = ? AND s.from_rel > f.folder || '/' AND s.from_rel < f.folder || '0'
 			UNION ALL
-			SELECT f.value, s.change_id, 1, 0, 0, s.from_root
-			FROM json_each(?) f CROSS JOIN steps s
-			WHERE s.to_root = ? AND s.to_rel > f.value || '/' AND s.to_rel < f.value || '0'
+			SELECT f.folder, s.change_id, 1, 0, 0, s.from_root
+			FROM asked f CROSS JOIN steps s
+			WHERE s.to_root = ? AND s.to_rel > f.folder || '/' AND s.to_rel < f.folder || '0'
 		) t JOIN changes c ON c.id = t.id LEFT JOIN changes u ON u.id = c.undoes
 		GROUP BY t.folder, c.id ORDER BY c.id DESC`,
-		model.OriginOwner,
-		model.StepMove, model.RootTrash, model.StepCopy, string(names), model.RootInbox, string(names), model.RootInbox)
+		string(names), model.OriginOwner,
+		model.StepMove, model.RootTrash, model.StepCopy, model.RootInbox, model.RootInbox)
 	if err != nil {
 		return nil, err
 	}
