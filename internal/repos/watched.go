@@ -229,6 +229,15 @@ func (r *Watched) Dates(groups []string) (map[string][]string, error) {
 	return out, rows.Err()
 }
 
+// StudioAlbums returns by artist of the library the release groups that are
+// albums without a further kind, have a date and are in no album of it.
+func (r *Watched) StudioAlbums() (map[string][]model.ReleaseGroup, error) {
+	return r.groups(`SELECT artist_id, group_id, title, type, secondary, date, artist FROM discography
+		WHERE type = ? AND secondary IN ('[]', 'null') AND date <> ''
+		AND artist_id IN (SELECT artist_id FROM albums)
+		AND group_id NOT IN (SELECT group_id FROM albums)`, model.KindAlbum)
+}
+
 // GroupsOf returns the release groups of one artist.
 func (r *Watched) GroupsOf(id string) ([]model.ReleaseGroup, error) {
 	found, err := r.groups("SELECT artist_id, group_id, title, type, secondary, date, artist FROM discography WHERE artist_id = ?", id)

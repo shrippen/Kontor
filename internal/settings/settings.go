@@ -124,6 +124,9 @@ type Settings struct {
 	// lead to no sure release (E-16); the keys for it come from the
 	// environment.
 	Fingerprint bool `yaml:"fingerprint"`
+	// Discover suggests music the library lacks (#285): it asks ListenBrainz,
+	// Deezer, Last.fm with a key, and MusicBrainz for artists of the library.
+	Discover bool `yaml:"discover"`
 	// LoudnessTarget is what ReplayGain leads to, in LUFS. The whole library
 	// must share it, or new albums play louder than old ones.
 	LoudnessTarget float64 `yaml:"loudness_target"`
@@ -327,7 +330,7 @@ func ListenOf(configDir string) (string, error) {
 }
 
 func decoded(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), PreferRelease: defaultPreferRelease(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, LoudnessTarget: defaultTarget, Tidy: true,
+	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), PreferRelease: defaultPreferRelease(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, Discover: true, LoudnessTarget: defaultTarget, Tidy: true,
 		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1, MusicBrainz: defaultMusicBrainz()}
 	path := filepath.Join(configDir, FileName)
 

@@ -1,5 +1,5 @@
 // Package navidrome asks a Navidrome server to read changed folders and for
-// the favourites of its user, over its Subsonic API. No error of this package holds the request, the token
+// the favourites and plays of its user, over its Subsonic API. No error of this package holds the request, the token
 // or a text the server sent.
 package navidrome
 
@@ -122,6 +122,12 @@ type response struct {
 			Artist string `json:"artist"`
 		} `json:"album"`
 	} `json:"starred2"`
+	AlbumList struct {
+		Albums []struct {
+			Artist    string `json:"artist"`
+			PlayCount int    `json:"playCount"`
+		} `json:"album"`
+	} `json:"albumList2"`
 }
 
 // ask posts one call. Login and targets go in the body: a long list of

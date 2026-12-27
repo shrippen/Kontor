@@ -82,8 +82,8 @@ func TestGenresFail(t *testing.T) {
 		body   string
 		want   error // nil: any
 	}{
-		{"wrong key", 403, `{"error":10,"message":"Invalid API key"}`, errKey},
-		{"suspended key", 200, `{"error":26,"message":"Suspended API key"}`, errKey},
+		{"wrong key", 403, `{"error":10,"message":"Invalid API key"}`, ErrKey},
+		{"suspended key", 200, `{"error":26,"message":"Suspended API key"}`, ErrKey},
 		{"too many", 429, `{"error":29,"message":"Rate limit exceeded"}`, errBusy},
 		{"other", 200, `{"error":8,"message":"Operation failed ` + secret + `x"}`, nil},
 		{"broken", 500, ``, nil},

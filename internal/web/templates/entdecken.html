@@ -1,0 +1,38 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "nav.discover"}}</h1>
+<p class="sub">{{t $l "discover.hint"}}</p></div>
+{{if .On}}<div class="btn-row"><form method="post" action="/entdecken/suchen"><button class="btn btn-accent btn-sm"{{if .Searching}} disabled{{end}}>{{t $l "discover.search"}}</button></form></div>{{end}}</div>
+<div class="stack">
+{{if not .On}}<div class="empty"><p>{{t $l "discover.off"}}</p></div>{{else}}
+{{if .Searching}}<p class="callout" aria-live="polite">{{t $l "discover.searching"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}
+{{range .Troubles}}<p class="callout callout-warn">{{t $l (print "discover.trouble." .Why) (t $l (print "health.service." .Source))}}</p>{{end}}
+
+{{if .NoIDs}}{{template "empty" (list (t $l "discover.noids") "/bibliothek" (t $l "nav.library"))}}
+{{else}}
+<section aria-labelledby="kuenstler"><h2 class="h-label" id="kuenstler">{{t $l "discover.artists"}}</h2>
+{{if .Artists}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "watch.what.artist"}}</th><th>{{t $l "discover.why"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
+  <tbody>{{range .Artists}}<tr>
+    <td data-label="{{t $l "watch.what.artist"}}">{{if .Artist.ID}}<a href="/kuenstler/{{.Artist.ID}}">{{.Artist.Name}}</a>{{else}}{{.Artist.Name}}{{end}}</td>
+    <td data-label="{{t $l "discover.why"}}">{{t $l "discover.like" (series $l .Because)}}</td>
+    <td data-label="{{t $l "inbox.action"}}"><div class="btn-row">
+      {{if .Artist.ID}}<form method="post" action="/kuenstler/beobachten"><input type="hidden" name="was" value="artist"><input type="hidden" name="id" value="{{.Artist.ID}}"><input type="hidden" name="name.{{.Artist.ID}}" value="{{.Artist.Name}}"><button class="btn btn-accent btn-sm">{{t $l "watch.start"}}<span class="sr-only"> {{.Artist.Name}}</span></button></form>
+      {{else}}<form method="post" action="/kuenstler/suchen"><input type="hidden" name="was" value="artist"><input type="hidden" name="suche" value="{{.Artist.Name}}"><button class="btn btn-outline btn-sm">{{t $l "watch.find"}}<span class="sr-only"> {{.Artist.Name}}</span></button></form>{{end}}
+      <form method="post" action="/entdecken/ausblenden"><input type="hidden" name="art" value="artist"><input type="hidden" name="id" value="{{.Artist.ID}}"><input type="hidden" name="name" value="{{.Artist.Name}}"><button class="btn btn-quiet btn-sm">{{t $l "watch.hide"}}<span class="sr-only"> {{.Artist.Name}}</span></button></form>
+    </div></td></tr>{{end}}</tbody>
+</table></div>
+{{else}}<div class="empty"><p>{{if .Ran}}{{t $l "discover.artists.none"}}{{else}}{{t $l "discover.artists.never"}}{{end}}</p></div>{{end}}</section>
+
+<section aria-labelledby="alben"><h2 class="h-label" id="alben">{{t $l "discover.albums"}}</h2>
+{{if .Albums}}{{$can := .CanFetch}}<div class="cover-wall has-two-lines news-wall">{{range .Albums}}<div class="cover-cell" id="{{.Group.ID}}">
+  <a class="cover" href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<b>{{.Group.Title}}</b><small>{{.Artist}}</small><small>{{day $l .Group.FirstDate}}</small></a>
+  <p><a href="/kuenstler/{{.ArtistID}}?ansicht=fehlt">{{if .Rest}}{{t $l "discover.more" (num $l .Rest)}}{{else}}{{t $l "discover.artist"}}{{end}}<span class="sr-only"> {{.Artist}}</span></a></p>
+  {{if .Got}}{{template "got" (list $l .Got)}}{{end}}<div class="btn-row">{{if and $can (or (not .Got) (eq .Got "failed"))}}<form method="post" action="/kuenstler/{{.ArtistID}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><input type="hidden" name="ansicht" value="fehlt"><button class="btn btn-accent btn-sm">{{t $l "watch.fetch"}}<span class="sr-only"> {{.Group.Title}}</span></button></form>{{end}}<form method="post" action="/entdecken/ausblenden"><input type="hidden" name="art" value="album"><input type="hidden" name="id" value="{{.Group.ID}}"><input type="hidden" name="name" value="{{.Artist}} – {{.Group.Title}}"><button class="btn btn-quiet btn-sm">{{t $l "watch.hide"}}<span class="sr-only"> {{.Group.Title}}</span></button></form></div></div>{{end}}</div>
+{{if .Fewer}}<p class="sub">{{t $l "watch.more" (num $l .Fewer)}}</p>{{end}}
+{{else}}<div class="empty"><p>{{if .Ran}}{{t $l "discover.albums.none"}}{{else}}{{t $l "discover.albums.never"}}{{end}}</p></div>{{end}}</section>
+{{end}}
+
+{{with .Hidden}}<details class="fold"><summary>{{t $l "discover.hidden" (num $l (len .))}}</summary><ul class="reasons">{{range .}}<li><form class="btn-row" method="post" action="/entdecken/einblenden"><input type="hidden" name="art" value="{{.Kind}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name" value="{{.Name}}"><span>{{.Name}}</span><button class="btn btn-quiet btn-sm">{{t $l "discover.show"}}<span class="sr-only"> {{.Name}}</span></button></form></li>{{end}}</ul></details>{{end}}
+{{end}}
+</div>
+{{end}}{{end}}

@@ -1,4 +1,5 @@
-// Package lastfm asks Last.fm for the genres of an album or artist.
+// Package lastfm asks Last.fm for the genres of an album or artist, and for
+// similar artists.
 package lastfm
 
 import (
@@ -30,14 +31,17 @@ const (
 
 // The error codes of Last.fm's API.
 const (
+	codeAuthFailed   = 4
 	codeUnknown      = 6 // no such album or artist
 	codeInvalidKey   = 10
 	codeSuspendedKey = 26
 	codeTooMany      = 29
+	codeNoAccess     = 33 // the account may no longer use the key
 )
 
 var (
-	errKey  = errors.New("API key refused")
+	// ErrKey means Last.fm does not take the API key.
+	ErrKey  = errors.New("API key refused")
 	errBusy = errors.New("too many requests")
 )
 
@@ -142,44 +146,68 @@ func (w *weight) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// tagList is a list of tags; Last.fm sends a single one without the list.
-type tagList []tag
+// list is a list of an answer; Last.fm sends a single one without the list.
+type list[T any] []T
 
-func (l *tagList) UnmarshalJSON(data []byte) error {
+func (l *list[T]) UnmarshalJSON(data []byte) error {
 	if len(data) == 0 || data[0] != '{' {
-		return json.Unmarshal(data, (*[]tag)(l))
+		return json.Unmarshal(data, (*[]T)(l))
 	}
-	var one tag
+	var one T
 	if err := json.Unmarshal(data, &one); err != nil {
 		return err
 	}
-	*l = tagList{one}
+	*l = list[T]{one}
 	return nil
 }
 
-// read takes the tags out of an answer. Errors come as
-// {"error":6,"message":"..."}, with whatever status. The message is left
-// out: it could repeat the key.
+type tagList = list[tag]
+
+// read takes the tags out of an answer.
 func read(data []byte, status int) (tagList, error) {
 	var answer struct {
-		Error   int `json:"error"`
 		TopTags struct {
 			Tag tagList `json:"tag"`
 		} `json:"toptags"`
 	}
-	err := json.Unmarshal(data, &answer)
-
-	switch {
-	case answer.Error == codeUnknown:
-		return nil, nil
-	case answer.Error == codeInvalidKey || answer.Error == codeSuspendedKey:
-		return nil, errKey
-	case answer.Error == codeTooMany:
-		return nil, errBusy
-	case answer.Error != 0:
-		return nil, fmt.Errorf("error %d", answer.Error)
-	case status != http.StatusOK:
-		return nil, fmt.Errorf("status %d", status)
+	known, err := parse(data, status, &answer)
+	if !known {
+		return nil, err
 	}
 	return answer.TopTags.Tag, err
+}
+
+// parse reads an answer into into; known is false for what Last.fm does not
+// know. Errors come as {"error":6,"message":"..."}, with whatever status. The
+// message is left out: it could repeat the key.
+func parse(data []byte, status int, into any) (known bool, err error) {
+	var failed struct {
+		Error int `json:"error"`
+	}
+	bad := json.Unmarshal(data, &failed)
+
+	switch {
+	case failed.Error == codeUnknown:
+		return false, nil
+	case refusesKey(failed.Error, status):
+		return false, ErrKey
+	case failed.Error == codeTooMany:
+		return false, errBusy
+	case failed.Error != 0:
+		return false, fmt.Errorf("error %d", failed.Error)
+	case status != http.StatusOK:
+		return false, fmt.Errorf("status %d", status)
+	case bad != nil:
+		return false, bad
+	}
+	return true, json.Unmarshal(data, into)
+}
+
+// refusesKey: by the code, or by the status alone where there is none.
+func refusesKey(code, status int) bool {
+	switch code {
+	case codeAuthFailed, codeInvalidKey, codeSuspendedKey, codeNoAccess:
+		return true
+	}
+	return code == 0 && (status == http.StatusUnauthorized || status == http.StatusForbidden)
 }
