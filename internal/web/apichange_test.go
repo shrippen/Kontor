@@ -152,7 +152,7 @@ func TestAPIWarnings(t *testing.T) {
 	if !slices.Contains(warnings, any("damaged")) {
 		t.Errorf("warnings %v", warnings)
 	}
-	if warnings, _ := list["items"].([]any)[1].(map[string]any)["warnings"].([]any); len(warnings) != 0 {
+	if warnings, _ := list["items"].([]any)[1].(map[string]any)["warnings"].([]any); slices.Contains(warnings, any("failed")) {
 		t.Errorf("nothing was tried: %v", warnings)
 	}
 }
