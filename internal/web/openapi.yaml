@@ -143,7 +143,7 @@ paths:
       description: >
         The number is "preview" of the inbox. A preview made anew since is
         answered with 404, one whose folder is known to have changed with
-        409. 202 only says that it is queued: a folder that changes until its
+        409, as is any while the library cannot be written. 202 only says that it is queued: a folder that changes until its
         turn is not imported. It worked once "import" of the folder in the
         inbox is "applied", or the history has the change as such.
       parameters:
@@ -164,8 +164,9 @@ paths:
       description: >
         Refused with 409 for a change of a run over many, which the pages take
         back as a whole, where a newer change should go back first, and for a
-        book that would lie in auto again. 202 only says that it is queued;
-        the history tells how it ended.
+        book that would lie in auto again. 202 only says that it is queued:
+        once no job is at it, its state in the history is "undone", or as
+        before if it could not go back. The page of the change says why.
       parameters:
         - { $ref: "#/components/parameters/id" }
       responses:

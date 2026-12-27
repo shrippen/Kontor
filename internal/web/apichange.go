@@ -67,6 +67,10 @@ func apiID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 // errToAuto means the book would lie in auto again (leftAuto).
 var errToAuto = model.Unavailable("the book would go back to auto, where Kontor may store it by itself; take it back on the page of the history")
 
+// errHeld means the job would do nothing: the library is not there, or nobody
+// has looked at it since the start.
+var errHeld = model.Unavailable("the library cannot be written just now; the page of the inbox says why")
+
 // waitingFor finds the folder of the inbox whose newest preview this is.
 func (s *server) waitingFor(id int64) (inbox.Result, error) {
 	results, err := s.inbox.Results()
@@ -97,7 +101,7 @@ func (s *server) apiPreview(w http.ResponseWriter, r *http.Request) {
 // warningsOf are what the page warns of beside the folder.
 func warningsOf(r inbox.Result) []string {
 	out := []string{}
-	for _, one := range r.Warnings() {
+	for _, one := range (inboxRow{Music: &r}).shown() {
 		out = append(out, string(one))
 	}
 	return out
@@ -132,7 +136,21 @@ func (s *server) confirm(id int64) error {
 	if err != nil {
 		return err
 	}
+	if err := confirmable(found); err != nil {
+		return err
+	}
 	return s.inbox.AskStore(found.Folder, id)
+}
+
+// confirmable says why the page would offer no button for the preview.
+func confirmable(found inbox.Result) error {
+	switch {
+	case found.Stale:
+		return inbox.ErrNoPlan
+	case found.Blocked == inbox.BlockHeld || found.Blocked == inbox.BlockUnchecked:
+		return errHeld
+	}
+	return nil
 }
 
 // apiUndo takes one change back. Where the page would warn first it is

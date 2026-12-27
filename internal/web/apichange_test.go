@@ -143,11 +143,17 @@ func TestAPIWarnings(t *testing.T) {
 	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/Sea", Damaged: []model.Damaged{{File: "1.flac", What: model.Cut}}}); err != nil {
 		t.Fatal(err)
 	}
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/Tea", Problem: "stands here since no try"}); err != nil {
+		t.Fatal(err)
+	}
 	server, _ := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	_, list := call(t, server, http.MethodGet, "/api/v1/inbox", tokenOf(t, server), "")
 	warnings, _ := list["items"].([]any)[0].(map[string]any)["warnings"].([]any)
 	if !slices.Contains(warnings, any("damaged")) {
 		t.Errorf("warnings %v", warnings)
+	}
+	if warnings, _ := list["items"].([]any)[1].(map[string]any)["warnings"].([]any); len(warnings) != 0 {
+		t.Errorf("nothing was tried: %v", warnings)
 	}
 }
 
