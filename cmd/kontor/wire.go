@@ -124,6 +124,8 @@ type app struct {
 	runs *jobs.Queue
 	// pictureLooks searches for pictures, also while read-only.
 	pictureLooks *jobs.Queue
+	// trashLooks looks what lies in the trashes, also while read-only.
+	trashLooks *jobs.Queue
 	// measures recomputes the loudness of albums (Z-04); it only reads.
 	measures *jobs.Queue
 	// follows takes the owner's requests about those watched.
@@ -195,8 +197,6 @@ func open() (*app, error) {
 	runs := jobs.New()
 	lib.UseRuns(repos.NewChanges(d), runs)
 	lib.UseAnswers(repos.NewAnswers(d))
-	looks := jobs.New()
-	wirePictures(d, lib, set, looks)
 	measures, follows := jobs.New(), jobs.New()
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
@@ -205,7 +205,8 @@ func open() (*app, error) {
 
 	out := &app{
 		libraries:    libraries,
-		pictureLooks: looks,
+		pictureLooks: wirePictures(d, lib, set),
+		trashLooks:   countTrash(changeLog),
 
 		set:        set,
 		config:     dir,
@@ -244,7 +245,7 @@ func open() (*app, error) {
 // queues are all that run what was asked for.
 func (a *app) queues() []*jobs.Queue {
 	return []*jobs.Queue{a.queue, a.examples, a.words, a.sweeps, a.runs, a.pictureLooks,
-		a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows}
+		a.joins, a.asks, a.fixes, a.looks, a.checks, a.measures, a.follows, a.trashLooks}
 }
 
 // newAuth wires the sign-in; it asks the provider nothing yet.
@@ -349,12 +350,22 @@ func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rule
 	return lib
 }
 
-// wirePictures lets the owner choose covers and artist pictures.
-func wirePictures(d *sql.DB, lib *library.Service, set settings.Settings, looks *jobs.Queue) {
+// countTrash returns the queue that looks what lies in the trashes.
+func countTrash(changeLog *history.Service) *jobs.Queue {
+	looks := jobs.New()
+	changeLog.UseCounts(looks)
+	return looks
+}
+
+// wirePictures lets the owner choose covers and artist pictures, and returns
+// the queue of the searches.
+func wirePictures(d *sql.DB, lib *library.Service, set settings.Settings) *jobs.Queue {
+	looks := jobs.New()
 	lib.UsePictures(library.Pictures{
 		Offers: repos.NewOffers(d), Answers: repos.NewAnswers(d), Sources: coverart.New(nil, version), Looks: looks,
 		AnswersFor: set.AnswersFor, MissesFor: set.MissesFor, Tidy: set.Tidy,
 	})
+	return looks
 }
 
 // wireBooks wires the audiobooks: their service, queues and rescans.

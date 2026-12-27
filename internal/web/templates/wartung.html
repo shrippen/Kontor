@@ -13,7 +13,7 @@
   <aside class="filter-side" id="filter">
     {{template "care-finds" (list $l .Findings .Kind "/wartung")}}
     <h2 class="h-label">{{t $l "care.tools.order"}}</h2>
-    <ul class="filter-list"><li><a href="/wartung/ordner">{{t $l "folders.title"}}</a></li><li><a href="/wartung/regeln">{{t $l "rules.title"}}</a></li><li><a href="/wartung/tagregeln">{{t $l "tagrules.title"}}</a></li><li><a href="/wartung/kuenstlernamen">{{t $l "artists.title"}}</a></li><li><a href="/wartung/schreibweisen">{{t $l "spell.title"}}</a></li></ul>
+    <ul class="filter-list"><li><a href="/wartung/ordner">{{t $l "folders.title"}}</a></li><li><a href="/wartung/regeln">{{t $l "rules.title"}}</a></li><li><a href="/wartung/tagregeln">{{t $l "tagrules.title"}}</a></li><li><a href="/wartung/kuenstlernamen">{{t $l "artists.title"}}</a></li><li><a href="/wartung/schreibweisen">{{t $l "spell.title"}}</a></li><li><a href="/papierkorb">{{t $l "trash.title"}}</a></li></ul>
     <h2 class="h-label">{{t $l "care.tools.check"}}</h2>
     <ul class="filter-list"><li><a href="/gesundheit">{{t $l "health.title"}}{{with $.Menu.Health.All}}<small>{{num $l .}}</small>{{end}}</a></li><li><a href="/wartung/eintraege">{{t $l "revised.title"}}</a></li><li><a href="/wartung/doppelte">{{t $l "doubles.title"}}</a></li><li><a href="/wartung/lautheit">{{t $l "loud.title"}}</a></li></ul>
     <h2 class="h-label">{{t $l "care.tools.access"}}</h2>

@@ -11,7 +11,7 @@
   <aside class="filter-side" id="filter">
     {{template "care-finds" (list $l .Findings .Kind (careURL .Library))}}
     <h2 class="h-label">{{t $l "care.tools"}}</h2>
-    <ul class="filter-list"><li><a href="{{shelfURL .Library}}">{{t $l "care.books"}}</a></li>{{if .Backup}}<li><a href="/wartung/originale">{{t $l "originals.title"}}</a></li>{{end}}</ul>
+    <ul class="filter-list"><li><a href="{{shelfURL .Library}}">{{t $l "care.books"}}</a></li>{{if .Backup}}<li><a href="/wartung/originale">{{t $l "originals.title"}}</a></li>{{end}}<li><a href="/papierkorb">{{t $l "trash.title"}}</a></li></ul>
   </aside>
   <div class="filter-main">
     <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "care.findings"}}{{if .Findings}} ({{num $l (len .Findings)}}){{end}}</button></div>

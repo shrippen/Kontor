@@ -39,7 +39,7 @@ var (
 	jobStates = []JobState{JobWaiting, JobRunning, JobFailed}
 	// jobKinds are the kinds of all queues; a test reads them from the code.
 	jobKinds = []string{
-		"audible", "example", "fix", "history.retry", "history.undo",
+		"audible", "example", "fix", "history.retry", "history.trash", "history.undo",
 		"inbox.move", "inbox.pair", "inbox.preview", "inbox.recheck", "inbox.search", "inbox.split", "inbox.store",
 		"inbox.storeall", "inbox.trash", "inbox.void", "lane", "length",
 		"library.compare", "library.edit", "library.look", "library.loudness", "library.many.form",

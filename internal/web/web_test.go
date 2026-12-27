@@ -118,6 +118,7 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	keep(t, queues, in, queue)
 	keep(t, libraries, in, change.Libraries{model.MusicLibrary: changes})
 	past := history.New(libraries[in], repos.NewChanges(d), queue)
+	keep(t, pasts, in, past)
 	supply := supplyOf(t, d, changes)
 	novels, artists := shelves(d), watch.New(repos.NewWatched(d), repos.NewAlbums(d), nil, nil, supply)
 	care := careOf(t, novels)
