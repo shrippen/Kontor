@@ -35,6 +35,7 @@ type Pair struct {
 	Why         checks.Why
 	Either      bool // Stays may go instead: nothing is missing either way
 	TakesBetter bool // Gone is damaged and has a sound title in a better version
+	Titles      []Versions
 }
 
 // Ahead says whether the rule proposes which goes, or leaves it to the owner.
@@ -145,7 +146,11 @@ func (s *Service) planTwice(ctx context.Context) (Many, error) {
 		if err := s.setAlone(&gone, &stays, twins[spare.Gone], twins[spare.Stays]); err != nil {
 			return out, err
 		}
-		out.Pairs = append(out.Pairs, Pair{Gone: gone, Stays: stays, Why: spare.Why, Either: spare.Either,
+		titles, err := s.versions(twins[spare.Gone], twins[spare.Stays])
+		if err != nil {
+			return out, err
+		}
+		out.Pairs = append(out.Pairs, Pair{Gone: gone, Stays: stays, Titles: titles, Why: spare.Why, Either: spare.Either,
 			TakesBetter: checks.TakesBetter(releases[spare.Gone], releases[spare.Stays])})
 	}
 	return out, nil

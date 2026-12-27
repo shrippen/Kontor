@@ -1,12 +1,17 @@
 // The bar at the lower edge that plays the tracks of a page, one after the
 // other until the last. A page offers them as JSON in data-queue of its "play
-// all" button; data-play of a button is the place of a track in it. Without
+// all" button; data-play of a button is the place of a track in it, data-cue a
+// time in the track data-track (a lyric line, a chapter). A list of its own
+// (data-sounds) has its own queue; data-load fetches one. Tracks of one "group"
+// are versions of a title: from one to another the place is kept. Without
 // scripts the buttons stay hidden. Nothing is told to Navidrome.
 const bar = document.getElementById("player");
 const audio = new Audio();
 const STORED = "kontor-player"; // what a reload shows again, paused
+const DRAFTS = "kontor-lyrics:"; // unsaved lyrics of liedtext.js
 const RESTART_S = 3; // "back" later than this starts the track anew
 const CUT_S = 5; // a converted track that ends this much early broke off
+const CUE_SLACK_S = 0.05; // a seek lands this close before its cue
 // The inside of the bar; the labels come from the frame in the page.
 const icon = (name) => `<span class="media-icon" data-icon="${name}"></span>`;
 bar.innerHTML = `
@@ -64,11 +69,26 @@ function load(from, play) {
   status.textContent = "";
   offset = track().converted ? from : 0;
   audio.src = source(from);
-  if (!track().converted && from) audio.currentTime = from;
+  // Set for 0 too: a browser may carry the start set for the file before over.
+  audio.currentTime = track().converted ? 0 : from;
   loaded = true;
   resume = from;
   if (play) audio.play().catch(() => {}); // "error" or a newer load tell
   paint();
+}
+
+// beside is the track the next title in a direction starts with, else -1: the
+// version heard now, if that title has versions.
+function beside(step) {
+  const now = track();
+  const same = (t) => now.group && t.group === now.group;
+  let i = at + step;
+  while (queue.tracks[i] && same(queue.tracks[i])) i += step;
+  const found = queue.tracks[i];
+  if (!found) return -1;
+  if (!found.group) return i;
+  const match = queue.tracks.findIndex((t) => t.group === found.group && t.version === now.version);
+  return match < 0 ? i : match;
 }
 
 function play() {
@@ -82,19 +102,20 @@ function toggle() {
   play();
 }
 
-function go(to, run) {
+function go(to, run, from = 0) {
   at = to;
-  load(0, run);
-  describe();
+  load(Math.max(0, Math.min(from, length() - 1)), run);
 }
 
 function back() {
-  if (position() > RESTART_S || at === 0) return seek(0);
-  go(at - 1, !loaded || !audio.paused);
+  const to = beside(-1);
+  if (position() > RESTART_S || to < 0) return seek(0);
+  go(to, !loaded || !audio.paused);
 }
 
 function next() {
-  if (at + 1 < queue.tracks.length) go(at + 1, !loaded || !audio.paused);
+  const to = beside(1);
+  if (to >= 0) go(to, !loaded || !audio.paused);
 }
 
 function seek(to) {
@@ -115,7 +136,8 @@ function paint() {
   const running = loaded && !audio.paused && !audio.ended;
   button("toggle").setAttribute("aria-label", running ? bar.dataset.sayPause : bar.dataset.sayPlay);
   sign(button("toggle"), running);
-  button("next").disabled = at + 1 >= queue.tracks.length;
+  describe();
+  button("next").disabled = beside(1) < 0;
   mark(running);
 }
 
@@ -125,39 +147,124 @@ function sign(b, running) {
   b.querySelector("[data-icon=pause]").hidden = !running;
 }
 
-// mark shows on the page which track is on: its row and button.
-function mark(running) {
-  const all = document.querySelector("[data-queue]");
-  const mine = all && queue && JSON.parse(all.dataset.queue).link === queue.link;
-  for (const b of document.querySelectorAll("[data-play]")) {
-    const on = mine && Number(b.dataset.play) === at;
-    b.classList.toggle("btn-accent", on);
-    b.classList.toggle("btn-quiet", !on);
-    sign(b, on && running);
-    b.setAttribute("aria-label", (on && running ? bar.dataset.pauseOf : bar.dataset.playOf).replace("%s", b.dataset.title));
-    if (on) b.closest("tr").setAttribute("aria-current", "true");
-    else b.closest("tr").removeAttribute("aria-current");
-  }
+const parsed = new WeakMap(); // data-queue button ─► its queue
+const keyOf = (list) => list.key ?? list.link;
+
+// queueOf is the queue a button of the page plays from: that of its list,
+// else that of the page.
+function queueOf(el) {
+  const box = el.closest("[data-sounds]");
+  const all = box ? box.querySelector("[data-queue]")
+    : [...document.querySelectorAll("[data-queue]")].find((q) => !q.closest("[data-sounds]"));
+  if (!all) return null;
+  if (!parsed.has(all)) parsed.set(all, JSON.parse(all.dataset.queue));
+  return parsed.get(all);
 }
 
-// describe names the track in the bar and to the system's media keys.
+const mine = (el) => {
+  const list = queue && queueOf(el);
+  return Boolean(list) && keyOf(list) === keyOf(queue);
+};
+
+function current(el, on) {
+  if (!el) return;
+  if (on) el.setAttribute("aria-current", "true");
+  else el.removeAttribute("aria-current");
+}
+
+// show has the button of a track or chapter tell whether it is on and what a
+// click does. One with a text (data-pause-text) says it there, too.
+function show(b, on, running) {
+  const text = b.querySelector("[data-text]");
+  b.classList.toggle("btn-accent", on);
+  b.classList.toggle(text ? "btn-outline" : "btn-quiet", !on);
+  sign(b, running);
+  if (text) text.textContent = running ? b.dataset.pauseText : b.dataset.playText;
+  else b.setAttribute("aria-label", (running ? bar.dataset.pauseOf : bar.dataset.playOf).replace("%s", b.dataset.title));
+}
+
+// mark shows on the page which track is on, its row and button, and which
+// place in it was passed last.
+function mark(running) {
+  const rows = new Map(); // row ─► one of its buttons is on
+  for (const b of document.querySelectorAll("[data-play]")) {
+    const on = mine(b) && Number(b.dataset.play) === at;
+    show(b, on, on && running);
+    const row = b.closest("tr, li");
+    rows.set(row, rows.get(row) || on);
+  }
+  for (const [row, on] of rows) current(row, on);
+  cue();
+}
+
+let line = null; // the lyric line that is on
+
+function cue() {
+  const cues = [...document.querySelectorAll("[data-cue]")];
+  const now = queue ? position() + CUE_SLACK_S : 0;
+  let on = null;
+  for (const c of cues) {
+    const n = Number(c.dataset.track);
+    if (mine(c) && (n < at || (n === at && Number(c.dataset.cue) <= now))) on = c;
+  }
+  if (on && Number(on.dataset.track) !== at) on = null;
+  for (const c of cues) {
+    current(c.closest("tr") ?? c, c === on);
+    if (c.dataset.title !== undefined) show(c, c === on, c === on && loaded && !audio.paused && !audio.ended);
+  }
+  follow(on?.closest(".lyrics") ? on : null);
+}
+
+// follow scrolls to the line that is on, but only while the one before was in
+// view: who has scrolled away stays there.
+function follow(next) {
+  if (next === line) return;
+  const before = line;
+  line = next;
+  if (!next || !before?.isConnected || !inView(before)) return;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!inView(next)) next.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+}
+
+function inView(el) {
+  const box = el.getBoundingClientRect();
+  return box.top >= 0 && box.bottom <= innerHeight - bar.offsetHeight;
+}
+
+// heading is what the bar calls what is heard: of a book the chapter and the
+// book, else the track.
+function heading() {
+  const t = track();
+  if (!t.chapters) return t.version ? `${t.title} · ${t.version}` : t.title;
+  const now = position() + CUE_SLACK_S;
+  const chapter = t.chapters.findLast((c) => c.at <= now) ?? t.chapters[0];
+  return `${chapter.title} · ${queue.album}`;
+}
+
+let described = null; // what the bar was last given
+
+// describe names what is heard in the bar and to the system's media keys.
 function describe() {
-  title.textContent = track().title;
+  const name = heading();
+  const now = JSON.stringify([name, queue.link, queue.album, queue.artist, queue.cover]);
+  if (now === described) return;
+  described = now;
+  title.textContent = name;
   title.href = queue.link;
-  title.title = `${track().title} · ${queue.album}`;
+  title.title = track().chapters ? name : `${name} · ${queue.album}`;
   if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: track().title, artist: queue.artist, album: queue.album,
-    artwork: [{ src: new URL(queue.cover, location.href).href }],
+    title: name, artist: queue.artist, album: queue.album,
+    artwork: queue.cover ? [{ src: new URL(queue.cover, location.href).href }] : [],
   });
 }
 
-function open(list, from, run) {
+function open(list, n, run, from = 0) {
   queue = list;
   bar.hidden = false;
-  at = from;
+  at = n;
   size();
-  go(from, run);
+  go(n, run, from);
 }
 
 function close() {
@@ -165,6 +272,7 @@ function close() {
   audio.removeAttribute("src");
   audio.load(); // ends the request, and with it a conversion
   queue = null;
+  described = null;
   loaded = false;
   bar.hidden = true;
   sessionStorage.removeItem(STORED);
@@ -211,7 +319,7 @@ function save() {
 
 // offer shows the buttons of a page; without this script they are no use.
 function offer() {
-  for (const b of document.querySelectorAll("[data-queue], [data-play]")) b.hidden = false;
+  for (const b of document.querySelectorAll("[data-queue], [data-play], [data-cue], [data-load]")) b.hidden = false;
   // On a phone the button of a track takes the place of its number.
   for (const n of document.querySelectorAll("[data-number]:has(+[data-play])")) n.classList.add("sr-only-sm");
   if (queue) paint();
@@ -223,7 +331,8 @@ audio.addEventListener("error", () => { if (queue && audio.getAttribute("src")) 
 audio.addEventListener("ended", () => {
   if (!queue) return;
   if (track().converted && position() < length() - CUT_S) return say(bar.dataset.failed);
-  if (at + 1 < queue.tracks.length) return go(at + 1, true);
+  const to = beside(1);
+  if (to >= 0) return go(to, true);
   paint();
 });
 
@@ -235,21 +344,67 @@ button("next").addEventListener("click", next);
 button("close").addEventListener("click", close);
 new ResizeObserver(() => { if (!bar.hidden) size(); else document.documentElement.style.removeProperty("--player-h"); }).observe(bar);
 
+// playOne plays the track of a button, or pauses it; another version of the
+// title heard goes on at the same place.
+function playOne(list, n) {
+  const same = queue && keyOf(queue) === keyOf(list);
+  if (same && at === n) return toggle();
+  const group = list.tracks[n].group;
+  open(list, n, true, same && group && track().group === group ? position() : 0);
+}
+
+function playFrom(list, n, seconds) {
+  if (!queue || keyOf(queue) !== keyOf(list) || at !== n) return open(list, n, true, seconds);
+  seek(seconds);
+  play();
+}
+
+// fetchList puts the list a button names below it.
+async function fetchList(from) {
+  const into = from.closest("[data-loader]").querySelector("[data-loaded]");
+  from.disabled = true;
+  let res, text;
+  try {
+    res = await fetch(from.dataset.load, { redirect: "manual", cache: "no-store" });
+    text = await res.text();
+  } catch (e) { /* said below */ }
+  from.disabled = false;
+  if (res?.ok) {
+    into.innerHTML = text; // our own template, escaped there
+    from.parentElement.hidden = true;
+    // What it replaces: the same list without buttons.
+    const plain = from.closest("section")?.querySelector("[data-plain]");
+    if (plain) plain.hidden = true;
+    return offer();
+  }
+  into.textContent = res?.type === "opaqueredirect" ? bar.dataset.signedout
+    : res?.status === 404 ? bar.dataset.gone
+    : res?.status === 503 ? bar.dataset.busy : bar.dataset.failed;
+}
+
 document.addEventListener("click", (event) => {
-  const all = event.target.closest("[data-queue]");
-  if (all) return open(JSON.parse(all.dataset.queue), 0, true);
-  const one = event.target.closest("[data-play]");
-  if (!one) return;
-  const list = JSON.parse(document.querySelector("[data-queue]").dataset.queue);
-  const n = Number(one.dataset.play);
-  if (queue && queue.link === list.link && at === n) return toggle();
-  open(list, n, true);
+  const b = event.target.closest("[data-queue], [data-play], [data-cue], [data-load]");
+  if (!b) return;
+  if (b.dataset.load) return fetchList(b);
+  const list = queueOf(b);
+  if (!list) return;
+  if (b.dataset.queue) return open(list, 0, true);
+  if (b.dataset.play) return playOne(list, Number(b.dataset.play));
+  if (b.dataset.title !== undefined && b.classList.contains("btn-accent")) return toggle();
+  playFrom(list, Number(b.dataset.track), Number(b.dataset.cue));
 });
 
-// Signing out forgets what was played.
+// What the page may ask: which file is on, and where.
+window.kontorHeard = () => queue && { src: track().src, at: position() };
+
+// Signing out forgets what was played and what was not saved.
 addEventListener("submit", (event) => {
   // The action may be written in full (absolute in swap.js).
-  if (new URL(event.target.getAttribute("action") ?? "", location.href).pathname === bar.dataset.signout) close();
+  if (new URL(event.target.getAttribute("action") ?? "", location.href).pathname !== bar.dataset.signout) return;
+  close();
+  for (const key of Object.keys(sessionStorage)) {
+    if (key.startsWith(DRAFTS)) sessionStorage.removeItem(key);
+  }
 });
 
 if ("mediaSession" in navigator) {
@@ -279,7 +434,6 @@ function restore() {
   resume = was.time;
   bar.hidden = false;
   size();
-  describe();
   paint();
 }
 

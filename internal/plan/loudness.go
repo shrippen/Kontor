@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"kontor/internal/model"
@@ -13,8 +14,9 @@ import (
 const (
 	// The loudness a gain of R128 leads to, in LUFS, fixed for Opus; it
 	// counts gains in 1/256 dB.
-	referenceR128 = -23.0
-	stepsR128     = 256
+	referenceR128   = -23.0
+	referenceReplay = -18.0
+	stepsR128       = 256
 )
 
 // loudnessPrefixes start the names of all loudness tags.
@@ -122,4 +124,16 @@ func peak(value float64) []string { return []string{fmt.Sprintf("%.6f", value)} 
 func gainR128(lufs float64) []string {
 	value := math.Round((referenceR128 - lufs) * stepsR128)
 	return []string{fmt.Sprintf("%d", int(max(math.MinInt16, min(math.MaxInt16, value))))}
+}
+
+// TrackGain is the gain in dB the tags name for a track, to the reference of
+// ReplayGain; false without one.
+func TrackGain(tags model.Tags) (float64, bool) {
+	if text, _ := strings.CutSuffix(wrkit.Get(tags, model.TagTrackGain), "dB"); text != "" {
+		gain, err := strconv.ParseFloat(strings.TrimSpace(text), 64)
+		return gain, err == nil
+	}
+	q78, err := strconv.Atoi(wrkit.Get(tags, model.TagTrackGainR128))
+	// R128 gains lead to -23 LUFS, those of ReplayGain to -18.
+	return float64(q78)/stepsR128 + referenceReplay - referenceR128, err == nil
 }

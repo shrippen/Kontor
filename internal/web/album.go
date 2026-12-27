@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"kontor/internal/model"
 )
@@ -44,11 +45,12 @@ type trackTags struct {
 	Tags   []tagRow
 }
 
-// line is a line of lyrics; Time is "" for text without times.
-type line struct{ Time, Text string }
+// line is a line of lyrics; Time and At are "" for text without times. At is
+// the time in seconds, as data-cue holds it.
+type line struct{ Time, Text, At string }
 
 // timed splits "[01:23.45]Words" into its time and its words.
-var timed = regexp.MustCompile(`^\[(\d+:\d{2})(?:[.:]\d+)?\]\s*(.*)$`)
+var timed = regexp.MustCompile(`^\[(\d+):(\d{2})(?:[.:](\d+))?\]\s*(.*)$`)
 
 // wordTimes are the times of words in an .elrc, which a page does not show.
 var wordTimes = regexp.MustCompile(`<\d+:\d{2}(?:[.:]\d+)?>`)
@@ -219,10 +221,33 @@ func lines(text string) []line {
 			continue
 		}
 		if m := timed.FindStringSubmatch(raw); m != nil {
-			out = append(out, line{Time: m[1], Text: m[2]})
+			out = append(out, line{Time: m[1] + ":" + m[2], Text: m[4], At: cueAt(lineTime(m[1], m[2], m[3]))})
 			continue
 		}
 		out = append(out, line{Text: raw})
 	}
 	return out
+}
+
+// lineTime reads the time of a line: minutes, seconds and their fraction.
+func lineTime(minutes, seconds, fraction string) time.Duration {
+	m, _ := strconv.Atoi(minutes) // digits by the pattern
+	s, _ := strconv.ParseFloat(seconds+"."+fraction, 64)
+	return time.Duration(m)*time.Minute + time.Duration(s*float64(time.Second))
+}
+
+// Words is what the lyrics of the track shown are heard by.
+func (d albumData) Words() sungLines {
+	at := -1
+	if d.Track < len(d.Queue.At) {
+		at = d.Queue.At[d.Track]
+	}
+	return sungLines{Lines: d.Lyrics, At: at}
+}
+
+// sungLines are lines of lyrics, and the place of their track in the queue of the
+// page; -1: it cannot be played.
+type sungLines struct {
+	Lines []line
+	At    int
 }

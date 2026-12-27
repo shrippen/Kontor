@@ -22,14 +22,50 @@ type queued struct {
 	// Seconds is the length; a converted track does not tell its own.
 	Seconds   float64 `json:"length"`
 	Converted bool    `json:"converted"`
+	// Group names versions of one title: switching among them keeps the
+	// place. Version is the one this is.
+	Group   string `json:"group,omitempty"`
+	Version string `json:"version,omitempty"`
+	// Chapters of a file of a book; the bar names the one heard.
+	Chapters []chapterAt `json:"chapters,omitempty"`
+}
+
+type chapterAt struct {
+	At    float64 `json:"at"` // seconds in the file
+	Title string  `json:"title"`
 }
 
 type playing struct {
+	// Key tells the queues of a page and the bar apart; "" for Link.
+	Key    string   `json:"key,omitempty"`
 	Title  string   `json:"album"`
 	Artist string   `json:"artist"`
 	Link   string   `json:"link"`
 	Cover  string   `json:"cover"`
 	Tracks []queued `json:"tracks"`
+}
+
+// soundOf is a track of any source; base is the address of its tone without
+// file.
+func soundOf(path string, query url.Values, track model.TrackRow) queued {
+	title := track.Title
+	if title == "" {
+		title = track.Name
+	}
+	query.Set(fileParam, track.Name)
+	return queued{Title: title, Source: path + "?" + query.Encode(), Seconds: track.Length.Seconds(), Converted: !library.PlaysAsItIs(track)}
+}
+
+// JSON is what data-queue holds; "" without tracks.
+func (p playing) json() string {
+	if len(p.Tracks) == 0 {
+		return ""
+	}
+	out, err := json.Marshal(p)
+	if err != nil {
+		panic(err) // only strings and numbers
+	}
+	return string(out)
 }
 
 // soundsOf leaves out the tracks that cannot be read.
@@ -43,20 +79,7 @@ func soundsOf(entry model.Entry) sounds {
 			continue
 		}
 		at[i] = len(list.Tracks)
-		title := track.Title
-		if title == "" {
-			title = track.Name
-		}
-		query := url.Values{folderParam: {folder}, fileParam: {track.Name}}
-		list.Tracks = append(list.Tracks, queued{Title: title, Source: musicTonePath + "?" + query.Encode(),
-			Seconds: track.Length.Seconds(), Converted: !library.PlaysAsItIs(track)})
+		list.Tracks = append(list.Tracks, soundOf(musicTonePath, url.Values{folderParam: {folder}}, track))
 	}
-	if len(list.Tracks) == 0 {
-		return sounds{At: at}
-	}
-	out, err := json.Marshal(list)
-	if err != nil {
-		panic(err) // only strings and numbers
-	}
-	return sounds{JSON: string(out), At: at}
+	return sounds{JSON: list.json(), At: at}
 }

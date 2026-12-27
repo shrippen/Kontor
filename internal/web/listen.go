@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -29,21 +30,27 @@ const (
 )
 
 func (s *server) toneRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET "+musicTonePath, s.musicTone)
+	mux.HandleFunc("GET "+musicTonePath, s.toneOf(func(q url.Values, how library.Listening) (library.Tone, error) {
+		return s.library.Listen(q.Get(folderParam), q.Get(fileParam), how)
+	}))
+	s.hearRoutes(mux)
 }
 
-func (s *server) musicTone(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	how := library.AsItIs
-	if q.Get(convertParam) != "" {
-		how = library.Converted
+// toneOf answers with the tone a source finds for the query.
+func (s *server) toneOf(source func(url.Values, library.Listening) (library.Tone, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		how := library.AsItIs
+		if q.Get(convertParam) != "" {
+			how = library.Converted
+		}
+		tone, err := source(q, how)
+		if err != nil {
+			s.failTone(w, err)
+			return
+		}
+		s.playTone(w, r, tone)
 	}
-	tone, err := s.library.Listen(q.Get(folderParam), q.Get(fileParam), how)
-	if err != nil {
-		s.failTone(w, err)
-		return
-	}
-	s.playTone(w, r, tone)
 }
 
 // playTone answers with a tone of any source: a file with ranges, or what is

@@ -104,6 +104,7 @@
 
 {{/* inbox-do is all there is to do with a folder of the music: (view, row, result). */}}
 {{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}
+    {{template "loader" (list $l (inboxListURL .Found.Folder) "player.tracks")}}
     {{if .GivenUp}}<p class="callout callout-warn">{{t $l "job.givenup"}}</p>{{end}}
     {{if .Bootleg}}<p>{{t $l "inbox.bootleg"}}</p>{{end}}
     {{if and .Found.Problem (not .Shut) (not .Odd) (not .Unfit)}}<p class="callout callout-warn">{{with .ProblemKey}}{{t $l .}}{{else}}{{.Found.Problem}}{{end}}</p>{{end}}

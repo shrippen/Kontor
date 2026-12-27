@@ -1,13 +1,8 @@
 package library
 
 import (
-	"context"
 	"errors"
-	"fmt"
-	"io"
-	"io/fs"
 	"path"
-	"time"
 
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files"
@@ -19,10 +14,11 @@ import (
 //	folder + name ─► track in the catalogue ─► open the file ─┬─► as it is
 //	                                                          └─► ffmpeg ─► MP3
 
-// Tone and Listening are what pages need to know of files.Tone.
+// Tone, Listening and Converting are what pages and wiring need of files.
 type (
-	Tone      = files.Tone
-	Listening = files.Listening
+	Tone       = files.Tone
+	Listening  = files.Listening
+	Converting = files.Converting
 )
 
 const (
@@ -32,21 +28,14 @@ const (
 
 var (
 	// ErrNoTrack means the catalogue has no such track, or its file is gone.
-	ErrNoTrack = model.NotFound("there is no such track")
+	ErrNoTrack = files.ErrNoTrack
 	// ErrNoPlayer means there is no ffmpeg to convert with.
-	ErrNoPlayer = model.Unavailable("ffmpeg is missing: this format cannot be played")
+	ErrNoPlayer = files.ErrNoPlayer
 	// ErrNoSlot means as many tracks are converted as may be.
 	ErrNoSlot = ffmpeg.ErrBusy
 	// ErrSlow means the drive of the music does not answer.
 	ErrSlow = files.ErrSlow
 )
-
-// Converting turns files into MP3 while they are listened to.
-type Converting interface {
-	Play(ctx context.Context, file string, from time.Duration, out io.Writer) error
-	Free() error
-	Stop()
-}
 
 // UsePlayer lets formats that browsers cannot play be converted.
 func (s *Service) UsePlayer(p Converting) { s.player = p }
@@ -72,32 +61,6 @@ func (s *Service) Listen(folder, name string, how Listening) (Tone, error) {
 	if err != nil {
 		return Tone{}, err
 	}
-
-	file, abs, info, err := files.OpenTone(s.folders, model.Place{Root: model.RootLibrary, Rel: path.Join(folder, track.Name)})
-	if errors.Is(err, ErrSlow) {
-		return Tone{}, err
-	}
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, files.ErrOdd) || errors.Is(err, files.ErrOutside) {
-		return Tone{}, ErrNoTrack
-	}
-	if err != nil {
-		return Tone{}, fmt.Errorf("listen: %w", err)
-	}
-
-	tone := Tone{Name: track.Name, Length: track.Length, Changed: info.ModTime(), File: file,
-		Type: files.BrowserType(track.Audio.Codec, track.Name)}
-	if how == AsItIs && tone.Type != "" {
-		return tone, nil
-	}
-	// ffmpeg opens it by its name; that the file is there was just seen.
-	_ = file.Close()
-	if s.player == nil {
-		return Tone{}, ErrNoPlayer
-	}
-	player := s.player
-	tone.File, tone.Type, tone.Free = nil, files.ConvertedType(), player.Free
-	tone.Convert = func(ctx context.Context, from time.Duration, out io.Writer) error {
-		return player.Play(ctx, abs, from, out)
-	}
-	return tone, nil
+	place := model.Place{Root: model.RootLibrary, Rel: path.Join(folder, track.Name)}
+	return files.Listen(s.folders, place, files.Hearable{Codec: track.Audio.Codec, Length: track.Length}, how, s.player)
 }

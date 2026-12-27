@@ -66,7 +66,7 @@ Die Seite „Papierkorb“ (von der Wartung aus, `/papierkorb`) zeigt je Änderu
 |---|---|
 | `KONTOR_SECRET_KEY` | Schlüssel für Geheimnisse: `openssl rand -base64 32`. Ohne ihn gehen nur Plugins ohne Anmeldung und Einstellungen |
 
-**Hineinhören:** Auf der Albumseite spielt ein Knopf je Titel oder das ganze Album; die Leiste unten spielt beim Blättern weiter, `P` hält an. Was der Browser nicht kann (etwa ALAC, WMA, AIFF, WavPack), wandelt `ffmpeg` beim Abspielen in MP3, höchstens zwei Titel zugleich. Ein Proxy muss dafür lange Antworten durchlassen. Navidrome erfährt davon nichts.
+**Hineinhören:** Auf der Albumseite spielt ein Knopf je Titel oder das ganze Album; die Leiste unten spielt beim Blättern weiter, `P` hält an. Was der Browser nicht kann (etwa ALAC, WMA, AIFF, WavPack), wandelt `ffmpeg` beim Abspielen in MP3, höchstens zwei Titel zugleich. Ein Proxy muss dafür lange Antworten durchlassen. Navidrome erfährt davon nichts. Auch im Eingang (Titel eines Ordners, auch beim Zuordnen), bei doppelten Alben (beide Fassungen eines Titels, das Umschalten behält die Stelle), bei Liedtexten (die Zeile läuft mit, ein Klick springt, beim Bearbeiten „Zeit setzen“) und bei Hörbüchern (Kapitel anspielen; Kontor merkt sich keine Stelle).
 
 **Titel zuordnen:** Weiß Kontor nicht sicher, welche Datei welcher Titel ist, oder stimmt seine Zuordnung nicht, sagst du es im Eingang unter „Titel zuordnen“ je Datei selbst. Ein neues Album, dessen Name ein anderes Album schon trägt, bekommt den Zusatz aus `%aunique` deiner Pfadregeln; das vorhandene behält seinen Namen und steht in der Wartung.
 

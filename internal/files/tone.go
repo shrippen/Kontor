@@ -3,6 +3,7 @@ package files
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -14,8 +15,21 @@ import (
 	"kontor/internal/model"
 )
 
-// ErrSlow means a folder does not answer in time.
-var ErrSlow = errors.New("the drive does not answer")
+var (
+	// ErrSlow means a folder does not answer in time.
+	ErrSlow = errors.New("the drive does not answer")
+	// ErrNoTrack means there is no such track, or its file is gone.
+	ErrNoTrack = model.NotFound("there is no such track")
+	// ErrNoPlayer means there is no ffmpeg to convert with.
+	ErrNoPlayer = model.Unavailable("ffmpeg is missing: this format cannot be played")
+)
+
+// Converting turns files into MP3 while they are listened to.
+type Converting interface {
+	Play(ctx context.Context, file string, from time.Duration, out io.Writer) error
+	Free() error
+	Stop()
+}
 
 // toneWait is how long opening a track to listen to may take; a variable for
 // the test.
@@ -81,36 +95,98 @@ func BrowserType(codec, name string) string {
 // ConvertedType is the content type of a converted track.
 func ConvertedType() string { return mp3Type }
 
+// Hearable is what is known of a track before it is played.
+type Hearable struct {
+	Codec  string // as TagLib names it
+	Length time.Duration
+}
+
+// Listen returns the track at place to listen to, converted by player if
+// asked or if browsers do not play it. Who calls it has checked that the place
+// is one the owner may hear. The caller closes Tone.File.
+func Listen(folders Folders, place model.Place, what Hearable, how Listening, player Converting) (Tone, error) {
+	file, abs, info, err := OpenTone(folders, place)
+	if errors.Is(err, ErrSlow) {
+		return Tone{}, err
+	}
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, ErrOdd) || errors.Is(err, ErrOutside) {
+		return Tone{}, ErrNoTrack
+	}
+	if err != nil {
+		return Tone{}, fmt.Errorf("listen: %w", err)
+	}
+
+	name := filepath.Base(abs)
+	tone := Tone{Name: name, Length: what.Length, Changed: info.ModTime(), File: file, Type: BrowserType(what.Codec, name)}
+	if how == AsItIs && tone.Type != "" {
+		return tone, nil
+	}
+	// ffmpeg opens it by its name; that the file is there was just seen.
+	_ = file.Close()
+	if player == nil {
+		return Tone{}, ErrNoPlayer
+	}
+	tone.File, tone.Type, tone.Free = nil, ConvertedType(), player.Free
+	tone.Convert = func(ctx context.Context, from time.Duration, out io.Writer) error {
+		return player.Play(ctx, abs, from, out)
+	}
+	return tone, nil
+}
+
 // OpenTone opens the file at place to listen to it, and returns its real path
 // for a program that reads it by name. It gives up with ErrSlow rather than
 // wait for a drive that hangs.
 func OpenTone(folders Folders, place model.Place) (*os.File, string, fs.FileInfo, error) {
-	if stuck.Load() >= mostStuck {
-		return nil, "", nil, ErrSlow
-	}
 	type opened struct {
 		file *os.File
 		abs  string
 		info fs.FileInfo
-		err  error
 	}
-	done := make(chan opened)
+	out, err := Timely(func() (opened, error) {
+		var out opened
+		var err error
+		if out.abs, err = folders.Abs(place); err == nil {
+			out.file, err = Open(out.abs)
+		}
+		if err == nil {
+			out.info, err = out.file.Stat()
+		}
+		if err != nil && out.file != nil {
+			_ = out.file.Close()
+			out.file = nil
+		}
+		return out, err
+	}, func(late opened) {
+		if late.file != nil {
+			_ = late.file.Close()
+		}
+	})
+	return out.file, out.abs, out.info, err
+}
+
+// Timely returns what read gives, or ErrSlow rather than wait for a drive that
+// hangs. What comes after that goes to drop, which may be nil.
+func Timely[T any](read func() (T, error), drop func(T)) (T, error) {
+	var none T
+	if stuck.Load() >= mostStuck {
+		return none, ErrSlow
+	}
+	type result struct {
+		value T
+		err   error
+	}
+	done := make(chan result)
 	gone := make(chan struct{})
 
 	go func() {
-		var out opened
-		if out.abs, out.err = folders.Abs(place); out.err == nil {
-			out.file, out.err = Open(out.abs)
-		}
-		if out.err == nil {
-			out.info, out.err = out.file.Stat()
-		}
+		var out result
+		out.value, out.err = read()
 		select {
 		case done <- out:
 		case <-gone:
 			stuck.Add(-1)
-			if out.file != nil {
-				_ = out.file.Close()
+			if drop != nil {
+				drop(out.value)
 			}
 		}
 	}()
@@ -119,14 +195,10 @@ func OpenTone(folders Folders, place model.Place) (*os.File, string, fs.FileInfo
 	defer timer.Stop()
 	select {
 	case out := <-done:
-		if out.err != nil && out.file != nil {
-			_ = out.file.Close()
-			out.file = nil
-		}
-		return out.file, out.abs, out.info, out.err
+		return out.value, out.err
 	case <-timer.C:
 		stuck.Add(1)
 		close(gone)
-		return nil, "", nil, ErrSlow
+		return none, ErrSlow
 	}
 }

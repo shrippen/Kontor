@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kontor/internal/i18n"
 	"kontor/internal/services/library"
 )
 
@@ -28,6 +29,50 @@ const (
 type pairRow struct {
 	Index int
 	library.Pair
+}
+
+// sides of the two, as the head of the table names them.
+func (p pairRow) sides() (gone, stays string) {
+	if p.Ahead() {
+		return "twice.side.goes", "twice.side.stays"
+	}
+	return "twice.side.one", "twice.side.two"
+}
+
+// hearTwice is the list of the titles of a pair, each in both versions.
+type hearTwice struct {
+	Queue string
+	Rows  []heardTwice
+}
+
+type heardTwice struct {
+	Title       string
+	Gone, Stays int // in the queue
+	Louder      float64
+	Known       bool
+}
+
+// Hear has the versions of each title beside each other in the queue, as one
+// group: from one to the other the place is kept.
+func (p pairRow) Hear(lang i18n.Lang) hearTwice {
+	gone, stays := p.sides()
+	list := playing{Key: twiceRunPath + "#" + strconv.Itoa(p.Index), Title: p.Gone.Title, Artist: p.Gone.Artist, Link: manyPath}
+	var out hearTwice
+	for n, title := range p.Titles {
+		row := heardTwice{Title: title.Title, Gone: len(list.Tracks), Louder: title.Louder, Known: title.Known}
+		for _, version := range []struct {
+			library.Version
+			side string
+		}{{title.Gone, gone}, {title.Stays, stays}} {
+			track := soundOf(musicTonePath, url.Values{folderParam: {version.Folder}}, version.Track)
+			track.Group, track.Version = strconv.Itoa(n), i18n.T(lang, version.side)
+			list.Tracks = append(list.Tracks, track)
+		}
+		row.Stays = row.Gone + 1
+		out.Rows = append(out.Rows, row)
+	}
+	out.Queue = list.json()
+	return out
 }
 
 func pairRows(all []library.Pair, page int) []pairRow {
