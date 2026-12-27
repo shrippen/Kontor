@@ -48,6 +48,32 @@ func Backup(d *sql.DB, dir string, now time.Time) error {
 	return errors.Join(closed, prune(dir, now))
 }
 
+// Newest is when the last daily copy in dir was written; zero: there is none.
+func Newest(dir string) (time.Time, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	var newest time.Time
+	for _, e := range entries {
+		if _, isCopy := dated(e.Name(), time.Local); !isCopy {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			return time.Time{}, err
+		}
+		if info.ModTime().After(newest) {
+			newest = info.ModTime()
+		}
+	}
+	return newest, nil
+}
+
 // Mirror brings the day's copy from dir to another folder too, best on another
 // disk, and removes all but the last keepDays there. The folder must be there:
 // made here, it could lie below the mount point of a disk that is not mounted.

@@ -42,6 +42,7 @@ var funcs = template.FuncMap{
 	"arrivalURL":   arrivalAt,
 	"t":            func(lang i18n.Lang, key string, args ...any) string { return i18n.T(lang, key, args...) },
 	"num":          number,
+	"num64":        func(lang i18n.Lang, n int64) string { return number(lang, int(n)) },
 	"clock":        clock,
 	"offeredURL":   offeredCover,
 	"lengthOff":    lengthOff,

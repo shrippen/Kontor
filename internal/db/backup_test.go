@@ -227,3 +227,25 @@ func TestPartOwnerOnly(t *testing.T) {
 		t.Errorf("part: %v %v", info, err)
 	}
 }
+
+// Newest is the last copy written, not the owner's own files.
+func TestNewest(t *testing.T) {
+	dir := t.TempDir()
+	if at, err := Newest(filepath.Join(dir, "none")); err != nil || !at.IsZero() {
+		t.Errorf("no folder: %v %v", at, err)
+	}
+
+	want := time.Date(2026, 12, 20, 3, 0, 0, 0, time.Local)
+	for name, at := range map[string]time.Time{"kontor-2026-12-19.db": want.AddDate(0, 0, -1), "kontor-2026-12-20.db": want, "own.db": want.AddDate(0, 0, 5)} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if at, err := Newest(dir); err != nil || !at.Equal(want) {
+		t.Errorf("newest %v %v, want %v", at, err, want)
+	}
+}

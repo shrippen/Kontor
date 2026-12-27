@@ -23,6 +23,7 @@ func (a *app) readBooks(ctx context.Context, library string, mode model.Reading)
 		read = a.books.Rebuild
 	}
 	result, err := read(ctx, library, a.changes.Still)
+	a.noteScan(ctx, model.HealthScan{Library: library, Items: result.Books, Read: result.Read, Gone: result.Gone}, err)
 	if err != nil {
 		return result, fmt.Errorf("library %q: %w", library, err)
 	}
@@ -42,6 +43,7 @@ func (a *app) scanAs(ctx context.Context, out io.Writer, mode model.Reading) err
 		read = a.library.Rebuild
 	}
 	music, err := read(ctx, a.changes.Alone)
+	a.noteScan(ctx, musicScan(music), err)
 	fmt.Fprintf(out, "%d albums, %d read, %d gone\n", music.Albums, music.Read, music.Gone)
 	errs := []error{err}
 	if err == nil {
