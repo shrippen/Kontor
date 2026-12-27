@@ -23,7 +23,19 @@
       <td data-label="{{t $l "tagrules.example"}}">{{if .Example}}{{.Example}} <small>({{.In}})</small>{{else}}–{{end}}</td></tr>{{end}}</tbody>
   </table></div>{{else if not .Wrong}}<p class="sub">{{t $l "tagrules.none"}}</p>{{end}}
 </section>
-{{template "know" (list $l (t $l "tagrules.about") (t $l "tagrules.when") (t $l "tagrules.kinds") (t $l "tagrules.saving"))}}
+
+{{if .Genres}}<section class="stack">
+  <h2 class="h-label">{{t $l "tagrules.genres"}}</h2>
+  <details class="fold"{{if .Done}} open{{end}}><summary>{{many $l "tagrules.genres.found" (len .Genres)}}</summary><div class="body"><div class="table-wrap"><table class="table cards-sm">
+    <thead><tr><th>{{t $l "tagrules.genre"}}</th><th>{{t $l "tagrules.now"}}</th>{{if .Done}}<th>{{t $l "tagrules.then"}}</th>{{end}}<th>{{t $l "tagrules.albums"}}</th></tr></thead>
+    <tbody>{{range $g := .Genres}}<tr><td data-label="{{t $l "tagrules.genre"}}">{{$g.Name}}</td>
+      <td data-label="{{t $l "tagrules.now"}}">{{if not $g.Now}}{{t $l "tagrules.genre.drop"}}{{else if eq $g.Now $g.Name}}{{t $l "tagrules.genre.stays"}}{{else}}{{$g.Now}}{{end}}</td>
+      {{if $.Data.Done}}<td data-label="{{t $l "tagrules.then"}}">{{if eq $g.Now $g.Then}}{{if not $g.Then}}{{t $l "tagrules.genre.drop"}}{{else if eq $g.Then $g.Name}}{{t $l "tagrules.genre.stays"}}{{else}}{{$g.Then}}{{end}}{{else}}<span class="pill" data-state="warn">{{if not $g.Then}}{{t $l "tagrules.genre.drop"}}{{else if eq $g.Then $g.Name}}{{t $l "tagrules.genre.stays"}}{{else}}{{$g.Then}}{{end}}</span>{{end}}</td>{{end}}
+      <td data-label="{{t $l "tagrules.albums"}}">{{num $l $g.Albums}}</td></tr>{{end}}</tbody>
+  </table></div></div></details>
+  {{if .Run}}<form class="btn-row" method="post" action="/wartung/genres"><button class="btn btn-outline">{{t $l "tagrules.genres.run"}}</button></form>{{end}}
+</section>{{end}}
+{{template "know" (list $l (t $l "tagrules.about") (t $l "tagrules.when") (t $l "tagrules.kinds") (t $l "tagrules.genres.how") (t $l "tagrules.saving"))}}
 
 <details class="fold"{{if .Open}} open{{end}}><summary>{{t $l "rules.edit"}}</summary><div class="body"><form class="stack" id="rules-form" method="post" action="/wartung/tagregeln#ergebnis">
   <label class="field"><span class="field-label">{{t $l "tagrules.text"}}</span><textarea class="input rules-text" name="regeln" rows="8" spellcheck="false" autocomplete="off" required>

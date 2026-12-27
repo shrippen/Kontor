@@ -12,11 +12,15 @@ import (
 const (
 	tagRulesPath = "/wartung/tagregeln"
 	tagRulesSave = "/wartung/tagregeln-speichern"
+	// genresRun previews the genre rules over the library.
+	genresRun = "/wartung/genres"
 )
 
 type tagRulesData struct {
 	rulesData // the form, as that of the path rules
 	Effects   []library.TagEffect
+	Genres    []library.GenreEffect
+	Run       bool // the genre rules in use can be applied to the library
 }
 
 func (s *server) tagRulesPage(w http.ResponseWriter, r *http.Request) {
@@ -32,7 +36,7 @@ func (s *server) tagRulesPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, r, "tagregeln", "tagrules.title", data)
+	s.renderTagRules(w, r, data)
 }
 
 func (s *server) tryTagRules(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +72,23 @@ func (s *server) saveTagRules(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, tagRulesPath, http.StatusSeeOther)
 		return
 	}
+	s.renderTagRules(w, r, data)
+}
+
+// renderTagRules adds the genres of the library to the page. Rules that do not
+// work have no list of them.
+func (s *server) renderTagRules(w http.ResponseWriter, r *http.Request, data tagRulesData) {
+	genres, err := s.library.TryGenres(data.Text)
+	if err != nil && !errors.Is(err, library.ErrRules) {
+		s.fail(w, err)
+		return
+	}
+	data.Genres, data.Run = genres, s.library.HasGenreRules() && s.library.CanBack()
 	s.render(w, r, "tagregeln", "tagrules.title", data)
+}
+
+func (s *server) askGenres(w http.ResponseWriter, r *http.Request) {
+	s.toMany(w, r, s.library.AskGenres())
 }
 
 // showTagRules shows what the rules of the form would meet.
@@ -83,5 +103,5 @@ func (s *server) showTagRules(w http.ResponseWriter, r *http.Request, data tagRu
 	default:
 		data.Done, data.Effects = true, effects
 	}
-	s.render(w, r, "tagregeln", "tagrules.title", data)
+	s.renderTagRules(w, r, data)
 }
