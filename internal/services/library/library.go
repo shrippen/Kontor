@@ -359,6 +359,12 @@ func (s *Service) Hints() ([]model.Hint, error) {
 		out = append(out, checks.LoudHints(loudless, cards)...)
 	}
 
+	misnamed, err := s.albums.Misnamed()
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, checks.EndingHints(misnamed, cards)...)
+
 	damaged, err := s.albums.Damaged()
 	if err != nil {
 		return nil, err

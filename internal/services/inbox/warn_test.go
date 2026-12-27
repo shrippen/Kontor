@@ -43,6 +43,7 @@ func declared(t *testing.T) (out []Warning) {
 var warning = map[Warning]func(*Result){
 	WarnDamaged:   func(r *Result) { r.Damaged = []model.Damaged{{File: "1.flac", What: model.Cut}} },
 	WarnUnchecked: func(r *Result) { r.Damaged = nil },
+	WarnEnding:    func(r *Result) { r.Misnamed = []model.Misnamed{{File: "1.mp3", Format: model.FormatFLAC}} },
 	WarnMixed:     func(r *Result) { r.Albums = []model.Group{{Name: "a"}, {Name: "b"}} },
 	WarnLacking:   func(r *Result) { r.Candidates[0].Missing = 2 },
 	WarnReplaces:  func(r *Result) { r.Replaces = "Bo/x" },

@@ -37,7 +37,12 @@ func Tags(abs string) (model.Tags, error) {
 	if err := files.Ordinary(abs); err != nil {
 		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
 	}
-	tags, err := taglib.ReadTags(abs)
+	named, done, err := Named(abs)
+	if err != nil {
+		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
+	}
+	defer done()
+	tags, err := taglib.ReadTags(named)
 	if err != nil {
 		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
 	}
@@ -384,6 +389,8 @@ func read(dir string, place model.Place, names []model.File) model.Folder {
 		if err != nil {
 			track.Problem = err.Error()
 		}
+		// What cannot be opened says so in Problem already.
+		track.Actual, _ = misnamed(filepath.Join(dir, file.Name))
 		track.Place = model.Place{Root: place.Root, Rel: filepath.Join(place.Rel, file.Name)}
 		track.Size, track.Changed = file.Size, file.Changed
 		out.Tracks = append(out.Tracks, track)
@@ -399,11 +406,16 @@ func readTrack(abs string) (model.Track, error) {
 	if err := files.Ordinary(abs); err != nil {
 		return model.Track{}, fmt.Errorf("read tags: %w", err)
 	}
-	tags, err := taglib.ReadTags(abs)
+	named, done, err := Named(abs)
 	if err != nil {
 		return model.Track{}, fmt.Errorf("read tags: %w", err)
 	}
-	props, err := taglib.ReadProperties(abs)
+	defer done()
+	tags, err := taglib.ReadTags(named)
+	if err != nil {
+		return model.Track{}, fmt.Errorf("read tags: %w", err)
+	}
+	props, err := taglib.ReadProperties(named)
 	if err != nil {
 		return model.Track{Tags: tags}, fmt.Errorf("read length: %w", err)
 	}

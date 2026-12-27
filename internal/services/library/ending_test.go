@@ -1,0 +1,150 @@
+package library_test
+
+import (
+	"errors"
+	"maps"
+	"os"
+	"slices"
+	"testing"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+// wrong lays an album with one FLAC called ".mp3" and its lyrics into the
+// library and reads it.
+func wrong(t *testing.T, w world) {
+	t.Helper()
+	tags := model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}}
+	w.audio(t, editFolder+"/1.flac", tags)
+	if err := errors.Join(os.Rename(w.path(editFolder+"/1.flac"), w.path(editFolder+"/1.mp3")),
+		os.WriteFile(w.path(editFolder+"/1.lrc"), []byte("words"), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+}
+
+// renaming waits until the job of the page is over.
+func renaming(t *testing.T, w world) library.Ending {
+	t.Helper()
+	for deadline := time.Now().Add(editWait); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
+		ending, err := w.library.Ending(editFolder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ending.Waiting {
+			return ending
+		}
+	}
+	t.Fatal("timed out")
+	return library.Ending{}
+}
+
+func (w world) endingHints(t *testing.T) (out []model.Misnamed) {
+	t.Helper()
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range hints {
+		if h.Kind == model.HintEnding {
+			out = append(out, h.Misnamed...)
+		}
+	}
+	return out
+}
+
+// renamed checks that the track alone got another name.
+func (w world) renamed(t *testing.T, before map[string]string) {
+	t.Helper()
+	want := maps.Clone(before)
+	want[w.path(editFolder+"/1.flac")] = want[w.path(editFolder+"/1.mp3")]
+	delete(want, w.path(editFolder+"/1.mp3"))
+	if got := testkit.Tree(t, w.folders[model.RootLibrary]); !maps.Equal(got, want) {
+		t.Errorf("after: %v", got)
+	}
+}
+
+// The hint names the file; correcting renames it, and only it.
+func TestCorrectEnding(t *testing.T) {
+	w := editable(t)
+	wrong(t, w)
+	want := []model.Misnamed{{File: "1.mp3", Format: model.FormatFLAC}}
+	if got := w.endingHints(t); !slices.Equal(got, want) {
+		t.Fatalf("hints %v", got)
+	}
+	if entry, err := w.albums.Entry(editFolder); err != nil || entry.Tracks[0].Title != "One" {
+		t.Errorf("read by its name: %+v %v", entry.Tracks, err)
+	}
+	before := testkit.Tree(t, w.folders[model.RootLibrary])
+
+	if err := w.library.AskRename(editFolder); err != nil {
+		t.Fatal(err)
+	}
+	ending := renaming(t, w)
+	if ending.Planned == 0 || len(ending.Steps) != 1 || ending.Cue {
+		t.Fatalf("preview: %+v %v", ending, ending.Failed)
+	}
+	if got := testkit.Tree(t, w.folders[model.RootLibrary]); !maps.Equal(got, before) {
+		t.Fatal("the preview changed files")
+	}
+
+	if err := w.library.AskRenameWrite(editFolder, ending.Planned); err != nil {
+		t.Fatal(err)
+	}
+	renaming(t, w)
+	w.renamed(t, before)
+	if hints := w.endingHints(t); len(hints) != 0 {
+		t.Errorf("still hinted: %v", hints)
+	}
+
+	if _, err := w.changes.Undo(ending.Planned); err != nil {
+		t.Fatal(err)
+	}
+	if got := testkit.Tree(t, w.folders[model.RootLibrary]); !maps.Equal(got, before) {
+		t.Errorf("after undo: %v", got)
+	}
+}
+
+// A name that is there, also in another spelling, is named and nothing renamed.
+func TestCorrectEndingTaken(t *testing.T) {
+	w := editable(t)
+	wrong(t, w)
+	if err := os.WriteFile(w.path(editFolder+"/1.FLAC"), []byte("other"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := testkit.Tree(t, w.folders[model.RootLibrary])
+	if err := w.library.AskRename(editFolder); err != nil {
+		t.Fatal(err)
+	}
+	ending := renaming(t, w)
+	taken := new(library.NameTaken)
+	if !errors.As(ending.Failed, &taken) || taken.Name != "1.flac" || ending.Planned != 0 {
+		t.Errorf("%+v %v", ending, ending.Failed)
+	}
+	if got := testkit.Tree(t, w.folders[model.RootLibrary]); !maps.Equal(got, before) {
+		t.Error("files changed")
+	}
+}
+
+// The preview tells of a cue sheet; while read-only nothing is asked for.
+func TestCorrectEndingCueAndOff(t *testing.T) {
+	w := newWorld(t)
+	wrong(t, w)
+	if err := os.WriteFile(w.path(editFolder+"/album.CUE"), []byte(`FILE "1.mp3"`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	ending, err := w.library.Ending(editFolder)
+	if err != nil || !ending.Cue || ending.Can {
+		t.Errorf("%+v %v", ending, err)
+	}
+	if err := w.library.AskRename(editFolder); !errors.Is(err, library.ErrReadOnly) {
+		t.Errorf("preview while read-only: %v", err)
+	}
+	if err := w.library.AskRenameWrite(editFolder, 1); !errors.Is(err, library.ErrReadOnly) {
+		t.Errorf("write while read-only: %v", err)
+	}
+}

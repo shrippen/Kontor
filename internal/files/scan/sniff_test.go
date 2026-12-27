@@ -1,0 +1,152 @@
+package scan_test
+
+import (
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"kontor/internal/files/scan"
+	"kontor/internal/model"
+	"kontor/internal/testkit"
+)
+
+// sample is a silent file of testkit, as bytes.
+func sample(t *testing.T, ext string) []byte {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "x"+ext)
+	testkit.Audio(t, file, model.Tags{"TITLE": {"One"}})
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// id3 is an ID3v2 tag of n bytes of padding.
+func id3(n int) []byte {
+	head := []byte{'I', 'D', '3', 4, 0, 0, byte(n >> 21 & 0x7f), byte(n >> 14 & 0x7f), byte(n >> 7 & 0x7f), byte(n & 0x7f)}
+	return append(head, make([]byte, n)...)
+}
+
+// adts are two frames of AAC, each of length bytes.
+func adts(length int) []byte {
+	frame := make([]byte, length)
+	copy(frame, []byte{0xff, 0xf1, 0x50, 0x80 | byte(length>>11), byte(length >> 3), byte(length<<5) | 0x1f, 0xfc})
+	return append(append([]byte{}, frame...), frame...)
+}
+
+// oggOf is the first page of an Ogg stream whose first packet begins so.
+func oggOf(packet string) []byte {
+	head := make([]byte, 27)
+	copy(head, "OggS")
+	head[26] = 1
+	return append(append(head, byte(len(packet))), packet...)
+}
+
+// Each format is told by how it begins, whatever the file is named.
+func TestFormat(t *testing.T) {
+	// MPEG 1 layer III, 128 kbit/s, 44.1 kHz: a frame of 417 bytes.
+	frame := make([]byte, 417)
+	binary.BigEndian.PutUint32(frame, 0xfffb9000)
+	mp3 := append(append([]byte{}, frame...), frame...)
+
+	cases := map[string]struct {
+		data []byte
+		want model.FileFormat
+	}{
+		"flac":               {sample(t, ".flac"), model.FormatFLAC},
+		"mp3":                {sample(t, ".mp3"), model.FormatMP3},
+		"mp3 without ID3":    {mp3, model.FormatMP3},
+		"m4a":                {sample(t, ".m4a"), model.FormatMP4},
+		"vorbis":             {sample(t, ".ogg"), model.FormatVorbis},
+		"opus":               {sample(t, ".opus"), model.FormatOpus},
+		"flac in ogg":        {oggOf("\x7fFLAC\x01\x00"), model.FormatOggFLAC},
+		"wav":                {sample(t, ".wav"), model.FormatWAV},
+		"aiff":               {sample(t, ".aiff"), model.FormatAIFF},
+		"wma":                {sample(t, ".wma"), model.FormatWMA},
+		"ape":                {[]byte("MAC \x96\x0f\x00\x00"), model.FormatAPE},
+		"wavpack":            {[]byte("wvpk\x0c\x02\x00\x00"), model.FormatWavPack},
+		"musepack 8":         {[]byte("MPCKSH"), model.FormatMPC},
+		"musepack 7":         {[]byte("MP+\x07"), model.FormatMPC},
+		"dsf":                {[]byte("DSD \x1c\x00"), model.FormatDSF},
+		"aac":                {adts(200), model.FormatAAC},
+		"ID3 before flac":    {append(id3(5000), sample(t, ".flac")...), model.FormatFLAC},
+		"two ID3 before aac": {append(append(id3(10), id3(20)...), adts(100)...), model.FormatAAC},
+
+		"empty":                 {nil, model.FormatUnknown},
+		"text":                  {[]byte("Fog, the album"), model.FormatUnknown},
+		"picture":               {testkit.Cover(t), model.FormatUnknown},
+		"ID3 alone":             {id3(100), model.FormatUnknown},
+		"ID3 cut short":         {id3(100)[:50], model.FormatUnknown},
+		"one sync word":         {frame, model.FormatUnknown},
+		"half a sync word":      {[]byte{0xff}, model.FormatUnknown},
+		"cut flac":              {[]byte("fLa"), model.FormatUnknown},
+		"cut ogg":               {[]byte("OggS\x00\x02"), model.FormatUnknown},
+		"ogg of something else": {oggOf("Speex   "), model.FormatUnknown},
+		"riff of video":         {[]byte("RIFF\x00\x00\x00\x00AVI LIST"), model.FormatUnknown},
+		"zeros":                 {make([]byte, 8000), model.FormatUnknown},
+	}
+	for name, c := range cases {
+		file := filepath.Join(t.TempDir(), "x.bin")
+		if err := os.WriteFile(file, c.data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := scan.Format(file); got != c.want || err != nil {
+			t.Errorf("%s: %q %v, want %q", name, got, err, c.want)
+		}
+	}
+}
+
+// Endings that mean the same are no mistake, and what is unknown is never wrong.
+func TestFormatFits(t *testing.T) {
+	for format, names := range map[model.FileFormat][]string{
+		model.FormatMP4:     {"a.m4a", "a.MP4", "a.m4b", "a.alac"},
+		model.FormatAIFF:    {"a.aif", "a.aiff"},
+		model.FormatVorbis:  {"a.ogg", "a.oga"},
+		model.FormatOpus:    {"a.opus", "a.ogg"},
+		model.FormatOggFLAC: {"a.ogg", "a.oga"},
+		model.FormatUnknown: {"a.mp3", "a.flac"},
+	} {
+		for _, name := range names {
+			if !format.Fits(name) {
+				t.Errorf("%q does not fit %s", format, name)
+			}
+		}
+	}
+	if model.FormatVorbis.Fits("a.opus") || model.FormatFLAC.Fits("a.mp3") {
+		t.Error("a wrong ending fits")
+	}
+	if got := model.FormatFLAC.Rename("01. A.b.mp3"); got != "01. A.b.flac" {
+		t.Errorf("renamed %q", got)
+	}
+}
+
+// A misnamed file is read as what it is, and stays as it is.
+func TestReadMisnamed(t *testing.T) {
+	for _, names := range [][2]string{{".flac", ".mp3"}, {".m4a", ".flac"}, {".wav", ".flac"}, {".wma", ".mp3"}, {".mp3", ".wav"}} {
+		is, named := names[0], names[1]
+		folders := testkit.Folders(t)
+		file := filepath.Join(folders[model.RootLibrary], "Fog", "1"+named)
+		testkit.Audio(t, filepath.Join(folders[model.RootLibrary], "Fog", "1"+is), model.Tags{"TITLE": {"One"}})
+		if err := os.Rename(filepath.Join(folders[model.RootLibrary], "Fog", "1"+is), file); err != nil {
+			t.Fatal(err)
+		}
+		before := testkit.Tree(t, folders[model.RootLibrary])
+
+		found, err := scan.Here(folders, model.Place{Root: model.RootLibrary, Rel: "Fog"})
+		if err != nil || len(found.Tracks) != 1 {
+			t.Fatalf("%s as %s: %v", is, named, err)
+		}
+		track := found.Tracks[0]
+		if track.Problem != "" || track.Tags["TITLE"] == nil || track.Ending() != is || track.Actual == model.FormatUnknown {
+			t.Errorf("%s as %s: %q %q %v %q", is, named, track.Problem, track.Actual, track.Tags, track.Ending())
+		}
+		if damaged, err := scan.Damaged(t.Context(), folders, model.Place{Root: model.RootLibrary, Rel: "Fog"}); err != nil || len(damaged) > 0 {
+			t.Errorf("%s as %s: damaged %v %v", is, named, damaged, err)
+		}
+		if got := testkit.Tree(t, folders[model.RootLibrary]); len(got) != len(before) || got[file] != before[file] {
+			t.Errorf("%s as %s: files changed", is, named)
+		}
+	}
+}

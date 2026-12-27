@@ -181,6 +181,9 @@ type Track struct {
 	Pictures int
 	Tags     Tags
 	Problem  string // why it cannot be read, or ""
+	// Actual is what the file is by its content, if its extension says
+	// another (#288); FormatUnknown otherwise.
+	Actual FileFormat
 	// Recordings are those its sound is known as, a hint for match (E-16);
 	// nil: not asked.
 	Recordings []string
@@ -352,9 +355,11 @@ type Found struct {
 	Existing   string    // the library folder its import ran into (E-10), or ""
 	Albums     []Group   // the albums its files belong to (E-12); nil: not known (searched before they were kept)
 	Damaged    []Damaged // its files that are not whole (E-13); nil: not known
-	Unheard    bool      // its sound could have helped but was not asked about: no keys, or no answer (E-16)
-	BeforeM4B  bool      // searched when an m4b did not count as music
-	HasM4B     bool      // of what a folder holds now; not stored
+	// Misnamed are its files whose extension does not fit their content.
+	Misnamed  []Misnamed
+	Unheard   bool // its sound could have helped but was not asked about: no keys, or no answer (E-16)
+	BeforeM4B bool // searched when an m4b did not count as music
+	HasM4B    bool // of what a folder holds now; not stored
 }
 
 // Damage says what is wrong with the sound of a file (E-13).
@@ -369,6 +374,12 @@ const (
 	// disk. It may be over later.
 	Unread Damage = "unread"
 )
+
+// Misnamed is a file whose extension does not fit its content.
+type Misnamed struct {
+	File   string // below the folder
+	Format FileFormat
+}
 
 // Damaged is a file whose sound is not whole.
 type Damaged struct {
@@ -603,6 +614,7 @@ const (
 	HintTracks     HintKind = "tracks"     // tracks are missing
 	HintUnreadable HintKind = "unreadable" // a track cannot be read
 	HintDamaged    HintKind = "damaged"    // the sound of a file is not whole (Z-02)
+	HintEnding     HintKind = "ending"     // an extension does not fit the content (#288)
 	HintCover      HintKind = "cover"      // no cover
 	HintYear       HintKind = "year"       // no year, or one before 1900
 	HintMixed      HintKind = "mixed"      // tracks in different formats
@@ -617,7 +629,7 @@ const (
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
+var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintEnding, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
 
 // Wanted is where the path rules want an album, as the scan found it.
 type Wanted struct {
@@ -654,6 +666,8 @@ type Hint struct {
 	Plain   Plain     // the plain lyrics, for HintPlain
 	Rule    string    // the special rule's condition, for HintRule
 	Damaged []Damaged // the files, for HintDamaged
+	// Misnamed are the files, for HintEnding.
+	Misnamed []Misnamed
 }
 
 // NoValue is why a file that was measured gets no loudness of its own.

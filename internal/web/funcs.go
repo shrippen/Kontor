@@ -52,6 +52,7 @@ var funcs = template.FuncMap{
 	"coverURL":     coverPath,
 	"musicCover":   musicCoverAt,
 	"editURL":      editURL,
+	"endingURL":    endingURL,
 	"coverPage":    coverPageURL,
 	"portraitURL":  portraitURL,
 	"pictureURL":   pictureURL,

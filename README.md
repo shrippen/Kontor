@@ -66,6 +66,8 @@ Die Seite „Papierkorb“ (von der Wartung aus, `/papierkorb`) zeigt je Änderu
 |---|---|
 | `KONTOR_SECRET_KEY` | Schlüssel für Geheimnisse: `openssl rand -base64 32`. Ohne ihn gehen nur Plugins ohne Anmeldung und Einstellungen |
 
+**Falsche Dateiendung:** Passt der Inhalt einer Datei nicht zu ihrem Namen (ein FLAC namens `.mp3`), erkennt Kontor das am Dateianfang und liest sie als das, was sie ist. „Wartung“, „Falsche Dateiendung“ berichtigt je Album nur die Endung, erst mit Vorschau, im Verlauf zurückzunehmen; Tags, Ton und Dateien daneben bleiben. Bis dahin schreibt Kontor keine Tags hinein. Navidrome kann dabei Wertungen und Playlisten verlieren. Im Eingang behält die Datei ihren Namen und bekommt die Endung beim Einlagern; `auto` wartet auf dich. Hörbücher sind nicht dabei.
+
 **Titel zuordnen:** Weiß Kontor nicht sicher, welche Datei welcher Titel ist, oder stimmt seine Zuordnung nicht, sagst du es im Eingang unter „Titel zuordnen“ je Datei selbst. Ein neues Album, dessen Name ein anderes Album schon trägt, bekommt den Zusatz aus `%aunique` deiner Pfadregeln; das vorhandene behält seinen Namen und steht in der Wartung.
 
 **Ausgaben:** Passen mehrere Ausgaben eines Albums gleich gut, gilt zuerst, was die Tags nennen (Release-ID, Barcode, Katalognummer), dann `prefer_release` in `kontor.yaml` (Status, Land, Format, früheste oder neueste; Vorgabe: offiziell, früheste). Kontor sieht dafür auch die anderen Ausgaben derselben Gruppe bei MusicBrainz an. Bleiben zwei gleich und würden sie verschieden geschrieben, wartet das Album auf deine Wahl.

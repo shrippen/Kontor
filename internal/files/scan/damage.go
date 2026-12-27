@@ -47,7 +47,16 @@ func check(abs string) (model.Damage, error) {
 	if err != nil {
 		return model.Whole, err
 	}
-	switch strings.ToLower(filepath.Ext(abs)) {
+	ext := strings.ToLower(filepath.Ext(abs))
+	format, err := misnamed(abs)
+	if err != nil {
+		return model.Whole, err
+	}
+	// A FLAC called ".mp3" is no broken MP3.
+	if format != model.FormatUnknown {
+		ext = format.Ext()
+	}
+	switch ext {
 	case ".flac":
 		return checkFLAC(f, start, info.Size())
 	case ".mp3":

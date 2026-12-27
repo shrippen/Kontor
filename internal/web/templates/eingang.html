@@ -126,6 +126,9 @@
     {{if .Found.Damaged}}<details class="fold" open><summary>{{t $l "inbox.damaged" (num $l (len .Found.Damaged))}}</summary>
       <p class="callout callout-warn">{{t $l "inbox.damaged.hint"}}</p>
       <ul>{{range .Found.Damaged}}<li><code>{{.File}}</code>: {{t $l (print "inbox.damaged." .What)}}</li>{{end}}</ul></details>{{end}}
+    {{if .Found.Misnamed}}<details class="fold" open><summary>{{t $l "inbox.ending" (num $l (len .Found.Misnamed))}}</summary>
+      <p class="callout callout-warn">{{t $l "inbox.ending.hint"}}</p>
+      <ul>{{range .Found.Misnamed}}<li><code>{{.File}}</code>: {{.Format.Label}}</li>{{end}}</ul></details>{{end}}
     {{if gt (len .Found.Albums) 1}}<p class="callout callout-warn">{{t $l "inbox.mixed"}} {{range $i, $g := .Found.Albums}}{{if $i}}, {{end}}{{t $l "inbox.mixed.group" $g.Name (num $l $g.Tracks)}}{{end}}</p>
       {{if .Divisible}}<form class="btn-row" method="post" action="/eingang/teilen"><input type="hidden" name="folder" value="{{.Found.Folder}}"><button class="btn btn-sm">{{t $l "inbox.split"}}</button></form>{{end}}{{end}}
     {{if .There}}{{template "inbox-there" (list $l .)}}{{end}}

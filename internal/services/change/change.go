@@ -49,6 +49,8 @@ var (
 	ErrBlocked = errors.New("another file is where the original would go back")
 	// ErrCopy means a copy that should be the original is not.
 	ErrCopy = errors.New("the copy differs from the original (disk damaged?)")
+	// ErrEnding means a file is named as another format than it is.
+	ErrEnding = apply.ErrEnding
 	// errCatalogue means the change is done, but the album it leaves behind
 	// cannot be read into the catalogue.
 	errCatalogue = errors.New("the change is done, but the folder cannot be read")

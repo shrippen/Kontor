@@ -207,6 +207,16 @@ func (s *Service) damaged(ctx context.Context, folder string) []model.Damaged {
 	return out
 }
 
+// misnamed lists the files of an inbox folder whose extension does not fit
+// their content (#288); they stay as they are until the import.
+func (s *Service) misnamed(folder string) []model.Misnamed {
+	out, err := scan.MisnamedIn(s.folders, model.Place{Root: model.RootInbox, Rel: folder})
+	if err != nil {
+		slog.Warn("look at the endings of an inbox folder", "folder", folder, "err", err)
+	}
+	return out
+}
+
 // holding scans the inbox and returns what each folder of music holds now, but for
 // those not all of which can be seen.
 func (s *Service) holding(ctx context.Context) (map[string]model.Found, error) {
@@ -305,6 +315,7 @@ func (s *Service) keepFound(ctx context.Context, found model.Found) error {
 	// What was not read does not count as checked, and so is not imported.
 	if (Result{Found: found}).Odd() == "" {
 		found.Damaged = s.damaged(ctx, found.Folder)
+		found.Misnamed = s.misnamed(found.Folder)
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()

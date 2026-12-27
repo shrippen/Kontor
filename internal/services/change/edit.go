@@ -2,12 +2,20 @@ package change
 
 import (
 	"errors"
+	"fmt"
+	"path"
+	"slices"
+	"strings"
 
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
 
 // fits refuses a change whose tags the writing would refuse.
 func (s *Service) fits(change model.Change) error {
+	if err := s.endingsFit(change); err != nil {
+		return err
+	}
 	for _, step := range change.Steps {
 		place, ok := s.tried(change.Kind, step)
 		if !ok {
@@ -22,6 +30,43 @@ func (s *Service) fits(change model.Change) error {
 		}
 	}
 	return nil
+}
+
+// endingsFit refuses to write tags or pictures into a file of the library
+// whose extension names another format: the copy would be written as that one.
+func (s *Service) endingsFit(change model.Change) error {
+	if change.Kind != model.ChangeEdit && change.Kind != model.ChangePicture {
+		return nil
+	}
+	for _, step := range change.Steps {
+		if step.Kind != model.StepCopy {
+			continue
+		}
+		format, err := scan.Misnamed(s.folders, step.To)
+		if err != nil {
+			return err
+		}
+		if format != model.FormatUnknown {
+			return fmt.Errorf("%w: %s", ErrEnding, path.Base(step.To.Rel))
+		}
+	}
+	return nil
+}
+
+// PlannedRename is PlannedEdit for correcting the endings of an album.
+func (s *Service) PlannedRename(folder string) (model.Change, error) {
+	id, err := s.changes.PlannedRename(folder)
+	if err != nil || id == 0 {
+		return model.Change{}, err
+	}
+	planned, err := s.changes.Get(id)
+	// A move by the rules that was not carried out is none.
+	stem := func(p model.Place) string { return strings.TrimSuffix(p.Rel, path.Ext(p.Rel)) }
+	moves := slices.ContainsFunc(planned.Steps, func(step model.Step) bool { return stem(step.From) != stem(step.To) })
+	if err != nil || moves {
+		return model.Change{}, err
+	}
+	return planned, nil
 }
 
 // tried is the file a step of a preview is tried on, if it needs a try:
