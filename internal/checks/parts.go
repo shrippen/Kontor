@@ -7,6 +7,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
@@ -91,27 +94,39 @@ func ownName(part model.Entry) bool {
 
 // OwnFolder says whether the folder above the discs of an album is its own, and
 // not that of the artist or of a genre: it lies not at the top, its name holds
-// the title of the album and is not the artist's.
+// the title of the album, and more than words of the artist's name.
 //
-//	Ann/Sea (1999) yes   Ann no   Rock/Ann no
+//	Ann/Sea (1999) yes   Ann no   Rock/The Ann no
 func OwnFolder(folder string, entries []model.Entry) bool {
 	if path.Dir(folder) == "." {
 		return false
 	}
-	name, titled := wrkit.TitleKey(path.Base(folder)), false
+	name, titled := nameWords(path.Base(folder)), false
 	for _, entry := range entries {
 		for _, track := range entry.Tracks {
 			for _, tag := range []string{model.TagArtist, model.TagAlbumArtist} {
-				if wrkit.TitleKey(wrkit.Get(track.Tags, tag)) == name {
+				artist := nameWords(wrkit.Get(track.Tags, tag))
+				if !slices.ContainsFunc(name, func(word string) bool { return !slices.Contains(artist, word) }) {
 					return false
 				}
 			}
-			title := wrkit.TitleKey(wrkit.CutDisc(wrkit.Get(track.Tags, model.TagAlbum)))
-			titled = titled || title != "" && strings.Contains(name, title)
+			title := nameWords(wrkit.CutDisc(wrkit.Get(track.Tags, model.TagAlbum)))
+			titled = titled || len(title) > 0 && strings.Contains(spaced(name), spaced(title))
 		}
 	}
 	return titled
 }
+
+// nameWords are the words of a name but for "the", which moves and gets lost:
+// "Beatles, The" is "beatles".
+func nameWords(name string) []string {
+	sign := func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r) }
+	words := strings.FieldsFunc(strings.ToLower(norm.NFC.String(name)), sign)
+	return slices.DeleteFunc(words, func(word string) bool { return word == "the" })
+}
+
+// spaced joins words so that only whole ones are found in it.
+func spaced(words []string) string { return " " + strings.Join(words, " ") + " " }
 
 // Doubt is why an album gets no values of its own; the texts are
 // loud.own.<doubt>.

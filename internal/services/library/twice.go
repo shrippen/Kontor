@@ -88,6 +88,7 @@ type twin struct {
 type span struct {
 	goes   []string
 	beside []Beside
+	shut   bool // a folder above discs cannot be listed
 }
 
 const statusBootleg = "bootleg"
@@ -238,7 +239,7 @@ func (s *Service) spanOf(one twin, shut model.Shut, discs checks.Discs) (span, e
 		if err != nil {
 			return span{}, err
 		}
-		if alone {
+		if alone && !s.halfWritten(up) {
 			goes = append(goes, up)
 		}
 	}
@@ -249,7 +250,7 @@ func (s *Service) spanOf(one twin, shut model.Shut, discs checks.Discs) (span, e
 	for _, up := range slices.Compact(above) {
 		beside, err := s.besideOf(up, parts, out.goes)
 		if err != nil {
-			return span{goes: parts}, nil // gone or shut: the files are told as changed
+			return span{goes: parts, shut: true}, nil // told as BarShut
 		}
 		if len(beside.Names) > 0 {
 			out.beside = append(out.beside, beside)
@@ -266,6 +267,14 @@ func (s *Service) alone(folder string, albums []string) (bool, error) {
 	}
 	below, err := s.albums.Below(folder)
 	return !slices.ContainsFunc(below, func(inner string) bool { return !slices.Contains(albums, inner) }), err
+}
+
+// halfWritten says whether Kontor left a file right in this folder that was never
+// finished. No step takes such a file, so the folder would stay.
+func (s *Service) halfWritten(folder string) bool {
+	names, _, err := scan.Listed(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	left := func(name string) bool { return strings.HasPrefix(path.Base(name), model.OwnPrefix) }
+	return err == nil && slices.ContainsFunc(names, left) // an error is told by besideOf
 }
 
 // besideOf names what lies in a folder above discs, but for them; of a folder
@@ -400,6 +409,9 @@ func songOf(song model.SongFile, sound int) checks.Song {
 func (s *Service) barred(parts checks.Parts, one twin, discs checks.Discs) (checks.Bar, error) {
 	if s.linked(one.span.goes) {
 		return checks.BarLink, nil
+	}
+	if one.span.shut {
+		return checks.BarShut, nil
 	}
 	entries := one.entries
 	for _, entry := range entries {

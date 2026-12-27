@@ -339,6 +339,37 @@ func TestTwiceDiscsNotOwn(t *testing.T) {
 	}
 }
 
+// What Kontor left half written keeps the folder above the discs where it is.
+func TestTwiceLeftoverAbove(t *testing.T) {
+	w := travel(t)
+	w.discs(t, "Ann/Sea/CD1", "Ann/Sea/CD2")
+	w.tracks(t, "Bo/Sea", ".flac", 1, 2)
+	left := "Ann/Sea/" + model.OwnPrefix + "x.flac"
+	w.beside(t, left, "half")
+	w.removes(t, []string{"Ann/Sea/CD1", "Ann/Sea/CD2"}, []library.Beside{{Folder: "Ann/Sea", Names: []string{path.Base(left)}}}, left)
+}
+
+// Where the folder above the discs cannot be listed, nobody can say what stays.
+func TestTwiceShutAbove(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root may read all")
+	}
+	w := travel(t)
+	w.discs(t, "Ann/Sea/CD1", "Ann/Sea/CD2")
+	w.tracks(t, "Bo/Sea", ".flac", 1, 2)
+	w.beside(t, "Ann/Sea/info.txt", "mine")
+	w.heard(t)
+	if err := os.Chmod(w.path("Ann/Sea"), 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(w.path("Ann/Sea"), 0o755) })
+
+	now := w.twice(t)
+	if len(now.Pairs) != 0 || len(now.Unsure) != 1 || now.Unsure[0].Why != checks.BarShut {
+		t.Errorf("%+v %+v", now.Pairs, now.Unsure)
+	}
+}
+
 // A damaged album that goes may hold sound titles better than those that stay.
 func TestTwiceTakesBetter(t *testing.T) {
 	for name, c := range map[string]struct {
