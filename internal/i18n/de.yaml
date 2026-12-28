@@ -1811,7 +1811,7 @@ many.why.inside: "der neue Ordner läge im alten"
 many.why.split: "die Regeln verteilen die Titel auf mehrere Ordner"
 many.why.files: "eine Datei lässt sich nicht verschieben"
 many.why.onefolder: "auf dieser Platte sind alter und neuer Name derselbe Ordner"
-many.why.divided: "die Regeln teilen den Ordner auf mehrere Disc-Ordner, ohne Platz für"
+many.why.divided: "die Regeln teilen den Ordner auf mehrere Disc-Ordner, ohne eindeutigen Platz für"
 many.why.merged: "die Regeln legen mehrere seiner Ordner in einen, darunter"
 trash.title: Papierkorb
 trash.sub: "Was Kontor weggelegt hat, das Neueste zuerst."

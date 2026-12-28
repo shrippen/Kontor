@@ -37,6 +37,10 @@ type Lyric struct {
 // prefers first (A-15).
 var LyricExts = []string{".ttml", ".yaml", ".yml", ".elrc", ".lrc", ".srt", ".txt"}
 
+// SheetExts are the cue sheets and logs of a rip, which belong to an album as
+// a whole (E-14).
+var SheetExts = []string{".cue", ".log"}
+
 // The files of lyrics Kontor writes.
 const (
 	ExtELRC = ".elrc" // with times of words

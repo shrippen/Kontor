@@ -23,7 +23,8 @@ import (
 //	                 places of those that lie on the disk
 //
 // A folder whose tracks part into several, as two discs that lie flat, gives
-// each of them all it has; taken back they are one again.
+// each of them all it has; taken back they are one again. The folders its other
+// files go to, such as the one above the discs, get nothing.
 //
 // The rows of the catalogue are read anew from the files.
 
@@ -48,7 +49,11 @@ func follow(tx *sql.Tx, change model.Change) (restore func() error, err error) {
 		return restore, nil
 	}
 
-	files, folders := shiftedBy(change)
+	files := shiftedBy(change)
+	folders, err := foldersOf(tx, files)
+	if err != nil {
+		return restore, err
+	}
 	for _, table := range byFile {
 		for _, f := range files {
 			if _, err := tx.Exec("UPDATE OR REPLACE "+table+" SET folder = ?, name = ? WHERE folder = ? AND name = ?",
@@ -144,27 +149,51 @@ func columnsOf(tx *sql.Tx, table string) ([]string, error) {
 	return rows.Columns()
 }
 
-// shiftedBy are the files a move takes from the folder it leaves, and the
-// folders they go from and to, in order. A file from beside it, such as the picture of
-// the artist, names no album.
-func shiftedBy(change model.Change) (files []shifted, folders map[string][]string) {
+// shiftedBy are the files a move takes from the folder it leaves. A file from
+// beside it, such as the picture of the artist, names no album.
+func shiftedBy(change model.Change) (files []shifted) {
 	left, _ := change.Route()
-	folders = map[string][]string{}
 	for _, step := range change.Steps {
 		if !strings.HasPrefix(step.From.Rel, left+"/") {
 			continue
 		}
-		f := shifted{folder: path.Dir(step.From.Rel), name: path.Base(step.From.Rel),
-			toFolder: path.Dir(step.To.Rel), toName: path.Base(step.To.Rel)}
-		files = append(files, f)
-		if f.folder != f.toFolder && !slices.Contains(folders[f.folder], f.toFolder) {
-			folders[f.folder] = append(folders[f.folder], f.toFolder)
+		files = append(files, shifted{folder: path.Dir(step.From.Rel), name: path.Base(step.From.Rel),
+			toFolder: path.Dir(step.To.Rel), toName: path.Base(step.To.Rel)})
+	}
+	return files
+}
+
+// foldersOf are the folders each folder goes to, in order: those of its tracks,
+// or of all its files if it has none. Call it before the catalogue is read anew.
+func foldersOf(tx *sql.Tx, files []shifted) (map[string][]string, error) {
+	all, tracks := map[string][]string{}, map[string][]string{}
+	for _, f := range files {
+		var track bool
+		if err := tx.QueryRow("SELECT EXISTS (SELECT 1 FROM tracks WHERE folder = ? AND name = ?)", f.folder, f.name).Scan(&track); err != nil {
+			return nil, err
+		}
+		if track {
+			add(tracks, f.folder, f.toFolder)
+		}
+		add(all, f.folder, f.toFolder)
+	}
+	maps.Copy(all, tracks)
+
+	// A folder that stays has nothing to hand on.
+	for from, to := range all {
+		to = slices.DeleteFunc(to, func(folder string) bool { return folder == from })
+		slices.Sort(to)
+		if all[from] = to; len(to) == 0 {
+			delete(all, from)
 		}
 	}
-	for _, to := range folders {
-		slices.Sort(to)
+	return all, nil
+}
+
+func add(folders map[string][]string, from, to string) {
+	if !slices.Contains(folders[from], to) {
+		folders[from] = append(folders[from], to)
 	}
-	return files, folders
 }
 
 // keepRevised takes what MusicBrainz was found to say otherwise of an album:

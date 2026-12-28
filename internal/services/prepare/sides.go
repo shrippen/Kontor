@@ -14,7 +14,7 @@ import (
 // lyrics are all Navidrome reads (A-15).
 var (
 	lyricExts = setOf(model.LyricExts)
-	albumExts = map[string]bool{".cue": true, ".log": true}
+	albumExts = setOf(model.SheetExts)
 )
 
 func setOf(names []string) map[string]bool {

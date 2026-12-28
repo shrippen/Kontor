@@ -47,9 +47,33 @@ func (a AlbumMove) folderOf(name string) string {
 	return "."
 }
 
+// Where the tracks of a folder part into several, as two discs that lie flat,
+// each goes with its lyrics. What an import puts beside the tracks (cover, cue,
+// log) goes where an import puts it, with the first disc; all else keeps its
+// place below the folder of the album, above the discs:
+//
+//	Cy/Old/{1.flac, 2.flac, cover.jpg, booklet.pdf}
+//	  ─► Cy/Big/{Disc 01/{01.flac, cover.jpg}, Disc 02/01.flac, booklet.pdf}
+
+// parting are the folders of an album whose tracks part, each with the folder
+// of its first disc: "." → "Disc 01".
+type parting map[string]string
+
+// of is where a file of a parting folder goes that is no track and no lyrics
+// of one, if not by discMoves.
+func (p parting) of(in, name string) string {
+	to, parts := p[in]
+	base := path.Base(name)
+	placed := model.CoverRank(base) >= 0 || slices.Contains(model.SheetExts, strings.ToLower(path.Ext(base)))
+	if !parts || !placed || path.Dir(name) != in || strings.HasPrefix(base, ".") {
+		return name
+	}
+	return path.Join(to, base)
+}
+
 // discDirs leaves the album out where two of its folders would become one, or
-// a file of a folder whose tracks part has no one place to go to.
-func discDirs(move AlbumMove, names, stems map[string]string, found []model.File) (discMoves, error) {
+// a file of a folder whose tracks part has no one disc to go to.
+func discDirs(move AlbumMove, tracks []heard, names map[string]string, found []model.File) (discMoves, parting, error) {
 	goes := map[string]map[string]bool{} // folder of the album → those its tracks go to
 	for rel, to := range names {
 		in := path.Dir(rel)
@@ -59,14 +83,14 @@ func discDirs(move AlbumMove, names, stems map[string]string, found []model.File
 		goes[in][path.Dir(to)] = true
 	}
 
-	out, taken := discMoves{}, map[string]bool{}
+	out, parts, taken := discMoves{}, parting{}, map[string]bool{}
 	for _, in := range slices.Sorted(maps.Keys(goes)) {
 		into := slices.Sorted(maps.Keys(goes[in]))
 		for _, to := range into {
 			folder := path.Join(move.To, to)
 			other := folder != path.Join(move.Folder, in) && slices.Contains(move.folders, folder)
 			if taken[model.AnyCaseForm(to)] || other {
-				return nil, &leftOut{why: skipMerged, other: in}
+				return nil, nil, &leftOut{why: skipMerged, other: in}
 			}
 			taken[model.AnyCaseForm(to)] = true
 		}
@@ -79,24 +103,50 @@ func discDirs(move AlbumMove, names, stems map[string]string, found []model.File
 		}
 		// Tracks that stay would lose what Kontor knows to those that go.
 		if move.To == move.Folder && slices.Contains(into, in) {
-			return nil, &leftOut{why: skipDivided, other: path.Join(move.Folder, in)}
+			return nil, nil, &leftOut{why: skipDivided, other: path.Join(move.Folder, in)}
 		}
-		if name := homeless(move, in, names, stems, found); name != "" {
-			return nil, &leftOut{why: skipDivided, other: name}
+		first, err := firstDisc(in, tracks, names)
+		if err != nil {
+			return nil, nil, err
+		}
+		if name := torn(in, names, found); name != "" {
+			return nil, nil, &leftOut{why: skipDivided, other: name}
+		}
+		parts[in] = first
+	}
+	return out, parts, nil
+}
+
+// firstDisc is where the tracks of the lowest disc of a folder go. Each track
+// must name its disc.
+func firstDisc(in string, tracks []heard, names map[string]string) (string, error) {
+	out, lowest := "", 0
+	for _, t := range tracks {
+		if path.Dir(t.rel) != in {
+			continue
+		}
+		if t.disc == 0 {
+			return "", &leftOut{why: skipDivided, other: t.rel}
+		}
+		if lowest == 0 || t.disc < lowest {
+			out, lowest = path.Dir(names[t.rel]), t.disc
 		}
 	}
 	return out, nil
 }
 
-// homeless is a file of a folder that is neither a track nor lyrics of one, or
-// "". Hidden files do not count.
-func homeless(move AlbumMove, in string, names, stems map[string]string, found []model.File) string {
+// torn is a lyric file of a folder that tracks of two discs could take, or "".
+func torn(in string, names map[string]string, found []model.File) string {
+	goes := map[string]map[string]bool{} // stem → folders of its tracks
+	for rel, to := range names {
+		stem := stemOf(rel)
+		if goes[stem] == nil {
+			goes[stem] = map[string]bool{}
+		}
+		goes[stem][path.Dir(to)] = true
+	}
 	for _, file := range found {
-		_, track := names[file.Name]
-		_, ofTrack := stems[stemOf(file.Name)]
-		lyrics := checks.IsLyric(file.Name) && ofTrack
-		hidden := strings.HasPrefix(file.Name, ".") || strings.Contains(file.Name, "/.")
-		if !track && !lyrics && !hidden && move.folderOf(file.Name) == in {
+		if path.Dir(file.Name) == in && checks.IsLyric(file.Name) && len(goes[stemOf(file.Name)]) > 1 {
 			return file.Name
 		}
 	}
