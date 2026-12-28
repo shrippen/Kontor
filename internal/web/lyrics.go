@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"errors"
 	"html/template"
 	"net/http"
@@ -22,8 +23,9 @@ const (
 	noneKey    = "nichts" // the yes came without a tick
 
 	fileField  = "datei" // a track's file name
-	yesField   = "ja"    // what is ticked
-	stampsUnd  = "s."    // the stamp of what was ticked, by its name
+	draftField = "entwurf"
+	yesField   = "ja" // what is ticked
+	stampsUnd  = "s." // the stamp of what was ticked, by its name
 	markField  = "instrumental"
 	markOn     = "1"
 	textLimit  = 2 << 20
@@ -61,7 +63,7 @@ type lyricsData struct {
 }
 
 func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
-	page, err := s.lyrics.Album(r.PathValue("folder"))
+	page, err := s.lyrics.Album(folderOf(r))
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -85,7 +87,7 @@ func (s *server) searchLyrics(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	s.toLyrics(w, r, folder, s.lyrics.AskSearch(folder, r.PostForm.Get(fileField)))
 }
 
@@ -94,7 +96,7 @@ func (s *server) writeLyrics(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, manyLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	chosen := ticked(r.PostForm)
 	if len(chosen) == 0 {
 		http.Redirect(w, r, lyricsURL(folder)+"?"+noneKey+"=", http.StatusSeeOther)
@@ -116,7 +118,7 @@ func (s *server) markLyrics(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	singing := model.Sung
 	if r.PostForm.Get(markField) == markOn {
 		singing = model.Instrumental
@@ -137,15 +139,49 @@ type textData struct {
 	lyrics.Draft
 	Input   lyrics.Input
 	Checked *lyrics.Checked
+	Sent    string // names the draft in the tab the preview was made of (liedtext.js)
+	Queue   sounds // the tracks of the album
+	At      int    // the track edited in Queue; -1: it cannot be played
 }
 
-func (s *server) textPage(w http.ResponseWriter, r *http.Request) {
-	draft, err := s.lyrics.Draft(r.PathValue("folder"), r.URL.Query().Get(fileField))
+// Words are a text as the track is heard by it.
+func (d textData) Words(text string) sungLines { return sungLines{Lines: lines(text), At: d.At} }
+
+// Source is the address of the track's sound in the queue, else "".
+func (d textData) Source() string {
+	if d.At < 0 {
+		return ""
+	}
+	var list playing
+	if err := json.Unmarshal([]byte(d.Queue.JSON), &list); err != nil {
+		return ""
+	}
+	return list.Tracks[d.At].Source
+}
+
+// showText is the editor with what plays the track.
+func (s *server) showText(w http.ResponseWriter, r *http.Request, data textData) {
+	entry, err := s.library.Album(data.Album.Folder)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, r, "liedtext", "lyrics.edit", textData{Draft: draft, Input: lyrics.Input{Stamp: draft.Stamp, Text: draft.Text}})
+	data.Queue, data.At = soundsOf(entry), -1
+	for i, track := range entry.Tracks {
+		if track.Name == data.Track.Name {
+			data.At = data.Queue.At[i]
+		}
+	}
+	s.render(w, r, "liedtext", "lyrics.edit", data)
+}
+
+func (s *server) textPage(w http.ResponseWriter, r *http.Request) {
+	draft, err := s.lyrics.Draft(folderOf(r), r.URL.Query().Get(fileField))
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.showText(w, r, textData{Draft: draft, Input: lyrics.Input{Stamp: draft.Stamp, Text: draft.Text}})
 }
 
 func (s *server) checkText(w http.ResponseWriter, r *http.Request) {
@@ -154,7 +190,7 @@ func (s *server) checkText(w http.ResponseWriter, r *http.Request) {
 	}
 	in := lyrics.Input{Stamp: r.PostForm.Get(stampField), Text: r.PostForm.Get("text"),
 		Shift: r.PostForm.Get("um"), From: r.PostForm.Get("von"), To: r.PostForm.Get("bis")}
-	checked, err := s.lyrics.Check(r.PathValue("folder"), r.PostForm.Get(fileField), in)
+	checked, err := s.lyrics.Check(folderOf(r), r.PostForm.Get(fileField), in)
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -163,14 +199,14 @@ func (s *server) checkText(w http.ResponseWriter, r *http.Request) {
 	if !checked.Wrong {
 		in.Text, in.Shift, in.From, in.To = checked.Result, "", "", ""
 	}
-	s.render(w, r, "liedtext", "lyrics.edit", textData{Draft: checked.Draft, Input: in, Checked: &checked})
+	s.showText(w, r, textData{Draft: checked.Draft, Input: in, Checked: &checked, Sent: r.PostForm.Get(draftField)})
 }
 
 func (s *server) saveText(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, textLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	err := s.lyrics.AskSave(folder, r.PostForm.Get(fileField), r.PostForm.Get(stampField), r.PostForm.Get("text"))
 	s.toLyrics(w, r, folder, err)
 }

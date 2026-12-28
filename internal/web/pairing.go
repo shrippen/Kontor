@@ -35,6 +35,20 @@ type pairingView struct {
 	Refused  string // a key of the texts, "" for none
 }
 
+// Queue has the files as they were read, one for each row.
+func (v pairingView) Queue() string {
+	list := playing{Key: inboxTonePath + "?" + v.Folder, Title: v.Folder, Link: pairAt(v.Folder)}
+	for _, file := range v.Inbox {
+		row := model.TrackRow{Track: model.Track{Length: file.Length, Audio: model.Audio{Codec: file.Codec}}, Name: file.Name}
+		track := soundOf(inboxTonePath, url.Values{folderParam: {v.Folder}}, row)
+		if file.Codec == "" { // read before the codec was kept: converted to be safe
+			track.Source += "&" + convertParam + "=1"
+		}
+		list.Tracks = append(list.Tracks, track)
+	}
+	return list.json()
+}
+
 // selected is the choice each file starts with: the owner's, else what
 // Kontor is sure of.
 func selected(p model.Pairing) []int {

@@ -3,10 +3,13 @@ package settings
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"kontor/internal/model"
@@ -128,6 +131,30 @@ func (s Settings) CheckCopy() error {
 		}
 	}
 	return nil
+}
+
+// LibrariesThere says whether every folder of music and books holds something:
+// one that is not there, or an empty mount point, may be where the second copy
+// lies once its disk is mounted. The other folders CheckCopy asks may be empty.
+func (s Settings) LibrariesThere() bool {
+	libraries := []string{s.Library}
+	for _, library := range s.Libraries {
+		libraries = append(libraries, library.Library)
+	}
+	for name, dir := range s.notForCopies() {
+		_, err := os.Stat(dir)
+		// Kontor makes the trash itself, when it needs one.
+		if errors.Is(err, fs.ErrNotExist) && strings.HasSuffix(name, "trash") {
+			_, err = os.Stat(filepath.Dir(dir))
+		}
+		if err != nil {
+			return false
+		}
+	}
+	return !slices.ContainsFunc(libraries, func(dir string) bool {
+		entries, err := os.ReadDir(dir)
+		return err != nil || len(entries) == 0
+	})
 }
 
 // within says whether inner is outer or lies in it.

@@ -25,7 +25,10 @@ func (s *Service) Measure(ctx context.Context) error {
 		return ctx.Err()
 	}
 
-	defer s.measured.Store(true)
+	defer func() {
+		at := s.now()
+		s.measured.Store(&at)
+	}()
 
 	var places []model.HealthPlace
 	var errs []error

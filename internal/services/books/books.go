@@ -80,9 +80,10 @@ type Service struct {
 	names    []string    // in the order of kontor.yaml
 	shelves  map[string]*shelf
 	chapters ChapterReader // nil: the program is missing
-	in       *inbox        // nil: books are only read
-	turn     sync.Mutex    // one request of the owner about a waiting book at a time
-	backup   *backup       // nil: kontor.yaml names no folder of originals
+	player   files.Converting
+	in       *inbox     // nil: books are only read
+	turn     sync.Mutex // one request of the owner about a waiting book at a time
+	backup   *backup    // nil: kontor.yaml names no folder of originals
 	scanned  scanHook
 }
 

@@ -115,6 +115,7 @@
     {{template "twice-row" (list $l "twice.year" .Gone .Stays "year")}}
     {{template "twice-row" (list $l "twice.alone" .Gone .Stays "alone")}}
     </tbody></table></div>
+  {{if .Titles}}{{template "twice-hear" (list $l . (.Hear $l))}}{{end}}
   <fieldset class="plain"><legend class="field-label">{{t $l "twice.choose" .Gone.Title}}</legend><div class="entry-options">
     <label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value="gehen"> {{t $l "twice.remove" (index .Gone.Goes 0)}}</span></label>
     {{if .Either}}<label class="entry-option"><span class="entry-from"><input type="radio" name="paar{{.Index}}" value="tauschen"> {{t $l "twice.remove" (index .Stays.Goes 0)}}</span></label>{{end}}
@@ -129,6 +130,20 @@
 {{if .Unsure}}<details class="fold"{{if .BarredOpen}} open{{end}}><summary>{{t $l "twice.unsure" (num $l (len .Unsure))}}</summary><ul class="reasons">{{range .Barred}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a> · <a href="{{albumURL .Other}}">{{.Other}}</a>: {{t $l (print "twice.bar." .Why)}}</li>{{end}}</ul>
   {{template "beside-pages" (list $l (dict "Parts" .BarredParts "Back" .Earlier "More" .Later))}}</details>{{end}}
 {{end}}{{end}}
+
+{{/* twice-hear plays each title of a pair in both versions: (language, pair, list). */}}
+{{define "twice-hear"}}{{$l := index . 0}}{{$pair := index . 1}}{{with index . 2}}{{$gone := t $l (print "twice.side." (or (and $pair.Ahead "goes") "one"))}}{{$stays := t $l (print "twice.side." (or (and $pair.Ahead "stays") "two"))}}
+<details class="fold" data-sounds><summary>{{t $l "twice.hear" (num $l (len .Rows))}}</summary>
+  <p class="sub">{{t $l "twice.hear.hint"}}</p>
+  <div class="btn-row"><button type="button" class="btn btn-outline btn-sm" data-queue="{{.Queue}}" hidden>{{t $l "player.all"}}</button></div>
+  <div class="table-wrap"><table class="table cards-sm versions"><thead><tr><th>{{t $l "col.title"}}</th><th>{{$gone}}</th><th>{{$stays}}</th></tr></thead><tbody>
+  {{range .Rows}}<tr><td data-card="title" data-label="{{t $l "col.title"}}">{{.Title}}{{if .Known}}<br><small>{{loudness $l .Louder $gone $stays}}</small>{{end}}</td>
+    <td>{{template "version" (list $l .Gone .Title $gone)}}</td>
+    <td>{{template "version" (list $l .Stays .Title $stays)}}</td></tr>{{end}}
+  </tbody></table></div></details>{{end}}{{end}}
+
+{{/* version is the button of one version of a title: (language, place in the queue, title, side). */}}
+{{define "version"}}{{$name := printf "%s (%s)" (index . 2) (index . 3)}}<button type="button" class="btn btn-quiet btn-sm" data-play="{{index . 1}}" data-title="{{$name}}" aria-label="{{t (index . 0) "player.play.of" $name}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span> {{index . 3}}</button>{{end}}
 
 {{/* twice-row is one property of both albums: (language, label, gone, stays, what, proposed). */}}
 {{define "twice-row"}}{{$l := index . 0}}{{$what := index . 4}}<tr><th scope="row">{{t $l (index . 1)}}</th>

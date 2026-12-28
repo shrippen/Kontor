@@ -21,6 +21,7 @@ Treffer in `auto` lagert Kontor von selbst ein.
 - Verlauf mit „Rückgängig“ für jede Änderung; nach einem Absturz bringt Kontor angefangene Änderungen selbst in Ordnung.
 - Anmeldung mit Passwort oder OpenID Connect, HTTP-API zum Lesen, die auch Suche und Einlesen startet und mit einem
   Token, das schreiben darf, Vorschauen einlagert und Änderungen zurücknimmt.
+- Hineinhören im Browser: Alben, Eingang, doppelte Alben, Liedtexte (mit „Zeit setzen“) und Hörbuchkapitel.
 - Docker-Image für amd64 und arm64.
 
 #### Hinweis

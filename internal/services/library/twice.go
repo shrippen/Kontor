@@ -35,6 +35,7 @@ type Pair struct {
 	Why         checks.Why
 	Either      bool // Stays may go instead: nothing is missing either way
 	TakesBetter bool // Gone is damaged and has a sound title in a better version
+	Titles      []Versions
 }
 
 // Ahead says whether the rule proposes which goes, or leaves it to the owner.
@@ -145,7 +146,11 @@ func (s *Service) planTwice(ctx context.Context) (Many, error) {
 		if err := s.setAlone(&gone, &stays, twins[spare.Gone], twins[spare.Stays]); err != nil {
 			return out, err
 		}
-		out.Pairs = append(out.Pairs, Pair{Gone: gone, Stays: stays, Why: spare.Why, Either: spare.Either,
+		titles, err := s.versions(twins[spare.Gone], twins[spare.Stays])
+		if err != nil {
+			return out, err
+		}
+		out.Pairs = append(out.Pairs, Pair{Gone: gone, Stays: stays, Titles: titles, Why: spare.Why, Either: spare.Either,
 			TakesBetter: checks.TakesBetter(releases[spare.Gone], releases[spare.Stays])})
 	}
 	return out, nil
@@ -286,12 +291,13 @@ func (s *Service) alone(folder string, albums []string) (bool, error) {
 	return !slices.ContainsFunc(below, func(inner string) bool { return !slices.Contains(albums, inner) }), err
 }
 
-// halfWritten says whether Kontor left a file right in this folder that was never
-// finished. No step takes such a file, so the folder would stay.
+// halfWritten says whether Kontor left a file in this folder or below that was
+// never finished. No step takes such a file, so the folder would stay.
 func (s *Service) halfWritten(folder string) bool {
-	names, _, err := scan.Listed(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
+	names, dirs, err := scan.Listed(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	left := func(name string) bool { return strings.HasPrefix(path.Base(name), model.OwnPrefix) }
-	return err == nil && slices.ContainsFunc(names, left) // an error is told by besideOf
+	// An error is told by besideOf.
+	return err == nil && (slices.ContainsFunc(names, left) || slices.ContainsFunc(dirs, s.halfWritten))
 }
 
 // besideOf names what lies in a folder above discs, but for them; of a folder
@@ -389,6 +395,7 @@ func (s *Service) twinOf(parts checks.Parts, songs map[string][]model.SongFile, 
 	if out.span, err = s.spanOf(out, shut, discs); err != nil {
 		return out, err
 	}
+	out.release.Left = slices.ContainsFunc(out.span.goes, s.halfWritten)
 	out.release.Barred, err = s.barred(parts, out, discs)
 	return out, err
 }

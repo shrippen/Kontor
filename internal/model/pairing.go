@@ -72,6 +72,7 @@ type PairTrack struct {
 // PairFile is an audio file of the folder.
 type PairFile struct {
 	Name         string // below the folder
+	Codec        string // as TagLib names it; "" if read before it was kept
 	Sum          string
 	Disc, Number int // as its tags say; 0: they do not
 	Title        string

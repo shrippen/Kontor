@@ -1,8 +1,11 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"html/template"
+	"math"
+	"net/http"
 	"net/url"
 	"path"
 	"slices"
@@ -48,6 +51,7 @@ var funcs = template.FuncMap{
 	"offeredURL":   offeredCover,
 	"lengthOff":    lengthOff,
 	"albumURL":     albumPath,
+	"copyName":     copyName,
 	"folderURL":    folderPath,
 	"size":         size,
 	"coverURL":     coverPath,
@@ -75,42 +79,44 @@ var funcs = template.FuncMap{
 	"careURL":      carePath,
 	"bookURL":      bookPath,
 	"thumbURL":     thumbPath,
-	"stateURL":     stateURL,
-	"scanText":     scanText,
-	"series":       series,
-	"people":       func(names []string) string { return strings.Join(names, ", ") },
-	"path":         escapePath,
-	"base":         path.Base,
-	"dir":          path.Dir,
-	"css":          func(s string) template.CSS { return template.CSS(s) },
-	"add":          func(a, b int) int { return a + b },
-	"str":          func(v any) string { return fmt.Sprint(v) },
-	"list":         func(items ...any) []any { return items },
-	"dict":         dict,
-	"facetName":    facetName,
-	"build":        func() string { return build() },
-	"format":       formatName,
-	"rest":         func(items []string) []string { return items[1:] },
-	"decade":       decade,
-	"parts":        func(path string) []string { return strings.Split(path, "/") },
-	"percent":      percent,
-	"pill":         pill,
-	"tagState":     tagState,
-	"rate":         rate,
-	"when":         when,
-	"day":          day,
-	"span":         span,
-	"folded":       func(steps []change.StepView) bool { return len(steps) > foldAfter },
-	"kindName":     kindName,
-	"fetchReason":  fetchReason,
-	"leftovers":    books.LeftOvers,
-	"shelved":      libraryPlace,
-	"whyKept":      whyKept,
-	"refusedText":  refusedText,
-	"skippedSaid":  skippedSaid,
-	"hidden":       func(name string) bool { return strings.Contains("/"+name, "/.") },
-	"first":        func(names []string) []string { return names[:min(len(names), namesShown)] },
-	"others":       func(names []string) []string { return names[min(len(names), namesShown):] },
+	"inboxListURL": inboxListURL, "bookListURL": bookListURL, "arrivalListURL": arrivalListURL,
+	"stateURL":    stateURL,
+	"scanText":    scanText,
+	"series":      series,
+	"people":      func(names []string) string { return strings.Join(names, ", ") },
+	"path":        escapePath,
+	"base":        path.Base,
+	"dir":         path.Dir,
+	"css":         func(s string) template.CSS { return template.CSS(s) },
+	"add":         func(a, b int) int { return a + b },
+	"str":         func(v any) string { return fmt.Sprint(v) },
+	"list":        func(items ...any) []any { return items },
+	"dict":        dict,
+	"facetName":   facetName,
+	"build":       func() string { return build() },
+	"format":      formatName,
+	"rest":        func(items []string) []string { return items[1:] },
+	"decade":      decade,
+	"parts":       func(path string) []string { return strings.Split(path, "/") },
+	"percent":     percent,
+	"pill":        pill,
+	"tagState":    tagState,
+	"rate":        rate,
+	"loudness":    loudness,
+	"when":        when,
+	"day":         day,
+	"span":        span,
+	"folded":      func(steps []change.StepView) bool { return len(steps) > foldAfter },
+	"kindName":    kindName,
+	"fetchReason": fetchReason,
+	"leftovers":   books.LeftOvers,
+	"shelved":     libraryPlace,
+	"whyKept":     whyKept,
+	"refusedText": refusedText,
+	"skippedSaid": skippedSaid,
+	"hidden":      func(name string) bool { return strings.Contains("/"+name, "/.") },
+	"first":       func(names []string) []string { return names[:min(len(names), namesShown)] },
+	"others":      func(names []string) []string { return names[min(len(names), namesShown):] },
 }
 
 // namesShown is how many of the files that hold books back show before the list
@@ -189,14 +195,24 @@ func folderPath(folder string) string {
 	return foldersPath + "/" + escapePath(folder)
 }
 
+// top is the folder of what lies right in a music or book folder. An address
+// cannot hold it, as a browser drops "/.": there it is "" (/album/), which no
+// real folder is called. escapePath writes addresses, folderOf reads them.
+const top = "."
+
 // escapePath escapes each folder of a path, keeping the slashes.
 func escapePath(folder string) string {
+	if folder == top {
+		return ""
+	}
 	parts := strings.Split(folder, "/")
 	for i, p := range parts {
 		parts[i] = url.PathEscape(p)
 	}
 	return strings.Join(parts, "/")
 }
+
+func folderOf(r *http.Request) string { return cmp.Or(r.PathValue("folder"), top) }
 
 // number writes 126368 as "126.368" in German and "126,368" in English.
 func number(lang i18n.Lang, n int) string {
@@ -315,4 +331,21 @@ func dict(pairs ...any) map[string]any {
 		out[pairs[i].(string)] = pairs[i+1]
 	}
 	return out
+}
+
+// loudness says which of two versions is louder; under half a dB neither.
+func loudness(lang i18n.Lang, louder float64, first, second string) string {
+	const same = 0.5
+	if math.Abs(louder) < same {
+		return i18n.T(lang, "twice.loud.same")
+	}
+	name := first
+	if louder < 0 {
+		name = second
+	}
+	amount := strconv.FormatFloat(math.Abs(louder), 'f', 1, 64)
+	if lang == i18n.German {
+		amount = strings.Replace(amount, ".", ",", 1)
+	}
+	return i18n.T(lang, "twice.loud.more", name, amount)
 }

@@ -53,7 +53,7 @@ func pickName(field, row int) string { return strconv.Itoa(field) + "." + strcon
 func compareURL(folder string) string { return comparePath + escapePath(folder) }
 
 func (s *server) comparePage(w http.ResponseWriter, r *http.Request) {
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	entry, err := s.library.Album(folder)
 	if err != nil {
 		s.fail(w, err)
@@ -95,7 +95,7 @@ func (s *server) fetchCompared(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	if err := s.library.AskCompare(folder, r.PostFormValue(otherField)); err != nil {
 		s.fail(w, err)
 		return
@@ -109,7 +109,7 @@ func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, editLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	cleared, ticked, err := s.boxes(folder, r.PostForm)
 	if err != nil {
 		s.fail(w, err)
@@ -163,7 +163,7 @@ func (s *server) take(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, editLimit) {
 		return
 	}
-	folder := r.PathValue("folder")
+	folder := folderOf(r)
 	var picked []library.Picked
 	for _, text := range r.PostForm[pickedField] {
 		if one, ok := library.ReadPicked(text); ok {

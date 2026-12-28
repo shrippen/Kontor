@@ -11,8 +11,10 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/testkit"
 )
 
 // misplaced are the albums the maintenance says belong elsewhere, and why.
@@ -212,6 +214,44 @@ func TestMisplacedWhileWorkedOut(t *testing.T) {
 	for deadline := time.Now().Add(editWait); !slices.Equal(w.rows(t, all), before); time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("wanted %q, want %q", w.rows(t, all), before)
+		}
+	}
+}
+
+// A change that ends when a run has worked the proposals out, but still counts
+// as running, has them worked out once more.
+func TestMisplacedAtRunsEnd(t *testing.T) {
+	w := collection(t)
+	var run int64
+	armed := func() bool { // every album is done: the run works the proposals out
+		now := w.library.Many()
+		return run > 0 && now.Total > 0 && now.Done+len(now.Skipped) == now.Total
+	}
+	// Once the catalogue is read, too late to be seen.
+	hooked := testkit.BetweenWhen(t, w.db, "FROM tracks", armed, func() {
+		stand, err := repos.NewChanges(w.db).OfRun(run)
+		if err == nil {
+			_, err = w.changes.Undo(stand[0].ID)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	w.library = library.New(repos.NewAlbums(hooked), repos.NewMark(w.db), w.folders, w.rules)
+	w.library.UseChanges(w.changes, served(t))
+	w.library.UseRuns(repos.NewChanges(w.db), served(t))
+	w.library.UseJobs(served(t), func() (int64, error) { return 0, nil })
+	w.changes.OnApplied(w.library.Changed)
+
+	preview := w.preview(t)
+	run = 1
+	if err := w.library.AskRun(preview.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.stage(t, library.StageDone)
+	for deadline := time.Now().Add(editWait); len(w.rows(t, "SELECT folder FROM wanted")) == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the album taken back is not proposed")
 		}
 	}
 }

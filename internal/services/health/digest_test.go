@@ -322,6 +322,39 @@ func TestOnceADay(t *testing.T) {
 	p.at(day(32, 8, 0), 2)
 }
 
+// A clock that lags at the start, and is set right soon, moves no mark: the
+// same day would have a second report.
+func TestClockBehind(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	p.at(day(29, 8, 0), 1)
+	p.restart(model.ReportDaily)
+	p.at(day(1, 0, 0), 1)
+	p.at(day(1, 0, 5), 1)
+	if err := p.Measure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.at(day(29, 9, 0), 1)
+}
+
+// After a standby the last measuring is old: the report waits for the next one,
+// which follows the backup.
+func TestStandbyWaits(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	if err := p.Measure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.slept = func(from, to time.Time) time.Duration { return to.Sub(from) } // all the time since
+	p.at(day(31, 12, 0), 0)
+	p.at(day(31, 12, 59), 0)
+	if err := p.Measure(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.at(day(31, 13, 0), 1)
+
+	p.at(day(33, 8, 0), 1) // and if none comes, it goes all the same
+	p.at(day(33, 9, 30), 2)
+}
+
 // A mark ahead of the clock, which was wrong, does not silence the report.
 func TestClockAhead(t *testing.T) {
 	p := newPost(t, model.ReportDaily)
@@ -329,5 +362,19 @@ func TestClockAhead(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.at(day(29, 8, 0), 0)
+	p.at(day(30, 8, 0), 1)
+}
+
+// The clock that was wrong may be set while the mark still lies ahead: the mark
+// is then an hour before the new time, not the time first seen.
+func TestClockSetMeanwhile(t *testing.T) {
+	p := newPost(t, model.ReportDaily)
+	if err := p.Store.SetNote(reportMark, day(90, 0, 0).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	// Only an hour passes, whatever the clock says.
+	p.slept = func(from, to time.Time) time.Duration { return max(to.Sub(from)-time.Hour, 0) }
+	p.at(day(1, 10, 0), 0)
+	p.at(day(29, 9, 0), 0)
 	p.at(day(30, 8, 0), 1)
 }

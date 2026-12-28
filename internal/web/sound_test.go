@@ -2,7 +2,9 @@ package web_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -224,5 +226,29 @@ func TestSpeedDoubles(t *testing.T) {
 	server := serve(t, d, lib)
 	for _, path := range []string{"/wartung/doppelte", "/wartung/doppelte?ab=3400", "/wartung?art=loudness"} {
 		timed(t, server, path)
+	}
+}
+
+// A copy right in the music folder is told by its album, not by ".".
+func TestDoublesTopFolder(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
+	track := model.TrackRow{Name: "1.flac", Title: "Gull", Track: model.Track{Length: time.Minute, Audio: model.Audio{Codec: "flac"}, Tags: model.Tags{}}}
+	group := model.DoubleGroup{Key: "k"}
+	var entries []model.Entry
+	for _, folder := range []string{".", "Ann/Fog"} {
+		entries = append(entries, model.Entry{Album: model.Album{Folder: folder, Artist: "Ann", Title: "Sea", Tracks: 1, Codec: "flac"}, Tracks: []model.TrackRow{track}, Loudless: true})
+		group.Tracks = append(group.Tracks, model.DoubleTrack{Folder: folder, Name: "1.flac"})
+	}
+	if err := errors.Join(albums.Put(entries), albums.SetDoubles([]model.DoubleGroup{group})); err != nil {
+		t.Fatal(err)
+	}
+	_, body := get(t, server, "/wartung/doppelte", "de")
+	body = html.UnescapeString(body)
+	for _, part := range []string{`"version":"Sea"`, `data-title="Gull (Sea)"`, `"version":"Ann/Fog"`} {
+		if !strings.Contains(body, part) {
+			t.Errorf("no %s", part)
+		}
 	}
 }

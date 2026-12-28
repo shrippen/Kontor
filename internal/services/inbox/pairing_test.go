@@ -49,11 +49,11 @@ func serve(t *testing.T, w *waitWorld) {
 // idle waits until what was asked is done.
 func (w *waitWorld) idle(t *testing.T, folder string) {
 	t.Helper()
-	for range 1000 {
+	// Long enough for a loaded machine.
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
 		if w.work(folder) == (atWork{}) && !w.queue.Busy(askPair, folder) {
 			return
 		}
-		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatal("still at work")
 }

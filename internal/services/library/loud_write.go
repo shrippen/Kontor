@@ -236,12 +236,24 @@ func (s *Service) leaveRest(whole *together, before map[string]model.Change) map
 		if had, done := before[whole.folders[i]]; done {
 			out[one] = nil
 			s.noteWritten(one, had.ID, "", nil)
+			if had.State == model.StateUndone {
+				s.noteUndone(had.ID)
+			}
 			continue
 		}
 		out[one] = ErrOtherDisc
 		s.noteWritten(one, 0, otherHeld, ErrOtherDisc)
 	}
 	return out
+}
+
+// noteUndone tells an album written before as taken back.
+func (s *Service) noteUndone(made int64) {
+	s.noteLoud(func(run *LoudRun) {
+		if i := slices.IndexFunc(run.Albums, func(a LoudAlbum) bool { return a.Change == made }); i >= 0 {
+			run.Albums[i].State = LoudUndone
+		}
+	})
 }
 
 // undoLoud takes a disc back that was written before another failed.

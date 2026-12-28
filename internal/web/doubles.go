@@ -1,7 +1,9 @@
 package web
 
 import (
+	"cmp"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"kontor/internal/model"
@@ -22,8 +24,9 @@ const hiddenQuery = "ausgeblendet"
 
 type doublesData struct {
 	library.Doubles
-	OfHidden   bool // the page lists the hidden groups
-	CanRemove  bool // albums that are there twice can be looked for
+	Heard      []string // per group its queue, for data-queue
+	OfHidden   bool     // the page lists the hidden groups
+	CanRemove  bool     // albums that are there twice can be looked for
 	Back, More string
 }
 
@@ -46,7 +49,32 @@ func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
 	if start+doublesShown < found.Total {
 		data.More = base + "ab=" + strconv.Itoa(start+doublesShown)
 	}
+	for _, group := range found.Groups {
+		data.Heard = append(data.Heard, versionsOf(group))
+	}
 	s.render(w, r, "doppelte", "doubles.title", data)
+}
+
+// versionsOf has the files of a group as versions of one title, so that
+// switching among them keeps the place.
+func versionsOf(group model.DoubleGroup) string {
+	list := playing{Key: doublesPath + "#" + group.Key, Link: doublesPath}
+	for _, file := range group.Tracks {
+		row := model.TrackRow{Track: model.Track{Audio: model.Audio{Codec: file.Codec}, Length: file.Length}, Name: file.Name, Title: file.Title}
+		track := soundOf(musicTonePath, url.Values{folderParam: {file.Folder}}, row)
+		track.Group, track.Version = group.Key, copyName(file)
+		list.Tracks = append(list.Tracks, track)
+	}
+	return list.json()
+}
+
+// copyName tells the copies of a title apart: by the folder, or by the album for
+// one right in the music folder.
+func copyName(file model.DoubleTrack) string {
+	if file.Folder == top {
+		return cmp.Or(file.Album, file.Name)
+	}
+	return file.Folder
 }
 
 func (s *server) hideDoubles(w http.ResponseWriter, r *http.Request) {

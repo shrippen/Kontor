@@ -209,8 +209,8 @@ func open() (*app, error) {
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
 	usePrinter(lib)
-	useListening(lib)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
+	useListening(lib, in, shelf)
 
 	out := &app{
 		libraries:    libraries,
@@ -519,19 +519,23 @@ func usePrinter(lib *library.Service) {
 
 // useListening hands over what listens to the files: the player and the measure of
 // the highs.
-func useListening(lib *library.Service) {
-	usePlayer(lib)
+func useListening(lib *library.Service, in *inbox.Service, shelf *books.Service) {
+	usePlayer(lib, in, shelf)
 	useSpectrum(lib)
 }
 
 // usePlayer lets what browsers cannot play be converted while listened to.
-func usePlayer(lib *library.Service) {
+// One player for all: the limit of what is converted at once is for all.
+func usePlayer(lib *library.Service, in *inbox.Service, shelf *books.Service) {
 	program, err := ffmpeg.New(ffmpeg.Program)
 	if err != nil {
 		slog.Warn("only what browsers play can be listened to", "err", err)
 		return
 	}
-	lib.UsePlayer(ffmpeg.NewPlayer(program))
+	player := ffmpeg.NewPlayer(program)
+	lib.UsePlayer(player)
+	in.UsePlayer(player)
+	shelf.UsePlayer(player)
 }
 
 // useSpectrum lets the server find lossless files made from lossy ones (Z-10).
