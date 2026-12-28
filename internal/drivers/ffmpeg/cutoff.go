@@ -6,10 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os/exec"
 	"slices"
 	"time"
 
+	"kontor/internal/drivers/program"
 	"kontor/internal/model"
 )
 
@@ -86,9 +86,8 @@ func (c *Client) Cutoff(ctx context.Context, file string, rate int, length time.
 // asked to decode a file. Not at the rate of the file: a damaged head may name
 // one that fills the memory.
 func (c *Client) decodes(ctx context.Context) error {
-	cmd := exec.CommandContext(ctx, c.program, "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc",
+	cmd := program.Command(ctx, c.program, "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc",
 		"-t", "0.1", "-ac", "1", "-c:a", "pcm_f32le", "-f", "f32le", "-")
-	cmd.WaitDelay = stopWait
 	out, err := cmd.Output()
 	err = failure(ctx, err)
 	if errors.Is(err, errDecode) || err == nil && len(out) == 0 {
