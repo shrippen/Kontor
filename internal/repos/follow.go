@@ -166,7 +166,7 @@ func shiftedBy(change model.Change) (files []shifted) {
 func foldersOf(files []shifted) map[string][]string {
 	all, tracks := map[string][]string{}, map[string][]string{}
 	for _, f := range files {
-		if model.IsAudio(f.name) && !strings.HasPrefix(f.name, ".") {
+		if model.IsAudio(f.name) {
 			add(tracks, f.folder, f.toFolder)
 		}
 		add(all, f.folder, f.toFolder)

@@ -336,18 +336,35 @@ func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry,
 	if err := namesApart(*out, found); err != nil {
 		return err
 	}
-	if err := m.apartFrom(out.To, dests, names); err != nil {
-		return err
+	if len(parts.folders) > 0 {
+		if err := m.apartFrom(*out, found, dests, names); err != nil {
+			return err
+		}
 	}
 	out.Empty, err = m.empty(*out)
 	return err
 }
 
-// apartFrom is apart with the folders without a file in the new folder.
-func (m *mover) apartFrom(to string, dests []string, names map[string]string) error {
+// apartFrom is apart for a move that parts a folder: with the disc folders it
+// makes, and those that stand while it runs.
+func (m *mover) apartFrom(move AlbumMove, found []model.File, dests []string, names map[string]string) error {
+	var made []string
+	for rel, to := range names {
+		if dir := path.Dir(to); dir != "." && (move.To != move.Folder || dir != path.Dir(rel)) {
+			made = append(made, dir)
+		}
+	}
+	slices.Sort(made)
+
 	// What cannot be looked at, or is not there, is for fits to tell.
-	empty, _ := scan.Bare(m.s.folders, model.Place{Root: model.RootLibrary, Rel: to})
-	return apart(dests, empty, names)
+	empty, _ := scan.Bare(m.s.folders, model.Place{Root: model.RootLibrary, Rel: move.To})
+	if err := apart(slices.Compact(made), dests, empty); err != nil {
+		return err
+	}
+	if move.To != move.Folder {
+		return nil
+	}
+	return ontoFolder(found, dests, empty)
 }
 
 // stemsOf maps the stem of each track to its new one: "01 x.lrc" goes with

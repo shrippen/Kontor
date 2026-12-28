@@ -3,11 +3,14 @@ package library_test
 import (
 	"fmt"
 	"os"
+	"path"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"kontor/internal/paths"
 	"kontor/internal/testkit"
 )
 
@@ -284,6 +287,65 @@ func TestMoveFlatDiscsBlocked(t *testing.T) {
 			if got := w.left(t); !slices.Equal(got, want) {
 				t.Errorf("left %q, want %q", got, want)
 			}
+		})
+	}
+}
+
+// A hidden track is one of the catalogue: its disc keeps what Kontor knows.
+func TestMoveFlatDiscsHidden(t *testing.T) {
+	w := discs(t, map[string]string{"Cy/Old/1.flac": "1", "Cy/Old/.2.flac": "2"})
+	w.protect(t, "Cy/Old")
+	w.moveBack(t, []string{"Cy/Big/Disc 01/01 - One.flac", "Cy/Big/Disc 02/01 - One.flac"},
+		[]string{"Cy/Big/Disc 01", "Cy/Big/Disc 02"})
+}
+
+// What is left of a parted folder cannot take the name of a folder that is
+// still there when it comes.
+func TestMoveFlatDiscsOwnName(t *testing.T) {
+	w := discs(t, map[string]string{"Cy/Big/CD1/1.flac": "1", "Cy/Big/CD1/2.flac": "2"}, "Cy/Big/CD1/CD1")
+	want := []string{"Cy/Big names CD1"}
+	if got := w.left(t); !slices.Equal(got, want) {
+		t.Errorf("left %q, want %q", got, want)
+	}
+}
+
+// Where no folder parts, names that only look alike move as they are.
+func TestMoveAlikeNames(t *testing.T) {
+	for _, c := range []struct {
+		name, from, to string
+		rules          func(*testing.T) *paths.Rules
+		beside         []string // below the album, and there afterwards
+		empty          string
+	}{
+		{name: "file beside a folder", from: "Ann/old", to: "Ann/[2001] Fog", rules: ownRules,
+			beside: []string{"info", "Info/a.jpg"}},
+		{name: "names only beside a folder", from: "Ann/[2001] Fog", to: "Ann/[2001] Fog", rules: ownRules,
+			beside: []string{"info", "Info/a.jpg"}},
+		{name: "disc folder spelled twice", from: "Ann/[2001] Fog/CD1", to: "Ann/[2001] Fog/CD1", rules: ownRules,
+			beside: []string{"../cd1/back.jpg"}},
+		{name: "disc folder renamed by case", from: "Cy/Big/disc 01", to: "Cy/Big/Disc 01", rules: discRules,
+			empty: "Scans"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := travelBy(t, c.rules(t))
+			artist, album, title := "Ann", "Fog", "01.01 - One.flac"
+			if strings.HasPrefix(c.from, "Cy/") {
+				artist, album, title = "Cy", "Big", "01 - One.flac"
+			}
+			w.audio(t, c.from+"/x.flac", tagsOf(artist, album, "2001", "1", "1", "One"))
+			want := []string{path.Join(c.to, title)}
+			for _, name := range c.beside {
+				w.put(t, path.Join(c.from, name))
+				want = append(want, path.Join(c.to, name))
+			}
+			if c.empty != "" {
+				if err := os.Mkdir(w.path(c.from+"/"+c.empty), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			w.scanned(t)
+
+			w.moveBack(t, want, nil)
 		})
 	}
 }

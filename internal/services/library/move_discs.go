@@ -154,30 +154,48 @@ func torn(in string, names map[string]string, found []model.File) string {
 	return ""
 }
 
-// apart leaves the album out where a new disc folder would lie beside one that
-// differs only in case or form, or where a file has the name of a folder. dests
-// are the new names of all files, empty the folders without a file there.
-func apart(dests []string, empty []string, names map[string]string) error {
+// apart leaves the album out where a disc folder it makes would lie beside one
+// that differs only in case or form, or where a file has its name. dests are
+// the new names of all files, empty the folders without a file there.
+func apart(made, dests, empty []string) error {
 	files := map[string]bool{}
-	for _, dest := range dests {
-		files[model.AnyCaseForm(dest)] = true
-	}
 	there := spellings{}
 	for _, folder := range empty {
 		there.add(folder)
 	}
 	for _, dest := range dests {
+		files[model.AnyCaseForm(dest)] = true
 		there.add(path.Dir(dest))
-		for up := path.Dir(dest); up != "."; up = path.Dir(up) {
-			if files[model.AnyCaseForm(up)] {
-				return &leftOut{why: skipNames, other: up}
-			}
+	}
+
+	for _, dir := range made {
+		if files[model.AnyCaseForm(dir)] {
+			return &leftOut{why: skipNames, other: dir}
+		}
+		if other := there.other(dir); other != "" {
+			return &leftOut{why: skipSpelling, other: other}
+		}
+	}
+	return nil
+}
+
+// ontoFolder leaves the album out where a file is to take the name of a folder
+// that stands until its files have left it: "CD1/CD1" cannot become "CD1".
+// dests are those of found, in order.
+func ontoFolder(found []model.File, dests, empty []string) error {
+	standing := map[string]bool{}
+	for _, folder := range empty {
+		standing[model.AnyCaseForm(folder)] = true
+	}
+	for _, file := range found {
+		for up := path.Dir(file.Name); up != "."; up = path.Dir(up) {
+			standing[model.AnyCaseForm(up)] = true
 		}
 	}
 
-	for _, rel := range slices.Sorted(maps.Keys(names)) {
-		if other := there.other(path.Dir(names[rel])); other != "" {
-			return &leftOut{why: skipSpelling, other: other}
+	for i, dest := range dests {
+		if dest != found[i].Name && standing[model.AnyCaseForm(dest)] {
+			return &leftOut{why: skipNames, other: dest}
 		}
 	}
 	return nil
