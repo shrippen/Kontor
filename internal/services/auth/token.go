@@ -56,14 +56,10 @@ func (s *Service) personIn(session string) (string, error) {
 	if session == "" {
 		return byPassword, nil
 	}
-	holds, err := s.SignedIn(session)
-	if err != nil {
-		return "", err
+	person, holds, err := s.holder(session)
+	if err == nil && !holds {
+		err = ErrSignedOut
 	}
-	if !holds {
-		return "", ErrSignedOut
-	}
-	_, person, _, err := s.repo.Session(digest(session))
 	return person, err
 }
 

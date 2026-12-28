@@ -22,7 +22,11 @@ func (a *app) token(out io.Writer, args []string) error {
 			return err
 		}
 		for _, t := range tokens {
-			fmt.Fprintf(out, "%d\t%s\t%s\t%s\n", t.ID, t.Created.Format("2006-01-02"), t.May, oneLine(t.Name))
+			may := string(t.May)
+			if t.Barred {
+				may = "barred"
+			}
+			fmt.Fprintf(out, "%d\t%s\t%s\t%s\n", t.ID, t.Created.Format("2006-01-02"), may, oneLine(t.Name))
 		}
 		return nil
 	}

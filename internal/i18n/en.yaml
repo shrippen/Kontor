@@ -483,7 +483,7 @@ api.new: Create token
 api.revoke: Revoke
 api.none: No token yet.
 api.keep: A new password does not revoke these tokens.
-api.barred: "holds no more: who made it may not sign in any more"
+api.barred: "holds no more: the entry it was made with is no longer in kontor.yaml"
 api.once: The token is shown only now. Copy it.
 signin.title: Sign in
 signin.password: Password

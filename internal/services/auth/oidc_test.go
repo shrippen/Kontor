@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -316,6 +317,29 @@ func TestTokenNoLongerAllowed(t *testing.T) {
 	}
 	if _, err := barred.NewToken("late", model.TokenReads, session); !errors.Is(err, ErrSignedOut) {
 		t.Errorf("made after all: %v", err)
+	}
+}
+
+// Signed out while the token is made, it is refused or hers, never the
+// password's.
+func TestTokenWhileSigningOut(t *testing.T) {
+	s, _ := atProvider(t, "ann-7")
+	session, err := through(t, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.now = func() time.Time { // asked once the session was read
+		if err := s.SignOut(session); err != nil {
+			t.Error(err)
+		}
+		return time.Now()
+	}
+	if _, err := s.NewToken("hers", model.TokenWrites, session); err != nil && !errors.Is(err, ErrSignedOut) {
+		t.Fatal(err)
+	}
+	list, err := s.Tokens()
+	if err != nil || slices.ContainsFunc(list, func(one model.Token) bool { return one.Person == byPassword }) {
+		t.Errorf("the password's: %+v, %v", list, err)
 	}
 }
 
