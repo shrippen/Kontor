@@ -167,6 +167,12 @@ func TestExampleKept(t *testing.T) {
 		t.Fatalf("%+v", first)
 	}
 
+	// Saving rules writes to kontor.yaml, not to the database.
+	if got := ofKind(t, s, sameRules, model.ExampleAlbum); got.New == first.New {
+		t.Errorf("shows the example of other rules: %+v", got)
+	}
+	ofKind(t, s, yearRules, model.ExampleAlbum)
+
 	if err := s.albums.Drop([]string{"Ann/Fog"}); err != nil {
 		t.Fatal(err)
 	}
