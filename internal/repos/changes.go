@@ -368,16 +368,19 @@ func (r *Changes) LastText(folder string) (id int64, err error) {
 	return id, err
 }
 
-// Later returns a change that wrote the same folder after this one and still
+// Later returns the first change that wrote the same folder, was carried out
+// after this one (turn: a preview may wait longer than a newer one) and still
 // stands, or 0. A change that replaces a folder writes it, and one that
 // replaced the folder this one wrote or replaced counts too. So does an
 // import of what was put into the inbox folder a shelve emptied, or stayed
 // there: what came back would count as imported.
 func (r *Changes) Later(change model.Change) (int64, error) {
+	// + keeps state off its index: most changes are applied, few of the folder.
 	var id int64
-	args := append(r.inLibrary(), change.ID, model.ChangeUndo, model.StateApplied, change.Folder, change.Replaces, change.Folder, change.Replaces)
-	err := r.db.QueryRow(`SELECT id FROM changes WHERE `+ofLibrary+` AND id > ? AND kind <> ? AND state = ?
-		AND (folder IN (?, ?) OR (replaces <> '' AND replaces IN (?, ?))) ORDER BY id LIMIT 1`, args...).Scan(&id)
+	args := append(r.inLibrary(), model.ChangeUndo, model.StateApplied, change.ID, change.Folder, change.Replaces, change.Folder, change.Replaces)
+	err := r.db.QueryRow(`SELECT id FROM changes WHERE `+ofLibrary+` AND kind <> ? AND +state = ?
+		AND (turn, id) > (SELECT c.turn, c.id FROM changes c WHERE c.id = ?)
+		AND (folder IN (?, ?) OR (replaces <> '' AND replaces IN (?, ?))) ORDER BY turn, id LIMIT 1`, args...).Scan(&id)
 	if err == nil || !errors.Is(err, sql.ErrNoRows) {
 		return id, err
 	}

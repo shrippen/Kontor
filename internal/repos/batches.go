@@ -75,9 +75,9 @@ func (r *Changes) Samples(batches []model.Batch, limit int) (map[model.Batch][]m
 	return out, nil
 }
 
-// Writers returns the newest change of any library that wrote each folder of
-// these changes, itself or by replacing it, and still stands. Where none is
-// newer than a change, Later finds nothing but what LaterTaken does: one query
+// Writers returns the change of any library carried out last of those that wrote
+// each folder of these changes, itself or by replacing it, and still stand.
+// Where that is the change itself, or none, Later finds nothing but what LaterTaken does: one query
 // for a page in place of one for each line.
 func (r *Changes) Writers(ids []int64) (map[string]int64, error) {
 	list, err := json.Marshal(ids)
@@ -87,8 +87,8 @@ func (r *Changes) Writers(ids []int64) (map[string]int64, error) {
 	out := map[string]int64{}
 	err = eachRow(r.db, `WITH asked AS (SELECT id, folder, replaces FROM changes WHERE id IN (SELECT value FROM json_each(?))),
 			names AS (SELECT folder AS name FROM asked UNION SELECT replaces FROM asked WHERE replaces <> '')
-		SELECT id, folder, replaces FROM changes WHERE id > (SELECT min(id) FROM asked) AND kind <> ? AND state = ?
-			AND (folder IN (SELECT name FROM names) OR replaces IN (SELECT name FROM names)) ORDER BY id`,
+		SELECT id, folder, replaces FROM changes WHERE kind <> ? AND +state = ?
+			AND (folder IN (SELECT name FROM names) OR replaces <> '' AND replaces IN (SELECT name FROM names)) ORDER BY turn, id`,
 		[]any{string(list), model.ChangeUndo, model.StateApplied}, func(row scanner) error {
 			var id int64
 			var folder, replaced string

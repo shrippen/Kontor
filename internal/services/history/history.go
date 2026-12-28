@@ -219,7 +219,8 @@ func outdated(log *repos.Changes, c model.Change, writers map[string]int64) (Why
 		return "", 0, nil
 	}
 	look := log.Later
-	if writers != nil && writers[c.Folder] <= c.ID && writers[c.Replaces] <= c.ID {
+	last := func(folder string) bool { return writers[folder] == 0 || writers[folder] == c.ID }
+	if writers != nil && last(c.Folder) && last(c.Replaces) {
 		look = log.LaterTaken
 	}
 	later, err := look(c)
