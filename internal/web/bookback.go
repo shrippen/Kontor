@@ -25,9 +25,16 @@ func (s *server) backOf(library string, run int64) (backData, error) {
 	return backData{Library: library, Run: run, Changes: stand}, err
 }
 
-// undoRun shows the page that asks whether to take back all of a run; only its
-// form, sent with confirm, queues it. How far it is the maintenance page says.
-func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
+// runBack is how a page takes back a run: it asks first, and only the form of
+// that question, sent with confirm, queues it.
+type runBack struct {
+	queue func(run int64) error
+	ask   func(run int64) (question, error) // an error if nothing can go back
+	leave func(err error)                   // once queued, or refused with err
+	show  func(ask question)
+}
+
+func (s *server) takeRun(w http.ResponseWriter, r *http.Request, how runBack) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
@@ -36,34 +43,54 @@ func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	// A run over originals is in several libraries: it goes back as a whole.
-	if stand, err := s.care.RetiredIn(run); err != nil {
-		s.fail(w, err)
-		return
-	} else if len(stand) > 0 {
-		s.retireBack(w, r)
-		return
-	}
-	library := r.PathValue("library")
 	if r.PostFormValue("confirm") == confirmed {
-		s.toCare(w, r, library, nil, s.care.AskBack(library, run))
+		how.leave(how.queue(run))
 		return
 	}
 
-	back, err := s.backOf(library, run)
-	if err == nil && len(back.Changes) == 0 {
-		err = s.care.NoBack(library)
-	}
+	ask, err := how.ask(run)
 	if err != nil {
-		s.toCare(w, r, library, nil, err)
+		how.leave(err)
 		return
 	}
-	ask, err := s.askRun(back)
-	if err != nil {
-		s.fail(w, err)
+	how.show(ask)
+}
+
+// undoRun takes back a run of books. How far it is the maintenance page says.
+func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
 		return
 	}
-	s.render(w, r, "buchfrage", "nav.upkeep", ask)
+	// A run over originals is in several libraries: it goes back as a whole. What
+	// is no number takeRun refuses.
+	if run, err := strconv.ParseInt(r.PostFormValue(runField), 10, 64); err == nil {
+		stand, err := s.care.RetiredIn(run)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		if len(stand) > 0 {
+			s.retireBack(w, r)
+			return
+		}
+	}
+
+	library := r.PathValue("library")
+	s.takeRun(w, r, runBack{
+		queue: func(run int64) error { return s.care.AskBack(library, run) },
+		ask: func(run int64) (question, error) {
+			back, err := s.backOf(library, run)
+			if err == nil && len(back.Changes) == 0 {
+				err = s.care.NoBack(library)
+			}
+			if err != nil {
+				return question{}, err
+			}
+			return s.askRun(back)
+		},
+		leave: func(err error) { s.toCare(w, r, library, nil, err) },
+		show:  func(ask question) { s.render(w, r, "buchfrage", "nav.upkeep", ask) },
+	})
 }
 
 // askRun is the question about all that stands of a run.
