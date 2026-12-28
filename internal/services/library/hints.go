@@ -148,3 +148,16 @@ func (s *Service) fileHints(cards []model.Card) ([]model.Hint, error) {
 	heard, err := s.soundHints(cards)
 	return append(out, heard...), err
 }
+
+// Found is how many albums and folders have a hint, each once.
+func (s *Service) Found() (model.Count, error) {
+	hints, err := s.Hints()
+	if err != nil {
+		return model.Count{}, err
+	}
+	kinds := map[string][]model.HintKind{}
+	for _, h := range hints {
+		kinds[h.Card.Folder] = append(kinds[h.Card.Folder], h.Kind)
+	}
+	return model.CountHints(kinds), nil
+}

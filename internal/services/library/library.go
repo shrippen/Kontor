@@ -19,10 +19,6 @@ import (
 	"kontor/internal/settings"
 )
 
-// ErrNoScan means the catalogue is empty: beets' folders could not be
-// matched to the disk's spelling.
-var ErrNoScan = errors.New("the catalogue is empty; run kontor scan first")
-
 // ErrNotLibrary means the folder lacks the mark Kontor gave its library:
 // another disk, or one not mounted, in its place.
 var ErrNotLibrary = errors.New("this is not the library Kontor knows: is it mounted? If its file .kontor-library is gone, run kontor adopt (with read_only: false, as it writes that file)")
@@ -314,17 +310,4 @@ func (s *Service) identify() error {
 		return ErrNotLibrary
 	}
 	return nil
-}
-
-// Found is how many albums and folders have a hint, each once.
-func (s *Service) Found() (model.Count, error) {
-	hints, err := s.Hints()
-	if err != nil {
-		return model.Count{}, err
-	}
-	kinds := map[string][]model.HintKind{}
-	for _, h := range hints {
-		kinds[h.Card.Folder] = append(kinds[h.Card.Folder], h.Kind)
-	}
-	return model.CountHints(kinds), nil
 }

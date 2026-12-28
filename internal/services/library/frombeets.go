@@ -2,6 +2,7 @@ package library
 
 import (
 	"cmp"
+	"errors"
 	"maps"
 	"slices"
 	"strconv"
@@ -11,6 +12,10 @@ import (
 	"kontor/internal/drivers/beets"
 	"kontor/internal/model"
 )
+
+// ErrNoScan means the catalogue is empty: beets' folders could not be
+// matched to the disk's spelling.
+var ErrNoScan = errors.New("the catalogue is empty; run kontor scan first")
 
 // Difference is an album beets and the catalogue do not agree on.
 type Difference struct {
