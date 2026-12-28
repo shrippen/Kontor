@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -51,9 +52,19 @@ func TestRepairEnded(t *testing.T) {
 
 	go a.work(ctx)
 	waitFor(t, "the queue that changes nothing", a.examples.Serving)
-	if a.queue.Serving() || a.runs.Serving() || a.measures.Serving() {
-		t.Error("work began before the repair was over")
+	// Asked for meanwhile, it waits; the pages do not say "read-only".
+	queues := []*jobs.Queue{a.queue, a.runs, a.measures}
+	var ran atomic.Int32
+	for _, queue := range queues {
+		waitFor(t, "a queue", queue.Serving)
+		if err := queue.Add(jobs.Job{Run: func(context.Context) error { ran.Add(1); return nil }}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	if n := ran.Load(); n != 0 {
+		t.Errorf("%d jobs began before the repair was over", n)
 	}
 	close(stuck)
-	waitFor(t, "the queues", func() bool { return a.queue.Serving() && a.runs.Serving() && a.measures.Serving() })
+	waitFor(t, "the jobs", func() bool { return ran.Load() == int32(len(queues)) })
 }

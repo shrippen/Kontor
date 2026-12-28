@@ -282,12 +282,8 @@ func (a *app) work(ctx context.Context) {
 	if a.set.ReadOnly {
 		return
 	}
-	if a.repaired != nil {
-		select {
-		case <-a.repaired:
-		case <-ctx.Done():
-			return
-		}
+	for _, queue := range []*jobs.Queue{a.runs, a.measures, a.queue} {
+		queue.After(a.repaired)
 	}
 	a.start(ctx, a.runs.Serve)
 	a.start(ctx, a.measures.Serve)
