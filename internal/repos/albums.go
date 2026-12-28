@@ -243,6 +243,9 @@ func (r *Albums) Renew(entries []model.Entry, same map[string]bool) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		run := newBatch(tx)
 		for _, entry := range entries {
+			if err := inheritMarks(run, entry); err != nil {
+				return err
+			}
 			if err := renewAlbum(tx, run, entry, same[entry.Album.Folder]); err != nil {
 				return err
 			}
