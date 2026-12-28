@@ -152,6 +152,7 @@ edit, cover, lyrics, moving folders, undo):
 | Change | Touch |
 |---|---|
 | A new page or form | Route and template in `web/`, the logic in the service of its topic |
+| A long list on a page | `cutList` in `web/paging.go`; if a service cuts it, `window` or `beside` there for the links |
 | A new address of the API | A route in `web/api.go`, with the right it needs, its answer type in `web/apidata.go` or beside its handler, both in `web/openapi.yaml` (a test compares them); a further write needs the owner's yes |
 | A new error of a service that a page answers | Declared with its kind: `model.NotFound`, `BadInput` or `Unavailable`; the page needs no change. Without a kind it is a 500 |
 | Another source of tracks to listen to | Its service checks that the file is one it knows and returns `files.Listen`; a route in `web/hear.go` with `toneOf`; the page puts a queue into `data-queue`, and `data-play` (a track) or `data-cue` (a time in one) into its rows (`web/sounds.go`). A list that needs the disk is a fragment below `/ton/`, fetched by `data-load` |

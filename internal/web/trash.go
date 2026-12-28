@@ -78,17 +78,14 @@ func (s *server) trashPage(w http.ResponseWriter, r *http.Request) {
 	data.Libraries = libraryChoices(query, list.Libraries)
 	data.Reasons = reasonChoices(query, list)
 
-	page = list.Page
-	at := func(page int) string {
+	last := list.Page
+	if list.More {
+		last++
+	}
+	data.Newer, data.Older = beside(list.Page, 1, last, func(page int) string {
 		query.Set(pageField, strconv.Itoa(page))
 		return trashLink(query)
-	}
-	if page > 1 {
-		data.Newer = at(page - 1)
-	}
-	if list.More {
-		data.Older = at(page + 1)
-	}
+	})
 	s.render(w, r, "papierkorb", "trash.title", data)
 }
 
