@@ -348,3 +348,13 @@ func TestArtistImages(t *testing.T) {
 		}
 	}
 }
+
+// Checking tags against the sound is off unless asked for (#290).
+func TestLoadCheckSound(t *testing.T) {
+	const folders = "inbox: /a/in\nlibrary: /a/lib\ntrash: /a/trash\n"
+	for text, want := range map[string]bool{"": false, "check_sound: true\n": true} {
+		if set, err := load(t, folders+text); err != nil || set.CheckSound != want {
+			t.Errorf("%q: %v %v, want %v", text, set.CheckSound, err, want)
+		}
+	}
+}

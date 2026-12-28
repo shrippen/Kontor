@@ -184,6 +184,20 @@ func (a *app) findFakes(ctx context.Context) {
 	})
 }
 
+// checkTags asks AcoustID in the same hours whether the library sounds like
+// its tags say (#290).
+func (a *app) checkTags(ctx context.Context) {
+	a.quietly(ctx, func(hours context.Context) {
+		asked, err := a.library.CheckTags(hours, time.Now())
+		if err != nil && hours.Err() == nil {
+			slog.Error("check the tags against the sound", "err", err)
+		}
+		if asked > 0 {
+			slog.Info("tags checked against the sound", "albums", asked)
+		}
+	})
+}
+
 // suggest asks for music the library lacks, a few artists each night (#285).
 func (a *app) suggest(ctx context.Context) {
 	a.quietly(ctx, func(context.Context) {

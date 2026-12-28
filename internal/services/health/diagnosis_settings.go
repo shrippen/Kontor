@@ -60,7 +60,7 @@ var reported = map[string]rule{
 
 	"Lyrics": {how: shown}, "LyricsSources": {how: word, words: lyricSources()},
 	"Loudness": {how: shown}, "Tempo": {how: shown}, "Key": {how: shown}, "Genres": {how: shown},
-	"Fingerprint": {how: shown}, "Discover": {how: shown}, "LoudnessTarget": {how: shown}, "Tidy": {how: shown},
+	"Fingerprint": {how: shown}, "CheckSound": {how: shown}, "Discover": {how: shown}, "LoudnessTarget": {how: shown}, "Tidy": {how: shown},
 
 	"Navidrome": {how: isSet}, "NavidromeLibrary": {how: shown},
 	"MusicBrainz.URL": {how: isSet}, "MusicBrainz.PerSecond": {how: shown},
