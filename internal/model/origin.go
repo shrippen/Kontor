@@ -56,6 +56,7 @@ const (
 	SrcFolder      FieldSource = "folder"   // a file of the inbox folder that came along
 	SrcEmbedded    FieldSource = "embedded" // a picture inside the tracks
 	SrcThere       FieldSource = "there"    // the album completed had it
+	SrcArchive     FieldSource = "coverart" // the Cover Art Archive
 )
 
 // The fields of a report that are files, not tags: tag names are upper case.
@@ -79,6 +80,18 @@ type FieldOrigin struct {
 	From []FieldFrom `json:"from"`
 }
 
+// ArchiveAnswer is what the Cover Art Archive said to an album without a
+// cover; "" means it was not asked. The text is inbox.cover.<answer>.
+type ArchiveAnswer string
+
+const (
+	ArchiveFound  ArchiveAnswer = "found"
+	ArchiveNone   ArchiveAnswer = "none"
+	ArchiveFailed ArchiveAnswer = "failed" // no answer, or no usable picture
+	// ArchiveBlocked: the album joined has a broken file with the cover's name.
+	ArchiveBlocked ArchiveAnswer = "blocked"
+)
+
 // ImportReport is why an import took its release and where each field comes
 // from (#291). It is a record kept with the change.
 type ImportReport struct {
@@ -87,4 +100,5 @@ type ImportReport struct {
 	// Candidates are the best releases of the search, best first.
 	Candidates []ReportRelease `json:"candidates,omitempty"`
 	Fields     []FieldOrigin   `json:"fields,omitempty"`
+	Archive    ArchiveAnswer   `json:"archive,omitempty"`
 }

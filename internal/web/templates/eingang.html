@@ -136,6 +136,8 @@
       {{if .Divisible}}<form class="btn-row" method="post" action="/eingang/teilen"><input type="hidden" name="folder" value="{{.Found.Folder}}"><button class="btn btn-sm">{{t $l "inbox.split"}}</button></form>{{end}}{{end}}
     {{if .There}}{{template "inbox-there" (list $l .)}}{{end}}
     {{if .Plan}}<p class="sub">{{t $l "inbox.for" .Album}}</p>
+      {{if eq .Archive "found"}}<figure class="entry-option"><span class="arrival-cover"><span class="cover-art"><img src="{{planCover .PlanID .ArchiveSum}}" alt="" loading="lazy" decoding="async"></span></span><figcaption class="entry-from">{{t $l "inbox.cover.found"}}</figcaption></figure>
+      {{else if .Archive}}<p class="callout callout-warn">{{t $l (print "inbox.cover." .Archive)}}</p>{{end}}
       <details class="fold"{{if not (folded .Plan)}} open{{end}}><summary>{{t $l "inbox.plan" (num $l (len .Plan))}}</summary>
       {{if .Joins}}<p class="callout">{{t $l "inbox.joins" .Joins}}</p>{{end}}
       {{template "steps" (list $l .Plan)}}

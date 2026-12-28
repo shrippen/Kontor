@@ -124,6 +124,7 @@ func Handler(p Parts) http.Handler {
 	s.tagRoutes(mux)
 	mux.HandleFunc("GET /eingang", s.inboxPage)
 	mux.HandleFunc("GET "+musicCoverPath, s.musicCover)
+	mux.HandleFunc("GET "+planCoverPath, s.planCover)
 	mux.HandleFunc("POST /eingang/vorschau", s.preview)
 	mux.HandleFunc("POST /eingang/einlagern", s.store)
 	mux.HandleFunc("POST /eingang/vorschau-alle", s.previewAll)

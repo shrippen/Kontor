@@ -85,6 +85,8 @@ Die Seite „Papierkorb“ (von der Wartung aus, `/papierkorb`) zeigt je Änderu
 
 **Instrumental:** Das Kennzeichen je Titel oder Album (keine Liedtextsuche mehr) steht nur in Kontor. Es folgt auch einer außerhalb von Kontor umbenannten Datei, wenn Größe und Änderungszeit gleich bleiben.
 
+**Cover beim Einlagern:** Bringt ein Album weder eine Cover-Datei noch ein Bild in den Titeln mit, fragt die Vorschau das Cover Art Archive nach dem Cover genau der gewählten Ausgabe (nicht in `bootleg`) und legt es als `cover.*` dazu. Sie zeigt es vorher, oder sagt, dass es keins gibt oder das Archiv nicht antwortete; das Einlagern hält das nicht auf.
+
 **Titel zuordnen:** Weiß Kontor nicht sicher, welche Datei welcher Titel ist, oder stimmt seine Zuordnung nicht, sagst du es im Eingang unter „Titel zuordnen“ je Datei selbst. Ein neues Album, dessen Name ein anderes Album schon trägt, bekommt den Zusatz aus `%aunique` deiner Pfadregeln; das vorhandene behält seinen Namen und steht in der Wartung.
 
 **Ausgaben:** Passen mehrere Ausgaben eines Albums gleich gut, gilt zuerst, was die Tags nennen (Release-ID, Barcode, Katalognummer), dann `prefer_release` in `kontor.yaml` (Status, Land, Format, früheste oder neueste; Vorgabe: offiziell, früheste). Kontor sieht dafür auch die anderen Ausgaben derselben Gruppe bei MusicBrainz an. Bleiben zwei gleich und würden sie verschieden geschrieben, wartet das Album auf deine Wahl.
