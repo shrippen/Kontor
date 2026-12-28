@@ -258,6 +258,37 @@ func TestNotPossible(t *testing.T) {
 	w.refused(t, later, "undone", 0)
 }
 
+// An old preview may be carried out after a newer change of the album: then it is
+// the later one, and the newer one waits for it (#363).
+func TestLaterByEnd(t *testing.T) {
+	w := newWorld(t).serving(t)
+	add := func(ended time.Time) int64 {
+		t.Helper()
+		id, err := w.log.Add(model.Change{Kind: model.ChangeEdit, State: model.StateApplied, Folder: "Ann/Fog", Created: time.Unix(1, 0)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.db.Exec("UPDATE changes SET ended = ? WHERE id = ?", ended.Unix(), id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	now := time.Now()
+	old, newer := add(now), add(now.Add(-time.Hour))
+
+	w.refused(t, newer, "later", old)
+	lines, _, err := w.history.Page(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := lines[0]; got.ID != old || got.Action != history.ActionUndo {
+		t.Errorf("first line %+v", got)
+	}
+	if got := lines[1]; got.ID != newer || got.Cause == nil || got.Cause.ID != old {
+		t.Errorf("second line %+v", got)
+	}
+}
+
 func TestReadOnly(t *testing.T) {
 	w := newWorld(t) // the queue is not served
 	c := w.imported(t)

@@ -107,7 +107,7 @@ func TestWriters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["Ann/x"] != taken || got["Ann/Fog"] > first || got["Ann/Sea"] > second || got["Ann/other"] != 0 {
+	if got["Ann/x"] != taken || got["Ann/Fog"] != first || got["Ann/Sea"] != second || got["Ann/other"] != 0 {
 		t.Errorf("%v", got)
 	}
 }
