@@ -2,16 +2,16 @@
 
 # None of the folders inside another. On one file system (in Docker: one
 # volume) a file goes to the trash at once; else rsync copies it there.
-inbox: /mnt/blackmesa/Audio/MusicInbox
-library: /mnt/blackmesa/Audio/Music
-trash: /mnt/blackmesa/Audio/.kontor-trash
+inbox: /srv/media/Inbox
+library: /srv/media/Music
+trash: /srv/media/.kontor-trash
 
 # A folder of artist pictures that Navidrome reads as its ArtistImageFolder,
 # for artists without a folder of their own: Kontor writes <MusicBrainz-ID>.jpg
 # (or .png, .webp) into it, and moves what it replaces to the trash. Without
 # it only an artist's own folder gets a picture (artist.jpg). The folder has to
 # be there; Kontor does not make it. In Docker it needs a volume of its own.
-# artist_images: /mnt/blackmesa/Audio/ArtistImages
+# artist_images: /srv/media/ArtistImages
 
 # The originals of audiobooks that were made into m4b elsewhere, a folder for
 # each book. Without it Kontor knows none. It lies in none of the other folders
@@ -21,7 +21,7 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # first move on: Kontor knows by it that the disk is mounted. The maintenance of the audiobooks leads to "Originale",
 # which checks them and moves one at a press of its button, or many in one run
 # after a preview. In Docker it needs a volume.
-# backup: /mnt/blackmesa/Audio/AudiobooksImport/backup
+# backup: /srv/media/AudiobooksImport/backup
 
 # A second folder for the daily copies of kontor.db, best on another disk. The
 # first lies beside kontor.db, in backups/. The folder has to be there; Kontor
@@ -79,8 +79,8 @@ trash: /mnt/blackmesa/Audio/.kontor-trash
 # libraries:
 #   - name: audiobooks
 #     kind: audiobook
-#     library: /mnt/blackmesa/Audio/Audiobooks
-#     trash: /mnt/blackmesa/Audio/.kontor-trash-books
+#     library: /srv/media/Audiobooks
+#     trash: /srv/media/.kontor-trash-books
 #     audible: de
 #     paths:
 #       rules:

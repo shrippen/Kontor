@@ -16,7 +16,7 @@
       <form method="post" action="/wartung/qualitaet/ausblenden"><input type="hidden" name="folder" value="{{.Card.Folder}}"><button class="btn btn-quiet btn-sm">{{t $l "lossy.keep"}}<span class="sr-only"> {{$name}}</span></button></form></div></td>
   </tr>{{end}}</tbody>
 </table></div>{{end}}
-{{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}
+{{template "more-rows" (list $l .Listed)}}
 {{with .Hidden}}<form class="btn-row" method="post" action="/wartung/qualitaet/einblenden"><p>{{many $l "lossy.hidden" .}}</p><button class="btn btn-quiet btn-sm">{{t $l "doubles.unhide"}}</button></form>{{end}}
 {{template "know" (list $l (t $l "lossy.how") (t $l "lossy.about"))}}
 </div>

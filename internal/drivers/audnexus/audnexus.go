@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -17,8 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/time/rate"
-
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 )
 
@@ -54,16 +52,12 @@ var asinForm = regexp.MustCompile(`^[0-9A-Z]{10}$`)
 
 // Client asks Audnexus.
 type Client struct {
-	client  *http.Client
-	limiter *rate.Limiter
+	service *outside.Client
 }
 
 // New returns a client. A nil http is a plain one with a timeout.
 func New(client *http.Client) *Client {
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
-	}
-	return &Client{client: client, limiter: rate.NewLimiter(rate.Limit(perSecond), 1)}
+	return &Client{service: outside.New(client, outside.Rules{Agent: agent, PerSecond: perSecond, Timeout: timeout, Most: maxAnswer})}
 }
 
 // Book returns what the shop of a region says of a book.
@@ -108,33 +102,21 @@ func (c *Client) get(ctx context.Context, asin, below, region string, out any) e
 	if !slices.Contains(model.AudibleShops, region) {
 		return errRegion
 	}
-	if err := c.limiter.Wait(ctx); err != nil {
-		return err
+	data, status, err := c.service.Get(ctx, api+asin+below+"?"+url.Values{"region": {region}}.Encode(), nil)
+	if errors.Is(err, outside.ErrTooLong) {
+		return fmt.Errorf("%w: %w", ErrAnswer, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api+asin+below+"?"+url.Values{"region": {region}}.Encode(), nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", agent)
-	res, err := c.client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-
-	switch res.StatusCode {
+	switch status {
 	case http.StatusOK:
 	case http.StatusNotFound:
 		return ErrUnknown
 	case http.StatusTooManyRequests:
 		return ErrBusy
 	default:
-		return fmt.Errorf("status %d", res.StatusCode)
-	}
-	// An answer that breaks off is not one of another form.
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer))
-	if err != nil {
-		return err
+		return fmt.Errorf("status %d", status)
 	}
 	if err := json.NewDecoder(bytes.NewReader(data)).Decode(out); err != nil {
 		return fmt.Errorf("%w: %w", ErrAnswer, err)

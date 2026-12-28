@@ -79,6 +79,6 @@
   </table></div>
   {{if eq .Kind "plain"}}<p class="btn-row"><a class="btn btn-outline btn-sm" href="/wartung/liedtexte">{{t $l "lyrics.plain.title"}}</a></p>{{end}}
   {{if $folders}}<div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "move.ticked"}}</button>{{if not $rule}}<button class="btn btn-outline btn-sm" name="art" value="{{.Kind}}">{{t $l "move.kind"}}</button>{{end}}</div></form>{{end}}
-  {{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}
+  {{template "more-rows" (list $l .Listed)}}
 </section>
 {{end}}{{end}}

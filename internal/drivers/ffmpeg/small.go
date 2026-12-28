@@ -6,9 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os/exec"
 	"strconv"
 	"time"
+
+	"kontor/internal/drivers/program"
 )
 
 const (
@@ -59,8 +60,7 @@ func (c *Client) mono(ctx context.Context, file string, start, length time.Durat
 	args := []string{"-nostdin", "-loglevel", "error", "-protocol_whitelist", "file",
 		"-ss", seconds(start), "-t", seconds(length), "-i", "file:" + file,
 		"-map", "0:a:0", "-ac", "1", "-ar", strconv.Itoa(rate)}
-	cmd := exec.CommandContext(ctx, c.program, append(append(args, output...), "-")...)
-	cmd.WaitDelay = stopWait
+	cmd := program.Command(ctx, c.program, append(append(args, output...), "-")...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 

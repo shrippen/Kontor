@@ -13,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -21,8 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/time/rate"
-
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 )
 
@@ -63,16 +61,12 @@ var shops = map[string]string{
 
 // Client searches Audible.
 type Client struct {
-	client  *http.Client
-	limiter *rate.Limiter
+	service *outside.Client
 }
 
 // New returns a client. A nil http is a plain one with a timeout.
 func New(client *http.Client) *Client {
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
-	}
-	return &Client{client: client, limiter: rate.NewLimiter(rate.Limit(perSecond), 1)}
+	return &Client{service: outside.New(client, outside.Rules{Agent: agent, PerSecond: perSecond, Timeout: timeout, Most: maxAnswer})}
 }
 
 // Search returns the books the shop of a region finds for an author and a
@@ -112,26 +106,14 @@ func (c *Client) search(ctx context.Context, author, title, region string) ([]mo
 
 // get asks for an address and reads the answer into out.
 func (c *Client) get(ctx context.Context, address string, out any) error {
-	if err := c.limiter.Wait(ctx); err != nil {
-		return err
+	data, status, err := c.service.Get(ctx, address, nil)
+	if errors.Is(err, outside.ErrTooLong) {
+		return fmt.Errorf("%w: %w", ErrAnswer, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", agent)
-	res, err := c.client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-
-	if err := refused(res.StatusCode); err != nil {
-		return err
-	}
-	// An answer that breaks off is not one of another form.
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer))
-	if err != nil {
+	if err := refused(status); err != nil {
 		return err
 	}
 	if err := json.NewDecoder(bytes.NewReader(data)).Decode(out); err != nil {

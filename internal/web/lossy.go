@@ -15,7 +15,7 @@ const (
 type lossyData struct {
 	Rows     []model.Lossy
 	All      int // albums on the list
-	More     string
+	Listed   cut
 	Hidden   int
 	Ready    bool // a plugin can search and fetch
 	ReadOnly bool
@@ -28,7 +28,7 @@ func (s *server) lossyPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := lossyData{All: len(rows), Hidden: hidden, Ready: s.fetch.Ready(), ReadOnly: s.fetch.ReadOnly()}
-	data.Rows, data.More = upkeepPage(r, lossyPath, "", rows)
+	data.Rows, data.Listed = upkeepPage(r, lossyPath, "", rows)
 	s.render(w, r, "qualitaet", "lossy.title", data)
 }
 

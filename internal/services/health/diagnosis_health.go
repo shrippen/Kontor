@@ -48,6 +48,7 @@ type diagDisk struct {
 type diagTrash struct {
 	Folders []diagFolder `yaml:"folders"`
 	SizeGB  any          `yaml:"size_gb"`
+	Shut    int          `yaml:"shut,omitempty"` // folders the size lacks
 }
 
 type diagOutside struct {
@@ -106,7 +107,7 @@ func (s *Service) diagHealth(out *diagnosis) error {
 		h.Unchecked = append(h.Unchecked, folder)
 	}
 	for _, t := range r.Trashes {
-		one := diagTrash{Folders: s.diagFolders(t.Places), SizeGB: "not counted"}
+		one := diagTrash{Folders: s.diagFolders(t.Places), SizeGB: "not counted", Shut: t.Shut}
 		if size, ok := t.Size(); ok {
 			one.SizeGB = rounded(size)
 		}

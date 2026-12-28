@@ -13,8 +13,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"syscall"
 	"time"
+
+	"kontor/internal/drivers/program"
 )
 
 // Program is the name fpcalc is found by.
@@ -28,8 +29,6 @@ var (
 )
 
 const (
-	// stopWait is how long a killed program may hold its output open.
-	stopWait = time.Second
 	// maxOutput is the longest output read, in bytes; a fingerprint of the
 	// two minutes fpcalc listens to has a few thousand.
 	maxOutput = 1 << 20
@@ -77,24 +76,22 @@ func run[T any](ctx context.Context, c *Client, file string, read func([]byte) (
 		return none, 0, err
 	}
 	out := &capped{}
-	cmd := exec.CommandContext(ctx, c.program, append(switches, abs)...)
+	cmd := program.Command(ctx, c.program, append(switches, abs)...)
 	cmd.Stdout = out
-	cmd.WaitDelay = stopWait
 	err = cmd.Run()
 
-	exit := new(exec.ExitError)
-	switch {
-	case ctx.Err() != nil:
+	switch program.Ended(ctx, err) {
+	case program.Canceled:
 		return none, 0, ctx.Err()
-	case errors.As(err, &exit) && killed(exit):
+	case program.Stopped:
 		return none, 0, fmt.Errorf("%w: %w", ErrStopped, err)
-	case errors.As(err, &exit):
+	case program.Failed:
 		// A damaged file may still give a fingerprint of what can be read.
 		if print, length, err := read(out.Bytes()); err == nil {
 			return print, length, nil
 		}
 		return none, 0, nil
-	case err != nil:
+	case program.Missing:
 		return none, 0, fmt.Errorf("%w: %w", ErrMissing, err)
 	}
 	return read(out.Bytes())
@@ -148,10 +145,4 @@ func (c *capped) Write(data []byte) (int, error) {
 // ReadFrom hides the one of bytes.Buffer, which would pass Write by.
 func (c *capped) ReadFrom(from io.Reader) (int64, error) {
 	return io.Copy(struct{ io.Writer }{c}, from)
-}
-
-// killed says whether a run was ended from outside.
-func killed(exit *exec.ExitError) bool {
-	status, ok := exit.Sys().(syscall.WaitStatus)
-	return ok && (status.Signal() == syscall.SIGKILL || status.Signal() == syscall.SIGTERM)
 }

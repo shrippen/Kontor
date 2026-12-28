@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"kontor/internal/drivers/program"
 )
 
 // ErrBusy means as many files are played as may be at once.
@@ -60,7 +62,7 @@ func (p *Player) Play(ctx context.Context, file string, from time.Duration, out 
 	defer context.AfterFunc(p.ctx, cancel)()
 
 	// "file:" and the whitelist as in Measure.
-	cmd := exec.CommandContext(ctx, p.program, "-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe",
+	cmd := program.Command(ctx, p.program, "-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe",
 		"-ss", strconv.FormatFloat(from.Seconds(), 'f', 3, 64), "-i", "file:"+file,
 		"-map", "0:a:0", "-map_metadata", "-1", "-c:a", "libmp3lame", "-b:a", playRate, "-ac", strconv.Itoa(mostChannels),
 		"-f", "mp3", "pipe:1")
@@ -72,13 +74,12 @@ func (p *Player) Play(ctx context.Context, file string, from time.Duration, out 
 }
 
 // stream copies what cmd writes to out, to its last byte however slowly that
-// is taken, and then waits for cmd: stopWait must not run while a reader
+// is taken, and then waits for cmd: program.StopWait must not run while a reader
 // pauses. Once ctx ends or out fails, cmd is killed, and what still holds its
-// output open gets stopWait. It returns what cmd wrote to stderr.
+// output open gets program.StopWait. It returns what cmd wrote to stderr.
 func stream(ctx context.Context, cmd *exec.Cmd, out io.Writer) (string, error) {
 	var log bytes.Buffer
 	cmd.Stderr = &log
-	cmd.WaitDelay = stopWait
 
 	pipe, err := cmd.StdoutPipe()
 	if err == nil {

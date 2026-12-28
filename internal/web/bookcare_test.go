@@ -67,6 +67,7 @@ func TestBookCare(t *testing.T) {
 		"/wartung":                        {`/wartung">Hörbücher`},
 		care + "?art=book.asin":           {`/buch/Ann/%23000%20%3Cb%3E%3F">`, "#000 &lt;b&gt;?</a>", "ab=200#liste", `aria-current="true"`},
 		care + "?art=book.asin&ab=400":    {"#499 &lt;b&gt;?</a>"},
+		care + "?art=book.asin&ab=9999":   {"#499 &lt;b&gt;?</a>", "ab=200#liste"},
 		care + "?art=book.files":          {"1.234", "Gemischt"},
 		care + "?art=book.several":        {"<span>Twice</span>"},
 		care + "?art=book.broken":         {"<span>Torn</span>"},
