@@ -1,14 +1,11 @@
 package library
 
 import (
-	"cmp"
 	"errors"
-	"log/slog"
 	"maps"
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 
 	"kontor/internal/plan"
 	"kontor/internal/settings"
@@ -42,16 +39,12 @@ func (s *Service) UseTags(used settings.Tags) { s.tags = used }
 // TagRulesText returns the tag rules of kontor.yaml, or those in use when its
 // part cannot be read.
 func (s *Service) TagRulesText() (RuleText, error) {
-	text, err := s.tags.Text()
-	if err != nil || s.config == "" {
-		return RuleText{Text: text}, err
-	}
-	section, err := settings.ReadTagSection(s.config)
-	if err != nil {
-		slog.Warn("the tag rules cannot be saved", "err", err)
-		return RuleText{Text: text, Unread: true}, nil
-	}
-	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: !sameTagRules(section.Tags, s.tags)}, nil
+	return s.ruleText(ruleSection{
+		used:   s.tags.Text,
+		read:   settings.ReadTagSection,
+		waits:  func(section settings.Section) bool { return !sameTagRules(section.Tags, s.tags) },
+		unread: "the tag rules cannot be saved",
+	})
 }
 
 // sameTagRules says whether two settings name the same tags per rule and the
@@ -63,17 +56,11 @@ func sameTagRules(a, b settings.Tags) bool {
 // SaveTagRules writes rules that work into kontor.yaml, for the next start. No
 // file changes.
 func (s *Service) SaveTagRules(text, stamp string) error {
-	if s.config == "" || stamp == "" {
-		return ErrNoSave
-	}
-	if _, err := readTagRules(text); err != nil {
+	check := func() error {
+		_, err := readTagRules(text)
 		return err
 	}
-	err := settings.SaveTagSection(s.config, text, stamp, time.Now())
-	if errors.Is(err, settings.ErrSection) {
-		return errors.Join(ErrRules, err)
-	}
-	return err
+	return s.saveSection(settings.SaveTagSection, check, text, stamp)
 }
 
 // readTagRules reads tag rules; ErrRules when they cannot be used.

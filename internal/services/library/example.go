@@ -1,9 +1,7 @@
 package library
 
 import (
-	"context"
 	"errors"
-	"sync"
 	"time"
 
 	"kontor/internal/model"
@@ -48,21 +46,11 @@ type Shown struct {
 const askExample jobs.Kind = "example"
 
 // remembered is the example last asked for; it holds until something is
-// written.
+// written. The queue and beat work out whatever else is kept that way, see once.
 type remembered struct {
-	queue *jobs.Queue // nil: nothing is kept, and every page works it out
-
-	mu   sync.Mutex
-	beat func() (int64, error)
-	last *exampleJob
-}
-
-type exampleJob struct {
-	text string
-	beat int64
-	done chan struct{} // closed when out and err are there
-	out  Shown
-	err  error
+	queue    *jobs.Queue // nil: nothing is kept, and every page works it out
+	beat     func() (int64, error)
+	examples once[Shown]
 }
 
 // UseJobs lets queue work the example out, and keep it until something is
@@ -78,62 +66,10 @@ func (s *Service) Shown(text string) (Shown, error) {
 	if _, err := rulesOf(text); err != nil {
 		return Shown{}, err
 	}
-	if s.shown.queue == nil {
+	return s.shown.examples.get(s, askExample, text, func() (Shown, error) {
 		trial, err := s.Try(text)
 		return trial.Shown, err
-	}
-
-	job, err := s.exampleJob(text)
-	if err != nil {
-		return Shown{}, err
-	}
-	select {
-	case <-job.done:
-	case <-time.After(exampleWait):
-		return Shown{}, ErrCounting
-	}
-	if job.err != nil {
-		s.shown.forget(job)
-	}
-	return job.out, job.err
-}
-
-// exampleJob returns the work on the example of text, queued if there is
-// none for what is stored now. One queued for before is dropped.
-func (s *Service) exampleJob(text string) (*exampleJob, error) {
-	beat, err := s.shown.beat()
-	if err != nil {
-		return nil, err
-	}
-
-	s.shown.mu.Lock()
-	defer s.shown.mu.Unlock()
-	if job := s.shown.last; job != nil && job.text == text && job.beat == beat {
-		return job, nil
-	}
-
-	job := &exampleJob{text: text, beat: beat, done: make(chan struct{})}
-	run := func(context.Context) error {
-		defer close(job.done)
-		trial, err := s.Try(job.text)
-		job.out, job.err = trial.Shown, err
-		return err
-	}
-	s.shown.queue.Stop(askExample, "")
-	if err := s.shown.queue.Add(jobs.Job{Kind: askExample, Run: run}); err != nil {
-		return nil, err
-	}
-	s.shown.last = job
-	return job, nil
-}
-
-// forget drops a job that failed, so the next page tries again.
-func (r *remembered) forget(job *exampleJob) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.last == job {
-		r.last = nil
-	}
+	})
 }
 
 // examples picks of each kind the album taken in last; an invented one where

@@ -41,21 +41,7 @@ func (r *WaitingBooks) list(which string) ([]model.WaitingBook, error) {
 }
 
 func (r *WaitingBooks) query(cols, which string, args ...any) ([]model.WaitingBook, error) {
-	rows, err := r.db.Query("SELECT "+cols+" FROM waiting_books WHERE "+which+" ORDER BY folder", args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.WaitingBook
-	for rows.Next() {
-		book, err := scanWaiting(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, book)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT "+cols+" FROM waiting_books WHERE "+which+" ORDER BY folder", args, scanWaiting)
 }
 
 // Get returns the book of a folder, or ErrNoBook.

@@ -14,25 +14,20 @@ import (
 // The tags are read token by token: SQLite's json_each took 200 ms for 7,000
 // albums, decoding each into a map 100 ms, this takes 30.
 func (r *Albums) Carried(named func(string) string) ([]model.Carried, error) {
-	rows, err := r.db.Query(`SELECT a.folder, g.tags FROM albums a
-		JOIN tracks t ON t.id = (SELECT min(id) FROM tracks WHERE folder = a.folder AND problem = '')
-		JOIN track_tags g ON g.track_id = t.id ORDER BY a.folder`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
 	found := map[string]*model.Carried{}
 	var tokens jsontext.Decoder
-	for rows.Next() {
+	err := eachRow(r.db, `SELECT a.folder, g.tags FROM albums a
+		JOIN tracks t ON t.id = (SELECT min(id) FROM tracks WHERE folder = a.folder AND problem = '')
+		JOIN track_tags g ON g.track_id = t.id ORDER BY a.folder`, nil, func(row scanner) error {
 		var folder, tags string
-		if err := rows.Scan(&folder, &tags); err != nil {
-			return nil, err
+		if err := row.Scan(&folder, &tags); err != nil {
+			return err
 		}
 		tokens.Reset(strings.NewReader(tags))
-		if err := countTags(&tokens, folder, named, found); err != nil {
-			return nil, err
-		}
+		return countTags(&tokens, folder, named, found)
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	out := make([]model.Carried, 0, len(found))
@@ -40,7 +35,7 @@ func (r *Albums) Carried(named func(string) string) ([]model.Carried, error) {
 		out = append(out, *tag)
 	}
 	slices.SortFunc(out, func(a, b model.Carried) int { return strings.Compare(a.Name, b.Name) })
-	return out, rows.Err()
+	return out, nil
 }
 
 // countTags adds the tags of one album, an object of name and values, to

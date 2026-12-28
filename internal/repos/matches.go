@@ -124,65 +124,45 @@ func (r *Matches) Candidates(folder string) (out []model.Candidate, err error) {
 
 // Folders returns the folders with a search, without what it found.
 func (r *Matches) Folders() (out []string, err error) {
-	rows, err := r.db.Query("SELECT folder FROM matches")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var folder string
-		if err := rows.Scan(&folder); err != nil {
-			return nil, err
-		}
-		out = append(out, folder)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT folder FROM matches", nil, single[string])
 }
 
 // All returns what was found, by folder.
 func (r *Matches) All() (map[string]model.Found, error) {
-	rows, err := r.db.Query("SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, unheard, before_m4b, misnamed FROM matches")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.Found{}
-	for rows.Next() {
-		var f model.Found
-		var changed, searched int64
-		var candidates, sound, albums, damaged, misnamed string
-		if err := rows.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing, &albums, &damaged, &f.Tries, &f.Unheard, &f.BeforeM4B, &misnamed); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal([]byte(candidates), &f.Candidates); err != nil {
-			return nil, err
-		}
-		if sound != "" {
-			if err := json.Unmarshal([]byte(sound), &f.Sound); err != nil {
-				return nil, err
+	return keyed(r.db, "SELECT folder, changed, files, bytes, searched, candidates, problem, sound, existing, albums, damaged, tries, unheard, before_m4b, misnamed FROM matches",
+		nil, func(row scanner) (string, model.Found, error) {
+			var f model.Found
+			var changed, searched int64
+			var candidates, sound, albums, damaged, misnamed string
+			if err := row.Scan(&f.Folder, &changed, &f.Files, &f.Bytes, &searched, &candidates, &f.Problem, &sound, &f.Existing, &albums, &damaged, &f.Tries, &f.Unheard, &f.BeforeM4B, &misnamed); err != nil {
+				return f.Folder, f, err
 			}
-		}
-		if albums != "" && (albums != noAlbums || f.Sound.Tracks > 0) { // else not known
-			if err := json.Unmarshal([]byte(albums), &f.Albums); err != nil {
-				return nil, err
+			if err := json.Unmarshal([]byte(candidates), &f.Candidates); err != nil {
+				return f.Folder, f, err
 			}
-		}
-		if damaged != "" { // old rows: not known
-			if err := json.Unmarshal([]byte(damaged), &f.Damaged); err != nil {
-				return nil, err
+			if sound != "" {
+				if err := json.Unmarshal([]byte(sound), &f.Sound); err != nil {
+					return f.Folder, f, err
+				}
 			}
-		}
-		if misnamed != "" { // old rows: not looked at
-			if err := json.Unmarshal([]byte(misnamed), &f.Misnamed); err != nil {
-				return nil, err
+			if albums != "" && (albums != noAlbums || f.Sound.Tracks > 0) { // else not known
+				if err := json.Unmarshal([]byte(albums), &f.Albums); err != nil {
+					return f.Folder, f, err
+				}
 			}
-		}
-		f.Changed, f.Searched = time.Unix(0, changed), time.Unix(0, searched)
-		out[f.Folder] = f
-	}
-	return out, rows.Err()
+			if damaged != "" { // old rows: not known
+				if err := json.Unmarshal([]byte(damaged), &f.Damaged); err != nil {
+					return f.Folder, f, err
+				}
+			}
+			if misnamed != "" { // old rows: not looked at
+				if err := json.Unmarshal([]byte(misnamed), &f.Misnamed); err != nil {
+					return f.Folder, f, err
+				}
+			}
+			f.Changed, f.Searched = time.Unix(0, changed), time.Unix(0, searched)
+			return f.Folder, f, nil
+		})
 }
 
 // Drop forgets the folders that left the inbox.

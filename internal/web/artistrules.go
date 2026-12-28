@@ -27,14 +27,13 @@ func (d *artistRulesData) listed(effects []library.ArtistEffect) {
 }
 
 func (s *server) artistRulesPage(w http.ResponseWriter, r *http.Request) {
-	text, err := s.library.ArtistRulesText()
-	if err != nil {
-		s.fail(w, err)
+	form, ok := s.startRules(w, s.library.ArtistRulesText)
+	if !ok {
 		return
 	}
-	data := artistRulesData{rulesData: rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread}}
+	data := artistRulesData{rulesData: form}
 	// Rules that do not work have no table; trying them says why.
-	effects, err := s.library.TryArtists(text.Text)
+	effects, err := s.library.TryArtists(data.Text)
 	if err != nil && !errors.Is(err, library.ErrRules) {
 		s.fail(w, err)
 		return
@@ -51,46 +50,23 @@ func (s *server) tryArtistRules(w http.ResponseWriter, r *http.Request) {
 	s.showArtistRules(w, r, artistRulesData{rulesData: data})
 }
 
-// saveArtistRules writes rules that were tried; others are tried first.
 func (s *server) saveArtistRules(w http.ResponseWriter, r *http.Request) {
-	form, ok := rulesForm(w, r)
-	if !ok {
-		return
-	}
-	data := artistRulesData{rulesData: form}
-	if data.Text != data.Tried {
-		data.Edited = true
-		s.showArtistRules(w, r, data)
-		return
-	}
-	err := s.library.SaveArtistRules(data.Text, data.Stamp)
-	switch {
-	case errors.Is(err, library.ErrRules):
-		data.Wrong = whyWrong(err)
-	case errors.Is(err, library.ErrOutdated):
-		data.Stale = true
-	case err != nil:
-		s.fail(w, err)
-		return
-	default:
-		http.Redirect(w, r, artistRulesPath, http.StatusSeeOther)
-		return
-	}
-	s.render(w, r, "namen", "artists.title", data)
+	s.saveTried(w, r, ruleSave{
+		path:  artistRulesPath,
+		save:  s.library.SaveArtistRules,
+		tried: func(data rulesData) { s.showArtistRules(w, r, artistRulesData{rulesData: data}) },
+		show: func(data rulesData) {
+			s.render(w, r, "namen", "artists.title", artistRulesData{rulesData: data})
+		},
+	})
 }
 
 // showArtistRules shows which artists the rules of the form would meet.
 func (s *server) showArtistRules(w http.ResponseWriter, r *http.Request, data artistRulesData) {
 	effects, err := s.library.TryArtists(data.Text)
-	switch {
-	case errors.Is(err, library.ErrRules):
-		data.Wrong = whyWrong(err)
-	case err != nil:
-		s.fail(w, err)
+	if !s.tried(w, &data.rulesData, err) {
 		return
-	default:
-		data.Done = true
-		data.listed(effects)
 	}
+	data.listed(effects)
 	s.render(w, r, "namen", "artists.title", data)
 }

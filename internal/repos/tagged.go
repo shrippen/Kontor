@@ -1,7 +1,6 @@
 package repos
 
 import (
-	"database/sql"
 	"encoding/json"
 
 	"kontor/internal/model"
@@ -22,25 +21,16 @@ func (r *Albums) Tagged(folders []string, visit func(folder string, track model.
 		query, args = query+" WHERE t.folder IN ("+namesAsked+")", []any{list}
 	}
 
-	rows, err := r.db.Query(query+" ORDER BY t.folder, t.disc, t.track, t.name", args...)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	return eachTagged(rows, visit)
-}
-
-func eachTagged(rows *sql.Rows, visit func(folder string, track model.TrackRow)) error {
-	for rows.Next() {
+	return eachRow(r.db, query+" ORDER BY t.folder, t.disc, t.track, t.name", args, func(row scanner) error {
 		var folder, tags string
 		var track model.TrackRow
-		if err := rows.Scan(&folder, &track.Name, &track.Problem, &tags); err != nil {
+		if err := row.Scan(&folder, &track.Name, &track.Problem, &tags); err != nil {
 			return err
 		}
 		if err := json.Unmarshal([]byte(tags), &track.Tags); err != nil {
 			return err
 		}
 		visit(folder, track)
-	}
-	return rows.Err()
+		return nil
+	})
 }

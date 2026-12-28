@@ -194,27 +194,25 @@ func due(seeds []model.Seed, tried map[string]repos.Tried, now time.Time) []mode
 	return out[:min(len(out), perRun)]
 }
 
-// askSource asks one source about those due. A refused key or giveUp
-// failures in a row end it for this run.
-func (s *Service) askSource(ctx context.Context, source Named, seeds []model.Seed, now time.Time) error {
-	tried, err := s.parts.Store.Tried(source.Name)
-	if err != nil {
-		return err
-	}
-	picked := due(seeds, tried, now)
+// asking asks a service about one artist; keep stores what it answered.
+type asking func(seed model.Seed) (keep func() error, err error)
+
+// askEach asks service about the picked, one after the other. A refused key or
+// giveUp failures in a row end it for this run.
+func (s *Service) askEach(ctx context.Context, service model.OutsideService, picked []model.Seed, now time.Time, ask asking) error {
 	answered, inRow, trouble := false, 0, model.TroubleNone
 	for _, seed := range picked {
-		artists, err := source.Similar(ctx, model.Artist{ID: seed.ID, Name: seed.Name})
+		keep, err := ask(seed)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if errors.Is(err, model.ErrKeyRefused) {
-			slog.Warn("the key of a source is refused", "source", source.Name)
-			return s.parts.Store.SetTrouble(source.Name, model.TroubleKey)
+			slog.Warn("the key of a source is refused", "source", service)
+			return s.parts.Store.SetTrouble(service, model.TroubleKey)
 		}
 		if err != nil {
-			slog.Warn("ask for similar artists", "source", source.Name, "artist", seed.Name, "err", err)
-			if err := s.parts.Store.SetTried(source.Name, seed.ID, repos.Tried{At: now}); err != nil {
+			slog.Warn("ask about an artist", "source", service, "artist", seed.Name, "err", err)
+			if err := s.parts.Store.SetTried(service, seed.ID, repos.Tried{At: now}); err != nil {
 				return err
 			}
 			trouble = model.TroubleAnswer
@@ -223,7 +221,7 @@ func (s *Service) askSource(ctx context.Context, source Named, seeds []model.See
 			}
 			continue
 		}
-		if err := s.parts.Store.SetSimilar(source.Name, seed.ID, checkedIDs(artists), now); err != nil {
+		if err := keep(); err != nil {
 			return err
 		}
 		answered, inRow = true, 0
@@ -235,7 +233,21 @@ func (s *Service) askSource(ctx context.Context, source Named, seeds []model.See
 	if answered && inRow < giveUp {
 		trouble = model.TroubleNone
 	}
-	return s.parts.Store.SetTrouble(source.Name, trouble)
+	return s.parts.Store.SetTrouble(service, trouble)
+}
+
+// askSource asks one source for the artists similar to those due.
+func (s *Service) askSource(ctx context.Context, source Named, seeds []model.Seed, now time.Time) error {
+	tried, err := s.parts.Store.Tried(source.Name)
+	if err != nil {
+		return err
+	}
+	return s.askEach(ctx, source.Name, due(seeds, tried, now), now, func(seed model.Seed) (func() error, error) {
+		artists, err := source.Similar(ctx, model.Artist{ID: seed.ID, Name: seed.Name})
+		return func() error {
+			return s.parts.Store.SetSimilar(source.Name, seed.ID, checkedIDs(artists), now)
+		}, err
+	})
 }
 
 // checkedIDs drops IDs that are none: a page links to them.
@@ -255,41 +267,17 @@ func (s *Service) askAlbums(ctx context.Context, seeds []model.Seed, now time.Ti
 	if err != nil {
 		return err
 	}
-	answered, inRow, trouble := false, 0, model.TroubleNone
-	for _, seed := range pending {
+	return s.askEach(ctx, model.ServiceMusicBrainz, pending, now, func(seed model.Seed) (func() error, error) {
 		groups, err := s.parts.Catalogue.Discography(ctx, seed.ID)
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
 		list := model.ListWhole
 		if errors.Is(err, musicbrainz.ErrCut) {
 			list, err = model.ListCut, nil
 		}
-		if err != nil {
-			slog.Warn("ask for the releases of an artist", "artist", seed.Name, "err", err)
-			if err := s.parts.Store.SetTried(model.ServiceMusicBrainz, seed.ID, repos.Tried{At: now}); err != nil {
-				return err
-			}
-			trouble = model.TroubleAnswer
-			if inRow++; inRow == giveUp {
-				break
-			}
-			continue
-		}
-		answered, inRow = true, 0
-		if err := errors.Join(s.parts.Watched.SetGroups(seed.ID, groups, list, now),
-			s.parts.Store.SetTried(model.ServiceMusicBrainz, seed.ID, repos.Tried{At: now, OK: true})); err != nil {
-			return err
-		}
-	}
-
-	if len(pending) == 0 {
-		return nil // what was last heard of it still counts
-	}
-	if answered && inRow < giveUp {
-		trouble = model.TroubleNone
-	}
-	return s.parts.Store.SetTrouble(model.ServiceMusicBrainz, trouble)
+		return func() error {
+			return errors.Join(s.parts.Watched.SetGroups(seed.ID, groups, list, now),
+				s.parts.Store.SetTried(model.ServiceMusicBrainz, seed.ID, repos.Tried{At: now, OK: true}))
+		}, err
+	})
 }
 
 // unlisted are the seeds whose releases are due.

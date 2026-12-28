@@ -23,21 +23,12 @@ const (
 
 // All returns the plugins in their order.
 func (r *Plugins) All() ([]model.PluginRow, error) {
-	rows, err := r.db.Query("SELECT name, place, enabled, access FROM plugins ORDER BY place, name")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.PluginRow
-	for rows.Next() {
-		var row model.PluginRow
-		if err := rows.Scan(&row.Name, &row.Place, &row.Enabled, &row.Access); err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT name, place, enabled, access FROM plugins ORDER BY place, name",
+		nil, func(row scanner) (model.PluginRow, error) {
+			var p model.PluginRow
+			err := row.Scan(&p.Name, &p.Place, &p.Enabled, &p.Access)
+			return p, err
+		})
 }
 
 // Add puts a new plugin last and turns it on; a known one stays as it is.

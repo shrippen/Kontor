@@ -30,21 +30,12 @@ func (r *Changes) SetMoves(moves []model.Relocating) error {
 
 // Moves returns the albums of the move there is, in order.
 func (r *Changes) Moves() ([]model.Relocating, error) {
-	rows, err := r.db.Query("SELECT run, seq, folder, title, stamp, state, why FROM moves ORDER BY run, seq")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Relocating
-	for rows.Next() {
-		var m model.Relocating
-		if err := rows.Scan(&m.Run, &m.Seq, &m.Folder, &m.Title, &m.Stamp, &m.State, &m.Why); err != nil {
-			return nil, err
-		}
-		out = append(out, m)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT run, seq, folder, title, stamp, state, why FROM moves ORDER BY run, seq",
+		nil, func(row scanner) (model.Relocating, error) {
+			var m model.Relocating
+			err := row.Scan(&m.Run, &m.Seq, &m.Folder, &m.Title, &m.Stamp, &m.State, &m.Why)
+			return m, err
+		})
 }
 
 // MarkMoved notes how one album of a move ended.

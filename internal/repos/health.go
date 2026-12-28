@@ -33,23 +33,15 @@ func (r *Health) SetPlaces(places []model.HealthPlace) error {
 
 // Places returns the folders of the last measuring, by name.
 func (r *Health) Places() (map[string]model.HealthPlace, error) {
-	rows, err := r.db.Query("SELECT name, state, disk, free, memory FROM health_places")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.HealthPlace{}
-	for rows.Next() {
+	return keyed(r.db, "SELECT name, state, disk, free, memory FROM health_places", nil, func(row scanner) (string, model.HealthPlace, error) {
 		var p model.HealthPlace
 		var disk int64
-		if err := rows.Scan(&p.Name, &p.State, &disk, &p.Free, &p.Memory); err != nil {
-			return nil, err
+		if err := row.Scan(&p.Name, &p.State, &disk, &p.Free, &p.Memory); err != nil {
+			return p.Name, p, err
 		}
 		p.Disk = uint64(disk)
-		out[p.Name] = p
-	}
-	return out, rows.Err()
+		return p.Name, p, nil
+	})
 }
 
 // SetDay sets the value of a day, over one of the same day.
@@ -67,21 +59,12 @@ func (r *Health) CountDay(name, day string) error {
 
 // Days returns the values of a name, oldest first.
 func (r *Health) Days(name string) ([]model.HealthDay, error) {
-	rows, err := r.db.Query("SELECT day, value FROM health_days WHERE name = ? ORDER BY day", name)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.HealthDay
-	for rows.Next() {
-		var d model.HealthDay
-		if err := rows.Scan(&d.Day, &d.Value); err != nil {
-			return nil, err
-		}
-		out = append(out, d)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT day, value FROM health_days WHERE name = ? ORDER BY day",
+		[]any{name}, func(row scanner) (model.HealthDay, error) {
+			var d model.HealthDay
+			err := row.Scan(&d.Day, &d.Value)
+			return d, err
+		})
 }
 
 // DropDays forgets the values of the days before this one.
@@ -114,23 +97,16 @@ func (r *Health) SetScan(s model.HealthScan) error {
 
 // Scans returns the last scan of each library.
 func (r *Health) Scans() (map[string]model.HealthScan, error) {
-	rows, err := r.db.Query("SELECT library, ended, problem, items, read, gone FROM health_scans")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.HealthScan{}
-	for rows.Next() {
-		var s model.HealthScan
-		var ended int64
-		if err := rows.Scan(&s.Library, &ended, &s.Problem, &s.Items, &s.Read, &s.Gone); err != nil {
-			return nil, err
-		}
-		s.Ended = time.Unix(ended, 0)
-		out[s.Library] = s
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT library, ended, problem, items, read, gone FROM health_scans",
+		nil, func(row scanner) (string, model.HealthScan, error) {
+			var s model.HealthScan
+			var ended int64
+			if err := row.Scan(&s.Library, &ended, &s.Problem, &s.Items, &s.Read, &s.Gone); err != nil {
+				return s.Library, s, err
+			}
+			s.Ended = time.Unix(ended, 0)
+			return s.Library, s, nil
+		})
 }
 
 // Answered keeps when a service last answered.
@@ -149,23 +125,16 @@ func (r *Health) Unanswered(name model.OutsideService, at time.Time, problem mod
 
 // Outside returns what was last heard of each service.
 func (r *Health) Outside() (map[model.OutsideService]model.Outside, error) {
-	rows, err := r.db.Query("SELECT name, ok, failed, problem, status FROM health_outside")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[model.OutsideService]model.Outside{}
-	for rows.Next() {
-		var o model.Outside
-		var ok, failed int64
-		if err := rows.Scan(&o.Name, &ok, &failed, &o.Problem, &o.Status); err != nil {
-			return nil, err
-		}
-		o.OK, o.Failed = since(ok), since(failed)
-		out[o.Name] = o
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT name, ok, failed, problem, status FROM health_outside",
+		nil, func(row scanner) (model.OutsideService, model.Outside, error) {
+			var o model.Outside
+			var ok, failed int64
+			if err := row.Scan(&o.Name, &ok, &failed, &o.Problem, &o.Status); err != nil {
+				return o.Name, o, err
+			}
+			o.OK, o.Failed = since(ok), since(failed)
+			return o.Name, o, nil
+		})
 }
 
 // since is the time of a column that holds 0 for never.

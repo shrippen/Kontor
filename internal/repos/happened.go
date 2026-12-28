@@ -37,55 +37,53 @@ type shelf struct {
 // another, in all libraries, the imports of a folder once by what came of them last. One
 // taken back since is not named.
 func (r *Changes) Happened(from, to time.Time) (out model.Happened, err error) {
-	rows, err := r.db.Query(`SELECT c.library, c.kind = ?7, c.state, c.folder, c.title, c.replaces, c.joins,
+	var order []shelf
+	last := map[shelf]outcome{}
+	err = eachRow(r.db, `SELECT c.library, c.kind = ?7, c.state, c.folder, c.title, c.replaces, c.joins,
 			coalesce(a.artist, b.authors, ''), coalesce(a.title, b.title, '')
 		FROM changes c
 		LEFT JOIN albums a ON c.library = ?1 AND a.folder = c.folder
 		LEFT JOIN books b ON c.library <> ?1 AND b.library = c.library AND b.folder = c.folder
 		WHERE c.ended > 0 AND c.ended >= ?2 AND c.ended < ?3 AND (c.state = ?4 OR c.state IN (?5, ?6) AND c.kind = ?7)
 		ORDER BY c.ended, c.id`,
-		model.MusicLibrary, from.Unix(), to.Unix(), model.StateFailed, model.StateApplied, model.StateUndone, model.ChangeImport)
+		[]any{model.MusicLibrary, from.Unix(), to.Unix(), model.StateFailed, model.StateApplied, model.StateUndone, model.ChangeImport}, func(row scanner) error {
+			var at shelf
+			var state model.ChangeState
+			var title, replaces, joins, by, name string
+			if err := row.Scan(&at.library, &at.imported, &state, &at.folder, &title, &replaces, &joins, &by, &name); err != nil {
+				return err
+			}
+
+			now, seen := last[at]
+			now.failed = state == model.StateFailed
+			// One that failed or was taken back leaves what another brought; what
+			// is new stays new though completed or replaced since.
+			if as := cameOf(state, replaces, joins); as != cameNothing && now.as != cameNew {
+				now.as = as
+			}
+			if !seen {
+				order = append(order, at)
+			}
+
+			// Not in the catalogue: the title of the change, which of an inbox
+			// folder is its path.
+			if title == at.folder {
+				title = path.Base(title)
+			}
+			if name != "" && by != "" {
+				name = by + " – " + name
+			}
+			now.name = model.OneLine(cmp.Or(name, title))
+			last[at] = now
+			return nil
+		})
 	if err != nil {
 		return out, err
-	}
-	defer rows.Close()
-
-	var order []shelf
-	last := map[shelf]outcome{}
-	for rows.Next() {
-		var at shelf
-		var state model.ChangeState
-		var title, replaces, joins, by, name string
-		if err := rows.Scan(&at.library, &at.imported, &state, &at.folder, &title, &replaces, &joins, &by, &name); err != nil {
-			return out, err
-		}
-
-		now, seen := last[at]
-		now.failed = state == model.StateFailed
-		// One that failed or was taken back leaves what another brought; what
-		// is new stays new though completed or replaced since.
-		if as := cameOf(state, replaces, joins); as != cameNothing && now.as != cameNew {
-			now.as = as
-		}
-		if !seen {
-			order = append(order, at)
-		}
-
-		// Not in the catalogue: the title of the change, which of an inbox
-		// folder is its path.
-		if title == at.folder {
-			title = path.Base(title)
-		}
-		if name != "" && by != "" {
-			name = by + " – " + name
-		}
-		now.name = model.OneLine(cmp.Or(name, title))
-		last[at] = now
 	}
 	for _, at := range order {
 		list(&out, at.library, last[at])
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // cameOf is what an import, or a change that failed, brought.

@@ -16,26 +16,17 @@ const firstTracks = `SELECT a.folder, t.name, json_remove(g.tags, '$.LYRICS', '$
 // FirstTracks calls each with every album's first readable track: its file
 // name and tags without lyrics.
 func (r *Albums) FirstTracks(each func(folder, name string, tags model.Tags) error) error {
-	rows, err := r.db.Query(firstTracks)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
+	return eachRow(r.db, firstTracks, nil, func(row scanner) error {
 		var folder, name, raw string
-		if err := rows.Scan(&folder, &name, &raw); err != nil {
+		if err := row.Scan(&folder, &name, &raw); err != nil {
 			return err
 		}
 		var tags model.Tags
 		if err := json.Unmarshal([]byte(raw), &tags); err != nil {
 			return err
 		}
-		if err := each(folder, name, tags); err != nil {
-			return err
-		}
-	}
-	return rows.Err()
+		return each(folder, name, tags)
+	})
 }
 
 // SetWanted replaces where the path rules want albums (by folder).
@@ -60,39 +51,15 @@ func (r *Albums) SetWanted(wanted map[string]model.Wanted) error {
 // Wanted returns where the path rules want albums (by folder); an album
 // missing wants to stay where it is.
 func (r *Albums) Wanted() (map[string]model.Wanted, error) {
-	rows, err := r.db.Query("SELECT folder, path, rule FROM wanted")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.Wanted{}
-	for rows.Next() {
+	return keyed(r.db, "SELECT folder, path, rule FROM wanted", nil, func(row scanner) (string, model.Wanted, error) {
 		var folder, path, rule string
-		if err := rows.Scan(&folder, &path, &rule); err != nil {
-			return nil, err
-		}
-		out[folder] = model.Wanted{Path: path, NoPath: path == "", Rule: rule}
-	}
-	return out, rows.Err()
+		err := row.Scan(&folder, &path, &rule)
+		wanted := model.Wanted{Path: path, NoPath: path == "", Rule: rule}
+		return folder, wanted, err
+	})
 }
 
 // Added returns when each album was taken in, in seconds since 1970, by folder.
 func (r *Albums) Added() (map[string]int64, error) {
-	rows, err := r.db.Query("SELECT folder, added FROM album_notes")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]int64{}
-	for rows.Next() {
-		var folder string
-		var added int64
-		if err := rows.Scan(&folder, &added); err != nil {
-			return nil, err
-		}
-		out[folder] = added
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT folder, added FROM album_notes", nil, pair[string, int64])
 }

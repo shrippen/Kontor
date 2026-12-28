@@ -28,22 +28,15 @@ func (r *WaitingBooks) Mark(list []model.MarkedBook, before time.Time) error {
 func (r *WaitingBooks) Marked(asins, names []string) ([]model.MarkedBook, error) {
 	first, _ := json.Marshal(asins) // strings
 	second, _ := json.Marshal(names)
-	rows, err := r.db.Query(`SELECT asin, name, size, why, seen FROM book_marks WHERE asin <> '' AND asin IN (SELECT value FROM json_each(?))
-		OR asin = '' AND name IN (SELECT value FROM json_each(?))`, string(first), string(second))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.MarkedBook
-	for rows.Next() {
-		var one model.MarkedBook
-		var seen int64
-		if err := rows.Scan(&one.ASIN, &one.Name, &one.Size, &one.Why, &seen); err != nil {
-			return nil, err
-		}
-		one.Seen = time.Unix(seen, 0)
-		out = append(out, one)
-	}
-	return out, rows.Err()
+	return collect(r.db, `SELECT asin, name, size, why, seen FROM book_marks WHERE asin <> '' AND asin IN (SELECT value FROM json_each(?))
+		OR asin = '' AND name IN (SELECT value FROM json_each(?))`,
+		[]any{string(first), string(second)}, func(row scanner) (model.MarkedBook, error) {
+			var one model.MarkedBook
+			var seen int64
+			if err := row.Scan(&one.ASIN, &one.Name, &one.Size, &one.Why, &seen); err != nil {
+				return one, err
+			}
+			one.Seen = time.Unix(seen, 0)
+			return one, nil
+		})
 }
