@@ -70,8 +70,9 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 // trashSize is what the page of the trash counts, added up.
 func (a *app) trashSize(ctx context.Context, library string) (int64, int, error) {
 	found, shut, err := a.libraries[library].Trash(ctx)
-	// Not made yet: the measuring has told a missing disk before.
-	if errors.Is(err, change.ErrNoTrash) {
+	// Not made yet. Of a new, empty library Kontor never put anything there; a
+	// known one that is away is another error.
+	if errors.Is(err, change.ErrNoTrash) || errors.Is(err, change.ErrNewLibrary) {
 		return 0, 0, nil
 	}
 

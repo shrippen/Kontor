@@ -94,6 +94,21 @@ func TestTrashSizeShut(t *testing.T) {
 	if size := healthSize(t, a); size != 3 {
 		t.Errorf("size %d", size)
 	}
+	if report, err := a.health.Report(); err != nil || report.Trashes[0].Shut != 1 {
+		t.Errorf("folders not read: %d, %v", report.Trashes[0].Shut, err)
+	}
+}
+
+// Before the first music there is no trash either: it holds nothing.
+func TestTrashSizeNew(t *testing.T) {
+	folders := testkit.Folders(t)
+	if err := os.RemoveAll(folders[model.RootTrash]); err != nil {
+		t.Fatal(err)
+	}
+	config(t, folders, true)
+	if size := healthSize(t, opened(t)); size != 0 {
+		t.Errorf("size %d", size)
+	}
 }
 
 // Both pages show one size: neither counts Kontor's own files.
