@@ -50,6 +50,9 @@ var allowed = map[string][]string{
 	"internal/services/auth":    {"internal/repos", "internal/drivers/oidc"},
 	"internal/services/library": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/match", "internal/paths", "internal/plan"},
 
+	// The runs over many albums: it uses library, never the other way round.
+	"internal/services/albumcare": {"internal/services/library", "internal/services/change", "internal/services/jobs", "internal/repos", "internal/files", "internal/files/scan", "internal/checks", "internal/paths", "internal/plan"},
+
 	"internal/services/lyrics": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/files", "internal/files/scan", "internal/checks", "internal/match", "internal/plan", "internal/lrc", "internal/wrkit"},
 
 	// The same as watch, whose tables of discographies it shares.

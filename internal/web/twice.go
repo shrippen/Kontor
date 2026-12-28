@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"kontor/internal/i18n"
-	"kontor/internal/services/library"
+	"kontor/internal/services/albumcare"
 )
 
 // Albums that are there twice (Z-08): looked for from the page of the doubles,
@@ -28,7 +28,7 @@ const (
 // pairRow is a pair of the preview with its number.
 type pairRow struct {
 	Index int
-	library.Pair
+	albumcare.Pair
 }
 
 // sides of the two, as the head of the table names them.
@@ -61,7 +61,7 @@ func (p pairRow) Hear(lang i18n.Lang) hearTwice {
 	for n, title := range p.Titles {
 		row := heardTwice{Title: title.Title, Gone: len(list.Tracks), Louder: title.Louder, Known: title.Known}
 		for _, version := range []struct {
-			library.Version
+			albumcare.Version
 			side string
 		}{{title.Gone, gone}, {title.Stays, stays}} {
 			track := soundOf(musicTonePath, url.Values{folderParam: {version.Folder}}, version.Track)
@@ -75,7 +75,7 @@ func (p pairRow) Hear(lang i18n.Lang) hearTwice {
 	return out
 }
 
-func pairRows(all []library.Pair, page int) []pairRow {
+func pairRows(all []albumcare.Pair, page int) []pairRow {
 	out := make([]pairRow, 0, manyRows)
 	for i, pair := range partOf(all, page) {
 		out = append(out, pairRow{Index: page*manyRows + i, Pair: pair})
@@ -84,7 +84,7 @@ func pairRows(all []library.Pair, page int) []pairRow {
 }
 
 func (s *server) askTwice(w http.ResponseWriter, r *http.Request) {
-	s.toMany(w, r, s.library.AskTwice())
+	s.toMany(w, r, s.albumCare.AskTwice())
 }
 
 // removeTwice asks once more about the picked albums; only that form, sent with
@@ -96,13 +96,13 @@ func (s *server) removeTwice(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.PostFormValue(changeIDField), 10, 64)
 	picks, fields := pickedPairs(r.PostForm)
 	if r.PostFormValue("confirm") == confirmed {
-		s.toMany(w, r, s.library.AskRemove(id, picks))
+		s.toMany(w, r, s.albumCare.AskRemove(id, picks))
 		return
 	}
 
-	removals, left, err := s.library.Chosen(id, picks)
+	removals, left, err := s.albumCare.Chosen(id, picks)
 	if err == nil && len(removals) == 0 {
-		err = library.ErrNonePicked
+		err = albumcare.ErrNonePicked
 	}
 	if err != nil {
 		s.fail(w, err)
@@ -123,7 +123,7 @@ func (s *server) removeTwice(w http.ResponseWriter, r *http.Request) {
 
 // goneRows are the folders a removal takes, each with what goes along, and what
 // stays beside them.
-func goneRows(one library.Removal) (goes, stays []named) {
+func goneRows(one albumcare.Removal) (goes, stays []named) {
 	along := map[string]string{}
 	for _, beside := range one.Gone.Beside {
 		if beside.Whole {
@@ -145,7 +145,7 @@ func goneRows(one library.Removal) (goes, stays []named) {
 }
 
 // pickedPairs reads the picked pairs of a form, and keeps its fields for the next.
-func pickedPairs(form url.Values) (picks []library.Pick, fields []formValue) {
+func pickedPairs(form url.Values) (picks []albumcare.Pick, fields []formValue) {
 	// Pairs are numbered from 0 and at most those of one page are sent.
 	for name := range form {
 		number, ok := cutNumber(name, pairField)
@@ -156,9 +156,9 @@ func pickedPairs(form url.Values) (picks []library.Pick, fields []formValue) {
 		if value != pickGone && value != pickSwap {
 			continue
 		}
-		picks = append(picks, library.Pick{Pair: number, Swap: value == pickSwap})
+		picks = append(picks, albumcare.Pick{Pair: number, Swap: value == pickSwap})
 	}
-	slices.SortFunc(picks, func(a, b library.Pick) int { return cmp.Compare(a.Pair, b.Pair) })
+	slices.SortFunc(picks, func(a, b albumcare.Pick) int { return cmp.Compare(a.Pair, b.Pair) })
 	for _, pick := range picks {
 		value := pickGone
 		if pick.Swap {

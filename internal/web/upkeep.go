@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/services/albumcare"
 	healthsrv "kontor/internal/services/health"
-	"kontor/internal/services/library"
 )
 
 // upkeepRows is how many albums of one kind the maintenance page lists at once.
@@ -35,7 +35,7 @@ type upkeepData struct {
 	Hidden   int        // albums taken off the list of the fakes
 	Unheard  int        // and off that of the sound
 	// Unfinished is the move that stopped before its last album.
-	Unfinished library.Unfinished
+	Unfinished albumcare.Unfinished
 	verdict
 }
 
@@ -76,7 +76,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	for i := range hints {
 		byKind[hints[i].Kind] = append(byKind[hints[i].Kind], &hints[i])
 	}
-	data := upkeepData{Music: music, CanLoud: s.library.CanLoud()}
+	data := upkeepData{Music: music, CanLoud: s.albumCare.CanLoud()}
 	if data.Checked, data.Files, err = s.library.Checked(); err != nil {
 		s.fail(w, err)
 		return
@@ -91,7 +91,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data.Halts, data.Lanes = haltsOf(data.Held, ""), s.inbox.Shut()
-	if data.Unfinished, err = s.library.Unfinished(); err != nil {
+	if data.Unfinished, err = s.albumCare.Unfinished(); err != nil {
 		s.fail(w, err)
 		return
 	}

@@ -1,9 +1,14 @@
 package main
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"testing"
 
+	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/repos"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
 
@@ -57,7 +62,44 @@ func TestRestoreLyricsRun(t *testing.T) {
 
 	a.restoreJobs()
 
-	if got := a.library.Many(); got.Total != 1 {
+	if got := a.albumCare.Many(); got.Total != 1 {
 		t.Errorf("not shown as running: %+v", got)
+	}
+}
+
+// A measuring of loudness stored before comes back to the service of the runs.
+func TestRestoreMeasuring(t *testing.T) {
+	if _, err := ffmpeg.New(ffmpeg.Program); err != nil {
+		t.Skip(err)
+	}
+	config(t, testkit.Folders(t), false)
+	loudnessOn(t)
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+	// Folder "Ann/Sea".
+	if _, err := repos.NewJobs(a.db).Add(measuresQueue, "library.loudness", "", []byte(`["QW5uL1NlYQ=="]`)); err != nil {
+		t.Fatal(err)
+	}
+
+	a.restoreJobs()
+
+	if !a.measures.Busy("library.loudness", "") {
+		t.Error("the measuring is not queued")
+	}
+}
+
+// loudnessOn has the program of config recompute loudness.
+func loudnessOn(t *testing.T) {
+	t.Helper()
+	file := filepath.Join(os.Getenv(configEnv), settings.FileName)
+	text, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, bytes.Replace(text, []byte("loudness: false"), []byte("loudness: true"), 1), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

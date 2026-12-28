@@ -12,6 +12,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
@@ -32,9 +33,10 @@ func TestManyDiscsStayPut(t *testing.T) {
 		t.Fatal(err)
 	}
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, unique)
+	care := albumCareOf(t, d, lib, folders)
 	server, in := serveInbox(t, d, lib, folders, nil)
 	runs := jobs.New()
-	lib.UseRuns(repos.NewChanges(d), runs)
+	care.UseRuns(repos.NewChanges(d), runs)
 	work(t, runs)
 	if _, err := lib.Scan(context.Background()); err != nil {
 		t.Fatal(err)
@@ -44,9 +46,9 @@ func TestManyDiscsStayPut(t *testing.T) {
 	until(t, runs.Serving)
 	postLocation(t, server, "/auswahl", url.Values{"alle": {"dazu"}})
 
-	w := manyWorld{server: server, lib: lib}
+	w := manyWorld{server: server, lib: lib, care: care}
 	w.send(t, url.Values{"a.LABEL": {"New"}})
-	preview := w.stage(t, library.StagePlanned)
+	preview := w.stage(t, albumcare.StagePlanned)
 	if strings.Contains(preview, "anderer Ordner") || strings.Contains(preview, "Ordner. Umziehen") {
 		t.Errorf("a folder of its own for a CD:\n%s", preview)
 	}

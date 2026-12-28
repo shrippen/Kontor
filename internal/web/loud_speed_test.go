@@ -42,7 +42,8 @@ func TestSpeedLoudness(t *testing.T) {
 	loudless(t, albums)
 	folders := testkit.Folders(t)
 	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
-	lib.UseMeter(even{}, -18, plan.TagRules{}, jobs.New()) // never served: the albums wait
+	care := albumCareOf(t, d, lib, folders)
+	care.UseMeter(even{}, -18, plan.TagRules{}, jobs.New()) // never served: the albums wait
 	server, in := serveInbox(t, d, lib, folders, nil)
 
 	ctx, stop := context.WithCancel(context.Background())

@@ -5,7 +5,7 @@ import (
 	"path"
 
 	"kontor/internal/model"
-	"kontor/internal/services/library"
+	"kontor/internal/services/albumcare"
 )
 
 // Moving albums by the path rules (S-03). Every way to it sends a form to one
@@ -38,23 +38,23 @@ func (s *server) askMove(w http.ResponseWriter, r *http.Request) {
 		return
 	// Not following a special rule may be on purpose: each is ticked by hand.
 	case kind != "" && kind != model.HintRule:
-		err = s.library.AskMoveKind(kind)
+		err = s.albumCare.AskMoveKind(kind)
 	case r.PostForm.Has(movePicked):
-		err = s.library.AskMovePicked()
+		err = s.albumCare.AskMovePicked()
 	case r.PostForm.Has(moveAll):
-		err = s.library.AskMoveAll()
+		err = s.albumCare.AskMoveAll()
 	default:
-		err = s.library.AskMove(r.PostForm[moveAlbum])
+		err = s.albumCare.AskMove(r.PostForm[moveAlbum])
 	}
 	s.toMany(w, r, err)
 }
 
 func (s *server) continueMove(w http.ResponseWriter, r *http.Request) {
-	s.toMany(w, r, s.library.AskContinue())
+	s.toMany(w, r, s.albumCare.AskContinue())
 }
 
 func (s *server) dropMove(w http.ResponseWriter, r *http.Request) {
-	s.toMany(w, r, s.library.DropUnfinished())
+	s.toMany(w, r, s.albumCare.DropUnfinished())
 }
 
 func (s *server) moveRoutes(mux *http.ServeMux) {
@@ -69,12 +69,12 @@ type movedFile struct{ From, To string }
 
 // movedAlbum is an album of the preview as the page lists it.
 type movedAlbum struct {
-	library.AlbumMove
+	albumcare.AlbumMove
 	Renames bool // only names of files change
 	Lines   []movedFile
 }
 
-func movedAlbums(moves []library.AlbumMove) []movedAlbum {
+func movedAlbums(moves []albumcare.AlbumMove) []movedAlbum {
 	out := make([]movedAlbum, 0, len(moves))
 	for _, move := range moves {
 		one := movedAlbum{AlbumMove: move, Renames: path.Clean(move.To) == path.Clean(move.Folder)}

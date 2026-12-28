@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
-	"kontor/internal/services/library"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/testkit"
 )
 
@@ -92,7 +92,7 @@ func TestFakeTwicePage(t *testing.T) {
 	if _, at := postLocation(t, w.server, "/wartung/doppelte/alben", nil); at != "/durchgang" {
 		t.Fatal(at)
 	}
-	preview := w.stage(t, library.StagePlanned)
+	preview := w.stage(t, albumcare.StagePlanned)
 	inOrder(t, preview, "Keines ist klar besser", "<small>Vermutlich aus MP3 oder AAC</small>")
 	if strings.Count(preview, "Vermutlich aus MP3 oder AAC") != 1 || strings.Contains(preview, "Vorschlag") {
 		t.Error("the other album is suspected too, or one is proposed")

@@ -21,7 +21,7 @@ func (s *Service) Lossy() (out []model.Lossy, hidden int, err error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	cuts, err := s.cutoffs(model.CutSuspects)
+	cuts, err := s.Cutoffs(model.CutSuspects)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -48,7 +48,7 @@ func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.library.CanBack(), Back: part.Back, More: part.More}
+	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.albumCare.CanBack(), Back: part.Back, More: part.More}
 	for _, group := range found.Groups {
 		data.Heard = append(data.Heard, versionsOf(group))
 	}

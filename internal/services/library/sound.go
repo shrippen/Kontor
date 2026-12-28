@@ -14,7 +14,7 @@ import (
 // the one the last scan saw waits for the next run; one that cannot be read
 // is kept as damaged and tried again then.
 func (s *Service) CheckSound(ctx context.Context) (checked, damaged int, err error) {
-	if err := s.identify(); err != nil {
+	if err := s.Identify(); err != nil {
 		return 0, 0, err
 	}
 	files, err := s.albums.Unchecked()

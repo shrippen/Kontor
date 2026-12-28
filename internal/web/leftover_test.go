@@ -17,6 +17,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
@@ -40,7 +41,7 @@ func TestRunHalfBack(t *testing.T) {
 	})
 
 	w.send(t, url.Values{"neu.name": {"album"}, "neu.wert": {"Same"}})
-	w.stage(t, library.StagePlanned)
+	w.stage(t, albumcare.StagePlanned)
 	if _, page := get(t, w.server, "/durchgang", "de"); strings.Contains(page, "nicht zu Ende zurückgenommen") {
 		t.Errorf("nothing was broken off:\n%s", page)
 	}
@@ -199,7 +200,8 @@ func TestLoudnessBrokenOff(t *testing.T) {
 	}
 	folders := testkit.Folders(t)
 	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
-	lib.UseMeter(even{}, -18, plan.TagRules{}, jobs.New()) // never served: the album waits
+	care := albumCareOf(t, d, lib, folders)
+	care.UseMeter(even{}, -18, plan.TagRules{}, jobs.New()) // never served: the album waits
 	server, in := serveInbox(t, d, lib, folders, nil)
 	ctx, stop := context.WithCancel(context.Background())
 	t.Cleanup(stop)
