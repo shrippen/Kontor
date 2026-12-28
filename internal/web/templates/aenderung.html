@@ -7,8 +7,8 @@
 <div class="page-head"><div><h1 class="page-title">{{title $l .Row}}</h1>
 <p class="sub">{{if .Ended.IsZero}}{{t $l "history.preview.at"}} {{end}}{{dayName $l .When}}, {{hour .When}}{{if not .Previewed.IsZero}} · {{t $l "history.planned" (when $l .Previewed)}}{{end}}{{with .By}} · {{.}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}} · <small>{{t $l "history.change" (str .ID)}}</small></p></div>
 {{template "change-action" (list $l .Row "btn btn-outline")}}</div>
-{{if .Note}}<p class="callout callout-warn">{{.Note}}</p>{{end}}
-{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed}}</p>{{end}}
+{{with .Note}}{{template "problem" (list $l (plainText $l .))}}{{end}}
+{{with .Failed}}{{template "problem" (list $l (led "problem.failed" (plainText $l .)))}}{{end}}
 {{if and .Why (not .Waiting)}}<p class="sub">{{if .Other}}{{t $l (print "history.why." .Why)}} <a href="/verlauf/{{.Other}}">{{line $l .Cause}}</a>{{else if eq .Why "library"}}{{t $l "history.why.library" .Library}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</p>{{end}}
 <div class="change-sum">{{if .Face.Title}}{{template "titled" (list .Face.Color .Cover .Called)}}{{end}}<div class="stack">
   {{if not .Digest.Done}}<p>{{if .Digest.Comes}}{{t $l "history.plan.comes"}}{{else}}{{t $l "history.plan.was"}}{{end}}</p>{{if not .Digest.Way}}<p>{{wish $l .Row}}{{with .Digest.Kept}} ({{many $l "history.files.count" .}}){{end}}</p>{{end}}{{end}}

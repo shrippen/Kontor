@@ -325,7 +325,7 @@ func TestInboxPlanShown(t *testing.T) {
 		t.Fatalf("preview: %d, want 303", got)
 	}
 	body := pageHas(t, server, storeForm)
-	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<", `neu: <code class="diff path-move">`, ".lrc</ins></code>", "Vorschau für: Live", `<details class="fold" data-plan>`, "2 Titel, Tags und Dateinamen ansehen", "Dateien aus dem Eingang auf dem Server kommen in Kontors Papierkorb."} {
+	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<", `neu: <code class="diff path-move">`, ".lrc</ins></code>", "Vorschau für: old album – Old Artist", `<details class="fold" data-plan>`, "2 Titel, Tags und Dateinamen ansehen", "Dateien aus dem Eingang auf dem Server kommen in Kontors Papierkorb."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing from the plan:\n%s", want, body)
 		}

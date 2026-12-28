@@ -2,6 +2,7 @@ package web
 
 import (
 	"path"
+	"strings"
 	"time"
 
 	"kontor/internal/i18n"
@@ -48,7 +49,7 @@ func (r historyRow) Row() historyRow { return r }
 func (r historyRow) Called() string {
 	title := r.Title
 	if r.Library == model.MusicLibrary && (r.Deed == change.DeedStore || r.Deed == change.DeedJoin) {
-		title = "" // that of the folder it came in, as "ann_fog_WEB"
+		title = tagTitle(r.Change)
 	}
 	for _, name := range []string{r.Name, r.Face.Title, title} {
 		if name != "" {
@@ -56,6 +57,19 @@ func (r historyRow) Called() string {
 		}
 	}
 	return path.Base(r.Folder)
+}
+
+// tagTitle is the title of an import, "" where it is only the folder it came
+// in, as "ann_fog_WEB": so were those titled that have no album, and older ones.
+func tagTitle(c model.Change) string {
+	for _, step := range c.Steps {
+		_, in, _ := strings.Cut(step.From.Rel, "/") // "auto/ann_fog_WEB/CD1/1.flac"
+		folder, _, _ := strings.Cut(in, "/")
+		if step.From.Root == model.RootInbox && folder == c.Title {
+			return ""
+		}
+	}
+	return c.Title
 }
 
 // By is whose album or book it is, or "".

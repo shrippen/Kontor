@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
@@ -35,10 +36,11 @@ func (harbourLyrics) Each(_ context.Context, q model.LyricQuery, see func(model.
 
 // originWorld is an inbox folder of the two tracks of ferryRelease, searched.
 type originWorld struct {
-	t      *testing.T
-	server *httptest.Server
-	in     *inbox.Service
-	folder string
+	t       *testing.T
+	server  *httptest.Server
+	in      *inbox.Service
+	folder  string
+	folders files.Folders
 }
 
 // originOf searches the folder; candidates, if any, take the place of what the
@@ -87,7 +89,7 @@ func originOf(t *testing.T, folder string, candidates ...model.Candidate) origin
 			t.Fatal(err)
 		}
 	}
-	return originWorld{t, server, in, folder}
+	return originWorld{t, server, in, folder, folders}
 }
 
 // takeIn previews the folder as release ("" for its own tags) and stores it.
@@ -174,7 +176,7 @@ func grouped(t *testing.T, section string) {
 	}
 	shown, folded, _ := strings.Cut(brainzRow, "<details>")
 	if !strings.Contains(fileRow, "Kommentar") || !strings.Contains(shown, "Titel") || strings.Contains(shown, "MusicBrainz-Nummer") ||
-		!strings.Contains(folded, "<summary>und ") || !strings.Contains(folded, "MusicBrainz-Nummer des Albums") {
+		!strings.Contains(folded, "<summary>und ") || !strings.Contains(folded, "MusicBrainz-Nummer der Ausgabe") {
 		t.Errorf("rows:\n%s\n%s", fileRow, brainzRow)
 	}
 }

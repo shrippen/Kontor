@@ -38,10 +38,10 @@
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
 {{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
 {{if .Data.Resting}}<form class="callout callout-warn" method="post" action="/eingang/freigeben"><p>{{t $l "inbox.resting"}}</p><button class="btn btn-sm">{{t $l "inbox.resting.end"}}</button></form>{{end}}
-{{with .Data.Stalled}}<p class="callout callout-warn">{{t $l "inbox.stalled"}} {{.}}</p>{{end}}
+{{with .Data.Stalled}}{{template "problem" (list $l (led "inbox.stalled" (plainText $l .)))}}{{end}}
 {{if .Data.Empty}}<p class="callout callout-warn">{{t $l "inbox.newlibrary"}} <code>kontor adopt</code></p>
-{{else}}{{with .Data.Refused}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
-{{if $list.Books}}{{range .Data.Unready}}<p class="callout callout-warn">{{t $l "inbox.refused"}} {{.}}</p>{{end}}{{end}}
+{{else}}{{with .Data.Refused}}{{template "problem" (list $l (led "inbox.refused" (plainText $l .)))}}{{end}}{{end}}
+{{if $list.Books}}{{range .Data.Unready}}{{template "problem" (list $l (led "inbox.refused" (plainText $l .)))}}{{end}}{{end}}
 {{with .Data.Upload}}<p class="callout{{if ne . "done"}} callout-warn{{end}}" role="status">{{t $l (print "inbox.upload." .)}}</p>{{end}}
 {{if .Data.Asked}}<p class="callout" role="status">{{t $l "inbox.asked" (num $l .Data.Taken) (num $l .Data.Skipped)}}{{if .Data.Full}} {{t $l "inbox.skipped.full" (num $l .Data.QueueLimit)}}{{end}}</p>{{end}}
 {{with .Data.LeftOut}}<p class="callout callout-warn" role="status">{{t $l "inbox.leftout"}} {{range $i, $f := .}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>{{end}}
@@ -132,7 +132,7 @@
 {{define "inbox-do"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}
     {{if .GivenUp}}<p class="callout callout-warn">{{t $l "job.givenup"}}</p>{{end}}
     {{if .Bootleg}}<p>{{t $l "inbox.bootleg"}}</p>{{end}}
-    {{if and .Found.Problem (not .Shut) (not .Odd) (not .Unfit) (not .Kept) (not .OldPreview)}}<p class="callout callout-warn">{{with .ProblemKey}}{{t $l .}}{{else}}{{.Found.Problem}}{{end}}</p>{{end}}
+    {{if and .Found.Problem (not .Shut) (not .Odd) (not .Unfit) (not .Kept) (not .OldPreview)}}{{with .ProblemKey}}<p class="callout callout-warn">{{t $l .}}</p>{{else}}{{template "problem" (list $l (plainText $l .Found.Problem))}}{{end}}{{end}}
     {{if .Dropped}}<p class="callout callout-warn">{{t $l "inbox.dropped"}}</p>{{end}}
     {{with .Odd}}<p class="callout callout-warn">{{t $l "inbox.odd" .}}</p>{{end}}
     {{with .Unfit}}<p class="callout callout-warn">{{t $l "edit.odd" .File .Tag}}</p>{{end}}

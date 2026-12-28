@@ -47,7 +47,7 @@ func TestAPIConfirm(t *testing.T) {
 	path := fmt.Sprintf("/api/v1/inbox/previews/%v", id)
 	res, got := call(t, server, http.MethodGet, path, reader, "")
 	steps, _ := got["steps"].([]any)
-	if res.StatusCode != http.StatusOK || got["folder"] != "bootleg/Live" || got["album"] != "Live" || got["stale"] != false || got["originals"] != 3.0 || got["warnings"] == nil || len(steps) == 0 {
+	if res.StatusCode != http.StatusOK || got["folder"] != "bootleg/Live" || got["album"] != "old album – Old Artist" || got["stale"] != false || got["originals"] != 3.0 || got["warnings"] == nil || len(steps) == 0 {
 		t.Fatalf("preview: %d %v", res.StatusCode, got)
 	}
 
