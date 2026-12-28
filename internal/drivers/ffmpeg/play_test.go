@@ -11,6 +11,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"kontor/internal/drivers/program"
 )
 
 // endless is a player whose program writes its pid and never ends by itself.
@@ -136,7 +138,7 @@ func (p *pausing) Write(data []byte) (int, error) {
 }
 
 // pause is longer than a killed ffmpeg may hold its output open.
-const pause = 2 * stopWait
+const pause = 2 * program.StopWait
 
 // Whoever pauses loses none of the sound, though ffmpeg has ended meanwhile.
 func TestPlayPausedReader(t *testing.T) {
@@ -159,7 +161,7 @@ func TestPlayChildHoldsOn(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(5 * stopWait):
+	case <-time.After(5 * program.StopWait):
 		t.Fatal("still playing")
 	}
 }

@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
-	"syscall"
-	"time"
+
+	"kontor/internal/drivers/program"
 )
 
 // Program is the name keyfinder-cli is found by.
@@ -22,9 +22,6 @@ var (
 	// ErrStopped means it was killed: that says nothing about the file.
 	ErrStopped = errors.New("keyfinder-cli was stopped")
 )
-
-// stopWait is how long a killed program may hold its output open.
-const stopWait = time.Second
 
 // answer is a key as the program writes it: "A", "Abm".
 var answer = regexp.MustCompile(`^([A-G]b?)(m?)\s*$`)
@@ -61,20 +58,18 @@ func (c *Client) Key(ctx context.Context, file string) (string, error) {
 	if err != nil || len(wave) == 0 {
 		return "", err
 	}
-	cmd := exec.CommandContext(ctx, c.program, "/dev/stdin")
+	cmd := program.Command(ctx, c.program, "/dev/stdin")
 	cmd.Stdin = bytes.NewReader(wave)
-	cmd.WaitDelay = stopWait
 	out, err := cmd.Output()
 
-	exit := new(exec.ExitError)
-	switch {
-	case ctx.Err() != nil:
+	switch program.Ended(ctx, err) {
+	case program.Canceled:
 		return "", ctx.Err()
-	case errors.As(err, &exit) && killed(exit):
+	case program.Stopped:
 		return "", fmt.Errorf("%w: %w", ErrStopped, err)
-	case errors.As(err, &exit):
+	case program.Failed:
 		return "", nil
-	case err != nil:
+	case program.Missing:
 		return "", fmt.Errorf("%w: %w", ErrMissing, err)
 	}
 
@@ -87,10 +82,4 @@ func (c *Client) Key(ctx context.Context, file string) (string, error) {
 		note = sharp
 	}
 	return note + string(found[2]), nil
-}
-
-// killed says whether a run was ended from outside.
-func killed(exit *exec.ExitError) bool {
-	status, ok := exit.Sys().(syscall.WaitStatus)
-	return ok && (status.Signal() == syscall.SIGKILL || status.Signal() == syscall.SIGTERM)
 }

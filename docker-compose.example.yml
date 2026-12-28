@@ -10,7 +10,7 @@ services:
     volumes:
       - ./config:/config # kontor.yaml, kontor.db, plugins/
       # Inbox, library and trash in one volume, at the paths in kontor.yaml.
-      - /mnt/blackmesa/Audio:/mnt/blackmesa/Audio
+      - /srv/media:/srv/media
     environment:
       TZ: Europe/Berlin
       # User and group Kontor runs as; /config is handed to them at start.
