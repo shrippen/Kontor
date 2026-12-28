@@ -39,6 +39,9 @@ const (
 	statusOK = "ok"
 )
 
+// errTooLong is an answer over maxAnswer.
+var errTooLong = errors.New("answer too long")
+
 // Numbers of AcoustID's errors.
 const (
 	codeFingerprint = 3 // the fingerprint is none
@@ -79,7 +82,12 @@ func (c *Client) Lookup(ctx context.Context, fingerprint string, length time.Dur
 // Identify returns the recordings a sound of this length is, with their names:
 // one hit per result that is alike enough, the most alike first.
 func (c *Client) Identify(ctx context.Context, fingerprint string, length time.Duration) ([]model.SoundHit, error) {
-	got, err := c.ask(ctx, fingerprint, length, "recordings")
+	// Release groups tell live from studio. Without "compress": the server
+	// trips over it where a recording has no release group.
+	got, err := c.ask(ctx, fingerprint, length, "recordings releasegroups")
+	if errors.Is(err, errTooLong) {
+		return nil, nil // as long the next time: it must not end every night here
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +137,7 @@ func (c *Client) post(ctx context.Context, form url.Values) ([]byte, int, error)
 		return nil, 0, withoutAddress(err)
 	}
 	if len(data) > maxAnswer {
-		return nil, 0, fmt.Errorf("answer over %d bytes", maxAnswer)
+		return nil, 0, fmt.Errorf("%w: over %d bytes", errTooLong, maxAnswer)
 	}
 	return data, resp.StatusCode, nil
 }
@@ -159,6 +167,9 @@ type answer struct {
 			Artists  []struct {
 				Name string `json:"name"`
 			} `json:"artists"`
+			ReleaseGroups []struct {
+				Secondary []string `json:"secondarytypes"`
+			} `json:"releasegroups"`
 			Releases []struct {
 				ID string `json:"id"`
 			} `json:"releases"`
@@ -205,6 +216,9 @@ func hitsIn(got answer) []model.SoundHit {
 			one := model.SoundRecording{ID: r.ID, Title: r.Title, Length: time.Duration(r.Duration * float64(time.Second))}
 			for _, artist := range r.Artists {
 				one.Artists = append(one.Artists, artist.Name)
+			}
+			for _, group := range r.ReleaseGroups {
+				one.Groups = append(one.Groups, group.Secondary)
 			}
 			hit.Recordings = append(hit.Recordings, one)
 		}

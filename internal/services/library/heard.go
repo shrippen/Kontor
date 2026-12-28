@@ -118,8 +118,8 @@ func (s *Service) checkTrack(ctx context.Context, track model.TaggedSound, now t
 	if is, err := scan.Stat(s.folders, place); err != nil || is.Size != track.Size || !is.Changed.Equal(track.Changed) {
 		return nil
 	}
-	other, _ := checks.OtherSound(track, hits)
-	return s.albums.SetHeard(track.AlbumFile, other, now)
+	other, off, _ := checks.OtherSound(track, hits)
+	return s.albums.SetHeard(track.AlbumFile, other, off, now)
 }
 
 // soundHints are the albums heard as something else; none while switched off.

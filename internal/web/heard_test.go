@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/testkit"
 )
 
 type printed struct{}
@@ -27,6 +28,35 @@ func (tide) Identify(_ context.Context, print string, _ time.Duration) ([]model.
 	}
 	rec := model.SoundRecording{ID: "0b6a0000-0000-0000-0000-000000000001", Title: "Open Water", Artists: []string{"Di"}, Length: time.Minute}
 	return []model.SoundHit{{Score: 0.99, Recordings: []model.SoundRecording{rec}}}, nil
+}
+
+// concert hears every file of Bo as a live recording of its own name.
+type concert struct{}
+
+func (concert) Identify(_ context.Context, print string, _ time.Duration) ([]model.SoundHit, error) {
+	if !strings.HasSuffix(print, "Bo/Sea/Tide.flac") {
+		return nil, nil
+	}
+	rec := model.SoundRecording{ID: "0b6a0000-0000-0000-0000-000000000002", Title: "Tide", Groups: [][]string{{model.KindLive}}}
+	return []model.SoundHit{{Score: 0.99, Recordings: []model.SoundRecording{rec}}}, nil
+}
+
+// A live recording of the tagged title is named as such, in both languages.
+func TestSoundPagesLive(t *testing.T) {
+	w := doubleAlbums(t)
+	testkit.Audio(t, filepath.Join(w.dir, "Bo/Sea/Tide.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bo"}, "TITLE": {"Tide"},
+		model.TagRecordingID: {"0b6a0000-0000-0000-0000-000000000003"}})
+	if _, err := w.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	w.lib.UseSound(printed{}, concert{})
+	if _, err := w.lib.CheckTags(context.Background(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for lang, want := range map[string]string{"de": "klingt nach einer Live-Aufnahme", "en": "sounds like a live recording"} {
+		_, body := get(t, w.server, "/wartung?art=sound", lang)
+		inOrder(t, body, "Bo/Sea", "Tide", want)
+	}
 }
 
 // The maintenance names what the tags say and what is heard, leads to the

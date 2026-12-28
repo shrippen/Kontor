@@ -2,6 +2,7 @@ package checks
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,16 +25,21 @@ const (
 // "Fog (2011 Remaster)", "Fog - Remastered".
 var remaster = regexp.MustCompile(`(?i)\s*([(\[][^()\[\]]*remaster[^()\[\]]*[)\]]| - [^-()]*remaster[^-()]*$)`)
 
+// saysLive finds a live recording named in a title or a type.
+var saysLive = regexp.MustCompile(`(?i)\b(live|unplugged|in concert)\b`)
+
 // OtherSound returns the recording a file is heard as where that surely is not
-// what its tags name; else false. hits are those AcoustID knows well enough,
-// the most alike first.
+// what its tags name, and how it differs; else false. hits are those AcoustID
+// knows well enough, the most alike first.
 //
-//	tags name a recording ID ─► not among the hits, and none has title and artist
-//	tags name none           ─► title AND length differ from all of the hits
-func OtherSound(tags model.TaggedSound, hits []model.SoundHit) (model.SoundRecording, bool) {
+//	tags name a recording ID ─► not among the hits, and
+//	                             none has title and artist     ─► other
+//	                             one has, but live against not ─► live, studio
+//	tags name none           ─► title AND length differ from all ─► other
+func OtherSound(tags model.TaggedSound, hits []model.SoundHit) (model.SoundRecording, model.SoundOff, bool) {
 	none := model.SoundRecording{}
 	if len(hits) == 0 || hits[0].Score < SureScore || nameKey(tags.Title) == "" {
-		return none, false
+		return none, model.SoundOther, false
 	}
 	// One without a name says nothing that could be shown.
 	var heard model.SoundRecording
@@ -44,24 +50,78 @@ func OtherSound(tags model.TaggedSound, hits []model.SoundHit) (model.SoundRecor
 		}
 	}
 	if heard.ID == "" {
-		return none, false
+		return none, model.SoundOther, false
 	}
+	named := false
 	for _, hit := range hits {
 		for _, r := range hit.Recordings {
-			if mayBe(tags, r) {
-				return none, false
+			if tags.RecordingID != "" && r.ID == tags.RecordingID {
+				return none, model.SoundOther, false
 			}
+			named = named || mayBe(tags, r)
 		}
 	}
-	return heard, true
+	if !named {
+		return heard, model.SoundOther, true
+	}
+	if off := liveness(tags, hits); off != model.SoundOther {
+		return heard, off, true
+	}
+	return none, model.SoundOther, false
 }
 
-// mayBe says whether the tags may name this recording. Recordings merged at
-// MusicBrainz keep their name under another ID.
+// sureGroups counts the release groups of the recordings of the sure hits:
+// all, those of a live kind, and those of no secondary kind.
+func sureGroups(hits []model.SoundHit) (all, live, plain int) {
+	var groups [][]string
+	for _, hit := range hits {
+		if hit.Score < SureScore {
+			continue
+		}
+		for _, r := range hit.Recordings {
+			groups = append(groups, r.Groups...)
+		}
+	}
+
+	for _, secondary := range groups {
+		if slices.Contains(secondary, model.KindLive) {
+			live++
+		} else if len(secondary) == 0 {
+			plain++
+		}
+	}
+	return len(groups), live, plain
+}
+
+// liveness says whether a file of the right name is a live recording where
+// nothing tagged says so, or the other way round; else SoundOther. It takes a
+// recording ID, and release groups that all say the same.
+func liveness(tags model.TaggedSound, hits []model.SoundHit) model.SoundOff {
+	if tags.RecordingID == "" {
+		return model.SoundOther
+	}
+	groups, live, plain := sureGroups(hits)
+
+	// Only the type of the album claims a live recording: "Live and Let Die"
+	// is none.
+	typed := saysLive.MatchString(strings.Join(tags.ReleaseType, " "))
+	switch {
+	case groups == 0:
+		return model.SoundOther
+	case live == groups && !typed && !saysLive.MatchString(tags.Album) && !saysLive.MatchString(tags.Title):
+		return model.SoundLive
+	case plain == groups && typed:
+		return model.SoundStudio
+	}
+	return model.SoundOther
+}
+
+// mayBe says whether the tags may name this recording by its name. Recordings
+// merged at MusicBrainz keep their name under another ID.
 func mayBe(tags model.TaggedSound, r model.SoundRecording) bool {
 	title, heard := nameKey(tags.Title), nameKey(r.Title)
 	if tags.RecordingID != "" {
-		return r.ID == tags.RecordingID || title == heard && sameArtist(tags.Artist, r.Artists)
+		return title == heard && sameArtist(tags.Artist, r.Artists)
 	}
 	if heard == "" || strings.Contains(title, heard) || strings.Contains(heard, title) {
 		return true

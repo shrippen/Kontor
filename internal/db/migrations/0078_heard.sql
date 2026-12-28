@@ -1,6 +1,7 @@
 -- Catalogue: what AcoustID heard in each audio file of the library (#290),
 -- asked anew after months and once the file has another size or time. title is
--- "" where nothing speaks against the tags; else it names the recording heard.
+-- "" where nothing speaks against the tags; else it names the recording heard,
+-- and off how it differs: '' another one, 'live' or 'studio'.
 CREATE TABLE heard (
     folder    TEXT NOT NULL,
     name      TEXT NOT NULL,
@@ -10,6 +11,7 @@ CREATE TABLE heard (
     recording TEXT NOT NULL,
     artist    TEXT NOT NULL,
     title     TEXT NOT NULL,
+    off       TEXT NOT NULL,
     PRIMARY KEY (folder, name)
 ) WITHOUT ROWID;
 -- The maintenance page reads only these, and a night counts what it has had.

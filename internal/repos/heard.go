@@ -71,6 +71,10 @@ func (r *Albums) UnheardTracks(folder string, before time.Time) ([]model.TaggedS
 		if ids := tags[model.TagRecordingID]; len(ids) > 0 {
 			one.RecordingID = ids[0]
 		}
+		if albums := tags[model.TagAlbum]; len(albums) > 0 {
+			one.Album = albums[0]
+		}
+		one.ReleaseType = tags[model.TagReleaseType]
 		one.Changed, one.Length = time.Unix(0, changed), time.Duration(ms)*time.Millisecond
 		out = append(out, one)
 	}
@@ -79,15 +83,15 @@ func (r *Albums) UnheardTracks(folder string, before time.Time) ([]model.TaggedS
 
 // SetHeard keeps the answer for a file; other is what speaks against its tags,
 // the zero value if nothing does.
-func (r *Albums) SetHeard(file model.AlbumFile, other model.SoundRecording, asked time.Time) error {
-	_, err := r.db.Exec("INSERT OR REPLACE INTO heard (folder, name, size, changed, asked, recording, artist, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		file.Folder, file.Name, file.Size, file.Changed.UnixNano(), asked.Unix(), other.ID, strings.Join(other.Artists, ", "), other.Title)
+func (r *Albums) SetHeard(file model.AlbumFile, other model.SoundRecording, off model.SoundOff, asked time.Time) error {
+	_, err := r.db.Exec("INSERT OR REPLACE INTO heard (folder, name, size, changed, asked, recording, artist, title, off) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		file.Folder, file.Name, file.Size, file.Changed.UnixNano(), asked.Unix(), other.ID, strings.Join(other.Artists, ", "), other.Title, off)
 	return err
 }
 
 // misheard reads the tracks heard as something else, by folder, and whether
 // each folder is hidden as it is heard now.
-const misheard = `SELECT h.folder, t.disc, t.track, t.artist, t.title, h.recording, h.artist, h.title, ifnull(x.heard, '')
+const misheard = `SELECT h.folder, t.disc, t.track, t.artist, t.title, h.recording, h.artist, h.title, h.off, ifnull(x.heard, '')
 	FROM heard h JOIN files f ON ` + sameHeard + ` JOIN tracks t ON t.folder = h.folder AND t.name = h.name
 	LEFT JOIN heard_hidden x ON x.folder = h.folder WHERE h.title <> ''`
 
@@ -120,7 +124,7 @@ func (r *Albums) misheardOf(query string, args ...any) (map[string][]model.Mishe
 	for rows.Next() {
 		var one model.Misheard
 		var artist, stamp string
-		if err := rows.Scan(&one.Folder, &one.Disc, &one.Number, &one.Artist, &one.Title, &one.Heard.ID, &artist, &one.Heard.Title, &stamp); err != nil {
+		if err := rows.Scan(&one.Folder, &one.Disc, &one.Number, &one.Artist, &one.Title, &one.Heard.ID, &artist, &one.Heard.Title, &one.Off, &stamp); err != nil {
 			return nil, nil, err
 		}
 		if artist != "" {
