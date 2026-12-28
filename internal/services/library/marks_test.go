@@ -134,9 +134,9 @@ func TestMarkFollowsAfterWrite(t *testing.T) {
 	}
 }
 
-// A copy that kept the time is the same file, and instrumental too.
-func TestMarkOfCopy(t *testing.T) {
-	w := marksWorld(t)
+// copied lays a copy of the marked track beside "B/Two" that kept the time.
+func (w world) copied(t *testing.T) {
+	t.Helper()
 	data, err := os.ReadFile(w.path("A/One/1.flac"))
 	if err != nil {
 		t.Fatal(err)
@@ -152,7 +152,27 @@ func TestMarkOfCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.rescan(t)
+}
+
+// A copy that kept the time is the same file, and instrumental too.
+func TestMarkOfCopy(t *testing.T) {
+	w := marksWorld(t)
+	w.copied(t)
 	if got := w.marked(t); got != "A/One/1.flac, B/Two/copy.flac" {
+		t.Errorf("marked %q", got)
+	}
+}
+
+// A mark taken back leaves that of a copy, and reading all anew does not bring
+// it back from there.
+func TestMarkTakenBackOfCopy(t *testing.T) {
+	w := marksWorld(t)
+	w.copied(t)
+	w.mark(t, "A/One", "1.flac", model.Sung)
+	if _, err := w.library.Rebuild(t.Context(), func(scan func() error) error { return scan() }); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.marked(t); got != "B/Two/copy.flac" {
 		t.Errorf("marked %q", got)
 	}
 }
