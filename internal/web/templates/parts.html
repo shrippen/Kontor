@@ -1,3 +1,6 @@
+{{/* problem is an error in the owner's words, its own folded: (language, problem). */}}
+{{define "problem"}}{{$l := index . 0}}{{with index . 1}}<div class="callout callout-warn"><p>{{with .Lead}}{{t $l .}} {{end}}{{.Said}}</p>{{with .Original}}<details><summary class="sub">{{t $l "problem.original"}}</summary><code class="break">{{.}}</code></details>{{end}}</div>{{end}}{{end}}
+
 {{define "art"}}{{template "picture" (list .Color (coverURL .Folder))}}{{end}}
 
 {{/* titled is a cover, or the title where there is none: (its colour or "", address, title). */}}

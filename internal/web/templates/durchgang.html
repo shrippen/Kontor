@@ -23,7 +23,7 @@
 {{else if and (eq .Stage "planned") (eq .Purpose "move")}}
 {{template "move-preview" (list $l .)}}
 {{else if eq .Stage "planned"}}
-{{if .Err}}<p class="callout callout-warn">{{t $l "history.refused" .Err}}</p>{{end}}
+{{with .Err}}{{template "problem" (list $l (plainText $l .))}}{{end}}
 {{if .Albums}}<p class="sub">{{t $l "edit.preview"}} {{many $l "many.albums" .Changed}}{{with .Unchanged}} {{many $l "many.unchanged" .}}{{end}}</p>
 {{with .Moved}}<p class="callout callout-warn">{{many $l "many.moved" .}}</p>{{end}}
 <div class="table-wrap"><table class="table diff cards-sm"><thead><tr>{{template "diff-head" $l}}<th>{{t $l "tagrules.albums"}}</th></tr></thead><tbody>
@@ -42,7 +42,7 @@
 {{else}}
 <section class="callout{{if or .Err .Skipped .Stopped}} callout-warn{{end}}">
   <p>{{if eq .Purpose "back"}}{{t $l "many.back.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "move"}}{{t $l "move.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "twice"}}{{t $l "twice.sum" (num $l .Done) (num $l .Total)}}{{else}}{{t $l "many.sum" (num $l .Done) (num $l .Total)}}{{end}}</p>
-  {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if .Stopped}}<p>{{t $l "many.stopped"}}</p>{{end}}
+  {{if .Err}}{{template "problem" (list $l (plainText $l .Err))}}{{else if .Stopped}}<p>{{t $l "many.stopped"}}</p>{{end}}
   {{if and .Tried (ne .Purpose "back")}}<p>{{t $l "many.sample.look"}}</p>
   <ul class="reasons">{{range .Tried}}<li><a href="{{albumURL .Link}}">{{.Title}}</a></li>{{end}}</ul>{{end}}
   {{if .Skipped}}<details class="fold" open><summary>{{t $l "care.fix.skipped" (num $l (len .Skipped))}}</summary>
@@ -63,7 +63,7 @@
 {{define "many-row"}}{{$l := index . 0}}{{with index . 1}}<td data-label="{{t $l "col.tag"}}">{{template "tag-name" (list $l .Tag)}}</td>{{if .Was}}<td class="was" data-label="{{t $l "edit.was"}}">{{.Was}}</td>{{else}}<td data-label="{{t $l "edit.was"}}">–</td>{{end}}<td class="now" data-label="{{t $l "edit.will"}}">{{if .Will}}{{.Will}}{{else}}<span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span>{{end}}</td>{{end}}{{end}}
 
 {{/* left-out is an album a preview or a run left as it is: (language, skip). */}}
-{{define "left-out"}}{{$l := index . 0}}{{with index . 1}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a>: {{t $l (print "many.why." .Why)}}{{with .Other}} <code>{{.}}</code>{{end}}{{with .Err}} {{editError $l .}}{{end}}</li>{{end}}{{end}}
+{{define "left-out"}}{{$l := index . 0}}{{with index . 1}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a>: {{t $l (print "many.why." .Why)}}{{with .Other}} <code>{{.}}</code>{{end}}{{with .Err}} {{(plainErr $l .).Said}}{{end}}</li>{{end}}{{end}}
 
 {{/* move-rest says what a stopped move has left: (language, unfinished, a new preview would drop it). */}}
 {{define "move-rest"}}{{$l := index . 0}}{{$dropped := index . 2}}{{with index . 1}}<section class="callout callout-warn" role="status">
@@ -76,7 +76,7 @@
 
 {{/* move-preview is every album old and new with what comes along: (language, data). */}}
 {{define "move-preview"}}{{$l := index . 0}}{{with index . 1}}
-{{if .Err}}<p class="callout callout-warn">{{t $l "history.refused" .Err}}</p>{{end}}
+{{with .Err}}{{template "problem" (list $l (plainText $l .))}}{{end}}
 {{if .Left}}<section class="callout callout-warn"><p>{{many $l "move.left" (len .Skipped)}}</p>
   <details class="fold"{{if not .Moves}} open{{end}}><summary>{{t $l "move.left.why"}}</summary><ul class="reasons">{{range .Left}}{{template "left-out" (list $l .)}}{{end}}</ul>{{with .MoreLeft}}<p class="sub">{{t $l "watch.more" (num $l .)}}</p>{{end}}</details></section>{{end}}
 {{if .Moves}}<p class="sub">{{many $l "move.albums" (len .Moves)}}{{with .Unchanged}} {{many $l "many.unchanged" .}}{{end}}</p>
@@ -99,7 +99,7 @@
 
 {{/* twice-preview compares each album that is there twice with the one that holds it: (language, data). */}}
 {{define "twice-preview"}}{{$l := index . 0}}{{with index . 1}}
-{{if .Err}}<p class="callout callout-warn">{{t $l "history.refused" .Err}}</p>{{end}}
+{{with .Err}}{{template "problem" (list $l (plainText $l .))}}{{end}}
 {{if .Twins}}<p class="sub">{{many $l "twice.found" (len .Pairs)}} {{t $l "twice.hint"}}</p>
 <form class="stack" method="post" action="/durchgang/doppelte"><input type="hidden" name="change" value="{{.ID}}">
 {{range $pair := .Twins}}<section>

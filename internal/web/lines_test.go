@@ -225,7 +225,7 @@ func tellsSteps(t *testing.T, name, body string, steps []change.StepView) {
 func TestNothingHidden(t *testing.T) {
 	d := testkit.Database(t)
 	c := imported()
-	c.State, c.Note = model.StateApplied, "a <note>"
+	c.State, c.Note = model.StateApplied, "write: no space left on device"
 	for i := range 9 {
 		name := fmt.Sprintf("%d.lrc", i)
 		c.Steps = append(c.Steps, model.Step{Kind: model.StepCopy, From: at(model.RootInbox, "auto/fog/"+name), To: at(model.RootLibrary, "Ann/Fog/"+name)})
@@ -237,7 +237,7 @@ func TestNothingHidden(t *testing.T) {
 	_, asked := postBody(t, server, fmt.Sprint("/verlauf/", id, "/zuruecknehmen"), nil)
 	for name, body := range map[string]string{"page": page, "question": asked} {
 		tellsSteps(t, name, body, change.View(c))
-		for _, want := range []string{">Folk <small>1 von 2 Dateien</small></span>", ">Rock <small>1 von 2 Dateien</small></span>", ">Indie</span>", "a &lt;note&gt;", "11 Dateien"} {
+		for _, want := range []string{">Folk <small>1 von 2 Dateien</small></span>", ">Rock <small>1 von 2 Dateien</small></span>", ">Indie</span>", "Der Speicherplatz ist voll.", "11 Dateien"} {
 			if !strings.Contains(open(body), want) {
 				t.Errorf("%s: %q is not in the open", name, want)
 			}

@@ -205,7 +205,7 @@ func noted(c model.Change) []said {
 	if c.Note == "" {
 		return nil
 	}
-	return []said{say{Key: "history.note", Args: []any{c.Note}}}
+	return []said{say{Key: "history.note", Args: []any{noteSaid(c.Note)}}}
 }
 
 // changePath is the address of the page of a change.
