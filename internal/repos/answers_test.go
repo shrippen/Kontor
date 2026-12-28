@@ -1,6 +1,7 @@
 package repos
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -42,5 +43,25 @@ func TestAnswers(t *testing.T) {
 		if err != nil || ok != row.kept {
 			t.Errorf("after Expire, %s: %v %v, want %v", row.request, ok, err, row.kept)
 		}
+	}
+}
+
+// A cancelled question is not kept.
+func TestAnsweredCancelled(t *testing.T) {
+	r := NewAnswers(testkit.Database(t))
+	ctx, cancel := context.WithCancel(context.Background())
+	var out string
+	_, err := r.For(time.Hour, time.Hour).Answered(ctx, "s", "q", &out, func() (bool, error) {
+		cancel()
+		out = "a"
+		return true, nil
+	})
+	if err != nil || out != "a" {
+		t.Fatalf("%q %v", out, err)
+	}
+
+	ever := time.Unix(0, 0)
+	if _, ok, err := r.Get("s", "q", Since{Found: ever, Missed: ever}); ok || err != nil {
+		t.Errorf("kept: %v %v", ok, err)
 	}
 }
