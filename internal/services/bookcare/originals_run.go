@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"cmp"
@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 )
@@ -17,7 +18,7 @@ import (
 // Many originals go to the trash in one run, as books are put right (fix.go):
 //
 //	page: ticks ─► Retirables: the preview ─► AskRetireAll ─► one job
-//	         per original: all read? still as shown? ─► retire (originals_retire.go)
+//	         per original: all read? still as shown? ─► books.RetireShown
 //
 // Each is a change in the library of its book. All have the number of the run,
 // by which AskRetireBack takes them back, in all libraries, after a restart too.
@@ -27,68 +28,13 @@ const askRetireAll jobs.Kind = "originals.retire-all"
 
 // Why an original did not come back.
 const (
-	refusedTrash    RefuseWhy = "trash"    // it is not in the trash any more
-	refusedOccupied RefuseWhy = "occupied" // something is where it was
+	refusedTrash    books.RefuseWhy = "trash"    // it is not in the trash any more
+	refusedOccupied books.RefuseWhy = "occupied" // something is where it was
 )
 
-// OriginalPick is an original the owner picked, with what the page showed of
-// it: its files and the book it became.
-type OriginalPick struct {
-	Name string
-	Book BookAt
-	Seen string
-}
-
-// Retirables parts the picked originals into those that may go now as shown and
-// the others, going by the database. Each name counts once.
-func (s *Service) Retirables(picks []OriginalPick) (can []Match, left []Refusal, err error) {
-	if s.backup == nil {
-		return nil, nil, ErrNoBackup
-	}
-	matches, err := s.matched()
-	if err != nil {
-		return nil, nil, err
-	}
-	known := map[string]Match{}
-	for _, one := range matches {
-		known[one.Name] = one
-	}
-
-	for _, pick := range once(picks) {
-		match, there := known[pick.Name]
-		if err := mayGoAs(match, there, pick); err != nil {
-			left = append(left, *refusalOf(pick.Name, err))
-			continue
-		}
-		can = append(can, match)
-	}
-	return can, left, nil
-}
-
-// once is the picks by name, each name once.
-func once(picks []OriginalPick) []OriginalPick {
-	out := slices.SortedStableFunc(slices.Values(picks), func(a, b OriginalPick) int { return strings.Compare(a.Name, b.Name) })
-	return slices.CompactFunc(out, func(a, b OriginalPick) bool { return a.Name == b.Name })
-}
-
-// mayGoAs says why an original is not to go as it was shown, or nil.
-func mayGoAs(match Match, there bool, pick OriginalPick) error {
-	switch {
-	case !there:
-		return ErrNoOriginal
-	case !match.MayGo() && (match.Why == WhyLibraries || match.Why == WhyBackup):
-		return errBusy // something is being read
-	case !match.MayGo():
-		return ErrNotReady
-	case match.Books[0] != pick.Book, match.Seen != pick.Seen:
-		return errDiffers
-	}
-	return nil
-}
-
 // AskRetireAll queues moving the picked originals to the trash.
-func (s *Care) AskRetireAll(picks []OriginalPick) error {
-	defer s.books.holdTurn()()
+func (s *Care) AskRetireAll(picks []books.OriginalPick) error {
+	defer s.books.HoldTurn()()
 	if err := s.mayRun(); err != nil {
 		return err
 	}
@@ -100,31 +46,31 @@ func (s *Care) AskRetireAll(picks []OriginalPick) error {
 		return err
 	}
 
-	picks = once(picks)
+	picks = books.Once(picks)
 	now, tasks, kept := Fixing{Total: len(picks), Run: run}, []task{}, keptOriginals{Run: run}
 	for _, pick := range picks {
 		kept.Picks = append(kept.Picks, keptOriginal{Name: []byte(pick.Name), Library: pick.Book.Library, Folder: []byte(pick.Book.Folder), Seen: pick.Seen})
 		lib := s.tended[pick.Book.Library]
 		if lib == nil {
-			now.skip(Pick{Folder: pick.Name}, FixSkip{Why: FixWhy(refusedGone)})
+			now.skip(Pick{Folder: pick.Name}, FixSkip{Why: FixWhy(books.RefusedGone)})
 			continue
 		}
-		do := func(ctx context.Context) error { return s.books.retireShown(ctx, pick, run) }
+		do := func(ctx context.Context) error { return s.retireShown(ctx, pick, run) }
 		tasks = append(tasks, task{lib: lib, pick: Pick{Folder: pick.Name}, do: do})
 	}
-	s.books.backup.refused.Store(nil)
+	s.books.ClearRefused()
 	return s.startRetiring(now, tasks, kept)
 }
 
 // mayRun says why no run over originals may be asked for now, or nil.
 func (s *Care) mayRun() error {
 	switch {
-	case s.books.backup == nil:
-		return ErrNoBackup
+	case !s.books.HasOriginals():
+		return books.ErrNoBackup
 	case !s.serving():
-		return ErrReadOnly
+		return books.ErrReadOnly
 	case s.retiringAll():
-		return ErrNotNow // pressed twice, or in another window
+		return books.ErrNotNow // pressed twice, or in another window
 	}
 	return nil
 }
@@ -174,7 +120,7 @@ func (s *Care) startRetiring(now Fixing, tasks []task, kept keptOriginals) error
 	}
 	job := jobs.Job{Kind: askRetireAll, Data: data, Run: s.retiringRun(tasks)}
 	before := s.originals.next(now) // before the job may count
-	fixes, _ := s.books.queues()
+	fixes, _ := s.books.Queues()
 	if err := fixes.Add(job); err != nil {
 		s.originals.set(before)
 		return err
@@ -187,70 +133,30 @@ func (s *Care) startRetiring(now Fixing, tasks []task, kept keptOriginals) error
 func (s *Care) retiringRun(tasks []task) func(context.Context) error {
 	return func(ctx context.Context) error {
 		s.originals.all(ctx, func(one task) *tended { return one.lib }, tasks)
-		s.books.warm()
+		s.books.Warm()
 		return ctx.Err()
 	}
 }
 
-// retireShown moves one original of a run, if it is still as the preview showed
-// it. It waits for what is being read, as the run goes on for long.
-func (s *Service) retireShown(ctx context.Context, pick OriginalPick, run int64) error {
-	for {
-		if _, err := s.awaitRead(ctx); err != nil {
-			return cmp.Or(ctx.Err(), error(halt{err}))
-		}
-		// Stop waits for this one: it is not left half read.
-		err := s.mayGoNow(pick)
-		if err == nil {
-			err = s.retire(context.WithoutCancel(ctx), pick.Name, pick.Book, run)
-		}
-		// A scan began since: again once it is over.
-		if errors.Is(err, errBusy) && ctx.Err() == nil {
-			continue
-		}
-		return s.judged(pick, err)
+// retireShown is books.Service.RetireShown as a task of a run: an original that
+// stays is one left out.
+func (s *Care) retireShown(ctx context.Context, pick books.OriginalPick, run int64) error {
+	kept, err := s.books.RetireShown(ctx, pick, run)
+	if kept != nil {
+		return FixSkip{Why: FixWhy(kept.Why), Err: kept.Err}
 	}
-}
-
-// mayGoNow is mayGoAs of one picked original, by the database.
-func (s *Service) mayGoNow(pick OriginalPick) error {
-	matches, err := s.matched()
-	if err != nil {
-		return err
-	}
-	i := slices.IndexFunc(matches, func(m Match) bool { return m.Name == pick.Name })
-	if i < 0 {
-		return ErrNoOriginal
-	}
-	return mayGoAs(matches[i], true, pick)
-}
-
-// judged tells what ends the run from what is of one original alone: a disk
-// that is gone or full fails for all.
-func (s *Service) judged(pick OriginalPick, err error) error {
-	if _, ends := errors.AsType[halt](err); err == nil || ends || change.Unwritable(err) {
-		return err
-	}
-	gone := cmp.Or(mounted(s.backup.folders, model.RootBackup), mounted(s.shelves[pick.Book.Library].Folders, model.RootLibrary))
-	if gone != nil {
-		return halt{gone}
-	}
-	if diskFull(err) {
-		return halt{err}
-	}
-	why := refusalOf(pick.Name, err)
-	return FixSkip{Why: FixWhy(why.Why), Err: why.Err}
+	return err
 }
 
 // StopRetiring ends the run over originals after the one it is at.
 func (s *Care) StopRetiring() {
-	if fixes, _ := s.books.queues(); fixes != nil {
+	if fixes, _ := s.books.Queues(); fixes != nil {
 		fixes.Stop(askRetireAll, "")
 	}
 }
 
 func (s *Care) retiringAll() bool {
-	fixes, _ := s.books.queues()
+	fixes, _ := s.books.Queues()
 	return fixes != nil && fixes.Busy(askRetireAll, "")
 }
 
@@ -263,8 +169,8 @@ func (s *Care) Retiring() Fixing {
 	defer s.originals.mu.Unlock()
 	out := s.originals.now
 	out.Running, out.Skipped = running, slices.Clone(out.Skipped)
-	if fixes, _ := s.books.queues(); fixes != nil {
-		out.GaveUp = givenUp(fixes, askRetireAll, "") != nil
+	if fixes, _ := s.books.Queues(); fixes != nil {
+		out.GaveUp = books.GivenUp(fixes, askRetireAll, "") != nil
 	}
 	return out
 }
@@ -298,7 +204,7 @@ func ofBackup(c model.Change) bool {
 
 // AskRetireBack queues bringing back what still can come back of a run.
 func (s *Care) AskRetireBack(run int64) error {
-	defer s.books.holdTurn()()
+	defer s.books.HoldTurn()()
 	if err := s.mayRun(); err != nil {
 		return err
 	}
@@ -334,12 +240,12 @@ func (l *tended) bringBack(id int64) error {
 		return err
 	case errors.Is(err, change.ErrState) && made.State == model.StateUndone:
 		return nil
-	case diskFull(err):
-		return halt{err}
+	case books.DiskFull(err):
+		return books.EndsRun{Err: err}
 	case errors.Is(err, change.ErrNoOriginal):
 		return FixSkip{Why: FixWhy(refusedTrash)}
 	case errors.Is(err, change.ErrOccupied), errors.Is(err, change.ErrBlocked):
 		return FixSkip{Why: FixWhy(refusedOccupied)}
 	}
-	return FixSkip{Why: FixWhy(refusedOther), Err: err.Error()}
+	return FixSkip{Why: FixWhy(books.RefusedOther), Err: err.Error()}
 }

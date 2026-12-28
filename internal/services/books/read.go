@@ -27,10 +27,10 @@ func (s *Service) read(ctx context.Context, lib *shelf, place model.Place, list 
 	if err != nil {
 		return model.BookEntry{}, err
 	}
-	inOrder(found.Tracks)
+	InOrder(found.Tracks)
 	silent := withoutSilence(lib, found.Tracks)
 
-	book := described(found)
+	book := Described(found)
 	book.Again = book.Again || silent != nil
 	r := reader{lib: lib, found: found, book: &book}
 	r.texts()
@@ -59,9 +59,9 @@ func withoutSilence(lib *shelf, tracks []model.Track) (failed error) {
 	return failed
 }
 
-// described is what the files and the folder say of a book. Its tags are
+// Described is what the files and the folder say of a book. Its tags are
 // those of the first file that can be read.
-func described(found model.Folder) model.BookEntry {
+func Described(found model.Folder) model.BookEntry {
 	var tags model.Tags
 	if first := slices.IndexFunc(found.Tracks, readable); first >= 0 {
 		tags = found.Tracks[first].Tags
@@ -79,7 +79,7 @@ func described(found model.Folder) model.BookEntry {
 			format = model.CodecMixed
 		}
 		out.Format = format
-		said := saidBy(track)
+		said := SaidBy(track)
 		out.Files = append(out.Files, model.BookFile{Problem: track.Problem, Said: &said,
 			File: model.File{Name: below(found, track), Size: track.Size, Changed: track.Changed}})
 	}
@@ -111,7 +111,7 @@ func described(found model.Folder) model.BookEntry {
 func saidOf(tracks []model.Track) []model.BookSaid {
 	out := []model.BookSaid{}
 	for _, track := range tracks {
-		said := saidBy(track)
+		said := SaidBy(track)
 		if readable(track) && !slices.ContainsFunc(out, func(one model.BookSaid) bool { return reflect.DeepEqual(one, said) }) {
 			out = append(out, said)
 		}

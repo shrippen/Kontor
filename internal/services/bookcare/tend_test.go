@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"errors"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/testkit"
 )
 
@@ -81,7 +82,7 @@ func oneStarts(t *testing.T, first, second func() error, stop func()) {
 		if one != nil {
 			one, two = two, one
 		}
-		if one != nil || !errors.Is(two, ErrNotNow) {
+		if one != nil || !errors.Is(two, books.ErrNotNow) {
 			t.Fatalf("round %d: %v and %v", round, one, two)
 		}
 		stop()
@@ -110,9 +111,9 @@ func atSameTime(first, second func() error) (one, two error) {
 // is.
 func TestLookAfterScan(t *testing.T) {
 	w := newIntake(t)
-	inbox := w.in.Inbox
+	inbox := w.in
 	inbox.Looks = inbox.Fixes
-	w.UseInbox(inbox)
+	w.handIn(inbox)
 	w.holding(t) // a look that is asked for stays in the queue
 
 	refused := errors.New("not now")

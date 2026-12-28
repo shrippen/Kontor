@@ -111,7 +111,7 @@ func silent(library string, books map[string][]model.File, folders ...map[string
 
 func lockedIn(list []model.File) (out []string) {
 	for _, file := range list {
-		if !hidden(file) && slices.Contains(locked, strings.ToLower(path.Ext(file.Name))) {
+		if !Hidden(file) && slices.Contains(locked, strings.ToLower(path.Ext(file.Name))) {
 			out = append(out, file.Name)
 		}
 	}
@@ -140,7 +140,7 @@ func namesOne(card model.BookEntry) bool {
 	if card.Audio == 1 || !noASIN && asinIn(card) != "" {
 		return true
 	}
-	titles, authors := mixed(card.Said)
+	titles, authors := Mixed(card.Said)
 	open := slices.ContainsFunc(card.Said, func(said model.BookSaid) bool { return said.Title == "" || len(said.Authors) == 0 })
 	return !titles && !authors && !open
 }
@@ -166,7 +166,7 @@ func (l *shelf) brokenBy(card model.BookEntry) (model.BookHeld, error) {
 		return model.HeldCare, nil // it changes just now
 	case err != nil:
 		return "", err
-	case badName(whole):
+	case BadName(whole):
 		return model.HeldName, nil
 	}
 	for _, file := range whole.Files {

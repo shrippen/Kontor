@@ -29,15 +29,18 @@ var disc = regexp.MustCompile(`(?i)^(cd|dis[ck])[ _-]*\d{1,3}$`)
 // IsDisc says whether a folder has the name of a disc of a book.
 func IsDisc(folder string) bool { return disc.MatchString(folder) }
 
-// scanHook is told of each scan of a library as it begins, and by what it returns
-// of how it ended. So Care learns of scans, which know nothing of it.
-type scanHook func(library string) (over func(error))
+// ScanHook is told of each scan of a library as it begins, and by what it returns
+// of how it ended. So services/bookcare learns of scans, which know nothing of it.
+type ScanHook func(library string) (over func(error))
 
 // unheeded is the hook while nobody asks to be told.
 func unheeded(string) func(error) { return func(error) {} }
 
 // systemFiles are of no book, nor is what macOS leaves beside each file, "._x".
 var systemFiles = []string{".ds_store", "thumbs.db", "desktop.ini", ".directory", ".nomedia"}
+
+// SystemFile says whether a file name, in lower case, is one of them.
+func SystemFile(name string) bool { return slices.Contains(systemFiles, name) }
 
 // Result counts what a scan did.
 type Result struct {
@@ -244,7 +247,7 @@ func gather(audio, bare map[string][]model.File) map[string][]model.File {
 // ofBook leaves out the hidden files and sorts the others: what lies in the
 // book itself goes before what its discs have.
 func ofBook(list []model.File) []model.File {
-	list = slices.DeleteFunc(list, hidden)
+	list = slices.DeleteFunc(list, Hidden)
 	slices.SortFunc(list, func(a, b model.File) int {
 		return cmp.Or(cmp.Compare(strings.Count(a.Name, "/"), strings.Count(b.Name, "/")), cmp.Compare(a.Name, b.Name))
 	})
@@ -253,11 +256,11 @@ func ofBook(list []model.File) []model.File {
 
 // sounds says whether one of the files is audio and not hidden.
 func sounds(list []model.File) bool {
-	return slices.ContainsFunc(list, func(f model.File) bool { return !hidden(f) && scan.Music(f.Name) })
+	return slices.ContainsFunc(list, func(f model.File) bool { return !Hidden(f) && scan.Music(f.Name) })
 }
 
-// hidden leaves out a title with dots: "...und ewig.m4b".
-func hidden(file model.File) bool { return strings.HasPrefix(path.Base(file.Name), "._") }
+// Hidden leaves out a title with dots: "...und ewig.m4b".
+func Hidden(file model.File) bool { return strings.HasPrefix(path.Base(file.Name), "._") }
 
 // readAll reads many books, several at once, and stores each as it is done.
 func (s *Service) readAll(ctx context.Context, lib *shelf, todo map[string][]model.File) error {
@@ -310,9 +313,9 @@ func (s *Service) store(ctx context.Context, lib *shelf, folder string, list []m
 	return lib.Books.Put(book)
 }
 
-// above yields the folders a folder lies in: "A/B" and "A" for "A/B/C".
+// Above yields the folders a folder lies in: "A/B" and "A" for "A/B/C".
 // The library itself is none of them.
-func above(folder string) iter.Seq[string] {
+func Above(folder string) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		for up := path.Dir(folder); up != "." && yield(up); {
 			up = path.Dir(up)
@@ -320,7 +323,7 @@ func above(folder string) iter.Seq[string] {
 	}
 }
 
-// badName says whether the folder or a file of a book has a name that is not UTF-8.
-func badName(book model.BookEntry) bool {
+// BadName says whether the folder or a file of a book has a name that is not UTF-8.
+func BadName(book model.BookEntry) bool {
 	return !utf8.ValidString(book.Folder) || slices.ContainsFunc(book.Files, func(f model.BookFile) bool { return !utf8.ValidString(f.Name) })
 }

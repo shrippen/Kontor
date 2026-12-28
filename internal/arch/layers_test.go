@@ -35,6 +35,9 @@ var allowed = map[string][]string{
 	// Not more than the inbox had, with what is now prepare (owner, 23.12.2026).
 	"internal/services/books": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/files/watch", "internal/paths", "internal/plan", "internal/wrkit"},
 
+	// The upkeep of the shelves: it uses books, never the other way round.
+	"internal/services/bookcare": {"internal/services/books", "internal/services/change", "internal/services/jobs", "internal/files/scan", "internal/plan"},
+
 	// What other services know comes through functions cmd/kontor hands in.
 	"internal/services/health": {"internal/repos", "internal/files"},
 

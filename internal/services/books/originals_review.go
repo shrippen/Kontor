@@ -94,8 +94,8 @@ func (s *Service) matchedNow() ([]Match, error) {
 	return s.backup.present(found.matches)
 }
 
-// warm compares after a job, so that the page need not.
-func (s *Service) warm() {
+// Warm compares after a job, so that the page need not.
+func (s *Service) Warm() {
 	if s.backup.kept.beat != nil {
 		_, _ = s.matched() // else the page does, and tells
 	}
@@ -129,7 +129,7 @@ func (s *Service) Review() (Review, error) {
 		if moving[one.Name] {
 			out.Moving[one.Name] = true
 		}
-		out.GaveUp = out.GaveUp || s.in != nil && givenUp(s.in.Fixes, askRetire, one.Name) != nil
+		out.GaveUp = out.GaveUp || s.in != nil && GivenUp(s.in.Fixes, askRetire, one.Name) != nil
 		group := out.group(one)
 		*group = append(*group, one)
 	}
@@ -178,7 +178,7 @@ func (s *Service) readForPage() error {
 func (s *Service) readJob(ctx context.Context) error {
 	_, err := s.ScanOriginals(ctx)
 	if err == nil {
-		s.warm()
+		s.Warm()
 	}
 	return err
 }

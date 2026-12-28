@@ -3,7 +3,7 @@ package web
 import (
 	"slices"
 
-	"kontor/internal/services/books"
+	"kontor/internal/services/bookcare"
 )
 
 // pickScreen is how many books fill a screen: a longer list has its button
@@ -12,16 +12,16 @@ const pickScreen = 6
 
 // Reasons whose advice has cases.
 const (
-	whyTaken   books.FixWhy = "taken"
-	whyParts   books.FixWhy = "parts"
-	whySeveral books.FixWhy = "several"
-	whyMixed   books.FixWhy = "mixed"
-	whyFull    books.FixWhy = "full"
+	whyTaken   bookcare.FixWhy = "taken"
+	whyParts   bookcare.FixWhy = "parts"
+	whySeveral bookcare.FixWhy = "several"
+	whyMixed   bookcare.FixWhy = "mixed"
+	whyFull    bookcare.FixWhy = "full"
 )
 
 // cases are what may be behind a reason; the texts are care.case.<case>. All of
 // a reason are told: which one holds, only the owner can tell.
-var cases = map[books.FixWhy][]string{
+var cases = map[bookcare.FixWhy][]string{
 	whyTaken:   {"taken.offered", "taken.listed", "taken.swapped", "taken.title", "taken.rule", "taken.copy", "parts.m4b", "parts.join"},
 	whyParts:   {"parts.own", "parts.m4b", "parts.join"},
 	whySeveral: {"several.other", "several.parts", "several.whole"},
@@ -31,7 +31,7 @@ var cases = map[books.FixWhy][]string{
 
 // advised are the books left out for one reason, with its advice.
 type advised struct {
-	Why   books.FixWhy
+	Why   bookcare.FixWhy
 	Intro bool // care.why.<why> says more than the cases do
 	Cases []string
 	Books []waiter
@@ -39,9 +39,9 @@ type advised struct {
 
 // waiter is a book that is left out, or files that hold some back.
 type waiter struct {
-	books.FixSkip
-	Late   bool          // the last run left it out, the list would offer it
-	Beside *books.Holdup // the files, then all else is empty
+	bookcare.FixSkip
+	Late   bool             // the last run left it out, the list would offer it
+	Beside *bookcare.Holdup // the files, then all else is empty
 }
 
 func (w waiter) isOf(folder string) bool {
@@ -53,13 +53,13 @@ func (d fixData) Long() bool { return max(len(d.Folders), len(d.Texts)) > pickSc
 
 // waitingOf lists what waits: first the files that hold books back, then the other books,
 // those of one reason together.
-func waitingOf(late, left []books.FixSkip) (out []waiter) {
-	for _, one := range slices.Concat(books.Holdups(late), books.Holdups(left)) {
+func waitingOf(late, left []bookcare.FixSkip) (out []waiter) {
+	for _, one := range slices.Concat(bookcare.Holdups(late), bookcare.Holdups(left)) {
 		out = append(out, waiter{Beside: &one})
 	}
-	var whys []books.FixWhy // in the order the reasons come up
-	byWhy := map[books.FixWhy][]waiter{}
-	add := func(list []books.FixSkip, late bool) {
+	var whys []bookcare.FixWhy // in the order the reasons come up
+	byWhy := map[bookcare.FixWhy][]waiter{}
+	add := func(list []bookcare.FixSkip, late bool) {
 		for _, one := range list {
 			if one.Beside != nil {
 				continue
@@ -79,7 +79,7 @@ func waitingOf(late, left []books.FixSkip) (out []waiter) {
 }
 
 // Beside are the files on this page that hold books back.
-func (d fixData) Beside() (out []books.Holdup) {
+func (d fixData) Beside() (out []bookcare.Holdup) {
 	for _, one := range d.waits {
 		if one.Beside != nil {
 			out = append(out, *one.Beside)

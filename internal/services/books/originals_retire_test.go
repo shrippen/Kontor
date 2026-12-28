@@ -640,7 +640,7 @@ func TestRetireUnmounted(t *testing.T) {
 	press(t, s, "Fog")
 
 	found, err := s.Review()
-	if err != nil || found.Refused == nil || found.Refused.Why != refusedOther {
+	if err != nil || found.Refused == nil || found.Refused.Why != RefusedOther {
 		t.Fatalf("%+v, %v", found.Refused, err)
 	}
 	checks, err := s.backup.store.Checks()
@@ -772,5 +772,17 @@ func TestRetireApart(t *testing.T) {
 	press(t, s, "Fog")
 	if got := changesOf(t, log); len(got) != 1 || got[0].State != model.StateApplied || asked != 2 {
 		t.Errorf("%+v, asked %d times", got, asked)
+	}
+}
+
+// While a library or backup is read, a picked original has to wait, not stay.
+func TestRetireAllWaits(t *testing.T) {
+	pick := OriginalPick{Name: "Fog", Book: shownFor("Fog"), Seen: "x"}
+	match := Match{Name: "Fog", Kind: MatchUnsure, Books: []BookAt{pick.Book}, Seen: "x"}
+	for why, want := range map[MatchWhy]error{WhyLibraries: errBusy, WhyBackup: errBusy, WhyLength: ErrNotReady} {
+		match.Why = why
+		if err := mayGoAs(match, true, pick); !errors.Is(err, want) {
+			t.Errorf("%s: %v, want %v", why, err, want)
+		}
 	}
 }

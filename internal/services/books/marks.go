@@ -235,7 +235,7 @@ func (r round) kept(book model.WaitingBook) model.BookHeld {
 		return why
 	}
 	lib := r.s.shelves[book.Library]
-	if place, err := lib.place(book.Wanted()); err == nil && r.undone[lib.Name+"/"+path.Dir(place)] {
+	if place, err := lib.Place(book.Wanted()); err == nil && r.undone[lib.Name+"/"+path.Dir(place)] {
 		return model.HeldTried
 	}
 	return ""

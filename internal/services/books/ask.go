@@ -146,9 +146,9 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	out.AskedOf = service
 	out.Unheard, out.Aside = aside(book)
 	if wanted := out.Wanted(); wanted.Title != "" && len(wanted.Authors) > 0 {
-		out.Goal, _ = lib.place(wanted) // "" also if a rule lacks a tag
+		out.Goal, _ = lib.Place(wanted) // "" also if a rule lacks a tag
 	}
-	out.Failed = cmp.Or(queue.Err(askLane, book.Folder), queue.Err(askPreview, book.Folder), givenUp(queue, askStore, book.Folder))
+	out.Failed = cmp.Or(queue.Err(askLane, book.Folder), queue.Err(askPreview, book.Folder), GivenUp(queue, askStore, book.Folder))
 	if book.Plan == 0 {
 		// An undo may have stuck halfway: that is no book yet.
 		id, state, err := s.shelves[book.Library].Changes.Tried(book.Folder)
@@ -176,8 +176,8 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	return out, nil
 }
 
-// givenUp is jobs.ErrGivenUp if the job was given up after restarts, else nil.
-func givenUp(queue *jobs.Queue, kind jobs.Kind, key string) error {
+// GivenUp is jobs.ErrGivenUp if the job was given up after restarts, else nil.
+func GivenUp(queue *jobs.Queue, kind jobs.Kind, key string) error {
 	if err := queue.Err(kind, key); errors.Is(err, jobs.ErrGivenUp) {
 		return err
 	}
@@ -215,7 +215,7 @@ func (a Arrival) HeldMore() string {
 // aside parts the hidden files of a book into audio nobody would hear of, and others.
 func aside(book model.WaitingBook) (unheard, others []string) {
 	for _, name := range book.Hidden {
-		if scan.Music(name) && !hidden(model.File{Name: name}) {
+		if scan.Music(name) && !Hidden(model.File{Name: name}) {
 			unheard = append(unheard, name)
 		} else {
 			others = append(others, name)

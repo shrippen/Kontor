@@ -3,7 +3,6 @@ package books
 import (
 	"errors"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -74,32 +73,6 @@ func TestScanShut(t *testing.T) {
 	})
 }
 
-// A book is moved unless a shut folder is at one of its two places; then it is told
-// why. No other hint to move one that is touched, and none is lost.
-func TestFoldersShut(t *testing.T) {
-	testkit.AsUser(t, func(t *testing.T) {
-		w := shutWorld(t)
-		testkit.Audio(t, w.annPath("z/a.m4b"), model.Tags{"ALBUM": {"Half"}, "ARTIST": {"Ann"}})
-		w.rescan(t)
-		w.holding(t)()
-		fixes, left := w.offers(t)
-		if len(fixes) != 1 || fixes[0].Folder != "Bob/x" {
-			t.Errorf("%+v", fixes)
-		}
-		i := slices.IndexFunc(left, func(one FixSkip) bool { return one.Folder == "Ann/z" })
-		if i < 0 || left[i].Why != fixShut || !slices.Equal(left[i].Files, []string{"Ann/Half/CD2"}) {
-			t.Errorf("%+v", left)
-		}
-		hints, err := w.Hints(novels)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if told := toldOf(hints); !strings.Contains(told, "Ann/z: "+string(model.BookHintFolder)) || !strings.Contains(told, "Bob/x: "+string(model.BookHintFolder)) {
-			t.Error(told)
-		}
-	})
-}
-
 // With nothing left to see but shut folders a disk may be away: an error, as when
 // the library itself is shut. Neither costs a book.
 func TestScanAllShut(t *testing.T) {
@@ -120,40 +93,6 @@ func TestScanAllShut(t *testing.T) {
 		}
 		if cards, err := w.shelves[novels].Books.Cards(); err != nil || len(cards) != 2 {
 			t.Errorf("%d %v", len(cards), err)
-		}
-	})
-}
-
-// Files loose in the library itself lie in no folder that holds the shut one: each
-// hint for them stays, and why they are not moved.
-func TestLooseShut(t *testing.T) {
-	testkit.AsUser(t, func(t *testing.T) {
-		for _, folder := range []string{"lost+found", "Ann/Sea"} {
-			t.Run(folder, func(t *testing.T) {
-				w := newIntake(t)
-				testkit.Audio(t, w.library()+"/a.m4b", model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
-				must(t, os.MkdirAll(w.library()+"/"+folder, 0o755))
-				told := func() (string, []FixSkip) {
-					w.rescan(t)
-					hints, err := w.Hints(novels)
-					if err != nil {
-						t.Fatal(err)
-					}
-					w.holding(t)()
-					_, left := w.offers(t)
-					return toldOf(hints), left
-				}
-				before, why := told()
-				for _, kind := range []model.HintKind{model.BookHintNested, model.BookHintASIN, model.BookHintCover} {
-					if !strings.Contains(before, string(kind)) {
-						t.Fatalf("no %s: %s", kind, before)
-					}
-				}
-				testkit.Close(t, w.library()+"/"+folder)
-				if after, now := told(); after != before || !reflect.DeepEqual(now, why) {
-					t.Errorf("%s: %+v, want %s: %+v", after, now, before, why)
-				}
-			})
 		}
 	})
 }

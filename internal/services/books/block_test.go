@@ -422,18 +422,6 @@ func TestWaitingForOwner(t *testing.T) {
 	}
 }
 
-// A book that holds the inbox is one more to look after, also if nothing else is amiss.
-func TestFoundBlocks(t *testing.T) {
-	w := newIntake(t)
-	w.shelves[novels].blocks.Store(&[]Block{{Library: novels, Why: model.HeldCare, Folders: []string{"Rain", "Sea"}}})
-	if found, err := w.Found(); err != nil || found[novels].All != 2 || found[plays].All != 0 {
-		t.Errorf("%v, %v", found, err)
-	}
-	if !strings.Contains(w.Unsure(), "Rain") {
-		t.Error("the menu keeps the old number")
-	}
-}
-
 // With the inbox away or shut a sure book does not change: it fails, with the reason, and
 // that is the owner's. Once it is back, all goes on by itself.
 func TestAutoInboxAway(t *testing.T) {

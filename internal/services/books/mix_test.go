@@ -355,5 +355,5 @@ func cardOf(t *testing.T, w intake, book laid) model.BookEntry {
 		folder = path.Dir(folder)
 	}
 	found.Place = model.Place{Root: model.RootLibrary, Rel: folder}
-	return described(found)
+	return Described(found)
 }

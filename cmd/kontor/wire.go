@@ -42,6 +42,7 @@ import (
 	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/discover"
@@ -111,7 +112,7 @@ type app struct {
 	prep    *prepare.Planner // plans the imports of the inbox
 	library *library.Service
 	books   *books.Service
-	care    *books.Care // of the shelves of books
+	care    *bookcare.Care // of the shelves of books
 	history *history.Service
 	health  *health.Service
 	// backedUp tells measure that backup has looked.
@@ -227,7 +228,7 @@ func open() (*app, error) {
 		prep:       prep,
 		library:    lib,
 		books:      shelf,
-		care:       books.NewCare(shelf),
+		care:       bookcare.New(shelf),
 		history:    changeLog,
 		fetch:      supply,
 		queue:      queue,
@@ -789,8 +790,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 		Health: []menu.Counter{a.health.Warnings},
 		Unsure: func() string { return a.inbox.Unsure() + a.books.Unsure() },
 	})
-	runs := web.Runs{Rescan: func() { ring(a.rescans) },
-		Queues: a.queues()}
+	runs := web.Runs{Rescan: func() { ring(a.rescans) }, Queues: a.queues()}
 	return web.Handler(a.library, a.books, a.care, a.inbox, a.history, a.artists, a.fetch, a.entries, a.lyrics, a.auth, counts, a.health, a.finds, a.set.Proxies(), runs)
 }
 

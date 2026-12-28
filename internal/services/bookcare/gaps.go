@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import "kontor/internal/model"
 

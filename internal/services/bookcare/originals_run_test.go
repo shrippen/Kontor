@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"context"
@@ -14,190 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
-	"kontor/internal/paths"
-	"kontor/internal/repos"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
-	"kontor/internal/settings"
-	"kontor/internal/testkit"
 )
-
-const dramas = "Dramas"
-
-// many is two libraries with a book each, both originals checked: Fog of
-// Novels, Sea of Dramas. They share inbox, trash and backup.
-type manySite struct {
-	s               *Service
-	care            *Care
-	backup, trash   string
-	libraries       map[string]string // folder by name
-	changes         map[string]*change.Service
-	logs            map[string]*repos.Changes
-	serve, shutDown func()
-}
-
-func many(t *testing.T) manySite {
-	t.Helper()
-	program, err := ffmpeg.New(ffmpeg.Program)
-	if err != nil {
-		t.Skipf("no ffmpeg here: %v", err)
-	}
-	d, shared := testkit.Database(t), testkit.Folders(t)
-	shared[model.RootBackup] = t.TempDir()
-	w := manySite{backup: shared[model.RootBackup], trash: shared[model.RootTrash], libraries: map[string]string{}, changes: map[string]*change.Service{}, logs: map[string]*repos.Changes{}}
-	music := testkit.Folders(t)
-	all := change.Libraries{model.MusicLibrary: change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(music, apply.Writable), music)}
-	var libs []Library
-	for _, name := range []string{novels, dramas} {
-		folders := maps.Clone(shared)
-		if name == dramas {
-			folders[model.RootLibrary] = t.TempDir()
-		}
-		lib := libraryOn(d, name, folders)
-		lib.Changes = change.New(repos.NewChanges(d).Of(name), lib.Marks, apply.New(folders, apply.Writable), folders)
-		rules, err := paths.NewBooks(settings.Paths{Rules: []settings.PathRule{{Path: "$author/$title/$title"}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		lib.Paths = rules
-		libs = append(libs, lib)
-		w.libraries[name], w.changes[name], w.logs[name], all[name] = folders[model.RootLibrary], lib.Changes, repos.NewChanges(d).Of(name), lib.Changes
-		if err := all.Adopt(name); err != nil {
-			t.Fatal(err)
-		}
-	}
-	w.s = New(libs)
-	w.s.UseOriginals(repos.NewOriginals(d), shared)
-	w.s.UseDecoder(program, jobs.New())
-	queue := jobs.New()
-	w.s.UseInbox(Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
-	w.care = NewCare(w.s)
-
-	sea := []string{"-metadata", "album=Sea"}
-	noise(t, filepath.Join(w.libraries[novels], checkedBook), "12", "12")
-	noise(t, filepath.Join(w.libraries[dramas], seaBook), "8", "8", sea...)
-	noise(t, filepath.Join(w.backup, partOne), "12", "12")
-	noise(t, filepath.Join(w.backup, "Sea/1.mp3"), "8", "8", sea...)
-	w.read(t)
-	if err := w.s.checkOriginals(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-
-	ctx, stop := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	started := false
-	w.serve = func() {
-		started = true
-		go func() { queue.Serve(ctx); close(done) }()
-		for !queue.Serving() {
-			time.Sleep(time.Millisecond)
-		}
-	}
-	w.shutDown = func() {
-		stop()
-		if started {
-			<-done
-		}
-	}
-	t.Cleanup(w.shutDown)
-	return w
-}
-
-func (w manySite) read(t *testing.T) {
-	t.Helper()
-	for _, name := range w.s.Names() {
-		if _, err := w.s.Scan(context.Background(), name, atOnce); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
-// picks are the ready originals as the page shows them.
-func (w manySite) picks(t *testing.T, names ...string) (out []OriginalPick) {
-	t.Helper()
-	found, err := w.s.Review()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range names {
-		for _, one := range found.Ready {
-			if one.Name == name {
-				out = append(out, OriginalPick{Name: name, Book: one.Books[0], Seen: one.Seen})
-			}
-		}
-	}
-	if len(out) != len(names) {
-		t.Fatalf("not ready: %v of %v", names, review(t, w.s))
-	}
-	return out
-}
-
-// ended waits for the run and tells how it ended.
-func (w manySite) ended(t *testing.T) string {
-	t.Helper()
-	for deadline := time.Now().Add(30 * time.Second); w.care.Retiring().Running; time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the run does not end")
-		}
-	}
-	now := w.care.Retiring()
-	out := fmt.Sprintf("%d of %d", now.Done, now.Total)
-	for _, one := range now.Skipped {
-		out += ", " + one.Folder + " " + string(one.Why)
-	}
-	if now.Err != "" {
-		out += ", ended"
-	}
-	return out
-}
-
-func (w manySite) run(t *testing.T, picks []OriginalPick) string {
-	t.Helper()
-	if err := w.care.AskRetireAll(picks); err != nil {
-		t.Fatal(err)
-	}
-	return w.ended(t)
-}
-
-func (w manySite) back(t *testing.T) string {
-	t.Helper()
-	if err := w.care.AskRetireBack(w.care.Retiring().Run); err != nil {
-		t.Fatal(err)
-	}
-	return w.ended(t)
-}
-
-// files is what backup holds below itself, without the mark.
-func (w manySite) files(t *testing.T) map[string]string {
-	t.Helper()
-	out := testkit.Tree(t, w.backup)
-	delete(out, filepath.Join(w.backup, model.OwnPrefix+"backup"))
-	delete(out, w.backup)
-	return out
-}
-
-func (w manySite) there(name string) bool {
-	_, err := os.Stat(filepath.Join(w.backup, name))
-	return err == nil
-}
-
-// during has act called under the lock of the writer, before the first step of
-// each original of a run, the n-th from 1.
-func (w manySite) during(act func(n int) error) {
-	n := 0
-	for _, changes := range w.changes {
-		changes.Guard(func(planned model.Change) error {
-			n++
-			if err := act(n); err != nil {
-				return err
-			}
-			return w.s.mayStore(planned)
-		})
-	}
-}
 
 func TestRetireAllAndBack(t *testing.T) {
 	w := many(t)
@@ -249,9 +71,9 @@ func TestRetireAllPicked(t *testing.T) {
 
 	stale := sea
 	stale.Seen = "other"
-	nowhere := OriginalPick{Name: "Nowhere", Book: fog.Book}
-	elsewhere := OriginalPick{Name: "Rain", Book: BookAt{Library: "none"}}
-	if got := w.run(t, []OriginalPick{stale, fog, nowhere, fog, elsewhere}); got != "1 of 4, Rain gone, Nowhere gone, Sea changed" {
+	nowhere := books.OriginalPick{Name: "Nowhere", Book: fog.Book}
+	elsewhere := books.OriginalPick{Name: "Rain", Book: books.BookAt{Library: "none"}}
+	if got := w.run(t, []books.OriginalPick{stale, fog, nowhere, fog, elsewhere}); got != "1 of 4, Rain gone, Nowhere gone, Sea changed" {
 		t.Error(got)
 	}
 	if w.there("Fog") || !w.there("Sea") {
@@ -260,7 +82,7 @@ func TestRetireAllPicked(t *testing.T) {
 
 	other := sea
 	other.Book = fog.Book
-	if got := w.run(t, []OriginalPick{other}); got != "0 of 1, Sea changed" {
+	if got := w.run(t, []books.OriginalPick{other}); got != "0 of 1, Sea changed" {
 		t.Error(got)
 	}
 	if err := w.care.AskRetireAll(nil); !errors.Is(err, ErrNonePicked) {
@@ -286,30 +108,15 @@ func TestRetireAllChanging(t *testing.T) {
 	}
 }
 
-// locking tells of each time the lock of the writer is taken.
-type locking struct {
-	change.Writer
-	locked func()
-}
-
-func (l locking) Lock() (func(), error) {
-	l.locked()
-	return l.Writer.Lock()
-}
-
 // Stop lets the original it is at go, and no other.
 func TestRetireAllStopped(t *testing.T) {
 	w := many(t)
 	locks := 0
-	for name, lib := range w.s.shelves {
-		writer := locking{Writer: apply.New(lib.Folders, apply.Writable), locked: func() {
-			// The second is within Fog, before its files are read.
-			if locks++; locks == 2 {
-				w.care.StopRetiring()
-			}
-		}}
-		lib.Changes = change.New(w.logs[name], lib.Marks, writer, lib.Folders)
-		lib.Changes.Guard(w.s.mayStore)
+	w.hooks.locked = func() {
+		// The second is within Fog, before its files are read.
+		if locks++; locks == 2 {
+			w.care.StopRetiring()
+		}
 	}
 	w.serve()
 	if got := w.run(t, w.picks(t, "Fog", "Sea")); got != "1 of 2" {
@@ -343,8 +150,8 @@ func TestRetireAllRestart(t *testing.T) {
 
 	// Anew: nothing but the history knows of the run.
 	queue := jobs.New()
-	w.s.UseInbox(Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
-	w.care = NewCare(w.s)
+	w.s.UseInbox(books.Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
+	w.care = New(w.s)
 	go queue.Serve(t.Context())
 	for !queue.Serving() {
 		time.Sleep(time.Millisecond)
@@ -402,11 +209,12 @@ func TestRetireAllReadOnly(t *testing.T) {
 	w := many(t)
 	picks := w.picks(t, "Fog", "Sea")
 	// Read-only, nothing serves the queue.
-	if err := w.care.AskRetireAll(picks); !errors.Is(err, ErrReadOnly) {
+	if err := w.care.AskRetireAll(picks); !errors.Is(err, books.ErrReadOnly) {
 		t.Error(err)
 	}
 
-	for name, folders := range w.s.shelves {
+	for _, name := range w.s.Names() {
+		folders := w.s.Library(name)
 		folders.Changes = change.New(w.logs[name], folders.Marks, apply.New(folders.Folders, apply.ReadOnly), folders.Folders)
 	}
 	w.serve()
@@ -467,7 +275,7 @@ func TestRetireAllAndButton(t *testing.T) {
 			// Both wait before the queue begins.
 			release := make(chan struct{})
 			w.serve()
-			if err := w.s.in.Fixes.Add(jobs.Job{Kind: "wait", Run: func(context.Context) error { <-release; return nil }}); err != nil {
+			if err := w.fixes.Add(jobs.Job{Kind: "wait", Run: func(context.Context) error { <-release; return nil }}); err != nil {
 				t.Fatal(err)
 			}
 			button := func() {
@@ -487,14 +295,14 @@ func TestRetireAllAndButton(t *testing.T) {
 				all()
 				button()
 			}
-			if err := w.care.AskRetireAll(picks); !errors.Is(err, ErrNotNow) {
+			if err := w.care.AskRetireAll(picks); !errors.Is(err, books.ErrNotNow) {
 				t.Error("pressed twice:", err)
 			}
 			// Nothing of a library goes back while the run is not over, and it is told why.
 			if w.care.CanBack(novels) {
 				t.Error("a run can be taken back meanwhile")
 			}
-			if err := w.care.NoBack(novels); !errors.Is(err, ErrNotNow) {
+			if err := w.care.NoBack(novels); !errors.Is(err, books.ErrNotNow) {
 				t.Error("why not:", err)
 			}
 			close(release)
@@ -503,24 +311,12 @@ func TestRetireAllAndButton(t *testing.T) {
 			if got := w.ended(t); got != want {
 				t.Error(got)
 			}
-			settle(t, w.s, "Fog")
+			drained(t, w.fixes)
 			found, err := w.s.Review()
 			if err != nil || found.Refused != nil {
 				t.Errorf("%+v, %v", found.Refused, err)
 			}
 		})
-	}
-}
-
-// While a library or backup is read, a picked original has to wait, not stay.
-func TestRetireAllWaits(t *testing.T) {
-	pick := OriginalPick{Name: "Fog", Book: shownFor("Fog"), Seen: "x"}
-	match := Match{Name: "Fog", Kind: MatchUnsure, Books: []BookAt{pick.Book}, Seen: "x"}
-	for why, want := range map[MatchWhy]error{WhyLibraries: errBusy, WhyBackup: errBusy, WhyLength: ErrNotReady} {
-		match.Why = why
-		if err := mayGoAs(match, true, pick); !errors.Is(err, want) {
-			t.Errorf("%s: %v, want %v", why, err, want)
-		}
 	}
 }
 
@@ -540,8 +336,11 @@ func TestRetireAllBesideReading(t *testing.T) {
 					t.Log(err)
 				}
 			}
-			if err := w.s.checkOriginals(ctx); err != nil && ctx.Err() == nil {
+			if err := w.s.AskOriginals(); err != nil {
 				t.Log(err)
+			}
+			for w.s.Checking().Running && ctx.Err() == nil {
+				time.Sleep(10 * time.Millisecond)
 			}
 			time.Sleep(20 * time.Millisecond)
 		}
@@ -578,7 +377,7 @@ func (w manySite) follow(t *testing.T) {
 func (w manySite) held(t *testing.T) (release func()) {
 	t.Helper()
 	wait := make(chan struct{})
-	if err := w.s.in.Fixes.Add(jobs.Job{Kind: "wait", Run: func(context.Context) error { <-wait; return nil }}); err != nil {
+	if err := w.fixes.Add(jobs.Job{Kind: "wait", Run: func(context.Context) error { <-wait; return nil }}); err != nil {
 		t.Fatal(err)
 	}
 	return func() { close(wait) }
@@ -598,7 +397,10 @@ func TestRetireAllAndFix(t *testing.T) {
 		t.Fatal(err)
 	}
 	// As after an undo in the history.
-	w.s.shelves[novels].ended.Store(-1)
+	_, err := w.logs[novels].Add(model.Change{Kind: model.ChangeMove, Folder: "Ann Lee/Fog", State: model.StateApplied, Created: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
 	release()
 
 	for deadline := time.Now().Add(10 * time.Second); w.care.Retiring().Running || w.care.busy(novels); time.Sleep(10 * time.Millisecond) {
@@ -629,7 +431,7 @@ func TestAwaitFixBegun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ctx, stop := context.WithTimeout(context.Background(), 2*fixPause)
+	ctx, stop := context.WithTimeout(context.Background(), 2*books.FixPause)
 	defer stop()
 	w.care.AwaitFix(ctx, novels)
 	if ctx.Err() == nil {
@@ -697,7 +499,7 @@ func TestAwaitFixOver(t *testing.T) {
 	}
 	ask()
 
-	ctx, stop := context.WithTimeout(context.Background(), 2*fixPause)
+	ctx, stop := context.WithTimeout(context.Background(), 2*books.FixPause)
 	defer stop()
 	w.care.AwaitFix(ctx, novels)
 	if ctx.Err() != nil {
@@ -722,14 +524,27 @@ func TestRetireAllNumberAbove(t *testing.T) {
 func TestRetireAllBusy(t *testing.T) {
 	w := many(t)
 	w.serve()
+	picks := w.picks(t, "Fog")
+	var scans sync.WaitGroup
+	t.Cleanup(scans.Wait)
+	asked := 0
 	w.during(func(n int) error {
-		if n == 1 {
-			return errBusy
+		if asked = n; n != 1 {
+			return nil
 		}
+		begun, finish := make(chan struct{}), make(chan struct{})
+		scans.Go(func() {
+			slow := func(look func() error) error { close(begun); <-finish; return look() }
+			if _, err := w.s.Scan(context.Background(), novels, slow); err != nil {
+				t.Log(err)
+			}
+		})
+		<-begun
+		time.AfterFunc(200*time.Millisecond, func() { close(finish) })
 		return nil
 	})
-	if got := w.run(t, w.picks(t, "Fog")); got != "1 of 1" {
-		t.Error(got)
+	if got := w.run(t, picks); got != "1 of 1" || asked != 2 {
+		t.Error(got, asked)
 	}
 }
 
@@ -755,7 +570,8 @@ func TestRetireBackFull(t *testing.T) {
 		t.Fatal(got)
 	}
 	failed := false
-	for name, lib := range w.s.shelves {
+	for _, name := range w.s.Names() {
+		lib := w.s.Library(name)
 		lib.Changes = change.New(w.logs[name], lib.Marks, cramped{apply.New(lib.Folders, apply.Writable), &failed}, lib.Folders)
 	}
 	if got := w.back(t); got != "0 of 2, ended" || w.there("Fog") || w.there("Sea") {

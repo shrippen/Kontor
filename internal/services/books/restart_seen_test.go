@@ -32,7 +32,7 @@ func TestLaneOfAnotherBook(t *testing.T) {
 	if _, err := os.Stat(w.path(fogFolder + "/sea.mp3")); err != nil {
 		t.Errorf("the new book was moved: %v", err)
 	}
-	if err := joins.Err(askLane, fogFolder); !errors.Is(err, errChanged) {
+	if err := joins.Err(askLane, fogFolder); !errors.Is(err, ErrChanged) {
 		t.Errorf("told %v", err)
 	}
 }
@@ -40,31 +40,30 @@ func TestLaneOfAnotherBook(t *testing.T) {
 // The original of the name is another one when the program is back: the click
 // on the old one does not retire it.
 func TestRetireOfAnotherOriginal(t *testing.T) {
-	w := many(t)
+	s, _, backup, _, _ := retiring(t)
 	journal := repos.NewJobs(testkit.Database(t))
 	start := func() *jobs.Queue {
 		queue := jobs.New()
 		queue.Keep("fixes", journal)
-		w.s.UseInbox(Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
-		w.care = NewCare(w.s)
+		s.UseInbox(Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
 		return queue
 	}
-	shown := w.picks(t, "Sea")[0].Book
 	queue := start()
-	unbegun(t, queue, func() error { return w.s.AskRetire("Sea", shown) })
+	unbegun(t, queue, func() error { return s.AskRetire("Sea", shownFor("Sea")) })
 
-	noise(t, filepath.Join(w.backup, "Sea/1.mp3.new.mp3"), "8", "8", "-metadata", "album=Sea")
-	must(t, os.Rename(filepath.Join(w.backup, "Sea/1.mp3.new.mp3"), filepath.Join(w.backup, "Sea/1.mp3")))
-	w.read(t)
-	if err := w.s.checkOriginals(t.Context()); err != nil {
+	noise(t, filepath.Join(backup, "Sea/1.mp3.new.mp3"), "8", "8", "-metadata", "album=Sea")
+	must(t, os.Rename(filepath.Join(backup, "Sea/1.mp3.new.mp3"), filepath.Join(backup, "Sea/1.mp3")))
+	if err := s.checkOriginals(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	w.picks(t, "Sea") // it may go, but was not clicked
+	if _, err := s.Retirable("Sea"); err != nil { // it may go, but was not clicked
+		t.Fatal(err)
+	}
 
 	queue = start()
 	resumed(t, queue)
-	if !w.there("Sea") {
-		t.Error("the new original was retired")
+	if _, err := os.Stat(filepath.Join(backup, "Sea")); err != nil {
+		t.Error("the new original was retired", err)
 	}
 	if err := queue.Err(askRetire, "Sea"); !errors.Is(err, errDiffers) {
 		t.Errorf("told %v", err)

@@ -27,7 +27,7 @@ const appleDouble = 64 << 10
 // harmless says whether a file that is no audio file is known to be harmless.
 func harmless(file model.File) bool {
 	name := strings.ToLower(path.Base(file.Name))
-	if hidden(file) {
+	if Hidden(file) {
 		return file.Size <= appleDouble
 	}
 	ext := path.Ext(name)
@@ -106,7 +106,7 @@ func (s *source) claim() {
 // nameKey is what the same authors and title share, the disc aside, or "".
 func nameKey(title string, authors []string) string {
 	name, _, rest := discMark.cut(title)
-	who := writers(authors)
+	who := Writers(authors)
 	if name == "" || who == "" {
 		return ""
 	}
@@ -148,7 +148,7 @@ func unfit(from source) MatchWhy {
 
 // severalIn says whether the files name different books.
 func severalIn(from source) bool {
-	titles, authors := mixed(from.said)
+	titles, authors := Mixed(from.said)
 	other := slices.ContainsFunc(from.said, func(s model.BookSaid) bool { return s.ASIN != "" && s.ASIN != from.asin })
 	return titles || authors || other
 }

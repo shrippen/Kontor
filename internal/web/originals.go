@@ -8,6 +8,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 )
 
@@ -50,11 +51,11 @@ type originalsData struct {
 	books.Review
 	Rows  []originalRow // of Ready, those of this page
 	Cut   cut
-	Size  int64          // of all of Ready
-	Run   books.Fixing   // over originals
-	Stand []model.Change // of Run, those still in the trash
-	None  bool           // no original is ticked, as the owner asked
-	Again string         // againField for the links
+	Size  int64           // of all of Ready
+	Run   bookcare.Fixing // over originals
+	Stand []model.Change  // of Run, those still in the trash
+	None  bool            // no original is ticked, as the owner asked
+	Again string          // againField for the links
 	Folds []originalFold
 	Care  string // address of the maintenance of the audiobooks
 	Why   string // why the last click did nothing

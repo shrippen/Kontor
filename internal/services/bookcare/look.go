@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 )
 
@@ -46,7 +47,7 @@ func lookFor(fixes []FolderFix) string {
 	for _, fix := range fixes {
 		all = append(all, fix.Folder, fix.Want)
 	}
-	return shown(nil, all...)
+	return books.Shown(nil, all...)
 }
 
 // fits says whether the look was for these books, however long ago.
@@ -74,7 +75,7 @@ func (s *looked) sort(fixes []FolderFix, left []FixSkip) ([]FolderFix, []FixSkip
 // looking says whether a page has to wait for a look at these books, and asks for
 // one if there is none. A look that failed is not tried again by itself.
 func (s *Care) looking(lib *tended, fixes []FolderFix) (bool, error) {
-	_, looks := s.books.queues()
+	_, looks := s.books.Queues()
 	if looks.Busy(askLook, lib.Name) {
 		return true, nil
 	}
@@ -94,7 +95,7 @@ func (s *Care) looking(lib *tended, fixes []FolderFix) (bool, error) {
 // Look looks again, as the owner has tidied up.
 func (s *Care) Look(library string) error {
 	lib, err := s.shelf(library)
-	if _, looks := s.books.queues(); err != nil || looks == nil {
+	if _, looks := s.books.Queues(); err != nil || looks == nil {
 		return err
 	}
 	return s.lookAt(lib)
@@ -102,7 +103,7 @@ func (s *Care) Look(library string) error {
 
 // Looking says whether a look goes on, or why the last one failed.
 func (s *Care) Looking(library string) (bool, error) {
-	_, looks := s.books.queues()
+	_, looks := s.books.Queues()
 	if looks == nil {
 		return false, nil
 	}
@@ -112,14 +113,14 @@ func (s *Care) Looking(library string) (bool, error) {
 // lookAfter looks once a scan or a run is over, if anybody does the looks: a
 // command does not.
 func (s *Care) lookAfter(lib *tended) {
-	if _, looks := s.books.queues(); looks != nil && looks.Serving() {
+	if _, looks := s.books.Queues(); looks != nil && looks.Serving() {
 		_ = s.lookAt(lib) // else the page asks
 	}
 }
 
 // lookAt queues a look. One that goes on may have passed by what is new, and ends.
 func (s *Care) lookAt(lib *tended) error {
-	_, looks := s.books.queues()
+	_, looks := s.books.Queues()
 	looks.Stop(askLook, lib.Name)
 	return looks.Add(jobs.Job{Kind: askLook, Key: lib.Name, Run: lib.lookAround})
 }
@@ -220,7 +221,7 @@ func waysOf(cards []model.BookEntry, rooms []room) ways {
 		out.spots = append(out.spots, one)
 		for _, place := range one.places() {
 			note(out.at, place, i)
-			for up := range above(place) {
+			for up := range books.Above(place) {
 				note(out.below, up, i)
 			}
 		}
@@ -232,7 +233,7 @@ func waysOf(cards []model.BookEntry, rooms []room) ways {
 func (w ways) of(i int) []string {
 	want := model.AnyCaseForm(w.spots[i].want)
 	lists := [][]int{w.at[want], w.below[want]}
-	for up := range above(want) {
+	for up := range books.Above(want) {
 		lists = append(lists, w.at[up])
 	}
 	for _, other := range slices.Concat(lists...) {

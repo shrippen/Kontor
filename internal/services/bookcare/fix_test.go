@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"context"
@@ -13,6 +13,8 @@ import (
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
@@ -53,17 +55,6 @@ func (w intake) holding(t *testing.T) (begin func()) {
 		time.Sleep(time.Millisecond)
 	}
 	return func() { close(held) }
-}
-
-func (w intake) annPath(rel string) string {
-	return filepath.Join(w.folders[novels][model.RootLibrary], "Ann", rel)
-}
-
-func (w intake) rescan(t *testing.T) {
-	t.Helper()
-	if _, err := w.Scan(t.Context(), novels, atOnce); err != nil {
-		t.Fatal(err)
-	}
 }
 
 // fixed waits for the run as AwaitFix does, but looks more often than twice a second.
@@ -228,7 +219,7 @@ func TestFixTextsComing(t *testing.T) {
 	w, _ := fixable(t, map[string]string{"A": "\xfc", "B": "\xfc"})
 	old := book(t, w.Service, "Ann/A")
 	old.AuthorFrom, old.TitleFrom = "", ""
-	if err := w.shelves[novels].Books.Put(old); err != nil {
+	if err := w.Library(novels).Books.Put(old); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.left(t); got != "A coming, " {
@@ -258,7 +249,7 @@ func TestFixTextsStop(t *testing.T) {
 	if err := w.AskTexts(novels, picks); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.AskTexts(novels, picks); !errors.Is(err, ErrNotNow) {
+	if err := w.AskTexts(novels, picks); !errors.Is(err, books.ErrNotNow) {
 		t.Errorf("pressed twice: %v", err)
 	}
 	w.StopFix(novels)
@@ -297,7 +288,7 @@ func TestFixTextsUnwritable(t *testing.T) {
 
 	w.use(novels, apply.New(w.folders[novels], apply.ReadOnly))
 	w.restart(t)
-	if err := w.AskTexts(novels, picks); !errors.Is(err, ErrReadOnly) {
+	if err := w.AskTexts(novels, picks); !errors.Is(err, books.ErrReadOnly) {
 		t.Error(err)
 	}
 }
@@ -427,7 +418,7 @@ func TestFixNumberRestart(t *testing.T) {
 		}
 	}
 
-	w.care = NewCare(w.s) // nothing but the history knows of the runs
+	w.care = New(w.s) // nothing but the history knows of the runs
 	if err := w.care.AskTexts(novels, []Pick{{Folder: "gone"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -458,4 +449,64 @@ func TestFixTextsStale(t *testing.T) {
 	if now, err := w.Fixing(novels); err != nil || now.Stale {
 		t.Errorf("after a scan: %+v %v", now, err)
 	}
+}
+
+// A run that puts books right is under way, and the check beside it is stopped
+// while it waits: all books are seen to, and no scan was cut short.
+func TestCheckStoppedBesideAFixRun(t *testing.T) {
+	w, begin := wrong(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C"})
+	w.folders[novels][model.RootBackup] = t.TempDir()
+	w.UseOriginals(repos.NewOriginals(w.db), w.folders[novels])
+	checks := jobs.New()
+	w.UseDecoder(noDecoder{}, checks)
+	serving(t, checks)
+	ordered := make(chan struct{}, 9)
+	w.UseRescan(func(string) { ordered <- struct{}{} })
+	picks, _, _ := w.moves(t)
+	if err := w.AskFolders(novels, picks); err != nil {
+		t.Fatal(err)
+	}
+	reader := waiting{make(chan struct{}, 9), make(chan struct{})}
+	w.UseChapters(reader)
+
+	// As after a change no scan has seen.
+	seen := model.Change{Kind: model.ChangeMove, Folder: "Ann/[A]", State: model.StateApplied, Created: time.Now()}
+	_, err := repos.NewChanges(w.db).Of(novels).Add(seen)
+	must(t, err)
+	must(t, w.AskOriginals())
+	select {
+	case <-ordered:
+	case <-reader.asked: // the check reads itself
+	case <-time.After(30 * time.Second):
+		t.Fatalf("not waiting: %+v", w.Checking())
+	}
+	if !w.Checking().Running {
+		t.Fatalf("not waiting: %+v", w.Checking())
+	}
+	w.StopOriginals()
+	close(reader.go_)
+	drained(t, checks)
+	if got := w.Checking(); got.Running || got.Err != "" {
+		t.Errorf("run: %+v", got)
+	}
+
+	begin()
+	if got := w.ended(t); got != "3 of 3" {
+		t.Error(got)
+	}
+	if now, err := w.Progress(novels); err != nil || now.Err != "" {
+		t.Errorf("%+v %v", now, err)
+	}
+}
+
+// noDecoder is there, so that a check may be asked for, and decodes nothing.
+type noDecoder struct{ books.Decoder }
+
+// waiting tells of each file it is asked for and answers once go_ is closed.
+type waiting struct{ asked, go_ chan struct{} }
+
+func (w waiting) Chapters(context.Context, string) ([]model.Chapter, error) {
+	w.asked <- struct{}{}
+	<-w.go_
+	return nil, nil
 }

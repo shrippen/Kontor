@@ -73,33 +73,6 @@ func TestVolumes(t *testing.T) {
 	}
 }
 
-// The hints of a book are those the upkeep page has for it.
-func TestHintsOf(t *testing.T) {
-	s, dir := ruled(t)
-	for _, folder := range []string{"Ann/Fog", "Bo/Sea"} {
-		write(t, dir+"/"+folder+"/a.mp3", "no sound")
-	}
-	if _, err := s.Scan(t.Context(), s.Names()[0], atOnce); err != nil {
-		t.Fatal(err)
-	}
-	all, err := NewCare(s).Hints(s.Names()[0])
-	if err != nil || len(all) == 0 {
-		t.Fatalf("hints: %+v %v", all, err)
-	}
-	for _, folder := range []string{"Ann/Fog", "Bo/Sea", "No/Book"} {
-		var want []model.HintKind
-		for _, hint := range all {
-			if hint.Book.Folder == folder {
-				want = append(want, hint.Kind)
-			}
-		}
-		got, err := NewCare(s).HintsOf(s.Names()[0], folder)
-		if err != nil || fmt.Sprint(got) != fmt.Sprint(want) {
-			t.Errorf("%s: %v %v, want %v", folder, got, err, want)
-		}
-	}
-}
-
 // series names the groups of the pages, each with its count and books.
 func series(list []model.BookEntry) string {
 	var groups []string

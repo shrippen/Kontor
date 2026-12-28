@@ -102,7 +102,7 @@ type shelved struct {
 
 // oneM4B says whether a book is what an original can have become.
 func (b shelved) oneM4B() bool {
-	return b.card.Audio == 1 && "."+b.card.Format == m4b && b.card.Broken == 0 && b.card.Length > 0
+	return b.card.Audio == 1 && "."+b.card.Format == M4B && b.card.Broken == 0 && b.card.Length > 0
 }
 
 // coverage is why nothing can be sure whatever the books are, "" if all books

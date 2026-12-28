@@ -254,7 +254,7 @@ func (s *Service) note(folder string, change func(*model.BookAuto)) error {
 
 // holds says whether a try that failed still keeps the book, with its files, from another.
 func holds(failure model.BookTry, book model.WaitingBook, now time.Time) bool {
-	return failure.End != "" && failure.Files == shown(filesOf(book)) && (failure.Again.IsZero() || now.Before(failure.Again))
+	return failure.End != "" && failure.Files == Shown(FilesOf(book)) && (failure.Again.IsZero() || now.Before(failure.Again))
 }
 
 // pauseAfter is the wait after so many failures in a row.

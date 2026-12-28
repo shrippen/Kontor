@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 )
@@ -131,7 +132,7 @@ func (s *Care) Texts(library string) (fixes []TextFix, left []FixSkip, can bool,
 			left = append(left, FixSkip{Folder: book.Folder, Why: why, Files: rooms[i].inWay(why)})
 			continue
 		}
-		fixes = append(fixes, TextFix{Pick: Pick{Folder: book.Folder, Seen: shown(found, text)}, Title: book.Title, Text: text, Wide: wide(found[0], text), file: found[0]})
+		fixes = append(fixes, TextFix{Pick: Pick{Folder: book.Folder, Seen: books.Shown(found, text)}, Title: book.Title, Text: text, Wide: wide(found[0], text), file: found[0]})
 	}
 	slices.SortFunc(fixes, func(a, b TextFix) int { return strings.Compare(a.Folder, b.Folder) })
 	slices.SortFunc(left, func(a, b FixSkip) int { return strings.Compare(a.Folder, b.Folder) })
@@ -152,7 +153,7 @@ func noWrite(book model.BookEntry, at room, partial bool) FixWhy {
 		return fixShut
 	case partial, book.AuthorFrom == "":
 		return fixComing
-	case book.Again && badName(book):
+	case book.Again && books.BadName(book):
 		return fixName // that is why it cannot be read
 	case book.Again:
 		return fixUnread
@@ -245,13 +246,13 @@ func (s *Care) texts() repair {
 }
 
 func (s *Care) askFixes(library string, picks []Pick, how repair) error {
-	defer s.books.holdTurn()()
+	defer s.books.HoldTurn()()
 	offered, left, can, err := how.offers(library)
 	switch {
 	case err != nil:
 		return err
 	case !can:
-		return ErrReadOnly
+		return books.ErrReadOnly
 	case len(picks) == 0:
 		return ErrNonePicked
 	}
@@ -279,10 +280,10 @@ func (s *Care) askFixes(library string, picks []Pick, how repair) error {
 // fixable says why no run of a library may start now, or nil.
 func (s *Care) fixable(library string) error {
 	if !s.serving() {
-		return ErrReadOnly
+		return books.ErrReadOnly
 	}
 	if s.busy(library) {
-		return ErrNotNow // pressed twice, or in another window
+		return books.ErrNotNow // pressed twice, or in another window
 	}
 	return nil
 }
@@ -295,7 +296,7 @@ func (s *Care) start(lib *tended, now Fixing, tasks []task) error {
 	}
 	job := jobs.Job{Kind: askFix, Key: lib.Name, Data: data, Run: s.fixRun(lib, tasks)}
 	before := lib.fixing.next(now) // before the job may count
-	fixes, _ := s.books.queues()
+	fixes, _ := s.books.Queues()
 	if err := fixes.Add(job); err != nil {
 		lib.fixing.set(before)
 		return err
@@ -317,7 +318,7 @@ func (s *Care) fixRun(lib *tended, tasks []task) func(context.Context) error {
 
 // StopFix ends the run of a library after the book it is at.
 func (s *Care) StopFix(library string) {
-	if fixes, _ := s.books.queues(); fixes != nil {
+	if fixes, _ := s.books.Queues(); fixes != nil {
 		fixes.Stop(askFix, library)
 	}
 }
@@ -340,20 +341,15 @@ func (s *Care) awaitWhole(ctx context.Context, lib *tended) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(fixPause):
+		case <-time.After(books.FixPause):
 		}
 	}
 	// It may have changed while the run waited.
 	if err := lib.Changes.Writable(); err != nil {
-		return halt{err}
+		return books.EndsRun{Err: err}
 	}
 	return nil
 }
-
-// halt is a failure that is not of the one thing: it ends the run.
-type halt struct{ error }
-
-func (h halt) Unwrap() error { return h.error }
 
 // fixAll is the job of a run in one library.
 func (l *tended) fixAll(ctx context.Context, tasks []task) {
@@ -377,7 +373,7 @@ func (f *fixing) all(ctx context.Context, of func(task) *tended, tasks []task) {
 		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 			return // stopped before anything was done to it
 		}
-		if _, ends := errors.AsType[halt](err); ends || change.Unwritable(err) {
+		if _, ends := errors.AsType[books.EndsRun](err); ends || change.Unwritable(err) {
 			f.fail(err)
 			return
 		}
@@ -410,7 +406,7 @@ func (l *tended) saveText(fix TextFix, run int64) error {
 	}
 	i := slices.IndexFunc(list, func(f model.File) bool { return f.Name == fix.file.Name })
 	if i < 0 || !scan.Same([]model.File{fix.file}, list[i:i+1]) {
-		return errChanged
+		return books.ErrChanged
 	}
 
 	file := path.Join(fix.Folder, fix.file.Name)
@@ -419,7 +415,7 @@ func (l *tended) saveText(fix TextFix, run int64) error {
 		return err
 	}
 	if scan.Shown(text) != fix.Text {
-		return errChanged
+		return books.ErrChanged
 	}
 	planned := plan.Rewrite(fix.Title, file, sum, text, time.Now())
 	planned.Run = run
@@ -438,24 +434,24 @@ func (l *tended) readNow(book model.BookEntry) (model.Folder, error) {
 		}
 	}
 	found, err := scan.Read(l.Folders, model.Place{Root: model.RootLibrary, Rel: book.Folder}, audio)
-	inOrder(found.Tracks)
+	books.InOrder(found.Tracks)
 	return found, err
 }
 
 // placeNow is where the m4b of a book belongs by the tags readNow found. They
 // must be readable, as they were at the last scan, and name an author.
 func (l *tended) placeNow(book model.BookEntry, found model.Folder) (string, error) {
-	now := described(found)
+	now := books.Described(found)
 	now.Narrators = book.Narrators // may be from reader.txt
 	if now.Broken > 0 {
-		return "", errChanged
+		return "", books.ErrChanged
 	}
 	if now.AuthorFrom != model.FromTags {
 		return "", FixSkip{Why: fixAuthor}
 	}
-	to, err := l.place(now.Tagged().Clean())
+	to, err := l.Place(now.Tagged().Clean())
 	if err != nil {
-		return "", errChanged
+		return "", books.ErrChanged
 	}
 	return to, nil
 }
@@ -552,7 +548,7 @@ func skipped(folder string, err error) FixSkip {
 		err error
 		why FixWhy
 	}{
-		{scan.ErrOdd, fixLink}, {errChanged, fixChanged}, {change.ErrChanged, fixChanged}, {fs.ErrNotExist, fixChanged}, {scan.ErrUnclear, fixUnclear},
+		{scan.ErrOdd, fixLink}, {books.ErrChanged, fixChanged}, {change.ErrChanged, fixChanged}, {fs.ErrNotExist, fixChanged}, {scan.ErrUnclear, fixUnclear},
 		{scan.ErrLong, fixLong}, {change.ErrUnfinished, fixOpen}, {change.ErrOccupied, fixFull}, {change.ErrOneFolder, fixOne},
 	} {
 		if errors.Is(err, known.err) {
@@ -565,7 +561,7 @@ func skipped(folder string, err error) FixSkip {
 // Fixing says how far the last run of a library is.
 func (s *Care) Fixing(library string) (Fixing, error) {
 	lib, err := s.shelf(library)
-	fixes, _ := s.books.queues()
+	fixes, _ := s.books.Queues()
 	if err != nil || fixes == nil {
 		return Fixing{}, err
 	}
@@ -574,7 +570,7 @@ func (s *Care) Fixing(library string) (Fixing, error) {
 	defer lib.fixing.mu.Unlock()
 	out := lib.fixing.now
 	out.Running, out.Skipped = running, slices.Clone(out.Skipped)
-	out.GaveUp = givenUp(fixes, askFix, library) != nil
+	out.GaveUp = books.GivenUp(fixes, askFix, library) != nil
 	return out, nil
 }
 
@@ -593,11 +589,11 @@ func (s *Care) Fixing(library string) (Fixing, error) {
 // no scan waits for it then.
 func (s *Care) AwaitFix(ctx context.Context, library string) {
 	lib := s.tended[library]
-	for s.busy(library) && !s.books.awaiting.Load() && (lib.begun.Load() || !s.retiringAll()) {
+	for s.busy(library) && !s.books.Awaiting() && (lib.begun.Load() || !s.retiringAll()) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(fixPause):
+		case <-time.After(books.FixPause):
 		}
 	}
 }

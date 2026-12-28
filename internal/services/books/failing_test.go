@@ -174,7 +174,7 @@ func (j *failingWays) agrees(t *testing.T) {
 	failed := map[string]string{}
 	for _, book := range all {
 		if didFail(book) {
-			failed[book.Folder] = shown(filesOf(book.WaitingBook))
+			failed[book.Folder] = Shown(FilesOf(book.WaitingBook))
 		}
 	}
 	if got := j.failing(t); got.Count != len(failed) || (got.Flaw == "") != (len(failed) == 0) {
@@ -201,7 +201,7 @@ func (j *failingWays) stillTold(t *testing.T) {
 	}
 	want := 0
 	for _, book := range all {
-		if didFail(book) && j.failed[book.Folder] == shown(filesOf(book.WaitingBook)) {
+		if didFail(book) && j.failed[book.Folder] == Shown(FilesOf(book.WaitingBook)) {
 			want++
 		}
 	}
@@ -450,7 +450,7 @@ func TestFailingStates(t *testing.T) {
 	w := newIntake(t)
 	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
 	w.pass(t)
-	files := shown(filesOf(w.arrival(t, fogFolder).WaitingBook))
+	files := Shown(FilesOf(w.arrival(t, fogFolder).WaitingBook))
 	failed := model.BookTry{End: model.HeldRetry, Flaw: "full", Files: files, Fails: 1}
 	says := func(what string, auto model.BookAuto, want bool) {
 		t.Helper()

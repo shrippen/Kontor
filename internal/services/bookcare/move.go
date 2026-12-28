@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 )
 
@@ -64,7 +65,7 @@ func (r Reading) Folders() (FolderList, error) {
 	s, lib := r.care, r.lib
 	fixes, left := r.misplaced()
 	out := FolderList{Fixes: fixes, Left: left, Can: s.serving()}
-	if _, looks := s.books.queues(); looks == nil || len(fixes) == 0 {
+	if _, looks := s.books.Queues(); looks == nil || len(fixes) == 0 {
 		return out, nil
 	}
 	if out.Looks, out.Failed = s.looking(lib, fixes); out.Looks || out.Failed != nil {
@@ -109,10 +110,10 @@ func (r Reading) misplaced() (fixes []FolderFix, left []FixSkip) {
 			continue
 		}
 		fix := FolderFix{Title: book.Title, Want: up.spelled(rooms[i].want), up: up, Name: rooms[i].name, Audio: book.Audio, book: book}
-		if first := book.Files[0].Name; book.Audio == 1 && isM4B(first) && path.Base(first) != fix.Name {
+		if first := book.Files[0].Name; book.Audio == 1 && books.IsM4B(first) && path.Base(first) != fix.Name {
 			fix.M4B = first
 		}
-		fix.Pick = Pick{Folder: book.Folder, Seen: shown(files[book.Folder], rooms[i].want, fix.M4B, fix.Name)}
+		fix.Pick = Pick{Folder: book.Folder, Seen: books.Shown(files[book.Folder], rooms[i].want, fix.M4B, fix.Name)}
 		fixes = append(fixes, fix)
 	}
 	slices.SortFunc(fixes, func(a, b FolderFix) int { return strings.Compare(a.Folder, b.Folder) })
@@ -130,11 +131,11 @@ func noMove(book model.BookEntry, at room, partial bool) FixWhy {
 		return fixHolds
 	case at.taken:
 		return fixTaken
-	case badName(book):
+	case books.BadName(book):
 		return fixName
 	case len(book.Files) == 0:
 		return fixChanged
-	case problemOf(book.Files[:min(book.Audio, len(book.Files))], book.Broken) != "":
+	case books.ProblemOf(book.Files[:min(book.Audio, len(book.Files))], book.Broken) != "":
 		return fixSeveral
 	}
 	return ""
@@ -186,15 +187,15 @@ func (s *Care) fixFolder(ctx context.Context, lib *tended, run int64, pick Pick)
 	}
 	var said []model.BookSaid
 	for _, track := range now.Tracks {
-		said = append(said, saidBy(track))
+		said = append(said, books.SaidBy(track))
 	}
-	if titles, authors := mixed(said); titles || authors {
+	if titles, authors := books.Mixed(said); titles || authors {
 		return FixSkip{Why: fixMixed}
 	}
 	if to, err := lib.placeNow(fix.book, now); err != nil {
 		return err
 	} else if !model.SameFolder(to, fix.to()) {
-		return errChanged
+		return books.ErrChanged
 	}
 	var around besides
 	if top(fix.Folder) != fix.Folder {
@@ -255,8 +256,8 @@ func (l *tended) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 			same = append(same, file)
 		}
 	}
-	if !scan.Same(filesOf(model.WaitingBook{BookEntry: fix.book}), same) {
-		return nil, errChanged
+	if !scan.Same(books.FilesOf(model.WaitingBook{BookEntry: fix.book}), same) {
+		return nil, books.ErrChanged
 	}
 
 	names, err := scan.Every(l.Folders, folder)

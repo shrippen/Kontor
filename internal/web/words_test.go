@@ -8,7 +8,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
-	"kontor/internal/services/books"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/change"
 	"kontor/internal/services/history"
 	"kontor/internal/services/library"
@@ -94,7 +94,7 @@ func TestRunPageWords(t *testing.T) {
 			t.Errorf("%s loudness: %q", code, bookWords.FindString(got))
 		}
 
-		for _, run := range []books.Fixing{
+		for _, run := range []bookcare.Fixing{
 			{Kind: model.BookHintFolder, Running: true, Total: 14},
 			{Kind: model.BookHintDesc, Total: 14, Done: 2},
 			{Kind: model.BookHintFolder, Total: 14, Done: 2, Back: true},
@@ -102,7 +102,7 @@ func TestRunPageWords(t *testing.T) {
 			data := struct {
 				Library string
 				Back    backData
-				Fix     books.Fixing
+				Fix     bookcare.Fixing
 			}{Library: "Novels", Fix: run}
 			if got := spoken(t, "buchwartung", "care-run", []any{lang, data}); musicWords.MatchString(got) {
 				t.Errorf("%s books %+v: %q", code, run, musicWords.FindString(got))
