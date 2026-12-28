@@ -7,51 +7,9 @@ import (
 	"time"
 
 	"kontor/internal/model"
-	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
-	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 )
-
-// The names of the queues that outlive a restart, in the journal.
-const (
-	changesQueue  = "changes"
-	followsQueue  = "follows"
-	runsQueue     = "runs"
-	measuresQueue = "measures"
-	wordsQueue    = "words"
-	sweepsQueue   = "sweeps"
-	joinsQueue    = "joins"
-	fixesQueue    = "fixes"
-	checksQueue   = "checks"
-)
-
-// restoreJobs has the owner's requests kept from now on and queues those a
-// restart cut off. Call it after the pages are wired and before anything is
-// served. Read-only, the queues that write are not served: their jobs
-// stay as they are.
-func (a *app) restoreJobs() {
-	journal := repos.NewJobs(a.db)
-	restore := func(queue *jobs.Queue, name string) {
-		queue.Keep(name, journal)
-		if err := queue.Restore(); err != nil {
-			slog.Error("restore the jobs", "queue", name, "err", err)
-		}
-	}
-	// Served while read-only too, see work and workBooks.
-	restore(a.follows, followsQueue)
-	restore(a.words, wordsQueue)
-	restore(a.sweeps, sweepsQueue)
-	restore(a.checks, checksQueue)
-	if a.set.ReadOnly {
-		return
-	}
-	restore(a.queue, changesQueue)
-	restore(a.runs, runsQueue)
-	restore(a.measures, measuresQueue)
-	restore(a.joins, joinsQueue)
-	restore(a.fixes, fixesQueue)
-}
 
 // revisedBeat is how often some albums are compared with MusicBrainz.
 const revisedBeat = time.Hour
@@ -270,37 +228,6 @@ func (a *app) watchInbox(ctx context.Context) {
 		mode = inbox.OnlySearch
 	}
 	a.inbox.Watch(ctx, mode)
-}
-
-// work does what the owner asks for on the pages (store, move, undo), one
-// after the other; nothing while the read-only switch is on. The example of the
-// path rules changes nothing and has its own queue, so no music waits for it.
-// The rest waits for the repair: jobs that came back ask what was done before.
-func (a *app) work(ctx context.Context) {
-	a.start(ctx, a.examples.Serve)
-	if a.set.ReadOnly {
-		return
-	}
-	for _, queue := range []*jobs.Queue{a.runs, a.measures, a.queue} {
-		queue.After(a.repaired)
-	}
-	a.start(ctx, a.runs.Serve)
-	a.start(ctx, a.measures.Serve)
-	a.queue.Serve(ctx)
-}
-
-// workBooks is work for the audiobooks, whose joining takes long. The looks around
-// the books and the check of the originals change nothing, so they go on while
-// read-only.
-func (a *app) workBooks(ctx context.Context) {
-	a.start(ctx, a.looks.Serve)
-	a.start(ctx, a.checks.Serve)
-	if a.set.ReadOnly {
-		return
-	}
-	a.start(ctx, a.asks.Serve)
-	a.start(ctx, a.fixes.Serve)
-	a.joins.Serve(ctx)
 }
 
 // tellNavidrome runs beside the server. stop asks a last time for what

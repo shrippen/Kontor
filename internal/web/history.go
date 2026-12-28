@@ -70,16 +70,14 @@ func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 	if run > 0 && len(rows) > 0 {
 		data.Of = &rows[0]
 	}
-	at := func(page int) string {
+	last := page
+	if more {
+		last++
+	}
+	data.Newer, data.Older = beside(page, 1, last, func(page int) string {
 		query.Set(pageField, strconv.Itoa(page))
 		return historyPath + "?" + query.Encode()
-	}
-	if page > 1 {
-		data.Newer = at(page - 1)
-	}
-	if more {
-		data.Older = at(page + 1)
-	}
+	})
 	s.render(w, r, "verlauf", "nav.history", data)
 }
 

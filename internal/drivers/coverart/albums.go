@@ -5,11 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
+
+	"kontor/internal/drivers/outside"
 
 	"golang.org/x/time/rate"
 )
@@ -184,5 +185,9 @@ func (c *Client) answer(ctx context.Context, from source, address string, into a
 	if res.StatusCode != http.StatusOK {
 		return refused(res.StatusCode)
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, maxAnswer)).Decode(into)
+	data, err := outside.Read(res.Body, maxAnswer)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, into)
 }

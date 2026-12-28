@@ -27,7 +27,7 @@ func (a *answer) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func client(a *answer) *Client {
 	c := New(&http.Client{Transport: a}, "1.0")
-	c.limiter.SetLimit(rate.Inf)
+	c.service.Pace(rate.NewLimiter(rate.Inf, 1))
 	return c
 }
 
@@ -67,7 +67,7 @@ func TestSimilarFails(t *testing.T) {
 }
 
 func TestLimit(t *testing.T) {
-	if c := New(nil, "1"); c.limiter.Limit() != perSecond || c.client.Timeout != timeout {
-		t.Error(c.limiter.Limit(), c.client.Timeout)
+	if pace, end := New(nil, "1").service.Limits(); pace != perSecond || end != timeout {
+		t.Error(pace, end)
 	}
 }

@@ -114,8 +114,8 @@ func (s *server) booksPage(w http.ResponseWriter, r *http.Request) {
 	}
 	found := books.Find(all, q)
 	data.Found = len(found)
-	from, to, back, more := pageOf(params, len(found))
-	data.Books, data.Back, data.More = found[from:to], back, more
+	shown, part := cutList(found, pageSize, pageAddress(params, pageField, ""))
+	data.Books, data.Back, data.More = shown, part.Back, part.More
 	s.showBooks(w, r, "buecher", name, data)
 }
 

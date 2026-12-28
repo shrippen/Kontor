@@ -2,6 +2,7 @@ package lyrics
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -146,14 +147,24 @@ func TestEachCancelled(t *testing.T) {
 // memory keeps answers in a map.
 type memory map[string]string
 
-func (m memory) Recall(service, request string) (string, bool, error) {
-	answer, ok := m[service+request]
-	return answer, ok, nil
-}
+func (m memory) Answered(_ context.Context, service, request string, into any, ask func() (bool, error)) (bool, error) {
+	if answer, ok := m[service+request]; ok {
+		if answer == "" {
+			return false, nil
+		}
+		return true, json.Unmarshal([]byte(answer), into)
+	}
 
-func (m memory) Keep(service, request, answer string) error {
-	m[service+request] = answer
-	return nil
+	found, err := ask()
+	if err != nil {
+		return found, err
+	}
+	var data []byte
+	if found {
+		data, err = json.Marshal(into)
+	}
+	m[service+request] = string(data)
+	return found, err
 }
 
 // A text and "nothing there" are kept; a failure is not (A-14).

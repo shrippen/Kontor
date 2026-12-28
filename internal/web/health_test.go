@@ -45,6 +45,7 @@ func healthOf(t *testing.T, d *sql.DB, folders files.Folders) *health.Service {
 				count, _, err := store.Note(stuckNote)
 				return model.NotOver{Count: int(count), Oldest: 7}, err
 			},
+			Trash:    func(context.Context, string) (int64, int, error) { return 0, 1, nil },
 			Failed:   func() (map[string]model.NotOver, error) { return nil, nil },
 			Backup:   func() (time.Time, error) { return time.Time{}, nil },
 			Happened: func(time.Time, time.Time) (model.Happened, error) { return model.Happened{}, nil },
@@ -97,6 +98,10 @@ func TestHealthPage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// The count of today goes on beside the page; it writes the same.
+	if err := store.SetNote("shut:trash", 1); err != nil {
+		t.Fatal(err)
+	}
 	if err := service.Measure(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +111,8 @@ func TestHealthPage(t *testing.T) {
 
 	_, body = get(t, server, "/gesundheit", "de")
 	for _, want := range []string{"Originale: nicht vorhanden", `class="line s1"`, "data-labels=\"01.01.2026|", "Freier Platz je Tag",
-		"disk gone", "Antwort 503", "MusicBrainz", `href="/verlauf/7"`, `href="/wartung?art=damaged#liste"`, "noch nie", "Gesperrt"} {
+		"disk gone", "Antwort 503", "MusicBrainz", `href="/verlauf/7"`, `href="/wartung?art=damaged#liste"`, "noch nie", "Gesperrt",
+		"Nicht gelesen, keine Rechte: 1 Ordner"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
 		}

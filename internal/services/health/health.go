@@ -34,6 +34,7 @@ const (
 const (
 	freePrefix  = "free:"
 	trashPrefix = "trash:"
+	shutPrefix  = "shut:" // folders of a trash its last count could not read
 	failedJobs  = "failed"
 	backupNote  = "backup"
 	copyNote    = "copy"
@@ -74,6 +75,9 @@ type Sources struct {
 	// Shut are the folders of a library nobody may look into; "" is the music.
 	Shut    func(library string) (model.Shut, error)
 	Damaged func() (map[string][]model.Damaged, error)
+	// Trash counts the bytes in the trash of a library, and the folders there is
+	// no right to read, which the bytes lack. A trash not made yet holds nothing.
+	Trash   func(ctx context.Context, library string) (bytes int64, shut int, err error)
 	NotOver func() (model.NotOver, error)
 	Failed  func() (map[string]model.NotOver, error)
 	// Backup is when the newest backup of the database was written; zero: never.

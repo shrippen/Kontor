@@ -252,7 +252,7 @@ func (l *tended) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 	}
 	var same []model.File
 	for _, file := range list {
-		if known[file.Name] || scan.Music(file.Name) && !strings.HasPrefix(path.Base(file.Name), "._") {
+		if known[file.Name] || scan.Music(file.Name) && !model.AppleDouble(file.Name) {
 			same = append(same, file)
 		}
 	}

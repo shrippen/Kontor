@@ -231,7 +231,7 @@ func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
 	query.Del(noneKey)
 	data.Query = template.URL(query.Encode())
 	data.Pickable = slices.ContainsFunc(plains.Albums, func(a lyrics.PlainAlbum) bool { return len(a.Convert)+len(a.Spare) > 0 })
-	_, data.Before, data.After = turn(query, pageField, (plains.Total+lyrics.PlainsShown-1)/lyrics.PlainsShown)
+	_, data.Before, data.After = turn(query, pageField, pagesOf(plains.Total, lyrics.PlainsShown))
 	s.render(w, r, "klartext", "lyrics.plain.title", data)
 }
 
