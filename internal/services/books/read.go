@@ -45,7 +45,7 @@ func (s *Service) read(ctx context.Context, lib *shelf, place model.Place, list 
 // that file keeps its length.
 func withoutSilence(lib *shelf, tracks []model.Track) (failed error) {
 	for i, track := range tracks {
-		if !readable(track) {
+		if !track.Readable() {
 			continue
 		}
 		silence, err := scan.Silence(lib.Folders, track)
@@ -63,14 +63,14 @@ func withoutSilence(lib *shelf, tracks []model.Track) (failed error) {
 // those of the first file that can be read.
 func Described(found model.Folder) model.BookEntry {
 	var tags model.Tags
-	if first := slices.IndexFunc(found.Tracks, readable); first >= 0 {
+	if first := slices.IndexFunc(found.Tracks, model.Track.Readable); first >= 0 {
 		tags = found.Tracks[first].Tags
 	}
 
 	out := model.BookEntry{Book: plan.ReadBook(tags), Folder: found.Place.Rel, Audio: len(found.Tracks), Said: saidOf(found.Tracks)}
 	for _, track := range found.Tracks {
 		out.Length += track.Length
-		if !readable(track) {
+		if !track.Readable() {
 			out.Broken++
 			out.Again = true
 		}
@@ -81,7 +81,7 @@ func Described(found model.Folder) model.BookEntry {
 		out.Format = format
 		said := SaidBy(track)
 		out.Files = append(out.Files, model.BookFile{Problem: track.Problem, Said: &said,
-			File: model.File{Name: below(found, track), Size: track.Size, Changed: track.Changed}})
+			File: model.File{Name: found.Below(track), Size: track.Size, Changed: track.Changed}})
 	}
 	for _, file := range found.Others {
 		out.Files = append(out.Files, model.BookFile{File: file})
@@ -112,21 +112,11 @@ func saidOf(tracks []model.Track) []model.BookSaid {
 	out := []model.BookSaid{}
 	for _, track := range tracks {
 		said := SaidBy(track)
-		if readable(track) && !slices.ContainsFunc(out, func(one model.BookSaid) bool { return reflect.DeepEqual(one, said) }) {
+		if track.Readable() && !slices.ContainsFunc(out, func(one model.BookSaid) bool { return reflect.DeepEqual(one, said) }) {
 			out = append(out, said)
 		}
 	}
 	return out
-}
-
-func readable(track model.Track) bool { return track.Problem == "" }
-
-// below is the name of a file in the folder of its book: "CD1/01.mp3".
-func below(found model.Folder, track model.Track) string {
-	if found.Place.Rel == "." {
-		return track.Place.Rel
-	}
-	return strings.TrimPrefix(track.Place.Rel, found.Place.Rel+"/")
 }
 
 // reader adds to a book what lies beside its tags.
@@ -186,7 +176,7 @@ func (r reader) cover() {
 		}
 	}
 	if first := slices.IndexFunc(r.found.Tracks, func(t model.Track) bool { return t.Pictures > 0 }); first >= 0 {
-		inside = append(inside, below(r.found, r.found.Tracks[first]))
+		inside = append(inside, r.found.Below(r.found.Tracks[first]))
 	}
 
 	for _, name := range slices.Concat(named, inside, others) {
@@ -211,7 +201,7 @@ func (r reader) chapters(ctx context.Context, from ChapterReader) error {
 	var start time.Duration
 	for _, track := range r.found.Tracks {
 		var inside []model.Chapter
-		if readable(track) && (!several || slices.Contains(mp4, strings.ToLower(path.Ext(track.Place.Rel)))) {
+		if track.Readable() && (!several || slices.Contains(mp4, strings.ToLower(path.Ext(track.Place.Rel)))) {
 			inside = r.inside(ctx, from, track.Place)
 		}
 		if ctx.Err() != nil {

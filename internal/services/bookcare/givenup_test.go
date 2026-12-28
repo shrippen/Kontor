@@ -36,8 +36,8 @@ func TestRetireGivenUpShows(t *testing.T) {
 	start := func() *jobs.Queue {
 		queue := jobs.New()
 		queue.Keep("fixes", journal)
-		w.s.UseInbox(books.Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
-		w.care = New(w.s)
+		w.s.useInbox(books.Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
+		w.care = New(w.s.shelves, w.s.Service)
 		return queue
 	}
 	shown := w.picks(t, "Sea")[0].Book

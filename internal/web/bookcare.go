@@ -61,7 +61,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	for i := range hints {
 		byKind[hints[i].Kind] = append(byKind[hints[i].Kind], i)
 	}
-	data := careData{Library: name, Backup: s.books.HasOriginals(), Gaps: gaps, Hints: len(hints), Findings: findings(model.BookHintKinds, byKind)}
+	data := careData{Library: name, Backup: s.backup.HasOriginals(), Gaps: gaps, Hints: len(hints), Findings: findings(model.BookHintKinds, byKind)}
 	if len(hints) == 0 {
 		cards, err := s.books.Cards(name)
 		if err != nil {

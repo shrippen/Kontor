@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 )
 
@@ -44,7 +45,7 @@ func (h *hooked) Decode(ctx context.Context, file string) (time.Duration, error)
 }
 
 // checking is a service that can check, with its decoder.
-func checking(t *testing.T) (s *Service, decoder *hooked, library, backup string) {
+func checking(t *testing.T) (s site, decoder *hooked, library, backup string) {
 	t.Helper()
 	program, err := ffmpeg.New(ffmpeg.Program)
 	if err != nil {
@@ -78,16 +79,16 @@ const (
 
 // fogParted puts a book of so many seconds into the library and two files of six
 // seconds into backup, and reads both.
-func fogParted(t *testing.T, s *Service, library, backup, seconds string, options ...string) {
+func fogParted(t *testing.T, s site, library, backup, seconds string, options ...string) {
 	t.Helper()
 	noise(t, filepath.Join(library, checkedBook), seconds, seconds, options...)
 	noise(t, filepath.Join(backup, partOne), "6", "6")
 	noise(t, filepath.Join(backup, partTwo), "6", "6")
-	scanned(t, s, Result{Books: 1, Read: 1})
+	scanned(t, s, books.Result{Books: 1, Read: 1})
 }
 
 // run checks and tells of the one original "kind why check failed file".
-func run(t *testing.T, s *Service) string {
+func run(t *testing.T, s site) string {
 	t.Helper()
 	if err := s.checkOriginals(context.Background()); err != nil {
 		t.Fatal(err)
@@ -95,7 +96,7 @@ func run(t *testing.T, s *Service) string {
 	return state(t, s)
 }
 
-func state(t *testing.T, s *Service) string {
+func state(t *testing.T, s site) string {
 	t.Helper()
 	found, err := s.Originals()
 	if err != nil || len(found) != 1 {
@@ -171,7 +172,7 @@ func TestCheckOriginals(t *testing.T) {
 			if c.before != nil {
 				c.before(t, library, backup)
 			}
-			scanned(t, s, Result{Books: 1, Read: 1})
+			scanned(t, s, books.Result{Books: 1, Read: 1})
 			wantState(t, run(t, s), c.want)
 		})
 	}
@@ -183,7 +184,7 @@ func TestCheckGuessedLength(t *testing.T) {
 	s, decoder, library, backup := checking(t)
 	noise(t, filepath.Join(library, checkedBook), "12", "12")
 	noise(t, filepath.Join(backup, partOne), "12", "2", "-q:a", "2", "-write_xing", "0")
-	scanned(t, s, Result{Books: 1, Read: 1})
+	scanned(t, s, books.Result{Books: 1, Read: 1})
 	readOriginals(t, s, 1)
 	wantState(t, state(t, s), "unsure estimated unchecked")
 
@@ -293,7 +294,7 @@ func TestCheckStop(t *testing.T) {
 	decoder.after = nil
 	ask()
 	wantState(t, state(t, s), "sure good")
-	if got := s.Checking(); got != (Progress{Read: 1, Total: 1}) {
+	if got := s.Checking(); got != (books.Progress{Read: 1, Total: 1}) {
 		t.Errorf("progress: %+v", got)
 	}
 }
@@ -343,7 +344,7 @@ func TestCheckBadSector(t *testing.T) {
 	noise(t, filepath.Join(library, "Ann Lee/Sea/Sea.m4b"), "8", "8", sea...)
 	noise(t, filepath.Join(backup, partOne), "12", "12")
 	noise(t, filepath.Join(backup, "Sea/1.mp3"), "8", "8", sea...)
-	scanned(t, s, Result{Books: 2, Read: 2})
+	scanned(t, s, books.Result{Books: 2, Read: 2})
 	damage(t, filepath.Join(backup, partOne))
 
 	sector := errors.New("input/output error")

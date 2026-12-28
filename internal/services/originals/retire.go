@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"cmp"
@@ -14,6 +14,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 )
@@ -66,7 +67,7 @@ type Refusal struct {
 // Retirable is the original of a row, if it may go now as the database tells.
 func (s *Service) Retirable(name string) (Match, error) {
 	if s.backup == nil {
-		return Match{}, ErrNoBackup
+		return Match{}, books.ErrNoBackup
 	}
 	matches, err := s.matched()
 	if err != nil {
@@ -86,15 +87,16 @@ func (s *Service) Retirable(name string) (Match, error) {
 // owner was told it became. Asked twice, the one that waits does it.
 func (s *Service) AskRetire(name string, shown BookAt) error {
 	if s.backup == nil {
-		return ErrNoBackup
+		return books.ErrNoBackup
 	}
 	// Else two clicks at once both find none waiting.
 	s.backup.asking.Lock()
 	defer s.backup.asking.Unlock()
 
+	fixes, _ := s.books.Queues()
 	switch {
-	case s.in == nil || !s.in.Fixes.Serving():
-		return ErrReadOnly
+	case fixes == nil || !fixes.Serving():
+		return books.ErrReadOnly
 	case s.moving(name):
 		return nil
 	}
@@ -110,7 +112,7 @@ func (s *Service) AskRetire(name string, shown BookAt) error {
 		return ErrNotReady
 	}
 	s.backup.refused.Store(nil)
-	return jobs.AddData(s.in.Fixes, askRetire, name, keptRetire{Book: shown, Seen: match.Seen}, s.retireKept)
+	return jobs.AddData(fixes, askRetire, name, keptRetire{Book: shown, Seen: match.Seen}, s.retireKept)
 }
 
 // OriginalPick is an original the owner picked, with what the page showed of
@@ -125,7 +127,7 @@ type OriginalPick struct {
 // the others, going by the database. Each name counts once.
 func (s *Service) Retirables(picks []OriginalPick) (can []Match, left []Refusal, err error) {
 	if s.backup == nil {
-		return nil, nil, ErrNoBackup
+		return nil, nil, books.ErrNoBackup
 	}
 	matches, err := s.matched()
 	if err != nil {
@@ -174,7 +176,7 @@ func mayGoAs(match Match, there bool, pick OriginalPick) error {
 func (s *Service) RetireShown(ctx context.Context, pick OriginalPick, run int64) (*Refusal, error) {
 	for {
 		if _, err := s.awaitRead(ctx); err != nil {
-			return nil, cmp.Or(ctx.Err(), error(EndsRun{Err: err}))
+			return nil, cmp.Or(ctx.Err(), error(books.EndsRun{Err: err}))
 		}
 		// Stop waits for this one: it is not left half read.
 		err := s.mayGoNow(pick)
@@ -205,15 +207,15 @@ func (s *Service) mayGoNow(pick OriginalPick) error {
 // judged tells what ends the run from what is of one original alone: a disk
 // that is gone or full fails for all.
 func (s *Service) judged(pick OriginalPick, err error) (*Refusal, error) {
-	if _, ends := errors.AsType[EndsRun](err); err == nil || ends || change.Unwritable(err) {
+	if _, ends := errors.AsType[books.EndsRun](err); err == nil || ends || change.Unwritable(err) {
 		return nil, err
 	}
-	gone := cmp.Or(mounted(s.backup.folders, model.RootBackup), mounted(s.shelves[pick.Book.Library].Folders, model.RootLibrary))
+	gone := cmp.Or(mounted(s.backup.folders, model.RootBackup), mounted(s.books.Library(pick.Book.Library).Folders, model.RootLibrary))
 	if gone != nil {
-		return nil, EndsRun{Err: gone}
+		return nil, books.EndsRun{Err: gone}
 	}
-	if DiskFull(err) {
-		return nil, EndsRun{Err: err}
+	if books.DiskFull(err) {
+		return nil, books.EndsRun{Err: err}
 	}
 	return refusalOf(pick.Name, err), nil
 }
@@ -252,16 +254,18 @@ func (s *Service) retiredAlready(name string) error {
 }
 
 func (s *Service) moving(name string) bool {
-	return s.in != nil && s.in.Fixes.Busy(askRetire, name)
+	fixes, _ := s.books.Queues()
+	return fixes != nil && fixes.Busy(askRetire, name)
 }
 
 // movingAll is moving of all names at once, for who does not know them yet.
 func (s *Service) movingAll() map[string]bool {
 	out := map[string]bool{}
-	if s.in == nil {
+	fixes, _ := s.books.Queues()
+	if fixes == nil {
 		return out
 	}
-	for _, job := range s.in.Fixes.List() {
+	for _, job := range fixes.List() {
 		if job.Kind == askRetire {
 			out[job.Key] = true
 		}
@@ -296,13 +300,13 @@ func (s *Service) retire(ctx context.Context, name string, shown BookAt, run int
 	if found.matches[i].Books[0] != shown {
 		return ErrNotReady
 	}
-	lib := s.shelves[found.checks[name].Library]
+	lib := s.books.Library(found.checks[name].Library)
 	// Before the change is stored: it would stay planned for ever.
 	if err := lib.Changes.Writable(); err != nil {
 		return err
 	}
 	if err := s.backup.apart(); err != nil {
-		return EndsRun{Err: err}
+		return books.EndsRun{Err: err}
 	}
 
 	held, err := s.heldOf(ctx, found.originals[i])
@@ -344,7 +348,7 @@ func (s *Service) heldOf(ctx context.Context, one model.Original) ([]plan.Held, 
 // mayRetire is asked under the lock of the writer, before the first step.
 func (s *Service) mayRetire(planned model.Change) error {
 	if s.backup == nil {
-		return ErrNoBackup
+		return books.ErrNoBackup
 	}
 	if err := s.backup.apart(); err != nil {
 		return err
@@ -395,7 +399,7 @@ func (s *Service) asChecked(ctx context.Context, name string) (compared, int, er
 	}
 
 	check := found.checks[name]
-	same, err = s.shelves[check.Library].asMeasured(check)
+	same, err = asMeasured(s.books.Library(check.Library), check)
 	if err != nil {
 		return found, i, err
 	}
@@ -420,8 +424,8 @@ func (s *Service) differs(name, library string) error {
 
 // asMeasured says whether a book has the audio files of the check, by size and
 // times: none is gone, changed or new.
-func (l *shelf) asMeasured(check model.OriginalCheck) (bool, error) {
-	now, err := l.soundThere(check.Folder)
+func asMeasured(l *books.Library, check model.OriginalCheck) (bool, error) {
+	now, err := soundThere(l, check.Folder)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, mounted(l.Folders, model.RootLibrary)
 	}
@@ -438,13 +442,13 @@ func (l *shelf) asMeasured(check model.OriginalCheck) (bool, error) {
 
 // soundThere are the audio files of a book on the disk, those of its discs
 // included, by name.
-func (l *shelf) soundThere(folder string) ([]model.File, error) {
+func soundThere(l *books.Library, folder string) ([]model.File, error) {
 	dirs, list, _, err := scan.Level(l.Folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	if err != nil {
 		return nil, err
 	}
 	for _, dir := range dirs {
-		if folder == "." || !IsDisc(dir) {
+		if folder == "." || !books.IsDisc(dir) {
 			continue
 		}
 		_, below, _, err := scan.Level(l.Folders, model.Place{Root: model.RootLibrary, Rel: path.Join(folder, dir)})

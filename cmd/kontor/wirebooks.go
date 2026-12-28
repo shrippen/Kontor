@@ -20,17 +20,19 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
+	"kontor/internal/services/originals"
 	"kontor/internal/settings"
 )
 
 // wireBooks wires the audiobooks: their service, queues and rescans.
-func wireBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, libraries change.Libraries, mb *musicbrainz.Client) (*books.Service, bookQueues, map[string]chan struct{}) {
+func wireBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, libraries change.Libraries, mb *musicbrainz.Client) (*books.Service, *originals.Service, bookQueues, map[string]chan struct{}) {
 	queues := newBookQueues()
 	shelf := newBooks(d, dir, set, rules, libraries, queues, mb)
+	backup := newOriginals(d, dir, set, shelf, queues)
 	due := followBooks(libraries)
 	// The check of the originals orders the scan a change has not rung for.
-	shelf.UseRescan(func(library string) { ring(due[library]) })
-	return shelf, queues, due
+	backup.UseRescan(func(library string) { ring(due[library]) })
+	return shelf, backup, queues, due
 }
 
 // newLibraries wires a service for each library besides the music; all lock in
@@ -60,24 +62,39 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 			Inbox: library.Inbox(), Paths: rules[library.Name], Changes: changes[library.Name], Shop: library.Shop()})
 	}
 	out := books.New(libraries)
-	if set.Backup != "" && len(libraries) > 0 {
-		out.UseOriginals(repos.NewOriginals(d), libraries[0].Folders) // all have the same
-		out.AskApart(func() error { return set.CheckBackup(dir) })
-	}
 	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queues.joins, Fixes: queues.fixes, Looks: queues.looks, Quiet: set.QuietFor,
 		Asks: queues.asks, Audible: audible.New(nil), Covers: coverart.New(nil, version), Audnexus: audnexus.New(nil), MusicBrainz: mb}
 	if len(libraries) > 0 {
-		var decoder books.Decoder // none: backup is read, nothing checked
 		program, err := ffmpeg.New(ffmpeg.Program)
 		if err != nil {
 			slog.Warn("reading audiobooks without their chapters, and joining none", "err", err)
 		} else {
 			out.UseChapters(program)
-			decoder, in.Joiner = program, program
+			in.Joiner = program
 		}
-		out.UseDecoder(decoder, queues.checks)
 	}
 	out.UseInbox(in)
+	return out
+}
+
+// newOriginals wires what reads and moves the originals of the audiobooks. It
+// has to come after newBooks, which hands the books their inbox.
+func newOriginals(d *sql.DB, dir string, set settings.Settings, shelf *books.Service, queues bookQueues) *originals.Service {
+	out := originals.New(shelf)
+	out.Resume()
+	names := shelf.Names()
+	if len(names) == 0 {
+		return out
+	}
+	if set.Backup != "" {
+		out.UseOriginals(repos.NewOriginals(d), shelf.Library(names[0]).Folders) // all have the same
+		out.AskApart(func() error { return set.CheckBackup(dir) })
+	}
+	var decoder originals.Decoder                               // none: backup is read, nothing checked
+	if program, err := ffmpeg.New(ffmpeg.Program); err == nil { // newBooks has told
+		decoder = program
+	}
+	out.UseDecoder(decoder, queues.checks)
 	return out
 }
 

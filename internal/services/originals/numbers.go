@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"cmp"
@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 )
 
 // Does all an original says of itself speak of its book? Which word or number
@@ -38,7 +39,7 @@ var spelledNumbers = func() map[string]string {
 	for _, words := range [][]string{
 		{"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"},
 		{"eins", "zwei", "drei", "vier", "fuenf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwoelf"},
-		romans[1:],
+		books.Romans(),
 	} {
 		for i, word := range words {
 			out[word] = strconv.Itoa(i + 1)

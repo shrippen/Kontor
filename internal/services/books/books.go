@@ -33,6 +33,9 @@ var (
 	// another disk, or one not mounted, in its place.
 	errOther = errors.New("this is not the library Kontor knows: is it mounted?")
 
+	// ErrNoBackup means kontor.yaml names no folder of originals.
+	ErrNoBackup = model.NotFound("no folder of originals")
+
 	// errEmpty means a library that had books has none now.
 	errEmpty = errors.New("no books in the library; is it mounted?")
 )
@@ -71,7 +74,7 @@ type Library struct {
 // shelf is a library with how far its scan is.
 type shelf struct {
 	Library
-	progress progress
+	progress Tracker
 	scans    atomic.Int64            // the scans begun, see settled
 	partial  atomic.Bool             // see Partial
 	ended    atomic.Int64            // the changes the last scan saw, see unread
@@ -90,7 +93,8 @@ type Service struct {
 	player   files.Converting
 	in       *inbox     // nil: books are only read
 	turn     sync.Mutex // one request of the owner about a waiting book at a time
-	backup   *backup    // nil: kontor.yaml names no folder of originals
+	// retiring is asked before an original goes to the trash, see GuardRetire.
+	retiring func(model.Change) error
 	scanned  ScanHook
 }
 
@@ -107,6 +111,10 @@ func New(libraries []Library) *Service {
 
 // UseChapters has the chapters of the books read.
 func (s *Service) UseChapters(reader ChapterReader) { s.chapters = reader }
+
+// GuardRetire has allow asked before a change moves an original to the trash,
+// whoever has it applied; it is services/originals. Without it none goes.
+func (s *Service) GuardRetire(allow func(model.Change) error) { s.retiring = allow }
 
 // Names are the libraries, in the order of kontor.yaml.
 func (s *Service) Names() []string { return s.names }

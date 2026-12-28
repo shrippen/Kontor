@@ -27,6 +27,7 @@ import (
 	"kontor/internal/services/library"
 	"kontor/internal/services/lyrics"
 	"kontor/internal/services/menu"
+	"kontor/internal/services/originals"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 )
@@ -51,6 +52,7 @@ type server struct {
 	library *library.Service
 	books   *books.Service
 	care    *bookcare.Care // of the shelves of books
+	backup  *originals.Service
 	inbox   *inbox.Service
 	history *history.Service
 	artists *watch.Service
@@ -68,26 +70,27 @@ type server struct {
 
 // Parts are what the pages are made of.
 type Parts struct {
-	Library *library.Service
-	Books   *books.Service
-	Care    *bookcare.Care
-	Inbox   *inbox.Service
-	History *history.Service
-	Artists *watch.Service
-	Fetch   *fetch.Service
-	Waiting *waiting.Service
-	Lyrics  *lyrics.Service
-	Auth    *auth.Service
-	Counts  *menu.Service
-	Health  *healthsrv.Service
-	Finds   *discover.Service
-	Trusted []netip.Prefix // proxies that may name the sender of a request
-	Runs    Runs
+	Library   *library.Service
+	Books     *books.Service
+	Care      *bookcare.Care
+	Originals *originals.Service
+	Inbox     *inbox.Service
+	History   *history.Service
+	Artists   *watch.Service
+	Fetch     *fetch.Service
+	Waiting   *waiting.Service
+	Lyrics    *lyrics.Service
+	Auth      *auth.Service
+	Counts    *menu.Service
+	Health    *healthsrv.Service
+	Finds     *discover.Service
+	Trusted   []netip.Prefix // proxies that may name the sender of a request
+	Runs      Runs
 }
 
 // Handler returns all routes.
 func Handler(p Parts) http.Handler {
-	s := &server{library: p.Library, books: p.Books, care: p.Care, inbox: p.Inbox, history: p.History, artists: p.Artists, fetch: p.Fetch, waiting: p.Waiting, lyrics: p.Lyrics, auth: p.Auth, counts: p.Counts, health: p.Health, finds: p.Finds, trusted: p.Trusted, runs: p.Runs, pages: parse()}
+	s := &server{library: p.Library, books: p.Books, care: p.Care, backup: p.Originals, inbox: p.Inbox, history: p.History, artists: p.Artists, fetch: p.Fetch, waiting: p.Waiting, lyrics: p.Lyrics, auth: p.Auth, counts: p.Counts, health: p.Health, finds: p.Finds, trusted: p.Trusted, runs: p.Runs, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")

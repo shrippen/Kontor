@@ -11,20 +11,21 @@ type Progress struct {
 	Err     string
 }
 
-// progress is the Progress a scan writes and pages read at once.
-type progress struct {
+// Tracker holds the Progress a run writes and pages read at once.
+type Tracker struct {
 	mu  sync.Mutex
 	now Progress
 }
 
-func (p *progress) set(now Progress) {
+// Set says how far the run is now.
+func (p *Tracker) Set(now Progress) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.now = now
 }
 
-// step counts one more book.
-func (p *progress) step() {
+// Step counts one more that is done.
+func (p *Tracker) Step() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.now.Read++
@@ -36,7 +37,12 @@ func (s *Service) Progress(library string) (Progress, error) {
 	if err != nil {
 		return Progress{}, err
 	}
-	found.progress.mu.Lock()
-	defer found.progress.mu.Unlock()
-	return found.progress.now, nil
+	return found.progress.Get(), nil
+}
+
+// Get is how far the run is.
+func (p *Tracker) Get() Progress {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.now
 }

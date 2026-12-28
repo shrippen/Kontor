@@ -9,7 +9,7 @@ import (
 	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/bookcare"
-	"kontor/internal/services/books"
+	"kontor/internal/services/originals"
 )
 
 // originalsPath is the page of the originals of the audiobooks (G-07).
@@ -32,8 +32,8 @@ const (
 // refusedAsked are the reasons a click is answered with, by their texts
 // originals.refused.<why>.
 var refusedAsked = map[string]error{
-	"notready": books.ErrNotReady,
-	"gone":     books.ErrNoOriginal,
+	"notready": originals.ErrNotReady,
+	"gone":     originals.ErrNoOriginal,
 }
 
 func (s *server) originalsRoutes(mux *http.ServeMux) {
@@ -48,7 +48,7 @@ func (s *server) originalsRoutes(mux *http.ServeMux) {
 }
 
 type originalsData struct {
-	books.Review
+	originals.Review
 	Rows  []originalRow // of Ready, those of this page
 	Cut   cut
 	Size  int64           // of all of Ready
@@ -69,26 +69,26 @@ func (d originalsData) Long() bool { return len(d.Rows) > pickScreen }
 type originalFold struct {
 	ID, Title string
 	Open      bool
-	Rows      []books.Match
+	Rows      []originals.Match
 	Cut       cut
 }
 
 // originalGroups are the folded groups: the text of each and its field.
 var originalGroups = []struct {
 	title, field string
-	of           func(books.Review) []books.Match
+	of           func(originals.Review) []originals.Match
 }{
-	{"originals.unchecked", "ungeprueft", func(r books.Review) []books.Match { return r.Unchecked }},
-	{"originals.unsure", "unsicher", func(r books.Review) []books.Match { return r.Unsure }},
-	{"originals.nobook", "ohne", func(r books.Review) []books.Match { return r.NoBook }},
-	{"originals.failed", "gefallen", func(r books.Review) []books.Match { return r.Failed }},
+	{"originals.unchecked", "ungeprueft", func(r originals.Review) []originals.Match { return r.Unchecked }},
+	{"originals.unsure", "unsicher", func(r originals.Review) []originals.Match { return r.Unsure }},
+	{"originals.nobook", "ohne", func(r originals.Review) []originals.Match { return r.NoBook }},
+	{"originals.failed", "gefallen", func(r originals.Review) []originals.Match { return r.Failed }},
 }
 
 func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 	// The run first: one that ends meanwhile must not leave its originals here
 	// as if they were still to go.
 	run := s.care.Retiring()
-	review, err := s.books.Review()
+	review, err := s.backup.Review()
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -106,7 +106,7 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 		data.Again = againOn
 	}
 	params.Del(refusedField) // told once
-	var rows []books.Match
+	var rows []originals.Match
 	rows, data.Cut = cutRows(params, pageField, listAnchor, review.Ready)
 	data.Rows = originalRows(rows)
 	for _, one := range review.Ready {
@@ -133,7 +133,7 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) checkAll(w http.ResponseWriter, r *http.Request) {
-	if err := s.books.AskOriginals(); err != nil {
+	if err := s.backup.AskOriginals(); err != nil {
 		s.fail(w, err)
 		return
 	}
@@ -141,14 +141,14 @@ func (s *server) checkAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) stopCheck(w http.ResponseWriter, r *http.Request) {
-	s.books.StopOriginals()
+	s.backup.StopOriginals()
 	http.Redirect(w, r, originalsPath, http.StatusSeeOther)
 }
 
 // originalsState is how far the check is, or else whether backup is read or an
 // original is moved, and then what failed.
 func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
-	review, err := s.books.Review()
+	review, err := s.backup.Review()
 	if err != nil {
 		s.fail(w, err)
 		return
@@ -172,7 +172,7 @@ func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
 }
 
 // failedSaid is why backup was not read or an original stayed, "" if neither.
-func failedSaid(lang i18n.Lang, review books.Review) string {
+func failedSaid(lang i18n.Lang, review originals.Review) string {
 	switch {
 	case review.ReadErr != "":
 		return review.ReadErr
@@ -189,13 +189,13 @@ func (s *server) retire(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.PostFormValue(nameField)
-	shown := books.BookAt{Library: r.PostFormValue(libraryField), Folder: r.PostFormValue(originalFolderField)}
+	shown := originals.BookAt{Library: r.PostFormValue(libraryField), Folder: r.PostFormValue(originalFolderField)}
 	if r.PostFormValue("confirm") == confirmed {
-		s.toOriginals(w, r, s.books.AskRetire(name, shown))
+		s.toOriginals(w, r, s.backup.AskRetire(name, shown))
 		return
 	}
 
-	match, err := s.books.Retirable(name)
+	match, err := s.backup.Retirable(name)
 	if err != nil {
 		s.toOriginals(w, r, err)
 		return
@@ -225,7 +225,7 @@ type bytesSaid int64
 func (b bytesSaid) in(lang i18n.Lang) string { return size(lang, int64(b)) }
 
 // askOriginal is the question about one original.
-func askOriginal(match books.Match) question {
+func askOriginal(match originals.Match) question {
 	book := match.Books[0]
 	from := model.Place{Root: model.RootBackup, Rel: match.Name}.String()
 	return question{Title: say{Key: "originals.confirm", Args: []any{match.Name}},
@@ -236,13 +236,13 @@ func askOriginal(match books.Match) question {
 }
 
 // whyKept is why a folded original stays.
-func whyKept(lang i18n.Lang, m books.Match) string {
+func whyKept(lang i18n.Lang, m originals.Match) string {
 	switch {
-	case m.Check == books.CheckFailed && m.Failed == model.CheckUnreadable:
+	case m.Check == originals.CheckFailed && m.Failed == model.CheckUnreadable:
 		return i18n.T(lang, "originals.failed.unreadable", m.File)
-	case m.Check == books.CheckFailed:
+	case m.Check == originals.CheckFailed:
 		return i18n.T(lang, "originals.failed."+string(m.Failed))
-	case m.Why == "" && m.Check == books.CheckStale:
+	case m.Why == "" && m.Check == originals.CheckStale:
 		return i18n.T(lang, "originals.stale")
 	case m.Why == "":
 		return i18n.T(lang, "originals.new")
@@ -251,7 +251,7 @@ func whyKept(lang i18n.Lang, m books.Match) string {
 }
 
 // refusedText is why the last original was not moved, for the callout.
-func refusedText(lang i18n.Lang, one books.Refusal) string {
+func refusedText(lang i18n.Lang, one originals.Refusal) string {
 	if one.Err != "" {
 		return one.Err
 	}

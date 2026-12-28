@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"context"
@@ -16,6 +16,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
@@ -23,9 +24,9 @@ import (
 
 // Originals says of each original of the last scan which book of which library
 // it is the source of, and what checking the two found: what the tests ask.
-func (s *Service) Originals() ([]Match, error) {
+func (s site) Originals() ([]Match, error) {
 	if s.backup == nil {
-		return nil, ErrNoBackup
+		return nil, books.ErrNoBackup
 	}
 	found, err := s.compare()
 	return found.matches, err
@@ -33,14 +34,14 @@ func (s *Service) Originals() ([]Match, error) {
 
 // retiring is twoChecked with both checked and a queue for the buttons; serve
 // starts it.
-func retiring(t *testing.T) (s *Service, library, backup string, log *repos.Changes, serve func()) {
+func retiring(t *testing.T) (s site, library, backup string, log *repos.Changes, serve func()) {
 	t.Helper()
 	s, _, library, backup, log = twoChecked(t)
 	if err := s.checkOriginals(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	queue := jobs.New()
-	s.UseInbox(Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
+	s.useInbox(books.Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
 
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -65,7 +66,7 @@ func retiring(t *testing.T) (s *Service, library, backup string, log *repos.Chan
 func shownFor(name string) BookAt { return BookAt{Library: novels, Folder: "Ann Lee/" + name} }
 
 // press presses the button of an original and waits for the job.
-func press(t *testing.T, s *Service, name string) {
+func press(t *testing.T, s site, name string) {
 	t.Helper()
 	if err := s.AskRetire(name, shownFor(name)); err != nil {
 		t.Fatal(err)
@@ -73,7 +74,7 @@ func press(t *testing.T, s *Service, name string) {
 	settle(t, s, name)
 }
 
-func settle(t *testing.T, s *Service, name string) {
+func settle(t *testing.T, s site, name string) {
 	t.Helper()
 	for deadline := time.Now().Add(20 * time.Second); s.moving(name); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
@@ -83,7 +84,7 @@ func settle(t *testing.T, s *Service, name string) {
 }
 
 // review names the originals of each group of the page.
-func review(t *testing.T, s *Service) string {
+func review(t *testing.T, s site) string {
 	t.Helper()
 	found, err := s.Review()
 	if err != nil {
@@ -133,7 +134,7 @@ func TestRetireByButton(t *testing.T) {
 	}
 
 	// Taken back, it is there again; a move sets its ctime, so it wants a check.
-	if _, err := s.shelves[novels].Changes.Undo(done[0].ID); err != nil {
+	if _, err := s.Library(novels).Changes.Undo(done[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	got := testkit.Tree(t, backup)
@@ -164,7 +165,7 @@ func TestRetiredComesBack(t *testing.T) {
 		t.Error("read for a retired one")
 	}
 
-	if _, err := s.shelves[novels].Changes.Undo(changesOf(t, log)[0].ID); err != nil {
+	if _, err := s.Library(novels).Changes.Undo(changesOf(t, log)[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	review(t, s)
@@ -178,7 +179,7 @@ func TestRetireTwice(t *testing.T) {
 	s, _, _, log, serve := retiring(t)
 	// The queue does not run yet, but counts as serving only once it does.
 	blocked := make(chan struct{})
-	if err := s.in.Fixes.Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-blocked; return nil }}); err != nil {
+	if err := fixesOf(s).Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-blocked; return nil }}); err != nil {
 		t.Fatal(err)
 	}
 	serve()
@@ -219,7 +220,7 @@ func rename(t *testing.T, from, to string) {
 	}
 }
 
-func originalOf(t *testing.T, s *Service, name string) model.Original {
+func originalOf(t *testing.T, s site, name string) model.Original {
 	t.Helper()
 	all, err := s.backup.store.All()
 	i := slices.IndexFunc(all, func(one model.Original) bool { return one.Name == name })
@@ -275,22 +276,22 @@ func TestRetireRefusedByDisk(t *testing.T) {
 // What the database tells already is refused at once.
 func TestRetireRefusedByCatalogue(t *testing.T) {
 	cases := map[string]struct {
-		do   func(t *testing.T, s *Service, backup string)
+		do   func(t *testing.T, s site, backup string)
 		name string
 		book BookAt
 		want error
 	}{
-		"not checked": {func(t *testing.T, s *Service, _ string) {
+		"not checked": {func(t *testing.T, s site, _ string) {
 			if err := s.backup.store.PutCheck(model.OriginalCheck{Name: "Fog", Verdict: model.CheckOpen}); err != nil {
 				t.Fatal(err)
 			}
 		}, "Fog", shownFor("Fog"), ErrNotReady},
-		"stale": {func(t *testing.T, s *Service, backup string) {
+		"stale": {func(t *testing.T, s site, backup string) {
 			touch(t, filepath.Join(backup, partOne))
 			readOriginals(t, s, 1)
 		}, "Fog", shownFor("Fog"), ErrNotReady},
-		"another book shown": {func(*testing.T, *Service, string) {}, "Fog", shownFor("Sea"), ErrNotReady},
-		"unknown":            {func(*testing.T, *Service, string) {}, "Rain", shownFor("Fog"), ErrNoOriginal},
+		"another book shown": {func(*testing.T, site, string) {}, "Fog", shownFor("Sea"), ErrNotReady},
+		"unknown":            {func(*testing.T, site, string) {}, "Rain", shownFor("Fog"), ErrNoOriginal},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -310,7 +311,7 @@ func TestRetireRefusedByCatalogue(t *testing.T) {
 // Read-only, no queue of changes runs: no button, but the check goes on.
 func TestRetireReadOnly(t *testing.T) {
 	s, _, _, log, _ := retiring(t)
-	if err := s.AskRetire("Fog", shownFor("Fog")); !errors.Is(err, ErrReadOnly) {
+	if err := s.AskRetire("Fog", shownFor("Fog")); !errors.Is(err, books.ErrReadOnly) {
 		t.Errorf("%v", err)
 	}
 	found, err := s.Review()
@@ -328,22 +329,22 @@ func TestRetireReadOnly(t *testing.T) {
 // Whoever has a planned change applied, the guard asks all again.
 func TestRetireGuarded(t *testing.T) {
 	cases := map[string]struct {
-		do   func(t *testing.T, s *Service, library, backup string)
+		do   func(t *testing.T, s site, library, backup string)
 		want error
 	}{
-		"m4b changed since the preview": {func(t *testing.T, _ *Service, library, _ string) {
+		"m4b changed since the preview": {func(t *testing.T, _ site, library, _ string) {
 			touch(t, filepath.Join(library, checkedBook))
 		}, errDiffers},
-		"original changed since": {func(t *testing.T, _ *Service, _, backup string) { touch(t, filepath.Join(backup, partOne)) }, errDiffers},
+		"original changed since": {func(t *testing.T, _ site, _, backup string) { touch(t, filepath.Join(backup, partOne)) }, errDiffers},
 		// As after a restart, or in the command line: nothing is read.
-		"nothing read": {func(_ *testing.T, s *Service, _, _ string) { s.backup.done.Store(0) }, errBusy},
-		"a library is read": {func(_ *testing.T, s *Service, _, _ string) {
-			s.shelves[novels].progress.set(Progress{Running: true})
+		"nothing read": {func(_ *testing.T, s site, _, _ string) { s.backup.done.Store(0) }, errBusy},
+		"a library is read": {func(t *testing.T, s site, _, _ string) {
+			t.Cleanup(reading(t, s))
 		}, errBusy},
-		"backup may lie in a library": {func(_ *testing.T, s *Service, _, _ string) {
+		"backup may lie in a library": {func(_ *testing.T, s site, _, _ string) {
 			s.AskApart(func() error { return errDiffers })
 		}, errDiffers},
-		"no check": {func(t *testing.T, s *Service, _, _ string) {
+		"no check": {func(t *testing.T, s site, _, _ string) {
 			if err := s.backup.store.PutCheck(model.OriginalCheck{Name: "Fog", Verdict: model.CheckOpen}); err != nil {
 				t.Fatal(err)
 			}
@@ -352,7 +353,7 @@ func TestRetireGuarded(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			s, library, backup, log, _ := retiring(t)
-			changes := s.shelves[novels].Changes
+			changes := s.Library(novels).Changes
 			held, err := s.heldOf(context.Background(), originalOf(t, s, "Fog"))
 			if err != nil {
 				t.Fatal(err)
@@ -382,14 +383,14 @@ func TestRetireGuarded(t *testing.T) {
 func TestRetireDuringScan(t *testing.T) {
 	s, _, backup, log, serve := retiring(t)
 	blocked := make(chan struct{})
-	if err := s.in.Fixes.Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-blocked; return nil }}); err != nil {
+	if err := fixesOf(s).Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-blocked; return nil }}); err != nil {
 		t.Fatal(err)
 	}
 	serve()
 	if err := s.AskRetire("Fog", shownFor("Fog")); err != nil {
 		t.Fatal(err)
 	}
-	s.shelves[novels].progress.set(Progress{Running: true})
+	defer reading(t, s)()
 	tree := testkit.Tree(t, backup)
 	close(blocked)
 	settle(t, s, "Fog")
@@ -422,7 +423,7 @@ func TestRetireDuringCheck(t *testing.T) {
 }
 
 // serveChecks has the queue of the checks and reads run, as in the server.
-func serveChecks(t *testing.T, s *Service) *jobs.Queue {
+func serveChecks(t *testing.T, s site) *jobs.Queue {
 	t.Helper()
 	queue := jobs.New()
 	s.UseDecoder(s.backup.decoder, queue)
@@ -458,7 +459,7 @@ func TestFailedReadStays(t *testing.T) {
 			done := changesOf(t, log) // newest first
 			undo := func(c model.Change) {
 				t.Helper()
-				if _, err := s.shelves[novels].Changes.Undo(c.ID); err != nil {
+				if _, err := s.Library(novels).Changes.Undo(c.ID); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -520,10 +521,10 @@ func TestFailedReadStays(t *testing.T) {
 }
 
 // blockFixes has the buttons wait until the returned func is called.
-func blockFixes(t *testing.T, s *Service) func() {
+func blockFixes(t *testing.T, s site) func() {
 	t.Helper()
 	blocked := make(chan struct{})
-	if err := s.in.Fixes.Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-blocked; return nil }}); err != nil {
+	if err := fixesOf(s).Add(jobs.Job{Kind: "test", Run: func(context.Context) error { <-blocked; return nil }}); err != nil {
 		t.Fatal(err)
 	}
 	return func() { close(blocked) }
@@ -570,7 +571,7 @@ func TestUndoDuringCheck(t *testing.T) {
 	press(t, s, "Fog")
 	wantState(t, review(t, s), "ready Sea")
 
-	if _, err := s.shelves[novels].Changes.Undo(changesOf(t, log)[0].ID); err != nil {
+	if _, err := s.Library(novels).Changes.Undo(changesOf(t, log)[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	wantState(t, review(t, s), "ready Sea, unchecked Fog")
@@ -585,7 +586,7 @@ func TestRetireForAnotherBook(t *testing.T) {
 		t.Fatal(err)
 	}
 	rename(t, filepath.Join(library, "Ann Lee/Fog"), filepath.Join(library, "Ann Lee/Mist"))
-	scanned(t, s, Result{Books: 2, Read: 1, Gone: 1})
+	scanned(t, s, books.Result{Books: 2, Read: 1, Gone: 1})
 	if err := s.checkOriginals(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -625,7 +626,7 @@ func TestRememberedWhileRead(t *testing.T) {
 	s.UseBeat(func() (int64, error) { return 1, nil }) // nothing is written
 	wantState(t, review(t, s), "ready Fog, ready Sea")
 
-	s.shelves[novels].progress.set(Progress{Running: true})
+	defer reading(t, s)()
 	if got := review(t, s); strings.Contains(got, "ready") {
 		t.Errorf("%s", got)
 	}
@@ -667,7 +668,7 @@ func TestRetireOrdersScan(t *testing.T) {
 func TestRetireNotWritable(t *testing.T) {
 	s, _, _, log, serve := retiring(t)
 	serve()
-	lib := s.shelves[novels]
+	lib := s.Library(novels)
 	lib.Changes = change.New(log, lib.Marks, apply.New(lib.Folders, apply.ReadOnly), lib.Folders)
 	press(t, s, "Fog")
 
@@ -706,7 +707,7 @@ func TestReadForgetsRefusal(t *testing.T) {
 	}
 
 	done := changesOf(t, log)
-	if _, err := s.shelves[novels].Changes.Undo(done[0].ID); err != nil {
+	if _, err := s.Library(novels).Changes.Undo(done[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	review(t, s)

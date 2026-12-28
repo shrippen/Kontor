@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"context"
@@ -13,33 +13,34 @@ import (
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
 
 // sureOne is a service with one book and its original, both read: sure.
-func sureOne(t *testing.T) (s *Service, library, backup string, db *sql.DB) {
+func sureOne(t *testing.T) (s site, library, backup string, db *sql.DB) {
 	t.Helper()
 	folders, d := testkit.Folders(t), testkit.Database(t)
 	db = d
 	folders[model.RootBackup] = t.TempDir()
 	lib := libraryOn(d, novels, folders)
 	lib.Changes = change.New(repos.NewChanges(d).Of(novels), lib.Marks, apply.New(folders, apply.Writable), folders)
-	s = New([]Library{lib})
+	s = siteOf(lib)
 	s.UseOriginals(repos.NewOriginals(d), folders)
 	library, backup = folders[model.RootLibrary], folders[model.RootBackup]
 
 	tags := model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann Lee"}}
 	testkit.Audio(t, filepath.Join(library, "Ann Lee/Fog/Fog.m4b"), tags)
 	testkit.Audio(t, filepath.Join(backup, "Fog/1.mp3"), tags)
-	scanned(t, s, Result{Books: 1, Read: 1})
+	scanned(t, s, books.Result{Books: 1, Read: 1})
 	if got := readOriginals(t, s, 1); !slices.Equal(got, []string{"Fog sure  Ann Lee/Fog"}) {
 		t.Fatalf("not sure to begin with: %q", got)
 	}
 	return s, library, backup, db
 }
 
-func wantWhy(t *testing.T, s *Service, what string, want MatchWhy) {
+func wantWhy(t *testing.T, s site, what string, want MatchWhy) {
 	t.Helper()
 	found, err := s.Originals()
 	if err != nil || len(found) == 0 || found[0].Why != want {
@@ -79,16 +80,16 @@ func TestOriginalsWhileLibraryIsRead(t *testing.T) {
 
 // A library that is not all read, or in which a change runs, leaves nothing sure.
 func TestOriginalsLibraryUnknown(t *testing.T) {
-	for name, spoil := range map[string]func(t *testing.T, s *Service, db *sql.DB){
-		"not read since the start": func(_ *testing.T, s *Service, _ *sql.DB) { s.shelves[novels].partial.Store(true) },
-		"changed since":            func(_ *testing.T, s *Service, _ *sql.DB) { s.shelves[novels].ended.Store(-1) },
-		"a folder that is shut": func(t *testing.T, s *Service, _ *sql.DB) {
-			if err := s.shelves[novels].Books.SetShut(model.Shut{"Bo"}); err != nil {
+	for name, spoil := range map[string]func(t *testing.T, s site, db *sql.DB){
+		"not read since the start": func(t *testing.T, s site, _ *sql.DB) { failRead(t, s, "gone") },
+		"changed since":            func(t *testing.T, _ site, db *sql.DB) { changed(t, repos.NewChanges(db).Of(novels)) },
+		"a folder that is shut": func(t *testing.T, s site, _ *sql.DB) {
+			if err := s.Library(novels).Books.SetShut(model.Shut{"Bo"}); err != nil {
 				t.Fatal(err)
 			}
 		},
-		"a change that runs": func(t *testing.T, s *Service, db *sql.DB) {
-			lib := s.shelves[novels]
+		"a change that runs": func(t *testing.T, s site, db *sql.DB) {
+			lib := s.Library(novels)
 			running := model.Change{Kind: model.ChangeMove, Folder: "Ann Lee/Fog", State: model.StateRunning, Created: time.Now()}
 			if _, err := repos.NewChanges(db).Of(lib.Name).Add(running); err != nil {
 				t.Fatal(err)
@@ -106,9 +107,9 @@ func TestOriginalsLibraryUnknown(t *testing.T) {
 func TestOriginalsBackupUnknown(t *testing.T) {
 	s, _, backup, _ := sureOne(t)
 
-	restarted := New([]Library{s.shelves[novels].Library})
+	restarted := siteOf(*s.Library(novels))
 	restarted.UseOriginals(s.backup.store, s.backup.folders)
-	scanned(t, restarted, Result{Books: 1})
+	scanned(t, restarted, books.Result{Books: 1})
 	wantWhy(t, restarted, "not read since the start", WhyBackup)
 
 	s.backup.begun.Add(1)
@@ -237,7 +238,7 @@ func TestScanOrdinaryOriginals(t *testing.T) {
 	}
 	write(t, filepath.Join(backup, "Fog/Fog.m3u"), "1.mp3\n2.mp3\n3.mp3\n")
 	write(t, filepath.Join(backup, "Fog/folder.jpg"), string(testkit.Cover(t)))
-	scanned(t, s, Result{Books: 1, Read: 1})
+	scanned(t, s, books.Result{Books: 1, Read: 1})
 
 	if got := readOriginals(t, s, 1); !slices.Equal(got, []string{"Fog sure  Ann Lee/Fog"}) {
 		t.Errorf("%q", got)

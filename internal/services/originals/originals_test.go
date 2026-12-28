@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"context"
@@ -18,6 +18,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/books"
 	"kontor/internal/testkit"
 )
 
@@ -38,16 +39,16 @@ func tone(t *testing.T, path string, seconds int, options ...string) {
 }
 
 // originalsOf is a service with a library and a folder of originals, on one database.
-func originalsOf(t *testing.T) (s *Service, library, backup string) {
+func originalsOf(t *testing.T) (s site, library, backup string) {
 	t.Helper()
 	folders, d := testkit.Folders(t), testkit.Database(t)
 	folders[model.RootBackup] = t.TempDir()
-	s = New([]Library{libraryOn(d, novels, folders)})
+	s = siteOf(libraryOn(d, novels, folders))
 	s.UseOriginals(repos.NewOriginals(d), folders)
 	return s, folders[model.RootLibrary], folders[model.RootBackup]
 }
 
-func readOriginals(t *testing.T, s *Service, want int) []string {
+func readOriginals(t *testing.T, s site, want int) []string {
 	t.Helper()
 	read, err := s.ScanOriginals(context.Background())
 	if err != nil || read != want {
@@ -87,7 +88,7 @@ func TestScanOriginals(t *testing.T) {
 	write(t, filepath.Join(backup, ".Trash-1000/x.mp3"), "hidden")
 	write(t, filepath.Join(backup, ".kontor-open-7"), "")
 	write(t, filepath.Join(backup, "lost+found/x"), "")
-	scanned(t, s, Result{Books: 1, Read: 1})
+	scanned(t, s, books.Result{Books: 1, Read: 1})
 	before := testkit.Tree(t, backup)
 
 	want := []string{"Fog sure  Zed/Fog", "notes.txt none noaudio"}
@@ -188,10 +189,10 @@ func TestScanShutOriginal(t *testing.T) {
 // what is known.
 func TestScanNoBackup(t *testing.T) {
 	bare, _ := fresh(t)
-	if _, err := bare.ScanOriginals(context.Background()); !errors.Is(err, ErrNoBackup) {
+	if _, err := bare.ScanOriginals(context.Background()); !errors.Is(err, books.ErrNoBackup) {
 		t.Errorf("scan: %v", err)
 	}
-	if _, err := bare.Originals(); !errors.Is(err, ErrNoBackup) {
+	if _, err := bare.Originals(); !errors.Is(err, books.ErrNoBackup) {
 		t.Errorf("read: %v", err)
 	}
 
@@ -214,7 +215,7 @@ func TestScanNoBackup(t *testing.T) {
 func TestScanEmptied(t *testing.T) {
 	folders, d := testkit.Folders(t), testkit.Database(t)
 	folders[model.RootBackup] = t.TempDir()
-	s := New([]Library{libraryOn(d, novels, folders)})
+	s := siteOf(libraryOn(d, novels, folders))
 	s.UseOriginals(repos.NewOriginals(d), folders)
 	backup, changes := folders[model.RootBackup], repos.NewChanges(d).Of(novels)
 	for _, name := range []string{"Fog.txt", "Sea.txt"} {

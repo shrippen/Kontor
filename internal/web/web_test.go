@@ -131,7 +131,7 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 		Upkeep: counts{lib.Found}, Books: care.Found, Health: counts{state.Warnings},
 		Unsure: func() string { return in.Unsure() + novels.Unsure() }})
 	server := httptest.NewServer(web.Handler(web.Parts{
-		Library: lib, Books: novels, Care: care, Inbox: in, History: past, Artists: artists, Fetch: supply,
+		Library: lib, Books: novels, Care: care, Originals: originalsOf(t, novels), Inbox: in, History: past, Artists: artists, Fetch: supply,
 		Waiting: waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue),
 		Lyrics:  texts, Auth: signIn, Counts: numbers, Health: state, Finds: findsOf(t, d),
 		Trusted: proxies[t], Runs: web.Runs{Rescan: func() {}, Queues: []*jobs.Queue{queue}},

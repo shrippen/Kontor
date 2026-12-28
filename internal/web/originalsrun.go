@@ -10,6 +10,7 @@ import (
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/originals"
 )
 
 // Many originals at once, as books are put right (bookfix.go): tick, look at
@@ -21,11 +22,11 @@ var runRefused = map[string]error{"running": books.ErrNotNow, "nonepicked": book
 
 // originalRow is an original that is ready, with what its tick sends.
 type originalRow struct {
-	books.Match
+	originals.Match
 	Pick string
 }
 
-func originalRows(list []books.Match) (out []originalRow) {
+func originalRows(list []originals.Match) (out []originalRow) {
 	for _, one := range list {
 		out = append(out, originalRow{one, pickOf(one)})
 	}
@@ -34,20 +35,20 @@ func originalRows(list []books.Match) (out []originalRow) {
 
 // pickOf is what a tick sends of an original: encoded, as a name may hold any
 // byte.
-func pickOf(m books.Match) string {
+func pickOf(m originals.Match) string {
 	book := m.Books[0]
 	return url.Values{nameField: {m.Name}, libraryField: {book.Library}, originalFolderField: {book.Folder}, fileSeenField: {m.Seen}}.Encode()
 }
 
 // picked reads the ticks; what no tick of the page sends is left out.
-func pickedOriginals(values []string) (out []books.OriginalPick) {
+func pickedOriginals(values []string) (out []originals.OriginalPick) {
 	for _, value := range values {
 		one, err := url.ParseQuery(value)
 		if err != nil || one.Get(nameField) == "" {
 			continue
 		}
-		book := books.BookAt{Library: one.Get(libraryField), Folder: one.Get(originalFolderField)}
-		out = append(out, books.OriginalPick{Name: one.Get(nameField), Book: book, Seen: one.Get(fileSeenField)})
+		book := originals.BookAt{Library: one.Get(libraryField), Folder: one.Get(originalFolderField)}
+		out = append(out, originals.OriginalPick{Name: one.Get(nameField), Book: book, Seen: one.Get(fileSeenField)})
 	}
 	return out
 }
@@ -73,8 +74,8 @@ func (s *server) retireAll(w http.ResponseWriter, r *http.Request) {
 
 // askOriginals is the question before a run: it names all that goes, and its
 // form holds no more than that.
-func (s *server) askOriginals(picks []books.OriginalPick) (question, error) {
-	can, left, err := s.books.Retirables(picks)
+func (s *server) askOriginals(picks []originals.OriginalPick) (question, error) {
+	can, left, err := s.backup.Retirables(picks)
 	if err != nil {
 		return question{}, err
 	}
@@ -150,6 +151,6 @@ func askRetireBack(run int64, stand []model.Change) question {
 }
 
 // skippedSaid is why a run left one original.
-func skippedSaid(one bookcare.FixSkip) books.Refusal {
-	return books.Refusal{Name: one.Folder, Why: books.RefuseWhy(one.Why), Err: one.Err}
+func skippedSaid(one bookcare.FixSkip) originals.Refusal {
+	return originals.Refusal{Name: one.Folder, Why: originals.RefuseWhy(one.Why), Err: one.Err}
 }

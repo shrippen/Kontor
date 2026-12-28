@@ -218,3 +218,20 @@ func TestStoreBeside(t *testing.T) {
 		})
 	}
 }
+
+// Who registers no guard moves no original: services/originals is the one.
+func TestRetireWithoutGuard(t *testing.T) {
+	retiring := model.Change{Kind: model.ChangeShelve, Steps: []model.Step{{From: model.Place{Root: model.RootBackup, Rel: "Fog/1.mp3"}}}}
+	if !retiring.Retires() {
+		t.Fatal("not a change that retires")
+	}
+	s := New(nil)
+	if err := s.mayStore(retiring); !errors.Is(err, ErrNoBackup) {
+		t.Errorf("%v", err)
+	}
+	asked := errors.New("asked")
+	s.GuardRetire(func(model.Change) error { return asked })
+	if err := s.mayStore(retiring); !errors.Is(err, asked) {
+		t.Errorf("%v", err)
+	}
+}

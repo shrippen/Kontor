@@ -72,7 +72,7 @@ func (s *Service) scanAs(ctx context.Context, library string, still func(look fu
 	}
 
 	found.scans.Add(1)
-	found.progress.set(Progress{Running: true})
+	found.progress.Set(Progress{Running: true})
 	over := s.scanned(library)
 	var result Result
 	var todo map[string][]model.File
@@ -82,7 +82,7 @@ func (s *Service) scanAs(ctx context.Context, library string, still func(look fu
 	if err = identify(found); err == nil {
 		err = still(func() error {
 			var err error
-			if ended, err = found.changesEnded(); err != nil {
+			if ended, err = found.ChangesEnded(); err != nil {
 				return err
 			}
 			result, todo, err = s.look(ctx, found, mode)
@@ -101,7 +101,7 @@ func (s *Service) scanAs(ctx context.Context, library string, still func(look fu
 	if err != nil {
 		end.Err = err.Error()
 	}
-	found.progress.set(end)
+	found.progress.Set(end)
 	over(err)
 	if err == nil {
 		s.recheck()   // the look at the inbox may have come while this one wrote
@@ -118,18 +118,28 @@ func (s *Service) Partial(library string) bool {
 	return lib != nil && lib.partial.Load()
 }
 
-// changesEnded counts the changes of the library; none where nothing is changed.
-func (l *shelf) changesEnded() (int64, error) {
+// ChangesEnded counts the changes of the library; none where nothing is changed.
+func (l Library) ChangesEnded() (int64, error) {
 	if l.Changes == nil {
 		return 0, nil
 	}
 	return l.Changes.Ended()
 }
 
+// LastScan counts the scans of a library that have begun, and the changes the
+// last one that ended with all read saw, see Library.ChangesEnded.
+func (s *Service) LastScan(library string) (begun, ended int64) {
+	lib := s.shelves[library]
+	return lib.scans.Load(), lib.ended.Load()
+}
+
+// Unread says whether the catalogue of a library may lack a book, see unread.
+func (s *Service) Unread(library string) (bool, error) { return s.shelves[library].unread() }
+
 // unread says whether the catalogue may lack a book: not all is read, or a change
 // ended since, by whom ever.
 func (l *shelf) unread() (bool, error) {
-	ended, err := l.changesEnded()
+	ended, err := l.ChangesEnded()
 	return l.partial.Load() || ended != l.ended.Load(), err
 }
 
@@ -279,7 +289,7 @@ func (s *Service) readAll(ctx context.Context, lib *shelf, todo map[string][]mod
 	}()
 
 	var workers sync.WaitGroup
-	lib.progress.set(Progress{Running: true, Total: len(todo)})
+	lib.progress.Set(Progress{Running: true, Total: len(todo)})
 	for range readers {
 		workers.Go(func() {
 			for folder := range folders {
@@ -287,7 +297,7 @@ func (s *Service) readAll(ctx context.Context, lib *shelf, todo map[string][]mod
 					cancel(err)
 					return
 				}
-				lib.progress.step()
+				lib.progress.Step()
 			}
 		})
 	}

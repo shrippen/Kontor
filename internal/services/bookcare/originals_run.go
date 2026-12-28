@@ -13,12 +13,13 @@ import (
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/originals"
 )
 
 // Many originals go to the trash in one run, as books are put right (fix.go):
 //
 //	page: ticks ─► Retirables: the preview ─► AskRetireAll ─► one job
-//	         per original: all read? still as shown? ─► books.RetireShown
+//	         per original: all read? still as shown? ─► originals.RetireShown
 //
 // Each is a change in the library of its book. All have the number of the run,
 // by which AskRetireBack takes them back, in all libraries, after a restart too.
@@ -28,12 +29,12 @@ const askRetireAll jobs.Kind = "originals.retire-all"
 
 // Why an original did not come back.
 const (
-	refusedTrash    books.RefuseWhy = "trash"    // it is not in the trash any more
-	refusedOccupied books.RefuseWhy = "occupied" // something is where it was
+	refusedTrash    originals.RefuseWhy = "trash"    // it is not in the trash any more
+	refusedOccupied originals.RefuseWhy = "occupied" // something is where it was
 )
 
 // AskRetireAll queues moving the picked originals to the trash.
-func (s *Care) AskRetireAll(picks []books.OriginalPick) error {
+func (s *Care) AskRetireAll(picks []originals.OriginalPick) error {
 	defer s.books.HoldTurn()()
 	if err := s.mayRun(); err != nil {
 		return err
@@ -46,26 +47,26 @@ func (s *Care) AskRetireAll(picks []books.OriginalPick) error {
 		return err
 	}
 
-	picks = books.Once(picks)
+	picks = originals.Once(picks)
 	now, tasks, kept := Fixing{Total: len(picks), Run: run}, []task{}, keptOriginals{Run: run}
 	for _, pick := range picks {
 		kept.Picks = append(kept.Picks, keptOriginal{Name: []byte(pick.Name), Library: pick.Book.Library, Folder: []byte(pick.Book.Folder), Seen: pick.Seen})
 		lib := s.tended[pick.Book.Library]
 		if lib == nil {
-			now.skip(Pick{Folder: pick.Name}, FixSkip{Why: FixWhy(books.RefusedGone)})
+			now.skip(Pick{Folder: pick.Name}, FixSkip{Why: FixWhy(originals.RefusedGone)})
 			continue
 		}
 		do := func(ctx context.Context) error { return s.retireShown(ctx, pick, run) }
 		tasks = append(tasks, task{lib: lib, pick: Pick{Folder: pick.Name}, do: do})
 	}
-	s.books.ClearRefused()
+	s.backup.ClearRefused()
 	return s.startRetiring(now, tasks, kept)
 }
 
 // mayRun says why no run over originals may be asked for now, or nil.
 func (s *Care) mayRun() error {
 	switch {
-	case !s.books.HasOriginals():
+	case !s.backup.HasOriginals():
 		return books.ErrNoBackup
 	case !s.serving():
 		return books.ErrReadOnly
@@ -133,15 +134,15 @@ func (s *Care) startRetiring(now Fixing, tasks []task, kept keptOriginals) error
 func (s *Care) retiringRun(tasks []task) func(context.Context) error {
 	return func(ctx context.Context) error {
 		s.originals.all(ctx, func(one task) *tended { return one.lib }, tasks)
-		s.books.Warm()
+		s.backup.Warm()
 		return ctx.Err()
 	}
 }
 
-// retireShown is books.Service.RetireShown as a task of a run: an original that
+// retireShown is originals.Service.RetireShown as a task of a run: an original that
 // stays is one left out.
-func (s *Care) retireShown(ctx context.Context, pick books.OriginalPick, run int64) error {
-	kept, err := s.books.RetireShown(ctx, pick, run)
+func (s *Care) retireShown(ctx context.Context, pick originals.OriginalPick, run int64) error {
+	kept, err := s.backup.RetireShown(ctx, pick, run)
 	if kept != nil {
 		return FixSkip{Why: FixWhy(kept.Why), Err: kept.Err}
 	}
@@ -240,5 +241,5 @@ func (l *tended) bringBack(id int64) error {
 	case errors.Is(err, change.ErrOccupied), errors.Is(err, change.ErrBlocked):
 		return FixSkip{Why: FixWhy(refusedOccupied)}
 	}
-	return FixSkip{Why: FixWhy(books.RefusedOther), Err: err.Error()}
+	return FixSkip{Why: FixWhy(originals.RefusedOther), Err: err.Error()}
 }
