@@ -35,14 +35,13 @@ type decided struct {
 	wishes   []plan.Wish
 	terms    terms
 	sides    []plan.Side
-	written  []plan.Written
-	lyrics   map[string]model.LyricSource // by path, of the texts fetched
+	made     newFiles
 	album    *joined
 }
 
 // reportOf says why the import takes its release and where each field comes from (#291).
 func (p *Planner) reportOf(by decided) *model.ImportReport {
-	out := &model.ImportReport{Why: why(by), Fields: p.fieldsOf(by)}
+	out := &model.ImportReport{Why: why(by), Fields: p.fieldsOf(by), Archive: by.made.cover}
 	for _, c := range by.searched {
 		if len(out.Candidates) < mostReported {
 			out.Candidates = append(out.Candidates, reported(c))
@@ -278,11 +277,15 @@ func fileSources(out *sources, texts map[string]string, by decided) {
 			out.add(model.FieldLyrics, label, model.SrcFolder, "")
 		}
 	}
-	for _, file := range by.written {
+	for _, file := range by.made.written {
 		if model.IsCover(file.Path) {
-			cover(model.SrcEmbedded, "")
+			from := model.SrcEmbedded
+			if by.made.cover == model.ArchiveFound {
+				from = model.SrcArchive
+			}
+			cover(from, "")
 		}
-		if source, ok := by.lyrics[file.Path]; ok {
+		if source, ok := by.made.lyrics[file.Path]; ok {
 			out.add(model.FieldLyrics, texts[stem(file.Path)], model.SrcLyrics, string(source))
 		}
 	}

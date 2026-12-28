@@ -39,8 +39,8 @@ func TestFieldSources(t *testing.T) {
 		by.wishes = append(by.wishes, plan.Wish{Track: track, Tags: want, Path: "A/B/" + []string{"1.flac", "2.flac"}[i]})
 	}
 	by.sides = []plan.Side{{From: model.Place{Rel: "a/Folder.jpg"}, Path: "A/B/cover.jpg"}, {Path: "A/B/1.lrc"}}
-	by.written = []plan.Written{{Path: "A/B/2.lrc"}}
-	by.lyrics = map[string]model.LyricSource{"A/B/2.lrc": model.SourceLRCLIB}
+	by.made.written = []plan.Written{{Path: "A/B/2.lrc"}}
+	by.made.lyrics = map[string]model.LyricSource{"A/B/2.lrc": model.SourceLRCLIB}
 
 	got := map[string][]model.FieldFrom{}
 	for _, field := range p.fieldsOf(by) {
@@ -69,7 +69,8 @@ func TestFieldSources(t *testing.T) {
 // The cover taken out of the tracks and that of the album completed are told.
 func TestCoverSources(t *testing.T) {
 	for want, by := range map[model.FieldSource]decided{
-		model.SrcEmbedded: {written: []plan.Written{{Path: "A/B/cover.jpg"}}},
+		model.SrcEmbedded: {made: newFiles{written: []plan.Written{{Path: "A/B/cover.jpg"}}}},
+		model.SrcArchive:  {made: newFiles{written: []plan.Written{{Path: "A/B/cover.jpg"}}, cover: model.ArchiveFound}},
 		model.SrcThere:    {album: &joined{covered: true}},
 	} {
 		out := &sources{tracks: 2, found: map[string][]model.FieldFrom{}}

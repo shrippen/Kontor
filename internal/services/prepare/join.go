@@ -38,6 +38,8 @@ type joined struct {
 	names   []string      // of all its files, below its folder
 	there   []model.Track // tracks of the inbox folder it has already
 	covered bool          // it has a cover file
+	// pictured: without a cover file, a track of it has a usable picture inside.
+	pictured bool
 }
 
 // position is where a track lies on a release.
@@ -106,6 +108,11 @@ func (p *Planner) join(folder, releaseID string, release []model.ReleaseTrack, w
 	if album.covered, err = p.coverIn(folder, names); err != nil {
 		return nil, nil, err
 	}
+	if !album.covered {
+		if album.pictured, err = p.pictureIn(found.Tracks); err != nil {
+			return nil, nil, err
+		}
+	}
 	have, err := album.positions(found.Tracks, releaseID, discsOf(release))
 	if err != nil {
 		return nil, nil, err
@@ -150,6 +157,21 @@ func (p *Planner) coverIn(folder string, names []string) (bool, error) {
 	return false, nil
 }
 
+// pictureIn says whether a track has a picture inside that can be a cover, as
+// the maintenance counts one.
+func (p *Planner) pictureIn(tracks []model.Track) (bool, error) {
+	for _, track := range tracks {
+		if track.Pictures == 0 {
+			continue
+		}
+		pictures, err := scan.Pictures(p.folders, track.Place)
+		if err != nil || scan.PictureExt(scan.Front(pictures)) != "" {
+			return err == nil, err
+		}
+	}
+	return false, nil
+}
+
 // positions notes the audio files of the album and returns where its
 // tracks lie. It guesses nothing: each needs the release's ID and a number
 // no other has, on a release of several discs also its disc.
@@ -185,6 +207,9 @@ func (j *joined) gains() plan.Gains {
 
 // hasCover says whether the album joined has a cover file already.
 func (j *joined) hasCover() bool { return j != nil && j.covered }
+
+// hasPicture says whether the album joined shows a cover out of its tracks.
+func (j *joined) hasPicture() bool { return j != nil && j.pictured }
 
 // takes says whether a new file may go to rel, in the album's folder: no
 // file there has its name in any spelling, and a cover only if the album
