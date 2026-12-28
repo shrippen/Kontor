@@ -3,7 +3,7 @@
 <p class="sub"><a href="/bibliothek">{{t $l "nav.library"}}</a> · {{many $l "pick.count" .Count}}</p></div></div>
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
-{{if .Waiting}}<p class="callout" aria-live="polite">{{t $l "lyrics.waiting"}} <a href="/auswahl/liedtexte">{{t $l "edit.reload"}}</a></p>
+{{if .Waiting}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/await.js" defer></script><p class="callout" aria-live="polite" data-await>{{t $l "lyrics.waiting"}} <a href="/auswahl/liedtexte">{{t $l "edit.reload"}}</a></p>
 <form class="btn-row" method="post" action="/auswahl/liedtexte/stopp"><button class="btn btn-outline btn-sm">{{t $l "originals.stop"}}</button></form>
 {{else}}<p class="sub">{{t $l "lyrics.many.hint"}}</p>
 <form class="btn-row" method="post" action="/auswahl/liedtexte"><button class="btn {{if .Sure}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "lyrics.search"}}</button></form>{{end}}

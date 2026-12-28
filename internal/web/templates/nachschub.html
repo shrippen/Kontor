@@ -104,7 +104,7 @@
 </div>{{end}}
 <form class="btn-row" method="post" action="/nachschub/plugins"><button class="btn btn-outline btn-sm">{{t $l "fetch.reload"}}</button></form>
 </div>
-{{if .Busy}}<script src="/static/nachschub.js" defer></script>{{end}}
+{{if .Busy}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/nachschub.js" defer></script>{{end}}
 {{end}}{{end}}
 
 {{define "album-name"}}{{if or .Artist .Title}}{{.Artist}}{{if and .Artist .Title}} – {{end}}{{.Title}}{{else}}<span class="path-blocks"><span>{{.URL}}</span></span>{{end}}{{end}}

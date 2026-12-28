@@ -102,3 +102,7 @@
 
 {{/* diff-head is the head of the columns of a tag before and after: (language). */}}
 {{define "diff-head"}}<th>{{t . "col.tag"}}</th><th>{{t . "edit.was"}}</th><th>{{t . "edit.will"}}</th>{{end}}
+
+{{/* live-notes is what a page that asks the server says of it, in a toast-stack (live.js): language. */}}
+{{define "live-notes"}}<div class="toast" data-kind="warn" role="status" data-live-lost hidden>{{t . "scan.lost"}} <a href="">{{t . "scan.reload"}}</a></div>
+<div class="toast" data-kind="warn" role="status" data-live-out hidden>{{t . "player.signedout"}} <a href="/anmelden">{{t . "signin.title"}}</a></div>{{end}}

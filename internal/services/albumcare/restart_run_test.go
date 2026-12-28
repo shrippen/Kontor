@@ -97,7 +97,7 @@ func restored(t *testing.T, queues ...*jobs.Queue) {
 }
 
 // A writing of loudness that the end of the program cuts goes on: the album
-// Written is not written again, and the run keeps its number and counts both.
+// written is not written again, and the run keeps its number and counts both.
 func TestLoudWriteOutlivesRestart(t *testing.T) {
 	w := loudEditing(t, deaf{}, map[string][]string{"Ann/Fog": {"1.flac"}, "Ann/Sea": {"1.flac"}})
 	if err := w.library.AskAllLoudness(); err != nil {

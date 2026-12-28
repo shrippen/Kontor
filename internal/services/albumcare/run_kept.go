@@ -213,11 +213,8 @@ type taskers map[Purpose]func(folder string, data []byte) func(run int64) error
 
 // UseTasks tells how a Task of another service with Data is made: by it the
 // tasks of a run come back after a restart. Call it before the runs are
-// restored. Without a library (nil) there are no runs.
+// restored.
 func (s *Service) UseTasks(why Purpose, of func(folder string, data []byte) func(run int64) error) {
-	if s == nil {
-		return
-	}
 	if s.taskers == nil {
 		s.taskers = taskers{}
 	}

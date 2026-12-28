@@ -9,7 +9,7 @@
 {{with .LeftOut}}<p class="callout">{{t $l "pictures.left" (num $l .)}}</p>{{end}}
 {{if .Undo}}<form class="btn-row" method="post" action="/verlauf/{{.Undo}}/zuruecknehmen"><span>{{t $l "pictures.done"}}</span> <button class="btn btn-outline btn-sm">{{t $l "history.undo"}}</button></form>{{end}}
 
-{{if .Looking}}<p class="callout" aria-live="polite">{{t $l "pictures.looking"}} <a href="{{.Base}}">{{t $l "edit.reload"}}</a></p>
+{{if .Looking}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/await.js" defer></script><p class="callout" aria-live="polite" data-await>{{t $l "pictures.looking"}} <a href="{{.Base}}">{{t $l "edit.reload"}}</a></p>
 {{else if .Writing}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="{{.Base}}">{{t $l "edit.reload"}}</a></p>
 {{else if and .Planned (not .Fresh)}}
   <section><h2 class="h-label">{{t $l "pictures.preview"}}</h2>

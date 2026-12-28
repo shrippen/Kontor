@@ -45,7 +45,7 @@ func TestInboxBlocks(t *testing.T) {
 }
 
 // A full inbox is as fast to list as any page.
-func TestInboxSpeed(t *testing.T) {
+func TestSpeedInbox(t *testing.T) {
 	skipRaced(t)
 	a := newArrivals(t)
 	matches := repos.NewMatches(a.db)

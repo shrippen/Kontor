@@ -274,3 +274,56 @@ func (r inboxRow) Button() string {
 	}
 	return "inbox.view"
 }
+
+// doing is what goes on with a row, or what became of it; inbox.js says what
+// changed between two looks.
+type doing string
+
+const (
+	doingPreview doing = "preview"
+	doingStore   doing = "store"
+	doingOther   doing = "busy"    // searched or moved
+	doingPlanned doing = "planned" // it has a preview to store
+	doingStored  doing = "stored"
+	doingFailed  doing = "failed"
+	doingNothing doing = ""
+)
+
+// Doing says it of a row.
+func (r inboxRow) Doing() doing {
+	if r.Music == nil {
+		return bookDoing(*r.Book)
+	}
+	m := r.Music
+	switch {
+	case m.Computing:
+		return doingPreview
+	case m.Storing:
+		return doingStore
+	case m.Searching || m.Queued || m.Importing:
+		return doingOther
+	case m.Import == model.StateApplied:
+		return doingStored
+	case m.Import != "" && m.Import != model.StateUndone:
+		return doingFailed
+	case m.Seen() != 0:
+		return doingPlanned
+	}
+	return doingNothing
+}
+
+func bookDoing(a books.Arrival) doing {
+	switch {
+	case a.Storing:
+		return doingStore
+	case a.Building:
+		return doingPreview
+	case a.Moving || a.Asking:
+		return doingOther
+	case a.Failed != nil || a.Open != 0:
+		return doingFailed
+	case a.Change != nil:
+		return doingPlanned
+	}
+	return doingNothing
+}

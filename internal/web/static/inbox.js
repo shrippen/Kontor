@@ -1,0 +1,40 @@
+// The list of the inbox renews itself in place (A-06, E-06): when the stamp of
+// /eingang/stand differs, the page is fetched and its parts are swapped. Open
+// folders, the place on the page and the focus stay; what was typed or ticked
+// is not taken away, a link offers to renew then. A line says what got done.
+(function () {
+  const view = document.querySelector("[data-inbox]");
+  if (!view) return;
+  const BUSY_MS = 2000, IDLE_MS = 10000;
+  const UPLOADED_MS = 5 * 60 * 1000; // a new folder is listed only once it is quiet
+  const stale = view.querySelector("[data-inbox-stale]");
+  const uploaded = new URL(location.href).searchParams.get("hochgeladen") === "done" ? Date.now() : 0;
+  const said = window.kontorSaid.watch(view);
+  let pending = null; // the page seen last, while it may not replace the list
+
+  // see fetches the page once per stamp and puts it in when nothing is lost.
+  async function see(state) {
+    if (state.stamp === view.dataset.inbox) {
+      pending = null;
+    } else if (state.stamp !== pending?.dataset.inbox) {
+      const res = await window.kontorLive.get(location.href);
+      const next = new DOMParser().parseFromString(await res.text(), "text/html").querySelector("[data-inbox]");
+      if (!next || !view.isConnected) throw new Error("no list");
+      said.tell(next);
+      pending = next;
+    }
+
+    const edited = pending !== null && window.kontorInPlace.edited(view);
+    stale.hidden = !edited;
+    if (!pending || edited) return;
+    window.kontorInPlace.apply(view, pending);
+    pending = null;
+  }
+
+  window.kontorLive.poll({
+    view,
+    url: "/eingang/stand" + location.search,
+    every: () => (said.busy() || Date.now() - uploaded < UPLOADED_MS ? BUSY_MS : IDLE_MS),
+    see,
+  });
+})();

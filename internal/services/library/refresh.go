@@ -109,7 +109,7 @@ func (r *Refresh) Flush(ctx context.Context) error {
 	return nil
 }
 
-// Settle waits until no change came for a while; false if ctx ended.
+// settle waits until no change came for a while; false if ctx ended.
 func (r *Refresh) settle(ctx context.Context) bool {
 	end := time.After(r.pace.longest)
 	quiet := time.NewTimer(r.pace.quiet)
