@@ -17,8 +17,8 @@ type proposed struct {
 	list  []model.Hint
 }
 
-// hintsEach is how many proposals an album has at most in most collections.
-const hintsEach = 3
+// hintsEach is a guess at how many proposals an album has; more only cost time.
+const hintsEach = 5
 
 // UseBeat has the proposals kept; beat is another number after each write to
 // the database. Call it before the pages are served.
