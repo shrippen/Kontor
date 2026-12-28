@@ -29,7 +29,7 @@ func (s *Service) MeasureCutoffs(ctx context.Context) (measured int, err error) 
 	if s.spectrum == nil {
 		return 0, nil
 	}
-	if err := s.identify(); err != nil {
+	if err := s.Identify(); err != nil {
 		return 0, err
 	}
 	files, err := s.albums.Uncut()
@@ -82,9 +82,9 @@ func (s *Service) stands(ctx context.Context, file model.SongFile, doubtful bool
 	return err == nil && now.Size == file.Size && now.Changed.Equal(file.Changed)
 }
 
-// cutoffs are the measures by folder, without those of the folders the owner
+// Cutoffs are the measures by folder, without those of the folders the owner
 // hid.
-func (s *Service) cutoffs(among model.CutFolders) (map[string][]model.Cutoff, error) {
+func (s *Service) Cutoffs(among model.CutFolders) (map[string][]model.Cutoff, error) {
 	found, err := s.albums.Cutoffs(checks.Sharp, among)
 	if err != nil {
 		return nil, err
@@ -100,7 +100,7 @@ func (s *Service) cutoffs(among model.CutFolders) (map[string][]model.Cutoff, er
 
 // fakeHints are the albums that look made from lossy files.
 func (s *Service) fakeHints(cards []model.Card) ([]model.Hint, error) {
-	cuts, err := s.cutoffs(model.CutSuspects)
+	cuts, err := s.Cutoffs(model.CutSuspects)
 	if err != nil {
 		return nil, err
 	}

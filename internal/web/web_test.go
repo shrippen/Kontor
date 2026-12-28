@@ -125,13 +125,13 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
 	lib.UseBeat(pulse.Beat)
-	state, texts := asKontor(t, d, folders, changes, lib, in, novels, care, past)
+	state, texts, albumCare := asKontor(t, d, folders, changes, lib, queue, in, novels, care, past)
 	type counts = []menu.Counter
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
 		Upkeep: counts{lib.Found}, Books: care.Found, Health: counts{state.Warnings},
 		Unsure: func() string { return in.Unsure() + novels.Unsure() }})
 	server := httptest.NewServer(web.Handler(web.Parts{
-		Library: lib, Books: novels, Care: care, Originals: originalsOf(t, novels), Inbox: in, History: past, Artists: artists, Fetch: supply,
+		Library: lib, AlbumCare: albumCare, Books: novels, Care: care, Originals: originalsOf(t, novels), Inbox: in, History: past, Artists: artists, Fetch: supply,
 		Waiting: waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue),
 		Lyrics:  texts, Auth: signIn, Counts: numbers, Health: state, Finds: findsOf(t, d),
 		Trusted: proxies[t], Runs: web.Runs{Rescan: func() {}, Queues: []*jobs.Queue{queue}},

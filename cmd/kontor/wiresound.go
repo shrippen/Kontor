@@ -11,6 +11,7 @@ import (
 	"kontor/internal/drivers/keyfinder"
 	"kontor/internal/files/audio"
 	"kontor/internal/plan"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
@@ -49,7 +50,7 @@ func useSound(prep *prepare.Planner, set settings.Settings) {
 
 // useLoudness lets albums of the library get their loudness again (Z-04), as
 // far as the settings write loudness tags and there is ffmpeg.
-func useLoudness(lib *library.Service, set settings.Settings, rules plan.TagRules, queue *jobs.Queue) {
+func useLoudness(care *albumcare.Service, set settings.Settings, rules plan.TagRules, queue *jobs.Queue) {
 	if !set.Loudness {
 		return
 	}
@@ -58,25 +59,25 @@ func useLoudness(lib *library.Service, set settings.Settings, rules plan.TagRule
 		slog.Warn("no loudness is recomputed", "err", err)
 		return
 	}
-	lib.UseMeter(meter, set.LoudnessTarget, rules, queue)
+	care.UseMeter(meter, set.LoudnessTarget, rules, queue)
 }
 
 // useFingerprints hands over what works with them.
-func useFingerprints(lib *library.Service, set settings.Settings, ac *acoustid.Client) {
-	usePrinter(lib)
+func useFingerprints(lib *library.Service, care *albumcare.Service, set settings.Settings, ac *acoustid.Client) {
+	usePrinter(lib, care)
 	useSoundCheck(lib, set, ac)
 }
 
 // usePrinter lets the server find the same recording twice (Z-06): local
 // only, so it needs no key of AcoustID.
-func usePrinter(lib *library.Service) {
+func usePrinter(lib *library.Service, care *albumcare.Service) {
 	printer, err := fpcalc.New(fpcalc.Program)
 	if err != nil {
 		slog.Warn("no doubles are looked for", "err", err)
 		return
 	}
 	lib.UsePrinter(printer)
-	lib.UseRatings(audio.Rated)
+	care.UseRatings(audio.Rated)
 }
 
 // useListening hands over what listens to the files: the player and the measure of

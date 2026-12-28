@@ -14,6 +14,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
@@ -109,6 +110,7 @@ func TestSpeedPick(t *testing.T) {
 		t.Fatal(err)
 	}
 	lib := library.New(albums, repos.NewMark(d), nil, rules(t))
+	care := albumCareOf(t, d, lib, nil)
 	server := serve(t, d, lib)
 
 	within(t, "picking all", pageBudget, func() {
@@ -134,15 +136,15 @@ func TestSpeedPick(t *testing.T) {
 	served.Go(func() { runs.Serve(ctx) })
 	t.Cleanup(func() { stop(); served.Wait() })
 	lib.UseJobs(queue, func() (int64, error) { return 0, nil })
-	lib.UseRuns(repos.NewChanges(d), runs)
+	care.UseRuns(repos.NewChanges(d), runs)
 	until(t, runs.Serving)
 
 	within(t, "the form of all", pageBudget, func() { get(t, server, "/auswahl/tags", "de") })
 	within(t, "asking for the preview", pageBudget, func() {
 		postLocation(t, server, "/auswahl/tags", url.Values{"a.LABEL": {"New"}, "war.LABEL": {""}})
 	})
-	until(t, func() bool { return lib.Many().Stage == library.StagePlanned })
-	if n := lib.Many().Total; n != speedAlbums {
+	until(t, func() bool { return care.Many().Stage == albumcare.StagePlanned })
+	if n := care.Many().Total; n != speedAlbums {
 		t.Errorf("%d albums in the preview", n)
 	}
 	timed(t, server, "/durchgang?seite=3")
