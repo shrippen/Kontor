@@ -241,6 +241,8 @@ func open() (*app, error) {
 		refresh:    refresh,
 		source:     mb,
 	}
+	// Before the jobs are restored: a run of lyrics needs it to come back.
+	lib.UseTasks(library.ForWords, lyricsTasks(out.lyrics))
 	out.wireDiscover(d, mb, covers.DeezerPace(), fm)
 	out.wireReports(d, dir, changeLog)
 	return out, nil

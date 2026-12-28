@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"kontor/internal/model"
+	healthsrv "kontor/internal/services/health"
 	"kontor/internal/services/menu"
 	"kontor/internal/services/watch"
 )
@@ -44,7 +45,7 @@ func TestTileWrongToo(t *testing.T) {
 		wrong + " 5 im falschen Ordner, 9 ohne Cover": {All: 45, Misplaced: 5, Coverless: 9},
 		wrong + " Sieh nach, was auffällt.":           {All: 3},
 	} {
-		state := verdict{troubles: troubles{NotOver: model.NotOver{Count: 1, Oldest: 1}}}
+		state := verdict{Verdict: healthsrv.Verdict{Troubles: healthsrv.Troubles{NotOver: model.NotOver{Count: 1, Oldest: 1}}}}
 		tiles := view{Lang: "de", Menu: menu.Counts{Upkeep: c}}.Tiles(state, watch.Doubt{})
 		if got := tiles[len(tiles)-1].Say; got != want {
 			t.Errorf("%q, want %q", got, want)

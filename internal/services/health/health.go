@@ -87,6 +87,22 @@ type Sources struct {
 	// Happened and Waiting are for the report that is sent.
 	Happened func(from, to time.Time) (model.Happened, error)
 	Waiting  []func() (model.Count, error) // the inboxes; they add up
+
+	// The rest is for Verdict and Holdups.
+
+	// Block is what keeps the music from being imported by itself, and why.
+	Block func() (Block, string, error)
+	// LanesShut are the lanes of the inbox of the music nobody may look into.
+	LanesShut func() model.Shut
+	// Scan says whether the music is being read, and why that failed the last
+	// time, or "".
+	Scan func() (running bool, failed string)
+	// Unmoved counts the folders of the inbox of the music whose import failed.
+	Unmoved func() (int, error)
+	// BookGaps, BookHalts and Failing are of a library of audiobooks.
+	BookGaps  func(library string) (model.Gaps, error)
+	BookHalts func(library string) ([]model.Halt, error)
+	Failing   func(library string) (model.Failing, error)
 }
 
 // Parts are what the service is made of.

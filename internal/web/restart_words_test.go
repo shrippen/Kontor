@@ -13,8 +13,8 @@ import (
 	"kontor/internal/testkit"
 )
 
-// The writing of lyrics of many albums is done after a restart: the pages tell
-// the run how to do its albums. One that was given up is told.
+// The writing of lyrics of many albums is done after a restart: the wiring tells
+// the run how to do its albums, here the helper of the test. One given up is told.
 func TestWordsRunOutlivesRestart(t *testing.T) {
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	testkit.Audio(t, filepath.Join(folders[model.RootLibrary], "Ann/Sea/Tide.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Tide"}})

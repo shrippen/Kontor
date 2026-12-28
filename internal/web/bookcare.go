@@ -8,6 +8,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
+	healthsrv "kontor/internal/services/health"
 )
 
 func carePath(library string) string { return shelfPath(library) + "/wartung" }
@@ -20,13 +21,13 @@ type careData struct {
 	Hints    int
 	Blocks   []books.Block // what holds the inbox
 	Held     []reason      // see holdups
-	Halts    []books.Halt  // see toTell
+	Halts    []model.Halt  // see toTell
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.BookHint
 	Listed   cut // which of them these are
 	fixData
-	troubles
+	healthsrv.Troubles
 }
 
 // rankOf puts the findings with something to press first.
@@ -79,7 +80,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	if data.troubles, err = s.troubles(); err != nil {
+	if data.Troubles, err = s.health.Troubles(); err != nil {
 		s.fail(w, err)
 		return
 	}

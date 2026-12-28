@@ -18,6 +18,7 @@ import (
 	"kontor/internal/services/change"
 	"kontor/internal/services/health"
 	"kontor/internal/services/history"
+	"kontor/internal/services/inbox"
 	"kontor/internal/settings"
 )
 
@@ -59,12 +60,34 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 			Copy:     second,
 			Happened: past.Happened,
 			Waiting:  []func() (model.Count, error){a.inbox.Waiting, a.books.Waiting},
+			Block:    a.musicBlock,
+			Scan: func() (bool, string) {
+				scan := a.library.Progress()
+				return scan.Running, scan.Err
+			},
+			LanesShut: a.inbox.Shut,
+			Unmoved:   a.inbox.Failing,
+			BookGaps:  a.care.Gaps,
+			BookHalts: a.books.Halts,
+			Failing:   a.books.Failing,
 		},
 	})
 	for _, queue := range a.queues() {
 		queue.OnFail(out.JobFailed)
 	}
 	return out
+}
+
+// musicBlock is inbox.Halt in the words of health.
+func (a *app) musicBlock() (health.Block, string, error) {
+	block, why, err := a.inbox.Halt()
+	switch block {
+	case "":
+		return health.BlockNone, "", err
+	case inbox.BlockShut, inbox.BlockLane:
+		return health.BlockFolders, why, err
+	}
+	return health.BlockOther, why, err
 }
 
 // trashSize is what the page of the trash counts, added up.

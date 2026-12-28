@@ -158,7 +158,7 @@ func TestHaltsRefused(t *testing.T) {
 	w := newIntake(t)
 	w.scanned(t)
 	w.shelves[plays].check(errors.New("the disk is read-only"))
-	if got, err := w.Halts(plays); err != nil || len(got) != 1 || got[0] != (Halt{model.HeldRetry, "the disk is read-only"}) {
+	if got, err := w.Halts(plays); err != nil || len(got) != 1 || got[0] != (model.Halt{Why: model.HeldRetry, Flaw: "the disk is read-only"}) {
 		t.Errorf("told %q, %v", got, err)
 	}
 	if got, err := w.Halts(novels); err != nil || len(got) != 0 {

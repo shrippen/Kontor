@@ -8,26 +8,20 @@ import (
 	"kontor/internal/model"
 )
 
-// Halt is a reason for which no book of the inbox is taken in by itself.
-type Halt struct {
-	Why  model.BookHeld
-	Flaw string // more of that, or ""
-}
-
 // halts is what of the libraries holds every book of the inbox, the first reason
 // first. held and the pages ask here, so such a reason belongs nowhere else.
-func (r round) halts() (out []Halt) {
+func (r round) halts() (out []model.Halt) {
 	if r.shut != "" {
-		out = append(out, Halt{model.HeldLibrary, r.shut})
+		out = append(out, model.Halt{Why: model.HeldLibrary, Flaw: r.shut})
 	}
 	if r.unread != "" {
-		out = append(out, Halt{model.HeldScan, r.unread})
+		out = append(out, model.Halt{Why: model.HeldScan, Flaw: r.unread})
 	}
 	if r.old != "" {
-		out = append(out, Halt{model.HeldScan, r.old})
+		out = append(out, model.Halt{Why: model.HeldScan, Flaw: r.old})
 	}
 	if len(r.blocks) > 0 {
-		out = append(out, Halt{r.blocks[0].Why, r.blocks[0].String()})
+		out = append(out, model.Halt{Why: r.blocks[0].Why, Flaw: r.blocks[0].String()})
 	}
 	return out
 }
@@ -36,7 +30,7 @@ func (r round) halts() (out []Halt) {
 // does not pass by itself: a scan that runs or is still to come does. It asks what
 // is known already and waits for no folder and nobody. What became of a try is not
 // among it, see Failing.
-func (s *Service) Halts(library string) ([]Halt, error) {
+func (s *Service) Halts(library string) ([]model.Halt, error) {
 	lib, err := s.shelf(library)
 	if err != nil {
 		return nil, err
@@ -52,13 +46,13 @@ func (s *Service) Halts(library string) ([]Halt, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := slices.DeleteFunc(r.halts(), func(h Halt) bool { return h.Why == model.HeldScan && (scan.Running || scan.Err == "") })
+	out := slices.DeleteFunc(r.halts(), func(h model.Halt) bool { return h.Why == model.HeldScan && (scan.Running || scan.Err == "") })
 
 	switch last, unseen := lib.checked.Load(), lib.unseen.Load(); {
 	case last.state() == UnreadyRefused:
-		out = append(out, Halt{model.HeldRetry, last.why})
+		out = append(out, model.Halt{Why: model.HeldRetry, Flaw: last.why})
 	case unseen != nil:
-		out = append(out, Halt{model.HeldRetry, *unseen})
+		out = append(out, model.Halt{Why: model.HeldRetry, Flaw: *unseen})
 	}
 	return out, nil
 }

@@ -7,8 +7,7 @@ import (
 	"strings"
 
 	"kontor/internal/model"
-	"kontor/internal/services/books"
-	"kontor/internal/services/inbox"
+	healthsrv "kontor/internal/services/health"
 	"kontor/internal/services/library"
 )
 
@@ -30,7 +29,7 @@ type upkeepData struct {
 	Listed   cut // which of them these are
 	Music    model.Gaps
 	Held     []reason // see holdups
-	Halts    []books.Halt
+	Halts    []model.Halt
 	Lanes    model.Shut // of the inbox, that nobody may look into
 	CanLoud  bool       // loudness can be recomputed now
 	Hidden   int        // albums taken off the list of the fakes
@@ -42,25 +41,8 @@ type upkeepData struct {
 
 // verdict is what the start page and the maintenance go by to say that all is in order.
 type verdict struct {
+	healthsrv.Verdict
 	Why reason // why not all is known
-	troubles
-}
-
-// Fine says whether all is in order, but for what is to be tidied up.
-func (v verdict) Fine() bool { return v.Why.Link == "" && !v.Any() }
-
-// troubles are what went wrong, in the music and the books alike.
-type troubles struct {
-	Failing []failing
-	Unmoved int      // folders of the inbox whose import failed
-	Unmade  []unmade // the music first
-	NotOver model.NotOver
-}
-
-// unmade are the albums or books of a library whose last change failed.
-type unmade struct {
-	Library string
-	model.NotOver
 }
 
 // reason leads to where it says why not all is known.
@@ -68,13 +50,7 @@ type reason struct {
 	Link string // "" when all is known
 	Name string // of a library of audiobooks, "" for the music
 
-	halts []books.Halt // what the service says of it, if anything
-}
-
-// failing are the waiting books of one library whose tries failed.
-type failing struct {
-	Library string
-	books.Failing
+	halts []model.Halt // what the service says of it, if anything
 }
 
 // reasonsAt is where the maintenance page says what of the music is not known.
@@ -152,90 +128,40 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, "wartung", "nav.upkeep", data)
 }
 
+// reasonsOf is where the maintenance of the music or a library says why.
+func reasonsOf(library string) string {
+	if library == model.MusicLibrary {
+		return "/wartung" + reasonsAt
+	}
+	return carePath(library) + reasonsAt
+}
+
 // holdups lead to what keeps Kontor from going on by itself, the music first.
-// What that is, the services say that do the work. The maintenance of each side
-// tells of all.
+// The maintenance of each side tells of all.
 func (s *server) holdups() (out []reason, err error) {
-	shut, err := s.shutIn("")
-	if err != nil {
-		return nil, err
+	held, err := s.health.Holdups()
+	for _, one := range held {
+		out = append(out, reason{Link: reasonsOf(one.Library), Name: one.Library, halts: one.Halts})
 	}
-	music, err := s.musicHalts()
-	if err != nil {
-		return nil, err
-	}
-	// No import of music asks for the last scan, but after a failed one nothing
-	// is calm: the folder may be away.
-	scan := s.library.Progress()
-	if len(shut.Told()) > 0 || len(s.inbox.Shut()) > 0 || len(music) > 0 || !scan.Running && scan.Err != "" {
-		out = append(out, reason{Link: "/wartung" + reasonsAt, halts: music})
-	}
-
-	for _, name := range s.books.Names() {
-		halts, err := s.books.Halts(name)
-		if err != nil {
-			return nil, err
-		}
-		if len(halts) > 0 {
-			out = append(out, reason{Link: carePath(name) + reasonsAt, Name: name, halts: halts})
-		}
-	}
-	return out, nil
-}
-
-// verdict looks at all libraries. Gaps are those of the music: they were asked first.
-func (s *server) verdict(music model.Gaps) (out verdict, err error) {
-	if out.Why, err = s.why(music); err != nil {
-		return out, err
-	}
-	out.troubles, err = s.troubles()
 	return out, err
 }
 
-func (s *server) troubles() (out troubles, err error) {
-	if out.Failing, err = s.failing(); err != nil {
-		return out, err
+// verdict asks the service on health. Gaps are those of the music: they were asked first.
+func (s *server) verdict(music model.Gaps) (verdict, error) {
+	found, err := s.health.Verdict(music)
+	out := verdict{Verdict: found}
+	switch {
+	case !found.Unread:
+	case found.Library == model.MusicLibrary:
+		out.Why = reason{Link: reasonsAt}
+	default:
+		out.Why = reason{Link: carePath(found.Library), Name: found.Library}
 	}
-	if out.Unmoved, err = s.inbox.Failing(); err != nil {
-		return out, err
-	}
-	failed, err := s.history.Failed()
-	if err != nil {
-		return out, err
-	}
-	for _, name := range append([]string{model.MusicLibrary}, s.books.Names()...) {
-		if found, ok := failed[name]; ok {
-			out.Unmade = append(out.Unmade, unmade{name, found})
-		}
-	}
-	out.NotOver, err = s.history.NotOver()
 	return out, err
-}
-
-// Any says whether anything went wrong.
-func (t troubles) Any() bool {
-	return len(t.Failing) > 0 || t.Unmoved > 0 || len(t.Unmade) > 0 || t.NotOver.Count > 0
-}
-
-// Troubles is for the head both pages share.
-func (t troubles) Troubles() troubles { return t }
-
-// failing are the libraries with waiting books that do not work now.
-func (s *server) failing() (out []failing, err error) {
-	for _, name := range s.books.Names() {
-		found, err := s.books.Failing(name)
-		if err != nil {
-			return nil, err
-		}
-		if found.Count > 0 {
-			out = append(out, failing{name, found})
-		}
-	}
-	return out, nil
 }
 
 // haltsOf are the halts of the music or a library among what holdups found.
-func haltsOf(held []reason, name string) []books.Halt {
+func haltsOf(held []reason, name string) []model.Halt {
 	for _, one := range held {
 		if one.Name == name {
 			return one.halts
@@ -244,21 +170,11 @@ func haltsOf(held []reason, name string) []books.Halt {
 	return nil
 }
 
-// musicHalts is what holds up the music, the folders of library and inbox nobody may
-// look into aside: those have their own words.
-func (s *server) musicHalts() ([]books.Halt, error) {
-	block, why, err := s.inbox.Halt()
-	if err != nil || block == "" || block == inbox.BlockShut || block == inbox.BlockLane {
-		return nil, err
-	}
-	return []books.Halt{{Flaw: why}}, nil
-}
-
 // toTell are the halts the care page of a library names nowhere else: its folders
 // nobody may look into and its unclear books stand above already.
-func toTell(halts []books.Halt) []books.Halt {
+func toTell(halts []model.Halt) []model.Halt {
 	told := []model.BookHeld{model.HeldLibrary, model.HeldCare, model.HeldName, model.HeldAuthor}
-	return slices.DeleteFunc(halts, func(h books.Halt) bool { return slices.Contains(told, h.Why) })
+	return slices.DeleteFunc(halts, func(h model.Halt) bool { return slices.Contains(told, h.Why) })
 }
 
 // picked is the finding ?art= asks for, or else the first: the page always
@@ -269,23 +185,6 @@ func picked(r *http.Request, found []finding) model.HintKind {
 		return kind
 	}
 	return found[0].Kind
-}
-
-// why finds the first library that is not known in full, the music first.
-func (s *server) why(music model.Gaps) (reason, error) {
-	if !music.Known() {
-		return reason{Link: reasonsAt}, nil
-	}
-	for _, name := range s.books.Names() {
-		gaps, err := s.care.Gaps(name)
-		if err != nil {
-			return reason{}, err
-		}
-		if !gaps.Known() {
-			return reason{Link: carePath(name), Name: name}, nil
-		}
-	}
-	return reason{}, nil
 }
 
 // findings counts the hints of each kind there is, in the order of kinds.
