@@ -396,7 +396,12 @@ func (w world) moved(t *testing.T, from, to string) {
 // that is free again.
 func TestMovedBookOnce(t *testing.T) {
 	w := newShelf(t)
-	old, first := w.plannedBook(t, joinedBook), w.plannedBook(t, joinedBook)
+	old := w.plannedBook(t, joinedBook)
+	// Kontor's own try: a newer preview of the owner would take the place of old.
+	first, err := w.good().Preview(w.bookOf(t, joinedBook), model.OriginAuto)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := w.good().Apply(first.ID); err != nil {
 		t.Fatal(err)
 	}

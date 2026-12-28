@@ -112,7 +112,7 @@ func knownErrors() []error {
 		errors.New(model.NoteRestored),
 		apply.ErrReadOnly, apply.ErrExists, apply.ErrLink, apply.ErrVerify, apply.ErrPeople, apply.ErrOdd, apply.ErrFolder, apply.ErrBusy,
 		change.ErrChanged, change.ErrTaken, change.ErrOccupied, change.ErrState, change.ErrImported, change.ErrLibrary,
-		change.ErrUnfinished, change.ErrOutdated, change.ErrNoOriginal, change.ErrBlocked, change.ErrCopy, change.ErrNewLibrary,
+		change.ErrUnfinished, change.ErrOutdated, change.ErrSuperseded, change.ErrNoOriginal, change.ErrBlocked, change.ErrCopy, change.ErrNewLibrary,
 		change.ErrNoLibrary, change.ErrOneFolder, change.ErrReassigned, change.ErrUsed, change.ErrKept,
 		audio.ErrFormat, files.ErrOutside, files.ErrOdd, unzip.ErrDamaged, unzip.ErrLocked, unzip.ErrTooBig,
 		ffmpeg.ErrMissing, ffmpeg.ErrStopped, fpcalc.ErrMissing, fpcalc.ErrStopped, keyfinder.ErrMissing, keyfinder.ErrStopped,
