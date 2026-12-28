@@ -227,6 +227,9 @@ func (s *Service) mayRetire(planned model.Change) error {
 	if s.backup == nil {
 		return ErrNoBackup
 	}
+	if err := s.backup.apart(); err != nil {
+		return err
+	}
 	name := strings.TrimPrefix(planned.Folder, model.Place{Root: model.RootBackup}.String())
 	found, _, err := s.asChecked(context.Background(), name)
 	if err != nil {

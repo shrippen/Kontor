@@ -78,9 +78,7 @@ func (a *app) serve(ctx context.Context) error {
 	}
 	defer release()
 	a.noteKeys()
-	if err := a.changes.Repair(); err != nil {
-		slog.Error("repair unfinished changes", "err", err)
-	}
+	a.repairFirst(repairWait, a.changes.Repair)
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -117,6 +115,27 @@ func (a *app) serve(ctx context.Context) error {
 	}
 	cancel()
 	return cmp.Or(err, a.stop(server, tell))
+}
+
+// repairWait is how long the start waits for the repair of the music: the
+// pages should find it done, but a disk that hangs must not hold them up.
+const repairWait = 10 * time.Second
+
+// repairFirst repairs the music; what takes longer than wait goes on beside the
+// server. It holds the lock of the writer, so nothing else writes meanwhile.
+func (a *app) repairFirst(wait time.Duration, repair func() error) {
+	done := make(chan struct{})
+	a.running.Go(func() {
+		defer close(done)
+		if err := repair(); err != nil {
+			slog.Error("repair unfinished changes", "err", err)
+		}
+	})
+	select {
+	case <-done:
+	case <-time.After(wait):
+		slog.Warn("the repair of unfinished changes takes long; does a disk hang?")
+	}
 }
 
 // repairOthers starts repairing the libraries besides the music, each beside

@@ -340,6 +340,9 @@ func TestRetireGuarded(t *testing.T) {
 		"a library is read": {func(_ *testing.T, s *Service, _, _ string) {
 			s.shelves[novels].progress.set(Progress{Running: true})
 		}, errBusy},
+		"backup may lie in a library": {func(_ *testing.T, s *Service, _, _ string) {
+			s.AskApart(func() error { return errDiffers })
+		}, errDiffers},
 		"no check": {func(t *testing.T, s *Service, _, _ string) {
 			if err := s.backup.store.PutCheck(model.OriginalCheck{Name: "Fog", Verdict: model.CheckOpen}); err != nil {
 				t.Fatal(err)

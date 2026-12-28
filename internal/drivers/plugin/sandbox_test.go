@@ -7,9 +7,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestMain(m *testing.M) {
@@ -282,5 +284,33 @@ func TestCheckWalls(t *testing.T) {
 		if err := CheckWalls(t.TempDir(), kept); err == nil || !strings.Contains(err.Error(), kept) {
 			t.Errorf("%s: %v", kept, err)
 		}
+	}
+}
+
+// A disk that hangs holds up no start: that is no wall, and it says so.
+func TestCheckWallsHungDisk(t *testing.T) {
+	if CheckWalls() != nil {
+		t.Skip("no Landlock here")
+	}
+	whole, stuck, asked := unlinked, make(chan struct{}), make(chan struct{}, 1)
+	unlinked = func(string) (string, error) {
+		asked <- struct{}{}
+		<-stuck
+		runtime.Goexit() // no more reading of unlinked once it is put back
+		return "", nil
+	}
+	defer func() { unlinked = whole }()
+	defer close(stuck)
+
+	done := make(chan error, 1)
+	go func() { done <- CheckWalls(t.TempDir()) }()
+	<-asked
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("walled in, though nobody knows")
+		}
+	case <-time.After(3 * keptWait):
+		t.Error("the start hangs")
 	}
 }
