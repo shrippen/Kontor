@@ -26,3 +26,10 @@ func TestTechnicalTags(t *testing.T) {
 		}
 	}
 }
+
+// "deluxe edition" is for people, though its name is one of MusicBrainz.
+func TestCommentStaysOpen(t *testing.T) {
+	if technical(model.TagAlbumComment) {
+		t.Error("folded")
+	}
+}

@@ -159,6 +159,9 @@ var (
 )
 
 func technical(name string) bool {
+	if name == model.TagAlbumComment { // "deluxe edition"
+		return false
+	}
 	return slices.Contains(technicalTags, name) ||
 		slices.ContainsFunc(technicalStarts, func(start string) bool { return strings.HasPrefix(name, start) }) ||
 		slices.ContainsFunc(technicalEnds, func(end string) bool { return strings.HasSuffix(name, end) })
