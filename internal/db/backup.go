@@ -47,6 +47,15 @@ var ErrUnmarked = errors.New("the mark " + mirrorMark + " is missing or of anoth
 // from the files; jobs would be done again when a copy is put back.
 var leftOut = []string{"prints", "jobs"}
 
+// Pictures found for a cover or an artist are large too, and can be searched
+// again. Uploads stay, and what the preview of a planned change shows. The
+// notes of the searches go, so no page says it searched and shows nothing.
+const (
+	dropFinds = `DELETE FROM picture_offers WHERE source <> ? AND sum NOT IN (
+		SELECT s.from_sum FROM steps s JOIN changes c ON c.id = s.change_id WHERE c.state = ?)`
+	dropLooks = "DELETE FROM picture_looks"
+)
+
 // Backup writes the day's copy of the database into dir, once a day, and
 // removes all but the last keepDays (A-04). VACUUM INTO writes a consistent
 // copy while others read and write. The copy holds the password's hash, so
@@ -307,7 +316,7 @@ func copyTo(d *sql.DB, part string) error {
 	return os.Rename(part, part[:len(part)-len(partExt)])
 }
 
-// shrink empties the tables left out of the copy and gives their space back.
+// shrink empties what is left out of the copy and gives its space back.
 func shrink(part string) error {
 	d, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", OmitHost: true, Path: part}).String())
 	if err != nil {
@@ -317,6 +326,12 @@ func shrink(part string) error {
 		if _, err := d.Exec("DELETE FROM " + table); err != nil {
 			return errors.Join(err, d.Close())
 		}
+	}
+	if _, err := d.Exec(dropFinds, model.SourceUpload, model.StatePlanned); err != nil {
+		return errors.Join(err, d.Close())
+	}
+	if _, err := d.Exec(dropLooks); err != nil {
+		return errors.Join(err, d.Close())
 	}
 	_, err = d.Exec("VACUUM")
 	return errors.Join(err, d.Close())

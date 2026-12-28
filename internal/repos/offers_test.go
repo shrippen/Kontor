@@ -51,3 +51,21 @@ func roomLeft(t *testing.T, store *repos.Offers, more model.Offer, now time.Time
 		t.Errorf("another owner: %t, %v", kept, err)
 	}
 }
+
+// A picture the owner uploads is his, also if a search had found it: the daily
+// copy leaves out what was only found.
+func TestOffersUploadFound(t *testing.T) {
+	store, now := repos.NewOffers(testkit.Database(t)), time.Now()
+	found := model.Offer{Sum: "one", Source: model.SourceArchive, Picture: []byte("p"), Thumb: []byte("t")}
+	if err := store.Found("album:A", []model.Offer{found}, nil, 0, now); err != nil {
+		t.Fatal(err)
+	}
+	uploaded := found
+	uploaded.Source = model.SourceUpload
+	if kept, err := store.Add("album:A", uploaded, now); !kept || err != nil {
+		t.Fatal(kept, err)
+	}
+	if got, err := store.List("album:A"); err != nil || len(got) != 1 || got[0].Source != model.SourceUpload {
+		t.Errorf("%+v, %v", got, err)
+	}
+}

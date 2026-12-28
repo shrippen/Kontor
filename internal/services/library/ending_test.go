@@ -243,3 +243,36 @@ func covered(t *testing.T, w world) library.Covers {
 	t.Fatal("timed out")
 	return library.Covers{}
 }
+
+// The mark of a track without singing hangs on its name: it goes with the new
+// one, and back (L-05).
+func TestCorrectEndingKeepsMark(t *testing.T) {
+	w := editable(t)
+	wrong(t, w)
+	marks := repos.NewLyrics(w.db)
+	if err := marks.SetMarks(editFolder, []string{"1.mp3"}, model.Instrumental); err != nil {
+		t.Fatal(err)
+	}
+	marked := func(want string) {
+		t.Helper()
+		got, err := marks.Marks(editFolder)
+		if err != nil || !maps.Equal(got, map[string]bool{want: true}) {
+			t.Errorf("marks %v %v, want %s", got, err, want)
+		}
+	}
+
+	if err := w.library.AskRename(editFolder); err != nil {
+		t.Fatal(err)
+	}
+	planned := renaming(t, w).Planned
+	if err := w.library.AskRenameWrite(editFolder, planned); err != nil {
+		t.Fatal(err)
+	}
+	renaming(t, w)
+	marked("1.flac")
+
+	if _, err := w.changes.Undo(planned); err != nil {
+		t.Fatal(err)
+	}
+	marked("1.mp3")
+}
