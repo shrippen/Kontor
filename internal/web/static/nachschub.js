@@ -22,7 +22,6 @@
   window.kontorLive.poll({
     view,
     url: "/nachschub/stand",
-    lost: offer,
     see: (state) => {
       state.running.forEach(move);
       if (state.stamp === view.dataset.live) return true;

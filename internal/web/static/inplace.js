@@ -3,11 +3,7 @@
 // fetched to listen to stay as they are (inbox.js).
 (function () {
   const parts = (view) => [...view.querySelectorAll("[data-inbox-part]")];
-  const rowOf = (el) => el.closest("[data-row]")?.dataset.row ?? "";
-  const rowNamed = (view, folder) => view.querySelector(`[data-row="${CSS.escape(folder)}"]`);
-  // A fold is known by its row and what it is; its label may count or change.
-  const foldKey = (fold) => [rowOf(fold), fold.classList.contains("actions") ? "actions" : fold.id || fold.querySelector("summary").textContent.replace(/\d+/g, "")].join("|");
-  const FOCUSABLE = "a[href], button, input, select, textarea, summary";
+  const { rowOf, rowNamed, foldKey, nature, refocus } = window.kontorFocus;
 
   // place notes what the eye and the keyboard are at.
   function place(view) {
@@ -16,8 +12,8 @@
     const inList = parts(view).some((part) => part.contains(at));
     const row = inList ? at.closest("[data-row]") : null;
     return {
-      anchors: (row ? [row, ...shown] : shown).map((li) => [li.dataset.row, li.getBoundingClientRect().top]),
-      focus: inList && { row: rowOf(at), index: row ? [...row.querySelectorAll(FOCUSABLE)].indexOf(at) : -1, href: at.getAttribute("href") },
+      anchors: (shown.includes(row) ? [row, ...shown] : shown).map((li) => [li.dataset.row, li.getBoundingClientRect().top]),
+      focus: inList && { el: at, row: rowOf(at), nature: at === row ? "" : nature(at) },
     };
   }
 
@@ -29,9 +25,11 @@
       break;
     }
     if (!focus) return;
-    const row = focus.row ? rowNamed(view, focus.row) : null;
-    const to = row ? row.querySelectorAll(FOCUSABLE)[focus.index] ?? row : focus.href && view.querySelector(`a[href="${CSS.escape(focus.href)}"]`);
-    (to || document.getElementById("view")).focus({ preventScroll: true });
+    // bar.js scrolls to what gets the focus; here it only comes back.
+    const page = document.getElementById("view");
+    page.dataset.restoring = "";
+    refocus(view, focus);
+    delete page.dataset.restoring;
   }
 
   // bulk adds or drops the bar for many folders, which comes with the first.

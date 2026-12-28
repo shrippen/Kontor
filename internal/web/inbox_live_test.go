@@ -182,9 +182,9 @@ func (s slowArchive) List(ctx context.Context, kind, id string) ([]coverart.Imag
 	return s.services.List(ctx, kind, id)
 }
 
-// The page that waits for a search of covers shows the result by itself.
-func TestCoverSearchInBrowser(t *testing.T) {
-	demand(t)
+// slowCover serves the page of a cover whose search runs until the gate opens.
+func slowCover(t *testing.T) (*httptest.Server, slowArchive) {
+	t.Helper()
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	fogTrack(t, filepath.Join(folders[model.RootLibrary], "Ann/Fog/1.flac"), model.Tags{"TITLE": {"One"}}, nil)
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
@@ -202,6 +202,13 @@ func TestCoverSearchInBrowser(t *testing.T) {
 	}
 	until(t, looks.Serving)
 	sent(t, server, "/albumcover-suchen/Ann/Fog", nil)
+	return server, sources
+}
+
+// The page that waits for a search of covers shows the result by itself.
+func TestCoverSearchInBrowser(t *testing.T) {
+	demand(t)
+	server, sources := slowCover(t)
 
 	b := signedIn(t, server, coverAt)
 	b.wait(`document.querySelector("[data-await]")`)

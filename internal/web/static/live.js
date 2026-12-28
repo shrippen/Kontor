@@ -1,30 +1,50 @@
 // Pages that renew themselves (A-06): asking every few seconds, shared by the
 // inbox, the downloads and the pages that wait for a search.
 (function () {
-  const WAIT_MS = 2000;
+  const WAIT_MS = 2000, RETRY_MAX_MS = 30000;
+  const TOLD_AFTER = 3; // failures in a row before the page says so
+  const UNAUTHORIZED = 401;
+  const SIGNED_OUT = new Error("signed out");
+
+  // get asks url. A redirect leads to the sign-in: that is no outage.
+  async function get(url) {
+    const res = await fetch(url, { cache: "no-store", redirect: "manual" });
+    if (res.type === "opaqueredirect" || res.status === UNAUTHORIZED) throw SIGNED_OUT;
+    if (!res.ok) throw new Error(res.status);
+    return res;
+  }
+
+  // note shows or hides what a page says of the server (live-notes).
+  function note(name, shown) {
+    const el = document.querySelector(`#view [data-live-${name}]`);
+    if (el) el.hidden = !shown;
+  }
 
   // Asks url every every() milliseconds while view is on the page, and hands
   // see what read makes of the answer; see returns false to stop. Nothing is
-  // asked in a hidden tab; back in it, at once. A server that does not answer,
-  // or a sign-out, ends the asking: lost is called.
-  function poll({ view, url, read = (res) => res.json(), every = () => WAIT_MS, see, lost }) {
-    let timer, busy = false, over = false;
+  // asked in a hidden tab; back in it, at once. A server that does not answer
+  // is asked on, ever more seldom: after 2, 4, 8 ... 30 s. A sign-out ends it.
+  function poll({ view, url, read = (res) => res.json(), every = () => WAIT_MS, see }) {
+    let timer, busy = false, over = false, failed = 0;
 
     async function look() {
       clearTimeout(timer);
       if (over || busy || document.hidden || !view.isConnected) return;
       busy = true;
       try {
-        const res = await fetch(url, { cache: "no-store", redirect: "error" });
-        if (!res.ok) throw new Error(res.status);
-        const state = await read(res);
+        const state = await read(await get(url));
         over = !view.isConnected || (await see(state)) === false;
+        failed = 0;
       } catch (e) {
-        over = true;
-        if (view.isConnected) lost();
+        over = e === SIGNED_OUT || !view.isConnected;
+        failed++;
       }
       busy = false;
-      if (!over) timer = setTimeout(look, every());
+      if (view.isConnected) {
+        note("out", over && failed > 0);
+        note("lost", !over && failed >= TOLD_AFTER);
+      }
+      if (!over) timer = setTimeout(look, failed ? Math.min(WAIT_MS * 2 ** (failed - 1), RETRY_MAX_MS) : every());
     }
 
     document.addEventListener("visibilitychange", look, { signal: window.pageSignal });
@@ -45,22 +65,5 @@
     });
   }
 
-  window.kontorLive = { poll, dirty };
-
-  // A page that waits for a search (data-await) is shown anew once the wait is
-  // gone from it, by its own link, which stays for who has no script. Not over
-  // what was typed or ticked.
-  const wait = document.querySelector("[data-await]");
-  if (!wait) return;
-  poll({
-    view: wait,
-    url: location.href,
-    read: async (res) => new DOMParser().parseFromString(await res.text(), "text/html"),
-    see: (next) => {
-      if (next.querySelector("[data-await]") || dirty(document.getElementById("view"))) return true;
-      wait.querySelector("a").click();
-      return false;
-    },
-    lost: () => {},
-  });
+  window.kontorLive = { get, poll, dirty };
 })();

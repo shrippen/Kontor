@@ -181,3 +181,9 @@ td.num:has(>[data-play]){white-space:nowrap}
 }
 /* The search stays near the top, so that it does not jump as hits come. */
 dialog.quick{margin-block:4vh auto}
+/* What the inbox says floats, so that nothing below moves; clicks pass through it. Clear of the phone's menu and of the bar of the ticked. */
+[data-inbox-said]{pointer-events:none}
+.toast-stack>.toast{max-width:min(26rem,calc(100vw - 2rem))}
+.toast-stack>.toast a{white-space:nowrap}
+:root:has(input[name=pick]:checked){--toast-offset:5rem}
+@media(max-width:640px){:root:has(.bottom-nav){--toast-offset:calc(var(--h-l) + 1rem)}:root:has(.bottom-nav):has(input[name=pick]:checked){--toast-offset:calc(var(--h-l) + 14rem)}}

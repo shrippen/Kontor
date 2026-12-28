@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"html/template"
 	"net/http"
 	"net/url"
 	"slices"
@@ -42,6 +43,8 @@ type inboxView struct {
 	Upload     string   // what became of the upload before; "" none
 	Limit      int64    // the most bytes one upload may hold
 	Stamp      string   // of what the list shows, see inboxStamp
+
+	Head, Body, How template.HTML // the parts that renew themselves, as stamped
 }
 
 // musicCoverPath serves the covers of the music in the inbox.

@@ -29,7 +29,7 @@
   }
 
   document.addEventListener("focusin", (event) => {
-    if (bar.contains(event.target) || !event.target.matches(":focus-visible")) return;
+    if (bar.contains(event.target) || event.target.closest("[data-restoring]") || !event.target.matches(":focus-visible")) return;
     // A check box is a dot under its label: that is what has to be seen.
     const focused = event.target.closest("label.check") ?? event.target;
     // After the browser has scrolled by itself.
