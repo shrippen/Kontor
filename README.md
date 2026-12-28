@@ -76,6 +76,8 @@ Die Seite „Papierkorb“ (von der Wartung aus, `/papierkorb`) zeigt je Änderu
 
 **Herkunft:** Auf der Albumseite steht unter „Herkunft“, welche Ausgabe Kontor beim Einlagern genommen hat und warum, welche Kandidaten es gab und woher jedes Feld, das Cover und die Liedtextdateien stammen. Für Alben, die davor oder ohne Kontor kamen, ist nichts festgehalten.
 
+**Instrumental:** Das Kennzeichen je Titel oder Album (keine Liedtextsuche mehr) steht nur in Kontor. Es folgt auch einer außerhalb von Kontor umbenannten Datei, wenn Größe und Änderungszeit gleich bleiben.
+
 **Titel zuordnen:** Weiß Kontor nicht sicher, welche Datei welcher Titel ist, oder stimmt seine Zuordnung nicht, sagst du es im Eingang unter „Titel zuordnen“ je Datei selbst. Ein neues Album, dessen Name ein anderes Album schon trägt, bekommt den Zusatz aus `%aunique` deiner Pfadregeln; das vorhandene behält seinen Namen und steht in der Wartung.
 
 **Ausgaben:** Passen mehrere Ausgaben eines Albums gleich gut, gilt zuerst, was die Tags nennen (Release-ID, Barcode, Katalognummer), dann `prefer_release` in `kontor.yaml` (Status, Land, Format, früheste oder neueste; Vorgabe: offiziell, früheste). Kontor sieht dafür auch die anderen Ausgaben derselben Gruppe bei MusicBrainz an. Bleiben zwei gleich und würden sie verschieden geschrieben, wartet das Album auf deine Wahl.

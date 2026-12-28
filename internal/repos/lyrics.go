@@ -154,7 +154,7 @@ func (r *Lyrics) SetMarks(folder string, names []string, mark model.Singing) err
 	return db.Tx(r.db, func(tx *sql.Tx) error {
 		for _, name := range names {
 			if mark == model.Sung {
-				if _, err := tx.Exec("DELETE FROM track_notes WHERE folder = ? AND name = ?", folder, name); err != nil {
+				if err := unmark(tx, folder, name); err != nil {
 					return err
 				}
 				continue
