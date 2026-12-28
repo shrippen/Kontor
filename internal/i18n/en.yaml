@@ -2155,9 +2155,11 @@ quick.do.lyrics: "Convert lyrics to .lrc"
 quick.do.watch: "Watch artists"
 origin.title: Origin
 origin.none: Nothing was recorded for this.
+origin.unreadable: The report cannot be read.
 origin.release: Release
 origin.why.sure: Kontor found it sure.
 origin.why.preferred: "Found sure; your preference (prefer_release) decided among equal releases."
+origin.why.named: "Found sure; among equal releases the one the tags name (ID, barcode or catalogue number)."
 origin.why.picked: You chose it from the candidates.
 origin.why.entered: Its ID was entered.
 origin.why.bootleg: "Bootleg: no release, its own tags stay."
@@ -2179,6 +2181,7 @@ origin.reason.wide: found by the wider search only
 origin.reason.untold: tags name no album or artist
 origin.reason.tied: as good as another release
 origin.reason.preferred: ahead by preference
+origin.reason.named: named by the tags
 origin.reason.unscored: not scored
 origin.fields: Fields
 origin.field.cover: Cover

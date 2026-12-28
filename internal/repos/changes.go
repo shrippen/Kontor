@@ -67,13 +67,19 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	}
 	err = db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run, spared, doubts, report) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run, spared, doubts, report)
+		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run, spared, doubts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run, spared, doubts)
 		if err != nil {
 			return err
 		}
 		if id, err = res.LastInsertId(); err != nil {
 			return err
+		}
+
+		if report != "" {
+			if _, err := tx.Exec("INSERT INTO reports (change_id, report) VALUES (?, ?)", id, report); err != nil {
+				return err
+			}
 		}
 
 		run := newBatch(tx)
@@ -236,12 +242,13 @@ func (r *Changes) ofFolder(folder string, until int64, found map[int64]bool, see
 // origin is where a move took the files of a folder from.
 type origin struct {
 	change int64
+	ended  int64 // when the move did
 	folder string
 }
 
 func (r *Changes) cameFrom(folder string, until int64) ([]origin, error) {
 	// The names from "A/" on end before "A0", see BelowBusy.
-	rows, err := r.db.Query(`SELECT DISTINCT c.id, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
+	rows, err := r.db.Query(`SELECT DISTINCT c.id, c.ended, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
 		WHERE s.to_root = ? AND s.to_rel >= ? AND s.to_rel < ? AND s.from_root = ? AND c.library = ? AND c.kind = ? AND c.state = ? AND c.id <= ?`,
 		model.RootLibrary, folder+"/", folder+"0", model.RootLibrary, r.library, model.ChangeMove, model.StateApplied, until)
 	if err != nil {
@@ -251,13 +258,13 @@ func (r *Changes) cameFrom(folder string, until int64) ([]origin, error) {
 
 	seen := map[origin]bool{}
 	for rows.Next() {
-		var id int64
+		var id, ended int64
 		var from, to string
-		if err := rows.Scan(&id, &from, &to); err != nil {
+		if err := rows.Scan(&id, &ended, &from, &to); err != nil {
 			return nil, err
 		}
 		if path.Dir(to) == folder && path.Dir(from) != folder {
-			seen[origin{change: id, folder: path.Dir(from)}] = true
+			seen[origin{change: id, ended: ended, folder: path.Dir(from)}] = true
 		}
 	}
 	return slices.Collect(maps.Keys(seen)), rows.Err()

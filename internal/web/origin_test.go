@@ -229,13 +229,14 @@ func TestOriginBootleg(t *testing.T) {
 
 // Kontor takes a sure album in by itself; a tie the preference broke is said.
 func TestOriginByItself(t *testing.T) {
-	preferred := ferry
-	preferred.Preferred = true
+	preferred, named := ferry, ferry
+	preferred.Preferred, named.Named = true, true
 	for name, c := range map[string]struct {
 		found  model.Candidate
 		de, en string
 	}{
 		"sure":      {ferry, "Kontor hat sie als sicher erkannt.", "Kontor found it sure."},
+		"named":     {named, "die von den Tags genannte", "the one the tags name"},
 		"preferred": {preferred, "entschied die Vorliebe (prefer_release)", "prefer_release) decided"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -283,8 +284,12 @@ func TestOriginAfterwards(t *testing.T) {
 	w.shows("/album/Moved/Ferry", "de", "Du hast sie", "!Die Tags wurden später")
 
 	log := repos.NewChanges(databases[w.server])
-	edit, err := log.Add(model.Change{Kind: model.ChangeEdit, Folder: "Moved/Ferry", State: model.StateApplied})
+	edit, err := log.Add(model.Change{Kind: model.ChangeEdit, Folder: "Moved/Ferry", State: model.StatePlanned})
 	if err != nil {
+		t.Fatal(err)
+	}
+	// Carried out, so that it has its place after the move.
+	if err := log.SetState(edit, model.StateApplied, ""); err != nil {
 		t.Fatal(err)
 	}
 	w.shows("/album/Moved/Ferry", "de", "Die Tags wurden später geändert.", `href="?reiter=verlauf"`)
@@ -303,4 +308,16 @@ func TestOriginAfterwards(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.shows(address, "de", "Dazu wurde nichts festgehalten.", "!Du hast sie")
+}
+
+// A report that cannot be read costs its section, not the page.
+func TestOriginUnreadable(t *testing.T) {
+	w := originOf(t, "preview/Ferry", ferry)
+	w.takeIn(ferryRelease)
+	address, _ := w.album()
+	if _, err := databases[w.server].Exec("UPDATE reports SET report = 'no json'"); err != nil {
+		t.Fatal(err)
+	}
+	w.shows(address, "de", "Der Bericht ist nicht lesbar.", "!Du hast sie", "!nichts festgehalten")
+	w.shows(address, "en", "The report cannot be read.")
 }

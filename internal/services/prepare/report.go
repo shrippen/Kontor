@@ -75,6 +75,8 @@ func why(by decided) model.Choice {
 		return model.ChoiceEntered
 	case by.origin != model.OriginAuto:
 		return model.ChoicePicked
+	case at >= 0 && by.searched[at].Named:
+		return model.ChoiceNamed
 	case at >= 0 && by.searched[at].Preferred:
 		return model.ChoicePreferred
 	}
@@ -100,7 +102,7 @@ func reported(c model.Candidate) model.ReportRelease {
 		key model.Reason
 	}{
 		{c.BySource, model.ReasonSource}, {c.ByFingerprint, model.ReasonFingerprint}, {c.Wide, model.ReasonWide},
-		{c.Untold, model.ReasonUntold}, {c.Tied, model.ReasonTied}, {c.Preferred, model.ReasonPreferred},
+		{c.Untold, model.ReasonUntold}, {c.Tied, model.ReasonTied}, {c.Named, model.ReasonNamed}, {c.Preferred, model.ReasonPreferred},
 		{c.Unscored != "", model.ReasonUnscored},
 	} {
 		if reason.is {
@@ -123,7 +125,10 @@ func (s *sources) add(field string, track string, from model.FieldSource, detail
 		at = len(list)
 		list = append(list, model.FieldFrom{Source: from, Detail: detail})
 	}
-	list[at].Tracks = append(list[at].Tracks, track)
+	// Two files of lyrics of one track, "1.lrc" and "1.txt", name it once.
+	if !slices.Contains(list[at].Tracks, track) {
+		list[at].Tracks = append(list[at].Tracks, track)
+	}
 	s.found[field] = list
 }
 
@@ -170,6 +175,8 @@ type compared struct {
 	had, final, proposed model.Tags
 	ruled                model.Tags // what the rules make of the proposal
 	kept                 []string   // tags the owner protected
+	old                  protected  // with their values in the album there
+	removed              model.Tags // tags a rule always clears
 	release              string
 }
 
@@ -178,6 +185,7 @@ type compared struct {
 func (p *Planner) tagSources(out *sources, label string, wish plan.Wish, by decided) {
 	had, proposed := wish.Track.Tags, by.proposed[wish.Track.Place]
 	of := compared{had: had, final: plan.Merge(had, wish.Tags), proposed: proposed, release: by.release,
+		old: by.terms.kept, removed: p.rules.Tags.Wish(nil, nil),
 		ruled: plan.Merge(had, p.wanted(wish.Track, maps.Clone(proposed), by.terms))}
 	for _, field := range by.terms.kept.tags {
 		of.kept = append(of.kept, plan.KeptNames(field)...)
@@ -185,6 +193,10 @@ func (p *Planner) tagSources(out *sources, label string, wish plan.Wish, by deci
 
 	names := slices.Collect(maps.Keys(of.final))
 	names = append(names, slices.Collect(maps.Keys(had))...)
+	// An old spelling is the same field: "YEAR" is "DATE".
+	for i, name := range names {
+		names[i] = plan.TagKey(name)
+	}
 	slices.Sort(names)
 	for _, name := range slices.Compact(names) {
 		if len(wrkit.Values(of.final, name)) > 0 || len(wrkit.Values(had, name)) > 0 {
@@ -197,19 +209,18 @@ func (p *Planner) tagSources(out *sources, label string, wish plan.Wish, by deci
 func (c compared) source(name string) model.FieldSource {
 	now, was := wrkit.Values(c.final, name), wrkit.Values(c.had, name)
 	offered, isOffered := c.proposed[name]
+	protected := slices.ContainsFunc(c.kept, func(k string) bool { return plan.SameTag(k, name) })
 	switch {
-	case slices.ContainsFunc(c.kept, func(k string) bool { return plan.SameTag(k, name) }):
+	case protected && c.fromOld(name, now):
 		return model.SrcOwner
 	case len(now) == 0 && isOffered && len(offered) == 0:
 		return model.SrcMusicBrainz
 	case len(now) == 0:
-		return model.SrcRule
-	case slices.Equal(now, offered) && c.release == "":
-		return model.SrcBootleg
+		return c.removedBy(name)
 	case slices.Equal(now, offered):
-		return model.SrcMusicBrainz
-	case slices.Equal(now, was) && len(offered) == 0:
-		return model.SrcFile
+		return c.proposer()
+	case slices.Equal(now, was) && (protected || len(offered) == 0):
+		return model.SrcFile // if protected: the album there lacks it
 	case slices.Equal(now, was):
 		return model.SrcRule // a rule kept it against the proposal
 	case measured(name):
@@ -218,6 +229,31 @@ func (c compared) source(name string) model.FieldSource {
 		return model.SrcLastFM
 	}
 	return model.SrcRule
+}
+
+// proposer is who proposed the tags: without a release the album is a bootleg.
+func (c compared) proposer() model.FieldSource {
+	if c.release == "" {
+		return model.SrcBootleg
+	}
+	return model.SrcMusicBrainz
+}
+
+// removedBy says who takes a tag away: a rule, or the measuring, which clears
+// loudness that no longer holds.
+func (c compared) removedBy(name string) model.FieldSource {
+	if _, ruled := c.removed[name]; measured(name) && !ruled {
+		return model.SrcMeasured
+	}
+	return model.SrcRule
+}
+
+// fromOld says whether values are those of the album there, under this name
+// or the other of its two, e.g. "ARTIST" and "ARTISTS".
+func (c compared) fromOld(name string, values []string) bool {
+	return len(values) > 0 && slices.ContainsFunc(plan.KeptNames(name), func(other string) bool {
+		return slices.Equal(values, c.old.valuesFor(other, c.final))
+	})
 }
 
 // measured says whether a tag is one Kontor hears in the sound.
@@ -249,9 +285,5 @@ func fileSources(out *sources, texts map[string]string, by decided) {
 		if source, ok := by.lyrics[file.Path]; ok {
 			out.add(model.FieldLyrics, texts[stem(file.Path)], model.SrcLyrics, string(source))
 		}
-	}
-	// The cover is of the album: all() must not count it by tracks.
-	if list := out.found[model.FieldCover]; len(list) == 1 {
-		list[0].Tracks = nil
 	}
 }

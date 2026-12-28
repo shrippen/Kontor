@@ -1,13 +1,20 @@
 package history
 
-import "kontor/internal/model"
+import (
+	"errors"
+	"log/slog"
+
+	"kontor/internal/model"
+	"kontor/internal/repos"
+)
 
 // Origin is how an album of the music came in (#291). The zero one means
 // nothing was recorded.
 type Origin struct {
-	Import model.Change // the import that brought it, without its steps
-	Report *model.ImportReport
-	Edited bool // its tags were changed since
+	Import     model.Change // the import that brought it, without its steps
+	Report     *model.ImportReport
+	Edited     bool // its tags were changed since
+	Unreadable bool // there is a report that cannot be read
 }
 
 // OriginOf tells how the album in folder came in.
@@ -17,6 +24,11 @@ func (s *Service) OriginOf(folder string) (Origin, error) {
 		return Origin{}, err
 	}
 	report, err := s.log.Report(id)
+	if errors.Is(err, repos.ErrReport) {
+		// Only the section is lost, not the page of the album.
+		slog.Warn("read how an album came in", "folder", folder, "err", err)
+		return Origin{Unreadable: true}, nil
+	}
 	if err != nil || report == nil {
 		return Origin{}, err
 	}

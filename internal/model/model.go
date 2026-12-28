@@ -311,6 +311,8 @@ type Candidate struct {
 	// Tied means another edition matches as well and is preferred as much,
 	// but would be written otherwise: the owner chooses.
 	Tied bool
+	// Named means an equal one came after it because a file names this one.
+	Named bool
 	// Preferred means an equal one came after it by preference (E-07).
 	Preferred bool
 }

@@ -5,6 +5,7 @@ type Choice string
 
 const (
 	ChoiceSure      Choice = "sure"      // Kontor found it sure and took it in by itself
+	ChoiceNamed     Choice = "named"     // by itself: a file named it among equal ones
 	ChoicePreferred Choice = "preferred" // by itself: prefer_release put it before equal ones
 	ChoicePicked    Choice = "picked"    // the owner took one of the search
 	ChoiceEntered   Choice = "entered"   // the owner gave its ID
@@ -21,6 +22,7 @@ const (
 	ReasonWide        Reason = "wide"        // only the wider search found it
 	ReasonUntold      Reason = "untold"      // the tags name no album or artist
 	ReasonTied        Reason = "tied"        // another edition matches as well
+	ReasonNamed       Reason = "named"       // ahead of equal ones as the tags name it
 	ReasonPreferred   Reason = "preferred"   // ahead of equal ones by preference
 	ReasonUnscored    Reason = "unscored"    // it could not be scored
 )

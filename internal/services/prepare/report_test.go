@@ -92,3 +92,80 @@ func TestReportedReleases(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// fieldsFrom are the sources of each field of one import of these tracks.
+func fieldsFrom(p *Planner, by decided) map[string][]model.FieldFrom {
+	got := map[string][]model.FieldFrom{}
+	for _, field := range p.fieldsOf(by) {
+		got[field.Name] = field.From
+	}
+	return got
+}
+
+// oneTrack is an import of one file with these tags, which gets these.
+func oneTrack(had, proposed, want model.Tags) decided {
+	place := model.Place{Root: model.RootInbox, Rel: "a/1"}
+	return decided{release: "id", terms: terms{releaseID: "id"}, proposed: map[model.Place]model.Tags{place: proposed},
+		wishes: []plan.Wish{{Track: model.Track{Place: place, Tags: had}, Tags: want, Path: "A/B/1.flac"}}}
+}
+
+func wantSources(t *testing.T, got map[string][]model.FieldFrom, want map[string]model.FieldSource) {
+	t.Helper()
+	for name, source := range want {
+		if from := got[name]; len(from) != 1 || from[0].Source != source {
+			t.Errorf("%s: %+v, want %s", name, from, source)
+		}
+	}
+}
+
+// An old spelling of a tag is the same field, told once.
+func TestFieldOldSpelling(t *testing.T) {
+	proposed := model.Tags{"DATE": {"2018-05-04"}}
+	got := fieldsFrom(&Planner{}, oneTrack(model.Tags{"YEAR": {"2018"}}, proposed, model.Tags{"DATE": {"2018-05-04"}, "YEAR": nil}))
+	if _, there := got["YEAR"]; there || len(got) != 1 {
+		t.Errorf("%+v, want DATE alone", got)
+	}
+	wantSources(t, got, map[string]model.FieldSource{"DATE": model.SrcMusicBrainz})
+}
+
+// A protected field is the owner's only where the value is that of the album there.
+func TestFieldProtected(t *testing.T) {
+	old := []model.Track{{Tags: model.Tags{"TRACKNUMBER": {"1"}, "COMPOSER": {"Mine"}}}}
+	for name, c := range map[string]struct {
+		had, want model.Tags
+		genre     model.FieldSource
+	}{
+		"from Last.fm":  {model.Tags{}, model.Tags{"GENRE": {"Folk"}}, model.SrcLastFM},
+		"from the file": {model.Tags{"GENRE": {"Rock"}}, model.Tags{}, model.SrcFile},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c.want["COMPOSER"] = []string{"Mine"}
+			by := oneTrack(c.had, model.Tags{"GENRE": {"Pop"}, "COMPOSER": {"Other"}}, c.want)
+			by.terms.kept = protected{tags: []string{"GENRE", "COMPOSER"}, tracks: old}
+			wantSources(t, fieldsFrom(&Planner{}, by), map[string]model.FieldSource{"GENRE": c.genre, "COMPOSER": model.SrcOwner})
+		})
+	}
+}
+
+// A loudness tag the measuring takes away is not the doing of a rule.
+func TestFieldLoudnessRemoved(t *testing.T) {
+	rules, err := plan.NewTagRules(settings.Tags{Remove: []string{"R128_TRACK_GAIN"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	had := model.Tags{"REPLAYGAIN_ALBUM_GAIN": {"-1 dB"}, "R128_TRACK_GAIN": {"5"}}
+	by := oneTrack(had, model.Tags{}, model.Tags{"REPLAYGAIN_ALBUM_GAIN": nil, "R128_TRACK_GAIN": nil})
+	wantSources(t, fieldsFrom(&Planner{rules: Rules{Tags: rules}}, by),
+		map[string]model.FieldSource{"REPLAYGAIN_ALBUM_GAIN": model.SrcMeasured, "R128_TRACK_GAIN": model.SrcRule})
+}
+
+// Two files of lyrics of one track name it once.
+func TestFieldLyricsTwice(t *testing.T) {
+	by := oneTrack(model.Tags{}, nil, model.Tags{})
+	by.wishes = append(by.wishes, plan.Wish{Track: model.Track{Place: model.Place{Rel: "a/2"}}, Path: "A/B/2.flac"})
+	by.sides = []plan.Side{{Path: "A/B/1.lrc"}, {Path: "A/B/1.txt"}}
+	got := fieldsFrom(&Planner{}, by)[model.FieldLyrics]
+	if len(got) != 1 || !reflect.DeepEqual(got[0].Tracks, []string{"1"}) {
+		t.Errorf("%+v, want track 1 once", got)
+	}
+}

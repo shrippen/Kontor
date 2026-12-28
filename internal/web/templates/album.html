@@ -61,7 +61,7 @@
   <div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "origin.source"}}</th><th>{{t $l "origin.fields"}}</th></tr></thead><tbody>
   {{range $d.Sources}}<tr><td data-label="{{t $l "origin.source"}}">{{t $l (print "origin.source." .Source)}}</td><td data-label="{{t $l "origin.fields"}}">{{template "origin-fields" (list $l .Fields)}}{{if .Technical}}<details><summary>{{t $l (or (and .Fields "origin.more") "origin.technical") (num $l (len .Technical))}}</summary>{{template "origin-fields" (list $l .Technical)}}</details>{{end}}</td></tr>{{end}}
   </tbody></table></div></section>{{end}}
-{{else}}<p>{{t $l "origin.none"}}</p>{{end}}
+{{else}}<p>{{if $o.Unreadable}}{{t $l "origin.unreadable"}}{{else}}{{t $l "origin.none"}}{{end}}</p>{{end}}
 </div></details>{{end}}
 
 {{/* origin-fields names fields in running text: (language, fields). */}}

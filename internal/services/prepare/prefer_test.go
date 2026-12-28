@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -102,7 +103,7 @@ func TestPreferredEdition(t *testing.T) {
 		"written alike":      {map[string]pressing{firstID: old, secondID: old}, []string{secondID, firstID}, true, nil, firstID, false},
 	} {
 		// The report says so where only the preference put it first (#291).
-		preferred := !c.tied && name != "written alike" && name != "worse stays behind"
+		preferred := !c.tied && !slices.Contains([]string{"written alike", "worse stays behind", "named by the files"}, name)
 		t.Run(name, func(t *testing.T) {
 			p, asked := editionsOf(t, c.all, c.hits, c.group, c.tags)
 			found, _, err := p.Look(context.Background(), "auto/Fog", "", nil, AskAnew)
@@ -115,6 +116,9 @@ func TestPreferredEdition(t *testing.T) {
 			}
 			if best.Preferred != preferred {
 				t.Errorf("preferred %v: %+v", best.Preferred, found)
+			}
+			if best.Named != (name == "named by the files") {
+				t.Errorf("named %v: %+v", best.Named, found)
 			}
 			if *asked != 1 || best.Title == "" || best.Artist != "Ann" {
 				t.Errorf("asked %d times, %q by %q", *asked, best.Title, best.Artist)

@@ -134,8 +134,10 @@ func (p *Planner) settle(candidates []model.Candidate, tracks []model.Track, ord
 	}
 	top := candidates[:equal]
 	if equal < len(candidates) && rank(candidates[0], candidates[equal]) == 0 && candidates[0].BySource == candidates[equal].BySource {
+		// What put these first: the files naming them, or else the preference.
+		named := match.Named(tracks[0].Tags)(editions[candidates[0].ReleaseID], editions[candidates[equal].ReleaseID]) != 0
 		for i := range top {
-			top[i].Preferred = true // only the order by preference put these first
+			top[i].Named, top[i].Preferred = named, !named
 		}
 	}
 	differs := func(c model.Candidate) bool { return !p.alike(tracks, loaded[top[0].ReleaseID], loaded[c.ReleaseID]) }

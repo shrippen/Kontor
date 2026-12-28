@@ -16,11 +16,25 @@ import (
 //
 //	release ID ─► barcode ─► catalogue number ─► status ─► country ─► format ─► date
 func Prefer(file model.Tags, wanted settings.PreferRelease) func(a, b model.Edition) int {
+	named := Named(file)
+	return func(a, b model.Edition) int {
+		return cmp.Or(
+			named(a, b),
+			cmp.Compare(place(wanted.Status, equals(a.Status)), place(wanted.Status, equals(b.Status))),
+			cmp.Compare(place(wanted.Country, equals(a.Country)), place(wanted.Country, equals(b.Country))),
+			cmp.Compare(place(wanted.Format, holds(a)), place(wanted.Format, holds(b))),
+			byDate(wanted.Date, a.Date, b.Date),
+		)
+	}
+}
+
+// Named is the first part of Prefer: the edition a file names goes first.
+func Named(file model.Tags) func(a, b model.Edition) int {
 	release := wrkit.Get(file, model.TagReleaseID)
 	barcode := bare(wrkit.Get(file, model.TagBarcode))
 	catalog := wrkit.Get(file, model.TagCatalogNumber)
 
-	named := []func(model.Edition) bool{
+	names := []func(model.Edition) bool{
 		func(e model.Edition) bool { return release != "" && strings.EqualFold(e.ID, release) },
 		func(e model.Edition) bool { return barcode != "" && bare(e.Barcode) == barcode },
 		func(e model.Edition) bool {
@@ -28,7 +42,7 @@ func Prefer(file model.Tags, wanted settings.PreferRelease) func(a, b model.Edit
 		},
 	}
 	return func(a, b model.Edition) int {
-		for _, is := range named {
+		for _, is := range names {
 			if x, y := is(a), is(b); x != y {
 				if x {
 					return -1
@@ -36,12 +50,7 @@ func Prefer(file model.Tags, wanted settings.PreferRelease) func(a, b model.Edit
 				return 1
 			}
 		}
-		return cmp.Or(
-			cmp.Compare(place(wanted.Status, equals(a.Status)), place(wanted.Status, equals(b.Status))),
-			cmp.Compare(place(wanted.Country, equals(a.Country)), place(wanted.Country, equals(b.Country))),
-			cmp.Compare(place(wanted.Format, holds(a)), place(wanted.Format, holds(b))),
-			byDate(wanted.Date, a.Date, b.Date),
-		)
+		return 0
 	}
 }
 
