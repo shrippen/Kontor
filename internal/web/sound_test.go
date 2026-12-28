@@ -130,7 +130,7 @@ func TestLoudnessOneDiscPage(t *testing.T) {
 	if code != http.StatusSeeOther {
 		t.Fatalf("write: %d %s", code, at)
 	}
-	for lang, want := range map[string]string{"de": "werden zusammen geschrieben", "en": "are written together"} {
+	for lang, want := range map[string]string{"de": "bekommen alle CDs dieses Albums zusammen", "en": "get its loudness together"} {
 		if _, body := get(t, server, at, lang); !strings.Contains(body, want) {
 			t.Errorf("%s: no %q", lang, want)
 		}

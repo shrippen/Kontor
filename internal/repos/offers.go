@@ -63,12 +63,20 @@ func (r *Offers) Add(owner string, offer model.Offer, now time.Time) (kept bool,
 	return kept, err
 }
 
-// addOffer adds a picture unless it is there; false if it has no room.
+// addOffer adds a picture unless it is there; false if it has no room. One that
+// was found and is uploaded now counts as uploaded.
 func addOffer(tx *sql.Tx, owner string, o model.Offer, now time.Time) (bool, error) {
 	var there, stored int
 	err := tx.QueryRow(`SELECT count(*) FILTER (WHERE sum = ? AND medium = ?), coalesce(sum(length(picture)), 0)
 		FROM picture_offers WHERE owner = ?`, o.Sum, o.Medium, owner).Scan(&there, &stored)
-	if err != nil || there > 0 {
+	if err != nil {
+		return true, err
+	}
+	if there > 0 {
+		if o.Source == model.SourceUpload {
+			// What lies on the disk (place) stays what it is.
+			_, err = tx.Exec("UPDATE picture_offers SET source = ? WHERE owner = ? AND sum = ? AND medium = ? AND place = ''", o.Source, owner, o.Sum, o.Medium)
+		}
 		return true, err
 	}
 

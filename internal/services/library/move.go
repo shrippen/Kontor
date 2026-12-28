@@ -165,9 +165,12 @@ func (m *mover) rootOf(folder string) string {
 	return up
 }
 
-// heard is a track of an album, by its name below the album's folder, and
-// where the rules want it.
-type heard struct{ rel, want string }
+// heard is a track of an album, by its name below the album's folder, where
+// the rules want it, and its disc.
+type heard struct {
+	rel, want string
+	disc      int // 0 if the tags name none
+}
 
 // moveOf works out what moving the album at root does; *leftOut says why it
 // cannot, errInPlace that there is nothing to do.
@@ -201,7 +204,7 @@ func (m *mover) moveOf(ctx context.Context, root string) (AlbumMove, error) {
 	if out.To != root && strings.HasPrefix(out.To, root+"/") {
 		return out, &leftOut{why: skipInside}
 	}
-	if err := m.list(ctx, &out, entries, names); err != nil {
+	if err := m.list(ctx, &out, entries, tracks, names); err != nil {
 		return out, err
 	}
 	if err := m.fits(out); err != nil {
@@ -240,7 +243,8 @@ func (m *mover) read(out *AlbumMove) ([]model.Entry, []heard, error) {
 			if out.tags == nil {
 				out.tags, out.ext = track.Tags, path.Ext(track.Name)
 			}
-			tracks = append(tracks, heard{rel: path.Join(subfolder(out.Folder, folder), track.Name), want: want})
+			rel := path.Join(subfolder(out.Folder, folder), track.Name)
+			tracks = append(tracks, heard{rel: rel, want: want, disc: checks.DiscOf(track.Tags)})
 		}
 	}
 	if len(tracks) == 0 {
@@ -290,7 +294,7 @@ func namesUnder(move AlbumMove, tracks []heard) map[string]string {
 
 // list looks at the folder: it must hold what the catalogue says, and every
 // file in it gets its new name.
-func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry, names map[string]string) error {
+func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry, tracks []heard, names map[string]string) error {
 	found, err := m.onDisk(ctx, out.Folder)
 	if err != nil {
 		return err
@@ -300,10 +304,11 @@ func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry,
 	}
 
 	stems := stemsOf(names)
-	shifts, err := discDirs(*out, names, stems, found)
+	shifts, parts, err := discDirs(*out, tracks, names, found)
 	if err != nil {
 		return err
 	}
+	dests := make([]string, 0, len(found))
 	for _, file := range found {
 		one := Moved{From: file.Name, To: file.Name, Kind: MovedOther, size: file.Size, changed: file.Changed}
 		to, track := names[file.Name]
@@ -314,11 +319,16 @@ func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry,
 		case checks.IsLyric(file.Name) && ofTrack:
 			one.To, one.Kind = stem+path.Ext(file.Name), MovedLyrics
 		default:
-			one.To = shifts.of(out.folderOf(file.Name), file.Name)
+			if in := out.folderOf(file.Name); parts.folders[in] {
+				one.To = parts.of(in, file.Name)
+			} else {
+				one.To = shifts.of(in, file.Name)
+			}
 			if checks.IsLyric(file.Name) {
 				one.Kind = MovedLyrics
 			}
 		}
+		dests = append(dests, one.To)
 		if out.To != out.Folder || one.From != one.To {
 			out.add(one)
 		}
@@ -326,8 +336,35 @@ func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry,
 	if err := namesApart(*out, found); err != nil {
 		return err
 	}
+	if len(parts.folders) > 0 {
+		if err := m.apartFrom(*out, found, dests, names); err != nil {
+			return err
+		}
+	}
 	out.Empty, err = m.empty(*out)
 	return err
+}
+
+// apartFrom is apart for a move that parts a folder: with the disc folders it
+// makes, and those that stand while it runs.
+func (m *mover) apartFrom(move AlbumMove, found []model.File, dests []string, names map[string]string) error {
+	var made []string
+	for rel, to := range names {
+		if dir := path.Dir(to); dir != "." && (move.To != move.Folder || dir != path.Dir(rel)) {
+			made = append(made, dir)
+		}
+	}
+	slices.Sort(made)
+
+	// What cannot be looked at, or is not there, is for fits to tell.
+	empty, _ := scan.Bare(m.s.folders, model.Place{Root: model.RootLibrary, Rel: move.To})
+	if err := apart(slices.Compact(made), dests, empty); err != nil {
+		return err
+	}
+	if move.To != move.Folder {
+		return nil
+	}
+	return ontoFolder(found, dests, empty)
 }
 
 // stemsOf maps the stem of each track to its new one: "01 x.lrc" goes with

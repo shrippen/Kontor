@@ -7,10 +7,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.senan.xyz/taglib"
 
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/services/jobs"
@@ -51,6 +53,71 @@ func TestLoudnessOneDiscAlone(t *testing.T) {
 	}
 	if run = w.loudWritten(t); run.Count(library.LoudWritten) != 2 {
 		t.Errorf("then all: %+v", run.Albums)
+	}
+}
+
+// Nor by whoever else has the stored preview applied, as "kontor apply" or
+// the page after a restart, when the run that knows the discs is gone.
+func TestLoudnessOneDiscStored(t *testing.T) {
+	w := twoDiscs(t)
+	run := w.measured(t, "Ann/Fog/CD1")
+
+	err := w.changes.Apply(run.Albums[0].Change)
+	if !errors.Is(err, library.ErrSharedValue) {
+		t.Fatalf("one disc: %v", err)
+	}
+	if got := w.tagsAt(t, disc1); got[albumGain] != nil {
+		t.Errorf("written: %v", got[albumGain])
+	}
+}
+
+// The page refuses it at once, also when the last run is of another album.
+func TestLoudnessOneDiscForgotten(t *testing.T) {
+	w := loudWorld(t, deaf{}, 3, func(w world) {
+		w.made(t, disc1, loudTone, discTags("1"))
+		w.made(t, disc2, quietTone, discTags("2"))
+		w.made(t, "Ann/Sea/1.flac", quietTone, model.Tags{"ALBUM": {"Sea"}})
+	})
+	preview := w.measured(t, "Ann/Fog/CD1").Albums[0].Change
+	w.measured(t, "Ann/Sea")
+
+	if err := w.library.AskWrite("Ann/Fog/CD1", preview); !errors.Is(err, library.ErrSharedValue) {
+		t.Fatalf("one disc: %v", err)
+	}
+}
+
+// Two albums in folders named like discs share no value.
+func TestLoudnessOtherAlbumBeside(t *testing.T) {
+	w := loudWorld(t, deaf{}, 2, func(w world) {
+		w.made(t, disc1, loudTone, discTags("1"))
+		w.made(t, disc2, quietTone, model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Bob"}})
+	})
+	sum, err := scan.Sum(w.path(disc2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wish := plan.Wish{Track: model.Track{Place: model.Place{Root: model.RootLibrary, Rel: disc2}}, Sum: sum, Tags: model.Tags{albumGain: {"2.00 dB"}}}
+	planned, err := plan.Edit("Sea", "Ann/Fog/CD2", []plan.Wish{wish}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if planned, err = w.changes.Preview(planned, model.OriginOwner); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.changes.Apply(planned.ID); err != nil {
+		t.Errorf("by hand: %v", err)
+	}
+}
+
+// An album of one folder has no disc to wait for.
+func TestLoudnessStoredAlone(t *testing.T) {
+	w := loudWorld(t, deaf{}, 1, func(w world) {
+		w.made(t, "Ann/Sea/1.flac", quietTone, model.Tags{"ALBUM": {"Sea"}})
+	})
+	run := w.measured(t, "Ann/Sea")
+
+	if err := w.changes.Apply(run.Albums[0].Change); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 
+	"kontor/internal/checks"
 	"kontor/internal/model"
 	"kontor/internal/services/change"
 )
@@ -19,7 +20,7 @@ const (
 )
 
 // ErrSharedValue keeps one disc from being written without the others.
-var ErrSharedValue = model.Unavailable("the discs of this album are written together: use the loudness page")
+var ErrSharedValue = model.Unavailable("the discs of this album are written together: use the loudness page, and compute it anew if it is not there")
 
 // ErrOtherDisc keeps a disc from counting as written in the run.
 var ErrOtherDisc = model.Unavailable("another disc of the album could not be written")
@@ -179,6 +180,42 @@ func (s *Service) sharesValue(planned int64) bool {
 	})
 }
 
+// mayWrite refuses a preview that gives one disc the value of its album,
+// unless the run that writes the discs together applies it: whoever else has
+// it carried out, as "kontor apply" or the page after a restart, would write
+// it alone (Z-04).
+func (s *Service) mayWrite(planned model.Change) error {
+	if planned.Kind != model.ChangeEdit || !setsAlbumGain(planned) || planned.ID == s.loud.writing.Load() {
+		return nil
+	}
+	folders, err := s.albums.Folders()
+	if err != nil {
+		return err
+	}
+	for _, group := range checks.Together(folders) {
+		if len(group.Folders) > 1 && slices.Contains(group.Folders, planned.Folder) {
+			return s.mayAlone(group)
+		}
+	}
+	return nil
+}
+
+// mayAlone refuses a value for one of these folders, unless it is not sure that
+// they are one album: then the run gives them no value of the album either.
+func (s *Service) mayAlone(group checks.Parts) error {
+	entries := make([]model.Entry, len(group.Folders))
+	for i, folder := range group.Folders {
+		var err error
+		if entries[i], err = s.albums.Entry(folder); err != nil {
+			return err
+		}
+	}
+	if group.Unclear(entries) || checks.Whole(entries) == checks.DoubtUnclear {
+		return nil
+	}
+	return ErrSharedValue
+}
+
 // writeLoud writes a preview with all that go with it, when its first task
 // comes, and tells how its own ended. A disk that is gone or full ends the run.
 func (s *Service) writeLoud(whole *together, planned, run int64) error {
@@ -315,5 +352,8 @@ func (s *Service) applyIn(planned, run int64) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+
+	s.loud.writing.Store(stored.ID)
+	defer s.loud.writing.Store(0)
 	return stored.ID, s.written(stored.ID, s.edits.changes.Apply(stored.ID))
 }

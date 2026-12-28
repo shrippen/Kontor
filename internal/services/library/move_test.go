@@ -45,12 +45,13 @@ func ownRules(t *testing.T) *paths.Rules {
 }
 
 // trip is a world whose albums can be moved. step, if set, is told of every
-// step of a change before it is done.
+// step of a change before it is done; before may fail it, or die, ahead of it.
 type trip struct {
 	world
-	rules *paths.Rules
-	step  func(n int)
-	done  int
+	rules  *paths.Rules
+	step   func(n int)
+	before func(n int) error
+	done   int
 }
 
 // counting tells of each step.
@@ -62,6 +63,11 @@ type counting struct {
 func (c counting) Do(step model.Step) error {
 	n := c.trip.done
 	c.trip.done++
+	if c.trip.before != nil {
+		if err := c.trip.before(n); err != nil {
+			return err
+		}
+	}
 	if err := c.Writer.Do(step); err != nil {
 		return err
 	}
