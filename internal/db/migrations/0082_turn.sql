@@ -4,7 +4,8 @@
 ALTER TABLE changes ADD COLUMN turn INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX changes_turn ON changes(turn);
 
--- What has no end came before that was kept (0071).
+-- What has no end mostly came before that was kept (0071). After a restored
+-- copy, or a clock set back, the old order is a guess.
 UPDATE changes SET turn = t.turn
     FROM (SELECT id, row_number() OVER (ORDER BY ended > 0, ended, id) AS turn FROM changes WHERE state = 'applied') t
     WHERE changes.id = t.id;

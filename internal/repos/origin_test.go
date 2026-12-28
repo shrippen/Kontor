@@ -69,7 +69,7 @@ func TestImportOf(t *testing.T) {
 }
 
 // history adds changes in the order of their numbers; applied gives the order
-// in which they were carried out.
+// in which they were carried out, with a clock that runs backwards.
 type past struct {
 	t   *testing.T
 	d   *sql.DB
@@ -98,7 +98,7 @@ func (h *past) applied(ids ...int64) {
 			h.t.Fatal(err)
 		}
 		h.at++
-		if _, err := h.d.Exec("UPDATE changes SET ended = ? WHERE id = ?", h.at, id); err != nil {
+		if _, err := h.d.Exec("UPDATE changes SET ended = ? WHERE id = ?", 1000-h.at, id); err != nil {
 			h.t.Fatal(err)
 		}
 	}

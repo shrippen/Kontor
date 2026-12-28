@@ -1,7 +1,6 @@
 package repos
 
 import (
-	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -34,21 +33,13 @@ func (r *Changes) Report(id int64) (*model.ImportReport, error) {
 	return &report, nil
 }
 
-// moment places a change in the order of execution: when it ended and, for
-// those of one second or of before this was kept (0), its number.
-type moment struct{ ended, id int64 }
-
-// latest is after every change.
-var latest = moment{math.MaxInt64, math.MaxInt64}
-
-func (m moment) before(other moment) bool {
-	return cmp.Or(cmp.Compare(m.ended, other.ended), cmp.Compare(m.id, other.id)) < 0
-}
+// latest is after the turn of every change.
+const latest = math.MaxInt64
 
 // stay is a time an album lay in a folder.
 type stay struct {
 	folder       string
-	since, until moment
+	since, until int64 // turns
 }
 
 // ImportOf returns the import that stands and brought the album that is in a
@@ -59,34 +50,32 @@ func (r *Changes) ImportOf(folder string) (int64, error) {
 	return id, err
 }
 
-// trace is ImportOf before until, with where the album lay since then. until
+// trace is ImportOf before the turn until, with where the album lay since then. until
 // gets earlier with each move: there and back again ends too.
-func (r *Changes) trace(folder string, until moment) (int64, []stay, error) {
+func (r *Changes) trace(folder string, until int64) (int64, []stay, error) {
 	// The last change that brought an album to the folder or took one away.
 	var last model.Change
-	var at moment
-	err := r.db.QueryRow(`SELECT id, kind, folder, ended FROM changes WHERE library = ?1 AND (folder = ?2 OR replaces = ?2)
-		AND (kind IN (?3, ?4) OR kind = ?5 AND folder <> replaces) AND state = ?6 AND (ended, id) < (?7, ?8)
-		ORDER BY ended DESC, id DESC LIMIT 1`,
-		r.library, folder, model.ChangeImport, model.ChangeRemove, model.ChangeMove, model.StateApplied, until.ended, until.id).
-		Scan(&last.ID, &last.Kind, &last.Folder, &at.ended)
+	var at int64
+	err := r.db.QueryRow(`SELECT id, kind, folder, turn FROM changes WHERE library = ?1 AND (folder = ?2 OR replaces = ?2)
+		AND (kind IN (?3, ?4) OR kind = ?5 AND folder <> replaces) AND state = ?6 AND turn < ?7
+		ORDER BY turn DESC LIMIT 1`,
+		r.library, folder, model.ChangeImport, model.ChangeRemove, model.ChangeMove, model.StateApplied, until).
+		Scan(&last.ID, &last.Kind, &last.Folder, &at)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, nil, err
 	}
-	at.id = last.ID
 
 	from, err := r.cameFrom(folder, math.MaxInt64)
 	if err != nil {
 		return 0, nil, err
 	}
 	for _, one := range from {
-		moved := moment{one.ended, one.change}
-		if moved.before(at) || !moved.before(until) {
+		if one.turn < at || one.turn >= until {
 			continue
 		}
-		id, stays, err := r.trace(one.folder, moved)
+		id, stays, err := r.trace(one.folder, one.turn)
 		if err != nil || id != 0 {
-			return id, append(stays, stay{folder, moved, until}), err
+			return id, append(stays, stay{folder, one.turn, until}), err
 		}
 	}
 	if last.Kind == model.ChangeImport && last.Folder == folder {
@@ -104,8 +93,8 @@ func (r *Changes) EditedSince(folder string, id int64) (is bool, err error) {
 	}
 	for _, s := range stays {
 		err = r.db.QueryRow(`SELECT EXISTS (SELECT 1 FROM changes WHERE library = ? AND folder = ? AND kind = ? AND state = ?
-			AND (ended, id) > (?, ?) AND (ended, id) < (?, ?))`,
-			r.library, s.folder, model.ChangeEdit, model.StateApplied, s.since.ended, s.since.id, s.until.ended, s.until.id).Scan(&is)
+			AND turn > ? AND turn < ?)`,
+			r.library, s.folder, model.ChangeEdit, model.StateApplied, s.since, s.until).Scan(&is)
 		if err != nil || is {
 			return is, err
 		}
@@ -160,23 +149,23 @@ func (r *Changes) ofFolder(folder string, until int64, found map[int64]bool, see
 // origin is where a move took the files of a folder from.
 type origin struct {
 	change int64
-	ended  int64 // when the move did
+	turn   int64 // of the move
 	folder string
 }
 
 func (r *Changes) cameFrom(folder string, until int64) ([]origin, error) {
 	// The names from "A/" on end before "A0", see BelowBusy.
 	seen := map[origin]bool{}
-	err := eachRow(r.db, `SELECT DISTINCT c.id, c.ended, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
+	err := eachRow(r.db, `SELECT DISTINCT c.id, c.turn, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
 		WHERE s.to_root = ? AND s.to_rel >= ? AND s.to_rel < ? AND s.from_root = ? AND c.library = ? AND c.kind = ? AND c.state = ? AND c.id <= ?`,
 		[]any{model.RootLibrary, folder + "/", folder + "0", model.RootLibrary, r.library, model.ChangeMove, model.StateApplied, until}, func(row scanner) error {
-			var id, ended int64
+			var id, turn int64
 			var from, to string
-			if err := row.Scan(&id, &ended, &from, &to); err != nil {
+			if err := row.Scan(&id, &turn, &from, &to); err != nil {
 				return err
 			}
 			if path.Dir(to) == folder && path.Dir(from) != folder {
-				seen[origin{change: id, ended: ended, folder: path.Dir(from)}] = true
+				seen[origin{change: id, turn: turn, folder: path.Dir(from)}] = true
 			}
 			return nil
 		})
