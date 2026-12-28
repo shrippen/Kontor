@@ -44,12 +44,13 @@ func loudAlbums(t *testing.T, in ...string) (*httptest.Server, *library.Service)
 		testkit.Audio(t, folders[model.RootLibrary]+"/"+folder+"/01.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}})
 	}
 	service := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	care := albumCareOf(t, d, service, folders)
 	if _, err := service.Scan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	measures, runs := jobs.New(), jobs.New()
-	service.UseMeter(even{}, -18, plan.TagRules{}, measures)
-	service.UseRuns(repos.NewChanges(d), runs)
+	care.UseMeter(even{}, -18, plan.TagRules{}, measures)
+	care.UseRuns(repos.NewChanges(d), runs)
 	server, pages := serveInbox(t, d, service, folders, nil)
 
 	ctx, stop := context.WithCancel(context.Background())
@@ -80,8 +81,9 @@ func has(t *testing.T, server *httptest.Server, path string, want ...string) {
 
 func loudOver(t *testing.T, lib *library.Service) {
 	t.Helper()
+	care := albumCares[lib]
 	for deadline := time.Now().Add(writesWait); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-		if run := lib.LoudStatus(); !run.Measuring && !run.Writing {
+		if run := care.LoudStatus(); !run.Measuring && !run.Writing {
 			return
 		}
 	}
@@ -125,7 +127,7 @@ func TestLoudnessOneDiscPage(t *testing.T) {
 	post(t, server, "/wartung/lautheit", url.Values{"folder": {"Ann/Fog/CD1"}}, "same-origin")
 	loudOver(t, lib)
 
-	change := strconv.FormatInt(lib.LoudStatus().Albums[0].Change, 10)
+	change := strconv.FormatInt(albumCares[lib].LoudStatus().Albums[0].Change, 10)
 	code, at := postLocation(t, server, "/tags-schreiben/Ann/Fog/CD1", url.Values{"change": {change}})
 	if code != http.StatusSeeOther {
 		t.Fatalf("write: %d %s", code, at)
@@ -222,7 +224,8 @@ func TestSpeedDoubles(t *testing.T) {
 	albums := repos.NewAlbums(d)
 	doubled(t, albums, speedAlbums/2)
 	lib := library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t))
-	lib.UseMeter(even{}, -18, plan.TagRules{}, jobs.New())
+	care := albumCareOf(t, d, lib, testkit.Folders(t))
+	care.UseMeter(even{}, -18, plan.TagRules{}, jobs.New())
 	server := serve(t, d, lib)
 	for _, path := range []string{"/wartung/doppelte", "/wartung/doppelte?ab=3400", "/wartung?art=loudness"} {
 		timed(t, server, path)

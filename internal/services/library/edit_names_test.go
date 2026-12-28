@@ -21,7 +21,7 @@ func named(t *testing.T, tags model.Tags) world {
 	return w
 }
 
-// written sends the form, writes its preview, and returns the tags of the
+// Written sends the form, writes its preview, and returns the tags of the
 // first track.
 func (w world) written(t *testing.T, want library.Wanted) model.Tags {
 	t.Helper()

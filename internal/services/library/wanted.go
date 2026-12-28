@@ -27,7 +27,7 @@ const runWanted jobs.Kind = "library.wanted"
 type wanting struct {
 	mu sync.Mutex
 	// goesOn says whether a run over many albums waits or runs; nil: there are
-	// no runs. See UseRuns.
+	// no runs. See FollowRuns.
 	goesOn func() bool
 	// atEnd is set once a run works the proposals out at its end: its job still
 	// counts as running, but a change from then on is followed like any other.
@@ -36,6 +36,10 @@ type wanting struct {
 	// also before the first change, when the last scan's still hold.
 	ended int64
 }
+
+// FollowRuns tells how to ask whether a run over many albums waits or runs;
+// see RunBegins. Call it before the pages are served.
+func (s *Service) FollowRuns(goesOn func() bool) { s.wanting.goesOn = goesOn }
 
 // Changed has the proposals worked out anew after a change of the files
 // (change.OnApplied). It does not block.
@@ -49,7 +53,7 @@ func (s *Service) Changed([]string) {
 		return
 	}
 	job := jobs.Job{Kind: runWanted, Run: func(context.Context) error {
-		s.settle()
+		s.Settle()
 		return nil
 	}}
 	if err := queue.Add(job); err != nil {
@@ -61,9 +65,9 @@ func (s *Service) running() bool {
 	return s.wanting.goesOn != nil && !s.wanting.atEnd.Load() && s.wanting.goesOn()
 }
 
-// runBegins holds the proposals back while a run goes on; end catches up once
+// RunBegins holds the proposals back while a run goes on; end catches up once
 // for all its changes.
-func (s *Service) runBegins() (end func()) {
+func (s *Service) RunBegins() (end func()) {
 	s.wanting.atEnd.Store(false)
 	return func() {
 		s.wanting.atEnd.Store(true)
@@ -71,8 +75,8 @@ func (s *Service) runBegins() (end func()) {
 	}
 }
 
-// settle catches up, but not while a run goes on: that does it once, at its end.
-func (s *Service) settle() {
+// Settle catches up, but not while a run goes on: that does it once, at its end.
+func (s *Service) Settle() {
 	if !s.running() {
 		s.catchUp()
 	}

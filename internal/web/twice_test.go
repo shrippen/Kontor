@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
-	"kontor/internal/services/library"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/testkit"
 )
 
@@ -71,7 +71,7 @@ func TestTwicePages(t *testing.T) {
 	if _, at := postLocation(t, w.server, "/wartung/doppelte/alben", nil); at != "/durchgang" {
 		t.Fatal(at)
 	}
-	preview := w.stage(t, library.StagePlanned)
+	preview := w.stage(t, albumcare.StagePlanned)
 	inOrder(t, preview, "1 Album liegt ganz in einem anderen.", "Verlustfrei vor verlustbehaftet.", "Geht", "Bleibt", "Cy/Sea", "Bo/Sea",
 		"1 weitere Datei", `name="paar0" value="gehen"`, "Cy/Sea entfernen", `value="tauschen"`, "Beide behalten")
 	if strings.Contains(preview, "checked") {
@@ -91,7 +91,7 @@ func TestTwicePages(t *testing.T) {
 
 	form.Set("confirm", "1")
 	postLocation(t, w.server, "/durchgang/doppelte", form)
-	inOrder(t, w.stage(t, library.StageDone), "Entfernt: 1 von 1", "Alle dieses Durchgangs zurücknehmen (1)")
+	inOrder(t, w.stage(t, albumcare.StageDone), "Entfernt: 1 von 1", "Alle dieses Durchgangs zurücknehmen (1)")
 	if _, err := os.Stat(filepath.Join(w.dir, "Cy/Sea")); !os.IsNotExist(err) {
 		t.Fatal("still there", err)
 	}
@@ -99,7 +99,7 @@ func TestTwicePages(t *testing.T) {
 	inOrder(t, history, "als doppelt entfernt")
 
 	postLocation(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
-	inOrder(t, w.stage(t, library.StageDone), "Zurückgenommen: 1 von 1")
+	inOrder(t, w.stage(t, albumcare.StageDone), "Zurückgenommen: 1 von 1")
 	if _, err := os.Stat(filepath.Join(w.dir, "Cy/Sea/notes.txt")); err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestTwiceLoosePages(t *testing.T) {
 	}
 	w.printed(t)
 	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
-	preview := w.stage(t, library.StagePlanned)
+	preview := w.stage(t, albumcare.StagePlanned)
 	inOrder(t, preview, "Geht ganz mit", "Eve/Reef", "info.txt")
 	inOrder(t, preview, "Bleibt liegen in", "Gil", "artist.txt")
 
@@ -162,7 +162,7 @@ func TestTwiceUnsurePages(t *testing.T) {
 	}
 	w.printed(t)
 	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
-	first := w.stage(t, library.StagePlanned)
+	first := w.stage(t, albumcare.StagePlanned)
 	_, second := get(t, w.server, "/durchgang?offen=1", "de")
 	inOrder(t, first, "Ohne Vorschlag: 51", "Boot/song00")
 	if strings.Contains(first, "Boot/song50") || !strings.Contains(first, "offen=1") || !strings.Contains(second, "Boot/song50") {
@@ -176,7 +176,7 @@ func TestTwiceBetterPage(t *testing.T) {
 	w := doubleAlbums(t)
 	w.cut(t, "Bo/Sea", "Tide.flac")
 	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
-	inOrder(t, w.stage(t, library.StagePlanned), "Das andere ist beschädigt.", "Heile Titel in besserer Fassung gehen mit.")
+	inOrder(t, w.stage(t, albumcare.StagePlanned), "Das andere ist beschädigt.", "Heile Titel in besserer Fassung gehen mit.")
 }
 
 // cut marks a file as damaged, as the nightly check would.

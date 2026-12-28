@@ -238,7 +238,7 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 	list := found(cards, params, picked)
 	shown, part := cutList(list, pageSize, pageAddress(params, pageField, ""))
 	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(list), Cards: marked(shown, picked), Pick: wallPickOf(params, picked), Back: part.Back, More: part.More}
-	data.Pick.Loud = s.library.CanLoud()
+	data.Pick.Loud = s.albumCare.CanLoud()
 	data.Decades, data.Qualities, data.Words = facets(cards, params)
 	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != ""} {
 		if set {

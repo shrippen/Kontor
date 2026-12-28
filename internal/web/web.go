@@ -16,6 +16,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
@@ -49,28 +50,30 @@ const staticAge = "public, max-age=86400"
 const coverAge = "private, max-age=3600"
 
 type server struct {
-	library *library.Service
-	books   *books.Service
-	care    *bookcare.Care // of the shelves of books
-	backup  *originals.Service
-	inbox   *inbox.Service
-	history *history.Service
-	artists *watch.Service
-	fetch   *fetch.Service
-	waiting *waiting.Service
-	lyrics  *lyrics.Service
-	auth    *auth.Service
-	counts  *menu.Service
-	health  *healthsrv.Service
-	finds   *discover.Service // nothing the library lacks is looked for by others
-	runs    Runs
-	trusted []netip.Prefix // proxies whose X-Forwarded-For counts
-	pages   map[string]*template.Template
+	library   *library.Service
+	albumCare *albumcare.Service
+	books     *books.Service
+	care      *bookcare.Care // of the shelves of books
+	backup    *originals.Service
+	inbox     *inbox.Service
+	history   *history.Service
+	artists   *watch.Service
+	fetch     *fetch.Service
+	waiting   *waiting.Service
+	lyrics    *lyrics.Service
+	auth      *auth.Service
+	counts    *menu.Service
+	health    *healthsrv.Service
+	finds     *discover.Service // nothing the library lacks is looked for by others
+	runs      Runs
+	trusted   []netip.Prefix // proxies whose X-Forwarded-For counts
+	pages     map[string]*template.Template
 }
 
 // Parts are what the pages are made of.
 type Parts struct {
 	Library   *library.Service
+	AlbumCare *albumcare.Service
 	Books     *books.Service
 	Care      *bookcare.Care
 	Originals *originals.Service
@@ -90,7 +93,7 @@ type Parts struct {
 
 // Handler returns all routes.
 func Handler(p Parts) http.Handler {
-	s := &server{library: p.Library, books: p.Books, care: p.Care, backup: p.Originals, inbox: p.Inbox, history: p.History, artists: p.Artists, fetch: p.Fetch, waiting: p.Waiting, lyrics: p.Lyrics, auth: p.Auth, counts: p.Counts, health: p.Health, finds: p.Finds, trusted: p.Trusted, runs: p.Runs, pages: parse()}
+	s := &server{library: p.Library, albumCare: p.AlbumCare, books: p.Books, care: p.Care, backup: p.Originals, inbox: p.Inbox, history: p.History, artists: p.Artists, fetch: p.Fetch, waiting: p.Waiting, lyrics: p.Lyrics, auth: p.Auth, counts: p.Counts, health: p.Health, finds: p.Finds, trusted: p.Trusted, runs: p.Runs, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")

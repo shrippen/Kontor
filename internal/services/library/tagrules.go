@@ -123,7 +123,7 @@ func (s *Service) carried(effects []TagEffect) error {
 		}
 		effects[i].Albums += tag.Albums
 		if effects[i].Example == "" {
-			effects[i].Example, effects[i].In = strings.Join(tag.Example, between), titles[tag.Folder]
+			effects[i].Example, effects[i].In = strings.Join(tag.Example, Between), titles[tag.Folder]
 		}
 	}
 	return nil

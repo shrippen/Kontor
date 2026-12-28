@@ -46,12 +46,13 @@ func lyricsSite(t *testing.T, more ...string) (*httptest.Server, string) {
 		}
 	}
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	care := albumCareOf(t, d, lib, folders)
 	if _, err := lib.Scan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	server, _ := serveInbox(t, d, lib, folders, nil)
 	runs := jobs.New() // converting goes through the runs over many albums
-	lib.UseRuns(repos.NewChanges(d), runs)
+	care.UseRuns(repos.NewChanges(d), runs)
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { runs.Serve(ctx); close(done) }()

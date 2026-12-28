@@ -12,6 +12,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -283,17 +284,17 @@ func TestSpeedTwice(t *testing.T) {
 	if _, err := w.lib.PrintSound(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.lib.AskTwice(); err != nil {
+	if err := w.care.AskTwice(); err != nil {
 		t.Fatal(err)
 	}
-	until(t, func() bool { return w.lib.Many().Stage == library.StagePlanned })
+	until(t, func() bool { return w.care.Many().Stage == albumcare.StagePlanned })
 
 	timed(t, w.server, "/durchgang")
 	start := time.Now()
 	_, body := get(t, w.server, "/durchgang", "de")
 	took := time.Since(start)
 	buttons := strings.Count(body, "data-play=")
-	if got := len(w.lib.Many().Pairs); got != pairs || buttons != 2*onPage*titles {
+	if got := len(w.care.Many().Pairs); got != pairs || buttons != 2*onPage*titles {
 		t.Errorf("%d pairs, %d buttons on the page", got, buttons)
 	}
 	t.Logf("%d pairs, %d buttons, %d bytes, %v", pairs, buttons, len(body), took)

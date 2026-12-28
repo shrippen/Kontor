@@ -20,13 +20,14 @@ func TestWordsRunOutlivesRestart(t *testing.T) {
 	testkit.Audio(t, filepath.Join(folders[model.RootLibrary], "Ann/Sea/Tide.flac"), model.Tags{"ALBUM": {"Sea"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Tide"}})
 	journal := repos.NewJobs(d)
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	care := albumCareOf(t, d, lib, folders)
 	if _, err := lib.Scan(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 
 	runs := jobs.New()
 	runs.Keep("runs", journal)
-	lib.UseRuns(repos.NewChanges(d), runs)
+	care.UseRuns(repos.NewChanges(d), runs)
 	server, _ := serveInbox(t, d, lib, folders, nil)
 	if _, err := journal.Add("runs", "library.many.run", "", []byte(`{"purpose":"words","run":1,"tasks":[{"folder":"QW5uL1NlYQ==","data":"eyJkbyI6InN1cmUiLCJzdGFtcCI6IngifQ=="}]}`)); err != nil {
 		t.Fatal(err)

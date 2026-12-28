@@ -350,3 +350,26 @@ func TestEditUnfit(t *testing.T) {
 		t.Error("the preview wrote")
 	}
 }
+
+// Without the guard of services/albumcare nothing knows whether an album is one
+// of several discs: an edit that gives it a value of the album is refused (Z-04).
+func TestAlbumGainUnguarded(t *testing.T) {
+	w := editing(t)
+	want := w.untouched(t)
+	want.New = library.Field{Name: model.TagAlbumGain, Value: "-1.00 dB"}
+	if err := w.library.AskEdit(editFolder, want); err != nil {
+		t.Fatal(err)
+	}
+	planned := w.settled(t).Planned
+	before := testkit.Tree(t, w.folders[model.RootLibrary])
+
+	if err := w.library.AskWrite(editFolder, planned); !errors.Is(err, library.ErrSharedValue) {
+		t.Errorf("page: %v", err)
+	}
+	if err := w.changes.Apply(planned); !errors.Is(err, library.ErrSharedValue) {
+		t.Errorf("apply: %v", err)
+	}
+	if !maps.Equal(before, testkit.Tree(t, w.folders[model.RootLibrary])) {
+		t.Error("the value was written")
+	}
+}

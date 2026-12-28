@@ -1,4 +1,5 @@
-// Package library keeps the catalogue in step with the music files.
+// Package library keeps the catalogue in step with the music files. What is
+// done to many albums at once is services/albumcare.
 package library
 
 import (
@@ -32,7 +33,6 @@ const batch = 100
 // Service reads the library. It changes a music file only through
 // services/change, once the owner has seen the preview (edit.go).
 type Service struct {
-	taskers  taskers // see UseTasks
 	albums   *repos.Albums
 	marks    *repos.Mark
 	folders  files.Folders
@@ -43,15 +43,12 @@ type Service struct {
 	guards   guards
 	wanting  wanting
 	proposed proposed
-	loud     loud                            // recomputing loudness (Z-04)
-	printer  Printer                         // nil: no fingerprints for doubles (Z-06)
-	spectrum Spectrum                        // nil: no highs are measured (Z-10)
-	rated    func(path string) (bool, error) // nil: ratings in MP3 are not seen
-	sound    sound                           // checking tags against it (#290)
-	shown    remembered                      // the example of the path rules
-	source   source                          // what albums are compared with
+	printer  Printer    // nil: no fingerprints for doubles (Z-06)
+	spectrum Spectrum   // nil: no highs are measured (Z-10)
+	sound    sound      // checking tags against it (#290)
+	shown    remembered // the example of the path rules
+	source   source     // what albums are compared with
 	tags     settings.Tags
-	many     *many          // nil: no runs over many albums
 	answers  *repos.Answers // nil: no English names for spellings
 	pictures Pictures       // see UsePictures
 	player   Converting     // nil: nothing is converted to be listened to
@@ -103,7 +100,7 @@ func (s *Service) read(ctx context.Context, within func(scan func() error) error
 }
 
 func (s *Service) scan(ctx context.Context, mode model.Reading) (Result, error) {
-	if err := s.identify(); err != nil {
+	if err := s.Identify(); err != nil {
 		return Result{}, err
 	}
 	now, bare, err := scan.List(ctx, s.folders, model.RootLibrary)
@@ -295,10 +292,10 @@ func (s *Service) store(done <-chan model.Entry, total int, same map[string]bool
 	return flush()
 }
 
-// identify makes sure the folder is the library Kontor marked. A catalogue
+// Identify makes sure the folder is the library Kontor marked. A catalogue
 // that knows no mark yet takes the one the folder carries, which writes
 // only to kontor.db, so a read-only library is guarded from then on too.
-func (s *Service) identify() error {
+func (s *Service) Identify() error {
 	found, err := scan.Mark(s.folders)
 	if err != nil {
 		return err
