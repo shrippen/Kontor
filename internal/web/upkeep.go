@@ -27,7 +27,7 @@ type upkeepData struct {
 	Files    int
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
-	Rows     []model.Hint
+	Rows     []*model.Hint
 	More     string // link to the next rows, or ""
 	Music    model.Gaps
 	Held     []reason // see holdups
@@ -95,9 +95,10 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	byKind := map[model.HintKind][]model.Hint{}
-	for _, h := range hints {
-		byKind[h.Kind] = append(byKind[h.Kind], h)
+	// By address: a hint is large, and there are thousands.
+	byKind := map[model.HintKind][]*model.Hint{}
+	for i := range hints {
+		byKind[hints[i].Kind] = append(byKind[hints[i].Kind], &hints[i])
 	}
 	data := upkeepData{Music: music, CanLoud: s.library.CanLoud()}
 	if data.Checked, data.Files, err = s.library.Checked(); err != nil {
@@ -134,7 +135,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// By folder; the copies of one release stand together.
-	slices.SortFunc(rows, func(a, b model.Hint) int {
+	slices.SortFunc(rows, func(a, b *model.Hint) int {
 		if kind == model.HintTwin || kind == model.HintClash {
 			return cmp.Or(strings.Compare(a.Card.ReleaseID, b.Card.ReleaseID), strings.Compare(a.Card.Folder, b.Card.Folder))
 		}

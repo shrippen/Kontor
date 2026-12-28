@@ -498,6 +498,34 @@ func TestHintsClashAndNoPath(t *testing.T) {
 	}
 }
 
+// The proposals are worked out once for each state of the database: the page of
+// the maintenance and the number in the menu ask for the same ones.
+func TestHintsKept(t *testing.T) {
+	w := newWorld(t)
+	beat := int64(1)
+	w.library.UseBeat(func() (int64, error) { return beat, nil })
+	count := func() int {
+		hints, err := w.library.Hints()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(hints)
+	}
+	if got := count(); got != 0 {
+		t.Fatalf("%d hints for no album", got)
+	}
+
+	w.audio(t, "Ann/Three/1.flac", model.Tags{"ALBUMARTIST": {"Ann"}, "ALBUM": {"Three"}, "DATE": {"2001"}, "TITLE": {"Song"}})
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if got := count(); got != 0 {
+		t.Errorf("worked out anew without another beat: %d", got)
+	}
+	beat++
+	if count() == 0 {
+		t.Error("the new album is not told after another beat")
+	}
+}
+
 // Tags that make a nameless folder ("..") are no reason to fail the scan,
 // and a folder whose album cannot be read is still taken.
 func TestHintsNamelessAndUnreadable(t *testing.T) {

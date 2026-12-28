@@ -150,7 +150,7 @@ func speedTracks(t *testing.T, d *sql.DB) {
 	for _, query := range []string{
 		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 18)
 			INSERT INTO tracks (folder, name, disc, track, title, artist, length_ms, codec, bitrate, sample_rate, bit_depth, pictures, lyrics, problem)
-			SELECT folder, printf('%02d.flac', i), 1, i, 'Title ' || i, artist, 200000, 'flac', 900, 44100, 16, 1, 1, 0 FROM albums, n`,
+			SELECT folder, printf('%02d.flac', i), 1, i, 'Title ' || i, artist, 200000, 'flac', 900, 44100, 16, 1, 1, '' FROM albums, n`,
 		`INSERT OR REPLACE INTO track_tags (track_id, tags)
 			SELECT id, json_object('ALBUMARTIST', json_array(artist), 'ARTIST', json_array(artist), 'LYRICS', json_array(printf('%.3000c', 'x')),
 				'MUSICBRAINZ_ALBUMARTISTID', json_array('aaaaaaaa-0000-0000-0000-' || printf('%012d', substr(artist, 8)))) FROM tracks`,
