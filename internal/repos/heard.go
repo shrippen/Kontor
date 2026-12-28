@@ -19,8 +19,8 @@ const dueHeard = "(h.asked IS NULL OR h.asked < CASE h.failed WHEN 0 THEN ? ELSE
 // Due are the times before which an answer and a failure are old.
 type Due struct{ Answered, Failed time.Time }
 
-// DueSound returns at most limit albums with a file that is due: those that did
-// not fail first, the longest waiting of them first. It forgets the answers of
+// DueSound returns at most limit albums with a file that is due: those without
+// a failed file first, the longest waiting of them first. It forgets the answers of
 // files that are gone or changed (#290).
 func (r *Albums) DueSound(due Due, limit int) ([]string, error) {
 	if _, err := r.db.Exec("DELETE FROM heard AS h WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + sameHeard + ")"); err != nil {
@@ -28,7 +28,7 @@ func (r *Albums) DueSound(due Due, limit int) ([]string, error) {
 	}
 	rows, err := r.db.Query(`SELECT t.folder FROM tracks t LEFT JOIN heard h ON h.folder = t.folder AND h.name = t.name
 		WHERE t.problem = '' AND `+dueHeard+`
-		GROUP BY t.folder ORDER BY MIN(ifnull(h.failed, 0)), MIN(ifnull(h.asked, 0)), t.folder LIMIT ?`,
+		GROUP BY t.folder ORDER BY EXISTS (SELECT 1 FROM heard x WHERE x.folder = t.folder AND x.failed = 1), MIN(ifnull(h.asked, 0)), t.folder LIMIT ?`,
 		due.Answered.Unix(), due.Failed.Unix(), limit)
 	if err != nil {
 		return nil, err

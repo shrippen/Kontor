@@ -305,7 +305,7 @@ func TestCheckTagsOneFails(t *testing.T) {
 
 // An album the service fails for in every file does not keep the next one waiting.
 func TestCheckTagsAlbumFails(t *testing.T) {
-	const tracks = 15 // more than fail before the first are due again
+	const tracks, nights = 15, 2
 	w := newWorld(t)
 	finder := &hearing{bad: map[string]bool{}}
 	for i := range tracks {
@@ -318,12 +318,12 @@ func TestCheckTagsAlbumFails(t *testing.T) {
 	w.library.UseSound(baseName{}, finder)
 
 	now := time.Now()
-	for night := range tracks {
+	for night := range nights {
 		if n, _ := w.library.CheckTags(context.Background(), now.Add(time.Duration(night)*24*time.Hour)); n == 1 {
 			return
 		}
 	}
-	t.Errorf("the other album is not asked about in %d nights", tracks)
+	t.Errorf("the other album is not asked about in %d nights", nights)
 }
 
 // An outage ends the night after a few files; only those are noted.
