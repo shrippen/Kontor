@@ -154,7 +154,7 @@ func withWay(out digest, c model.Change) digest {
 // audiobook say.
 var (
 	technicalTags   = []string{"ARTISTS", "ALBUMARTISTS", "BARCODE", "GROUPING", "MVIN", "MVNM", "PART", "TVEPISODEID", "TVSHOW"}
-	technicalStarts = []string{"MUSICBRAINZ_", "ACOUSTID_", "REPLAYGAIN_"}
+	technicalStarts = []string{"MUSICBRAINZ_", "ACOUSTID_", "REPLAYGAIN_", "R128_"}
 	technicalEnds   = []string{"_CREDIT", "SORT"}
 )
 
