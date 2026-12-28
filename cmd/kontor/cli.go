@@ -363,9 +363,10 @@ func printChange(out io.Writer, c model.Change) {
 // coverSaid is what show says of the archive's answer to an album without a
 // cover.
 var coverSaid = map[model.ArchiveAnswer]string{
-	model.ArchiveFound:  "cover from the Cover Art Archive",
-	model.ArchiveNone:   "no cover: the Cover Art Archive has none",
-	model.ArchiveFailed: "no cover: the Cover Art Archive gave no usable answer",
+	model.ArchiveFound:   "cover from the Cover Art Archive",
+	model.ArchiveNone:    "no cover: the Cover Art Archive has none",
+	model.ArchiveFailed:  "no cover: the Cover Art Archive gave no usable answer",
+	model.ArchiveBlocked: "no usable cover: a broken file of the album has the name",
 }
 
 // show prints a change and what its report says of the cover.

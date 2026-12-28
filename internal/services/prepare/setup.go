@@ -12,7 +12,9 @@ func (p *Planner) UseGenres(genres Genres) { p.genres = genres }
 
 // UseArchive has an import without a cover ask the archive for one (#265).
 // Call it before the first preview.
-func (p *Planner) UseArchive(archive Archive) { p.archive = archive }
+func (p *Planner) UseArchive(archive Archive, unusable error) {
+	p.archive, p.unusable, p.now = archive, unusable, time.Now
+}
 
 // UseMeter has every import measure its tracks (E-17). Call it before
 // the first preview.

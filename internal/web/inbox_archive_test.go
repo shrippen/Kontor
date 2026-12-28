@@ -44,7 +44,7 @@ func TestInboxArchiveCover(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := originOf(t, "preview/Ferry", ferry)
-			preps[w.in].UseArchive(coverArchive{c.data})
+			preps[w.in].UseArchive(coverArchive{c.data}, nil)
 			watching(t, w.in)
 			form := url.Values{"folder": {w.folder}, "other": {ferryRelease}}
 			if got := post(t, w.server, "/eingang/vorschau", form, "same-origin"); got != http.StatusSeeOther {

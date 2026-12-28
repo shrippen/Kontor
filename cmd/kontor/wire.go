@@ -263,7 +263,7 @@ func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules pr
 	albums := repos.NewAlbums(d)
 	prep := prepare.New(folders, mb, words, changes, albums, rules)
 	useGenres(prep, set, fm)
-	prep.UseArchive(covers)
+	prep.UseArchive(covers, coverart.ErrPicture)
 	prep.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(prep, set)
 	useFingerprint(prep, set, ac)

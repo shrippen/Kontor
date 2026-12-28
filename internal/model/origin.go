@@ -88,6 +88,8 @@ const (
 	ArchiveFound  ArchiveAnswer = "found"
 	ArchiveNone   ArchiveAnswer = "none"
 	ArchiveFailed ArchiveAnswer = "failed" // no answer, or no usable picture
+	// ArchiveBlocked: the album joined has a broken file with the cover's name.
+	ArchiveBlocked ArchiveAnswer = "blocked"
 )
 
 // ImportReport is why an import took its release and where each field comes

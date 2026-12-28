@@ -2,9 +2,12 @@ package prepare
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"path"
 	"slices"
+	"sync"
+	"time"
 
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/scan"
@@ -18,6 +21,49 @@ type Archive interface {
 	Front(ctx context.Context, release, group string) ([]byte, error)
 }
 
+// archivePause is how long the archive is left alone after a failure.
+const archivePause = 10 * time.Minute
+
+// errResting means the archive failed lately and is not asked.
+var errResting = errors.New("the archive is left alone after a failure")
+
+// archiveRest is until when the archive is left alone: in auto each album would
+// else wait for one that is down.
+type archiveRest struct {
+	mu    sync.Mutex
+	until time.Time
+}
+
+func (r *archiveRest) holds(now time.Time) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return now.Before(r.until)
+}
+
+// set rests the archive until then; the zero time ends the rest.
+func (r *archiveRest) set(until time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.until = until
+}
+
+// front is the archive's Front of a release, unless it rests; the owner who
+// asks is not kept waiting for the end of a rest.
+func (p *Planner) front(ctx context.Context, release string, fresh Freshness) ([]byte, error) {
+	if fresh != AskAnew && p.rest.holds(p.now()) {
+		return nil, errResting
+	}
+	data, err := p.archive.Front(ctx, release, "")
+	switch {
+	case ctx.Err() != nil: // a cancel says nothing of the archive
+	case err == nil:
+		p.rest.set(time.Time{})
+	case !errors.Is(err, p.unusable):
+		p.rest.set(p.now().Add(archivePause))
+	}
+	return data, err
+}
+
 // serviceCover keeps that the archive has no cover of a release.
 const serviceCover = "coverartarchive front 1"
 
@@ -28,7 +74,7 @@ const serviceCover = "coverartarchive front 1"
 // cover: it does not hold the import up and is not kept.
 func (p *Planner) archived(ctx context.Context, wishes []plan.Wish, come []sideFile, by terms, album *joined) ([]plan.Written, model.ArchiveAnswer, error) {
 	id, ok := musicbrainz.ReleaseID(by.releaseID)
-	if p.archive == nil || !ok || len(wishes) == 0 || IsBootleg(by.folder) || hasCover(come) || album.hasCover() {
+	if p.archive == nil || !ok || len(wishes) == 0 || IsBootleg(by.folder) || hasCover(come) || album.hasCover() || album.hasPicture() {
 		return nil, "", nil
 	}
 	// Without tidy the pictures stay in the tracks: the album has its cover.
@@ -40,7 +86,7 @@ func (p *Planner) archived(ctx context.Context, wishes []plan.Wish, come []sideF
 	misses := p.memory
 	misses.found = 0
 	data, found, err := recall(ctx, misses, question{service: serviceCover, request: id, fresh: by.fresh}, func() ([]byte, bool, error) {
-		data, err := p.archive.Front(ctx, id, "")
+		data, err := p.front(ctx, id, by.fresh)
 		return data, data != nil, err
 	})
 	if ctx.Err() != nil {
@@ -62,7 +108,7 @@ func (p *Planner) archived(ctx context.Context, wishes []plan.Wish, come []sideF
 	}
 	file := path.Join(path.Dir(wishes[0].Path), model.CoverStem+ext)
 	if !album.takes(file) { // a broken file of the album has the name
-		return nil, "", nil
+		return nil, model.ArchiveBlocked, nil
 	}
 	return []plan.Written{{Path: file, Content: string(data)}}, model.ArchiveFound, nil
 }

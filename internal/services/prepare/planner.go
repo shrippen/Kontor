@@ -57,14 +57,17 @@ func (e *outsideError) Unwrap() error { return e.err }
 type Planner struct {
 	folders  files.Folders
 	mb       *musicbrainz.Client
-	lyrics   Lyrics          // nil: no lyrics are asked for
-	meter    Meter           // nil: no loudness tags
-	tempo    Tempo           // nil: no BPM
-	keys     Keys            // nil: no key
-	spectrum Spectrum        // nil: replacements are not measured
-	judge    Judge           // of replacements
-	genres   Genres          // nil: no genres are asked for
-	archive  Archive         // nil: no cover is asked for
+	lyrics   Lyrics      // nil: no lyrics are asked for
+	meter    Meter       // nil: no loudness tags
+	tempo    Tempo       // nil: no BPM
+	keys     Keys        // nil: no key
+	spectrum Spectrum    // nil: replacements are not measured
+	judge    Judge       // of replacements
+	genres   Genres      // nil: no genres are asked for
+	archive  Archive     // nil: no cover is asked for
+	unusable error       // what archive answers for a picture that cannot be used
+	rest     archiveRest // of the archive after a failure
+	now      func() time.Time
 	prints   *prints         // nil: no fingerprints are taken
 	memory   memory          // what mb, lyrics, genres, the archive and fingerprints answered (Remember)
 	changes  *change.Service // only to keep the preview

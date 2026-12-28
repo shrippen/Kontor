@@ -36,7 +36,7 @@ func TestImportArchiveCover(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w, _ := newEars(t)
 			must(t, (change.Libraries{model.MusicLibrary: w.changes}).Adopt(model.MusicLibrary))
-			w.prep.UseArchive(c.archive)
+			w.prep.UseArchive(c.archive, nil)
 			w.files(t, "preview/Fer", 2, ferryTags("Night Ferry", "Test Duo"))
 			w.passes(t, 2)
 			before := testkit.Tree(t, w.folders[model.RootInbox])
@@ -76,7 +76,7 @@ func TestImportArchiveCover(t *testing.T) {
 func TestAutoWithoutArchive(t *testing.T) {
 	w, _ := newEars(t)
 	must(t, (change.Libraries{model.MusicLibrary: w.changes}).Adopt(model.MusicLibrary))
-	w.prep.UseArchive(archiveStub{err: errors.New("gone")})
+	w.prep.UseArchive(archiveStub{err: errors.New("gone")}, nil)
 	w.answers["/release"] = `{"releases":[{"id":"` + ferry + `","title":"Night Ferry","track-count":2}]}`
 	w.files(t, "auto/Fer", 2, ferryTags("Night Ferry", "Test Duo"))
 	w.passes(t, 2)

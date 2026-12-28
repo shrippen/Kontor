@@ -620,6 +620,7 @@ inbox.for: "Vorschau für: %s"
 inbox.cover.found: "Cover: Cover Art Archive"
 inbox.cover.none: "Kein Cover: Das Cover Art Archive hat für diese Ausgabe keines. Nach dem Einlagern kannst du am Album eines suchen oder hochladen."
 inbox.cover.failed: "Kein Cover: Das Cover Art Archive hat nicht brauchbar geantwortet. Nach dem Einlagern kannst du am Album eines suchen oder hochladen."
+inbox.cover.blocked: "Kein brauchbares Cover: Im Album liegt schon eine kaputte Bilddatei mit diesem Namen. Nach dem Einlagern kannst du am Album ein Cover suchen oder hochladen."
 inbox.computing: Vorschau wird berechnet
 inbox.queued: Kontor ist dran.
 inbox.oldpreview: "%s: Die Vorschau ist veraltet und würde in eine falsch benannte Datei schreiben. Mach eine neue Vorschau."

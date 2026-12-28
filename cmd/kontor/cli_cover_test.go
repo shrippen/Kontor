@@ -16,10 +16,11 @@ func TestShowArchiveCover(t *testing.T) {
 	d := testkit.Database(t)
 	a := &app{changes: change.New(repos.NewChanges(d), repos.NewMark(d), nil, testkit.Folders(t))}
 	for answer, want := range map[model.ArchiveAnswer]string{
-		model.ArchiveFound:  "cover from the Cover Art Archive",
-		model.ArchiveNone:   "the Cover Art Archive has none",
-		model.ArchiveFailed: "gave no usable answer",
-		"":                  "",
+		model.ArchiveFound:   "cover from the Cover Art Archive",
+		model.ArchiveNone:    "the Cover Art Archive has none",
+		model.ArchiveFailed:  "gave no usable answer",
+		model.ArchiveBlocked: "a broken file of the album has the name",
+		"":                   "",
 	} {
 		id, err := repos.NewChanges(d).Add(model.Change{Library: model.MusicLibrary, Kind: model.ChangeImport, Report: &model.ImportReport{Archive: answer}})
 		if err != nil {
