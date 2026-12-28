@@ -70,7 +70,12 @@ func (r *Changes) Happened(from, to time.Time) (out model.Happened, err error) {
 			if title == at.folder {
 				title = path.Base(title)
 			}
-			if name != "" && by != "" {
+			// An album is named as the title of its import is (model.Album).
+			switch {
+			case name == "":
+			case at.library == model.MusicLibrary:
+				name = model.Album{Title: name, Artist: by}.HistoryName()
+			case by != "":
 				name = by + " – " + name
 			}
 			now.name = model.OneLine(cmp.Or(name, title))
