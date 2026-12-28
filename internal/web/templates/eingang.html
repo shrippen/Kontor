@@ -1,7 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div data-inbox="{{.Stamp}}" data-preview-done="{{t $l "inbox.said.preview" "%s"}}" data-preview-failed="{{t $l "inbox.said.preview.failed" "%s"}}" data-stored="{{t $l "inbox.said.stored" "%s"}}" data-store-failed="{{t $l "inbox.said.store.failed" "%s"}}" data-new="{{t $l "inbox.said.new" "%s"}}" data-preview-done-many="{{t $l "inbox.said.preview.many" "%s"}}" data-preview-failed-many="{{t $l "inbox.said.preview.failed.many" "%s"}}" data-stored-many="{{t $l "inbox.said.stored.many" "%s"}}" data-store-failed-many="{{t $l "inbox.said.store.failed.many" "%s"}}" data-new-many="{{t $l "inbox.said.new.many" "%s"}}">
 <div class="toast-stack">
-  <div class="toast" data-inbox-said hidden></div>
+  <div class="toast" data-inbox-said hidden><span></span><button type="button" class="toast-action">{{t $l "quick.close"}}</button></div>
   <div class="toast" role="status" data-inbox-stale hidden>{{t $l "inbox.changed"}} <a href="">{{t $l "inbox.changed.renew"}}</a></div>
   {{template "live-notes" $l}}
 </div>
@@ -25,6 +25,7 @@
 <script src="/static/live.js" defer></script>
 <script src="/static/focus.js" defer></script>
 <script src="/static/inplace.js" defer></script>
+<script src="/static/toast.js" defer></script>
 <script src="/static/said.js" defer></script>
 <script src="/static/inbox.js" defer></script>
 {{end}}{{end}}

@@ -2,13 +2,14 @@
 // inbox, the downloads and the pages that wait for a search.
 (function () {
   const WAIT_MS = 2000, RETRY_MAX_MS = 30000;
+  const ANSWER_MS = 20000; // an asking nobody answers would stop all the others
   const TOLD_AFTER = 3; // failures in a row before the page says so
   const UNAUTHORIZED = 401;
   const SIGNED_OUT = new Error("signed out");
 
   // get asks url. A redirect leads to the sign-in: that is no outage.
   async function get(url) {
-    const res = await fetch(url, { cache: "no-store", redirect: "manual" });
+    const res = await fetch(url, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(ANSWER_MS) });
     if (res.type === "opaqueredirect" || res.status === UNAUTHORIZED) throw SIGNED_OUT;
     if (!res.ok) throw new Error(res.status);
     return res;

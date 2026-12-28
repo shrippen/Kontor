@@ -42,22 +42,11 @@
     return into;
   }
 
-  // watch compares each look at the list with the one before. What was said
-  // stays until the owner does something.
+  // watch compares each look at the list with the one before.
   function watch(view) {
-    const said = view.querySelector("[data-inbox-said]");
-    const heard = view.querySelector("[data-inbox-heard]");
     const told = new Map();
+    const show = window.kontorToast.announcement(view, () => told.clear());
     let seen = rows(view);
-
-    for (const name of ["click", "change", "submit"]) {
-      view.addEventListener(name, (event) => {
-        if (!event.isTrusted) return;
-        told.clear();
-        said.hidden = true;
-        said.textContent = heard.textContent = "";
-      });
-    }
 
     return {
       busy: () => [...seen.values()].some((row) => working.includes(row.doing)),
@@ -66,9 +55,7 @@
         const events = news(seen, now);
         seen = now;
         if (!events.length) return;
-        said.textContent = sentences(view, gather(told, events));
-        said.hidden = false;
-        heard.textContent = sentences(view, gather(new Map(), events));
+        show(sentences(view, gather(told, events)), sentences(view, gather(new Map(), events)));
       },
     };
   }

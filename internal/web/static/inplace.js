@@ -5,25 +5,35 @@
   const parts = (view) => [...view.querySelectorAll("[data-inbox-part]")];
   const { rowOf, rowNamed, foldKey, nature, refocus } = window.kontorFocus;
 
+  // blockOf names the block a row is in: ready, yours, at work, stored.
+  const blockOf = (li) => li.closest("section, details")?.id ?? "";
+
   // place notes what the eye and the keyboard are at.
   function place(view) {
-    const shown = [...view.querySelectorAll("[data-row]")].filter((li) => li.getClientRects().length && li.getBoundingClientRect().bottom > 0);
+    // In sight is what reaches below the header, which covers the top.
+    const top = document.querySelector("body > .nav")?.getBoundingClientRect().bottom ?? 0;
+    const shown = [...view.querySelectorAll("[data-row]")].filter((li) => li.getClientRects().length && li.getBoundingClientRect().bottom > top);
     const at = document.activeElement;
     const inList = parts(view).some((part) => part.contains(at));
     const row = inList ? at.closest("[data-row]") : null;
     return {
-      anchors: (shown.includes(row) ? [row, ...shown] : shown).map((li) => [li.dataset.row, li.getBoundingClientRect().top]),
+      anchors: (shown.includes(row) ? [row, ...shown] : shown).map((li) =>
+        ({ folder: li.dataset.row, block: blockOf(li), top: li.getBoundingClientRect().top, focused: li === row })),
       focus: inList && { el: at, row: rowOf(at), nature: at === row ? "" : nature(at) },
     };
   }
 
+  // hold scrolls so that a row stays where it was: the first that stays in its
+  // block, as one that moves to another would take the page along. Else any
+  // that is still there, but the focused one.
+  function hold(view, anchors) {
+    const there = anchors.map((was) => ({ ...was, li: rowNamed(view, was.folder) })).filter(({ li }) => li?.getClientRects().length);
+    const anchor = there.find(({ li, block }) => blockOf(li) === block) ?? there.find(({ focused }) => !focused);
+    if (anchor) scrollBy({ top: anchor.li.getBoundingClientRect().top - anchor.top, behavior: "instant" });
+  }
+
   function restore(view, { anchors, focus }) {
-    for (const [folder, top] of anchors) {
-      const row = rowNamed(view, folder);
-      if (!row?.getClientRects().length) continue;
-      scrollBy({ top: row.getBoundingClientRect().top - top, behavior: "instant" });
-      break;
-    }
+    hold(view, anchors);
     if (!focus) return;
     // bar.js scrolls to what gets the focus; here it only comes back.
     const page = document.getElementById("view");

@@ -273,6 +273,7 @@ func TestInboxLiveMany(t *testing.T) {
 	b.eval(look)
 	b.wait(said + `.includes("3 Vorschauen fertig") && !` + said + `.includes("Ash")`)
 
+	b.pointer("mouseMoved", saidNote)
 	preview(names[3])
 	b.eval(look)
 	b.wait(said + `.includes("4 Vorschauen fertig")`)

@@ -21,6 +21,22 @@
   }, { signal: window.pageSignal });
   document.addEventListener("change", say, { signal: window.pageSignal });
 
+  // The notes of the page lie above the bar, wherever on the page it stands:
+  // how far up that is, is told to kontor.css.
+  const sizes = new ResizeObserver(lift);
+  function lift() {
+    const root = document.documentElement;
+    const box = bar.getBoundingClientRect();
+    const shown = box.height > 0 && box.top < innerHeight && box.bottom > 0;
+    root.toggleAttribute("data-many", shown);
+    if (shown) root.style.setProperty("--many-lift", `${Math.ceil(innerHeight - box.top)}px`);
+    if (!bar.isConnected) sizes.disconnect();
+  }
+  sizes.observe(bar);
+  sizes.observe(document.body);
+  window.addEventListener("scroll", lift, { passive: true, signal: window.pageSignal });
+  window.addEventListener("resize", lift, { signal: window.pageSignal });
+
   // low is how much of the window's lower edge is covered.
   function low() {
     if (bar.offsetHeight) return Math.ceil(bar.getBoundingClientRect().height + parseFloat(getComputedStyle(bar).bottom)) + 1;
