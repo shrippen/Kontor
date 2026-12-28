@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -61,10 +62,19 @@ func versionsOf(group model.DoubleGroup) string {
 	for _, file := range group.Tracks {
 		row := model.TrackRow{Track: model.Track{Audio: model.Audio{Codec: file.Codec}, Length: file.Length}, Name: file.Name, Title: file.Title}
 		track := soundOf(musicTonePath, url.Values{folderParam: {file.Folder}}, row)
-		track.Group, track.Version = group.Key, file.Folder
+		track.Group, track.Version = group.Key, copyName(file)
 		list.Tracks = append(list.Tracks, track)
 	}
 	return list.json()
+}
+
+// copyName tells the copies of a title apart: by the folder, or by the album for
+// one right in the music folder.
+func copyName(file model.DoubleTrack) string {
+	if file.Folder == top {
+		return cmp.Or(file.Album, file.Name)
+	}
+	return file.Folder
 }
 
 func (s *server) hideDoubles(w http.ResponseWriter, r *http.Request) {

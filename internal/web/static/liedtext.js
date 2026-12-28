@@ -34,9 +34,10 @@ function drafting(form, text) {
   };
 
   // After a preview the text of the server counts: it has the times shifted,
-  // maybe back to what the file has.
+  // maybe back to what the file has. Not over what was written since: a page
+  // loaded anew sends the same form again.
   const kept = JSON.parse(sessionStorage.getItem(key) ?? "null");
-  if (!kept || kept.text === given || form.hasAttribute("data-previewed")) keep();
+  if (!kept || kept.text === given || (kept.sent && form.hasAttribute("data-previewed"))) keep();
   else if (kept.stamp !== form.dataset.stamp) hold(true);
   else {
     text.value = kept.text;
@@ -61,6 +62,10 @@ function drafting(form, text) {
     text.focus();
   });
   text.addEventListener("input", keep);
+  form.addEventListener("submit", () => {
+    const draft = JSON.parse(sessionStorage.getItem(key) ?? "null");
+    if (draft) sessionStorage.setItem(key, JSON.stringify({ ...draft, sent: true }));
+  });
 
   return { keep, held: () => held };
 }

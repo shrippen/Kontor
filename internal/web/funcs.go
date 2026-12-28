@@ -51,6 +51,7 @@ var funcs = template.FuncMap{
 	"offeredURL":   offeredCover,
 	"lengthOff":    lengthOff,
 	"albumURL":     albumPath,
+	"copyName":     copyName,
 	"folderURL":    folderPath,
 	"size":         size,
 	"coverURL":     coverPath,

@@ -19,7 +19,7 @@ import (
 const (
 	lyricEditor = "/liedtext/Ann/Sea?datei=Harbour.flac"
 	draftKey    = "kontor-lyrics:Ann/Sea/Harbour.flac"
-	words       = `document.querySelector("textarea[name=text]").value`
+	words       = `document.querySelector("form[data-draft] textarea[name=text]").value`
 	ready       = `document.querySelector("[data-stamping]") && !document.querySelector("[data-stamping]").hidden`
 )
 
@@ -44,7 +44,7 @@ func lyricSite(t *testing.T, lrc string) *httptest.Server {
 // write puts a text into the field, as typed, with the cursor at its begin.
 func (b *chromeTab) write(text string) {
 	b.t.Helper()
-	b.eval("(() => { const t = document.querySelector(\"textarea[name=text]\"); t.value = `" + text + "`; t.setSelectionRange(0, 0); t.dispatchEvent(new Event(\"input\")) })()")
+	b.eval("(() => { const t = document.querySelector(\"form[data-draft] textarea[name=text]\"); t.value = `" + text + "`; t.setSelectionRange(0, 0); t.dispatchEvent(new Event(\"input\")) })()")
 }
 
 // A preview that shifts the times is not undone by the draft of before.
@@ -76,6 +76,28 @@ func TestShiftedBackInBrowser(t *testing.T) {
 	b.noErrors()
 }
 
+// What was typed after a preview stays when its page is loaded anew, which sends
+// the same form again.
+func TestTypedAfterPreviewInBrowser(t *testing.T) {
+	server := lyricSite(t, "[00:00.00]one\n")
+	b := signedIn(t, server, lyricEditor)
+	b.wait(ready)
+	preview := func() {
+		b.t.Helper()
+		b.eval(`document.querySelector("main").dataset.old = "1"`)
+		b.eval(`document.querySelector("form[data-draft] .btn-row:last-child button").click()`)
+		b.wait(`!document.querySelector("[data-old]") && document.querySelector("[data-previewed]") && ` + ready)
+	}
+	b.write("[00:00.00]first")
+	preview()
+	b.write("[00:00.00]second")
+	// As a reload does, the first text is sent without an event of the form.
+	b.eval(`(() => { document.querySelector("main").dataset.old = "1"; const t = document.querySelector("form[data-draft] textarea[name=text]"); t.value = "[00:00.00]first"; t.form.submit() })()`)
+	b.wait(`!document.querySelector("[data-old]") && ` + ready)
+	b.wait(words + `.startsWith("[00:00.00]second") && !document.querySelector("[data-restored]").hidden`)
+	b.noErrors()
+}
+
 // A draft of a file that has changed since is kept until the owner takes or
 // drops it.
 func TestStaleDraftInBrowser(t *testing.T) {
@@ -93,8 +115,8 @@ func TestStaleDraftInBrowser(t *testing.T) {
 		b.wait(words + `.startsWith("[00:00.00]one")`)
 		b.wait(stored + `.includes("mine")`)
 		b.press("[" + choice + "]")
-		b.wait(`document.querySelector("[data-stale]").hidden && !document.querySelector("textarea[name=text]").readOnly`)
-		b.wait(`document.activeElement === document.querySelector("textarea[name=text]")`)
+		b.wait(`document.querySelector("[data-stale]").hidden && !document.querySelector("form[data-draft] textarea[name=text]").readOnly`)
+		b.wait(`document.activeElement === document.querySelector("form[data-draft] textarea[name=text]")`)
 		if choice == "data-take" {
 			b.wait(words + ` === "mine" && ` + stored + `.includes("mine") && !` + stored + `.includes("old")`)
 		} else {

@@ -10,8 +10,8 @@
   {{if .Sampler}}<p><span class="pill" data-state="off">{{t $l "doubles.sampler"}}</span></p>{{end}}
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "col.title"}}</th><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.format"}}</th><th class="num">{{t $l "doubles.bitrate"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead>
-    <tbody>{{range $i, $_ := .Tracks}}<tr><td data-card="title" data-label="{{t $l "col.title"}}">{{or .Title .Name}} <button type="button" class="btn btn-quiet btn-sm btn-icon" data-play="{{$i}}" data-title="{{or .Title .Name}} ({{.Folder}})" aria-label="{{t $l "player.play.of" (or .Title .Name)}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span></button><br><small>{{.Artist}}</small></td>
-      <td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{or .Album .Folder}}</a><br><small>{{.AlbumArtist}}</small></td>
+    <tbody>{{range $i, $_ := .Tracks}}<tr><td data-card="title" data-label="{{t $l "col.title"}}">{{or .Title .Name}} <button type="button" class="btn btn-quiet btn-sm btn-icon" data-play="{{$i}}" data-title="{{or .Title .Name}} ({{copyName .}})" aria-label="{{t $l "player.play.of" (or .Title .Name)}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span></button><br><small>{{.Artist}}</small></td>
+      <td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{or .Album (copyName .)}}</a><br><small>{{.AlbumArtist}}</small></td>
       <td data-label="{{t $l "upkeep.format"}}">{{format $l .Codec}}</td>
       <td class="num" data-label="{{t $l "doubles.bitrate"}}">{{.Bitrate}} kbit/s</td>
       <td class="num" data-label="{{t $l "col.length"}}">{{clock .Length}}</td></tr>{{end}}</tbody>
