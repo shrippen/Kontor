@@ -37,3 +37,19 @@ func TestImportTitleInHistory(t *testing.T) {
 		}
 	}
 }
+
+// Taking back an older import is told as it was before: by its album's folder.
+func TestImportTitleUndone(t *testing.T) {
+	d := testkit.Database(t)
+	took := logged(t, d, model.Change{Kind: model.ChangeImport, Title: "ann_fog_WEB", Folder: "Ann/Fog", State: model.StateUndone, Steps: []model.Step{
+		{Kind: model.StepCopy, From: at(model.RootInbox, "auto/ann_fog_WEB/1.flac"), To: at(model.RootLibrary, "Ann/Fog/1.flac")}}})
+	logged(t, d, model.Change{Kind: model.ChangeUndo, Undoes: took, Title: "ann_fog_WEB", Folder: "Ann/Fog", State: model.StateApplied, Steps: []model.Step{
+		{Kind: model.StepMove, From: at(model.RootLibrary, "Ann/Fog/1.flac"), To: at(model.RootTrash, "x/1.flac")},
+		{Kind: model.StepMove, From: at(model.RootTrash, "y/1.flac"), To: at(model.RootInbox, "auto/ann_fog_WEB/1.flac")}}})
+	server := historyOn(t, d)
+
+	_, body := get(t, server, "/verlauf", "de")
+	if !strings.Contains(body, "„Fog einlagern“ rückgängig gemacht") {
+		t.Errorf("by the folder of the inbox:\n%s", open(body))
+	}
+}
