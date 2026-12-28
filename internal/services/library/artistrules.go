@@ -3,11 +3,9 @@ package library
 import (
 	"cmp"
 	"errors"
-	"log/slog"
 	"maps"
 	"reflect"
 	"slices"
-	"time"
 
 	"kontor/internal/checks"
 	"kontor/internal/model"
@@ -28,38 +26,30 @@ type ArtistEffect struct {
 // ArtistRulesText returns the rules of the names in kontor.yaml, or those in
 // use when its part cannot be read.
 func (s *Service) ArtistRulesText() (RuleText, error) {
-	text, err := s.source.names.Text()
-	if err != nil || s.config == "" {
-		return RuleText{Text: text}, err
+	waits := func(section settings.Section) bool {
+		// Without the section the preset counts from the next start.
+		next := section.Artists
+		if section.Text == "" {
+			next = settings.DefaultArtistLanguage()
+		}
+		return !reflect.DeepEqual(next, s.source.names)
 	}
-	section, err := settings.ReadArtistSection(s.config)
-	if err != nil {
-		slog.Warn("the rules of the artist names cannot be saved", "err", err)
-		return RuleText{Text: text, Unread: true}, nil
-	}
-
-	// Without the section the preset counts from the next start.
-	next := section.Artists
-	if section.Text == "" {
-		next = settings.DefaultArtistLanguage()
-	}
-	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: !reflect.DeepEqual(next, s.source.names)}, nil
+	return s.ruleText(ruleSection{
+		used:   s.source.names.Text,
+		read:   settings.ReadArtistSection,
+		waits:  waits,
+		unread: "the rules of the artist names cannot be saved",
+	})
 }
 
 // SaveArtistRules writes rules that work into kontor.yaml, for the next start.
 // No file of music changes.
 func (s *Service) SaveArtistRules(text, stamp string) error {
-	if s.config == "" || stamp == "" {
-		return ErrNoSave
-	}
-	if _, err := readArtistRules(text); err != nil {
+	check := func() error {
+		_, err := readArtistRules(text)
 		return err
 	}
-	err := settings.SaveArtistSection(s.config, text, stamp, time.Now())
-	if errors.Is(err, settings.ErrSection) {
-		return errors.Join(ErrRules, err)
-	}
-	return err
+	return s.saveSection(settings.SaveArtistSection, check, text, stamp)
 }
 
 // readArtistRules reads the rules; ErrRules when they cannot be used.

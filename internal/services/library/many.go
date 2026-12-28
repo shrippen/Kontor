@@ -170,7 +170,7 @@ func (s *Service) ManyForm() (ManyForm, error) {
 	if s.many == nil {
 		return ManyForm{}, ErrReadOnly
 	}
-	return s.many.form.get(s, askForm, s.readForm)
+	return s.many.form.get(s, askForm, "", s.readForm)
 }
 
 func (s *Service) readForm() (ManyForm, error) {
