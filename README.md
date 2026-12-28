@@ -12,6 +12,7 @@ Lizenz GPL-3.0, Quellcode auch des Images: [github.com/shrippen/Kontor](https://
 | [LASTENHEFT.md](LASTENHEFT.md) | Anforderungen mit Nummer und Priorität, Entscheidungen |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Bausteine, Schichten, wohin Neues gehört (Englisch) |
 | [DESIGN.md](DESIGN.md) | Ansichten und Bedienung |
+| [UMSTIEG.md](UMSTIEG.md) | Umstieg von beets, Schritt für Schritt |
 | [skizzen/index.html](skizzen/index.html) | Klickbare Skizze (im Browser öffnen, Daten erfunden) |
 
 ## Installation
