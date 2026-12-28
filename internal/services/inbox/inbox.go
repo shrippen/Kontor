@@ -25,9 +25,7 @@ type Service struct {
 	onHit     func(model.Hit) error      // nil: hits are told to no one
 	storing   sync.Mutex                 // one import at a time, whoever asks
 	lanes     atomic.Pointer[model.Shut] // see Shut
-	refused   atomic.Pointer[refusal]    // see Refused
 	stalled   atomic.Pointer[stall]      // see Stalled
-	checked   atomic.Bool                // the library could be written once since the start
 	importing atomic.Pointer[string]     // see imported
 	misses    misses                     // the folders whose search failed
 	bootlegs  bootlegs                   // what the files in bootleg say

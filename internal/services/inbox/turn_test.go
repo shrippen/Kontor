@@ -114,6 +114,16 @@ func TestPassUnwritable(t *testing.T) {
 	}
 }
 
+// A preview the owner asks for looks again at a library that was refused.
+func TestPreviewLiftsRefusal(t *testing.T) {
+	w := fogWorld(t, "preview/Fog", true)
+	w.refuse(errors.New("permission denied"))
+	must(t, w.takeAsked(context.Background(), ask{kind: askPreview, folder: "preview/Fog", release: foggy}))
+	if why, _ := w.Refused(); why != "" {
+		t.Errorf("still told: %q", why)
+	}
+}
+
 // A pass that is cancelled ends, and says nothing of the library or the inbox.
 func TestPassCancelled(t *testing.T) {
 	w := newWait(t, "auto/Sure")

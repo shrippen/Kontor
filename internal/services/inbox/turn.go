@@ -45,50 +45,26 @@ func unreadable(err error) error {
 	return &inboxError{err}
 }
 
-// refusal is why the library could not be written the last time.
-type refusal struct {
-	why   string
-	empty bool // it is empty and was not adopted yet
-}
-
 // Refused says why the library cannot be written, "" if it could the last time.
 // empty: the owner has to confirm that the empty library is meant.
 func (s *Service) Refused() (why string, empty bool) {
-	if last := s.refused.Load(); last != nil {
-		return last.why, last.empty
+	if err := s.changes.Known().Err; err != nil {
+		return err.Error(), errors.Is(err, change.ErrNewLibrary)
 	}
 	return "", false
 }
 
-// writable is changes.Writable, kept for the page: else only the log has it.
-// Whatever it fails with is about the library as a whole, not about one album.
-func (s *Service) writable() error { return s.note(s.changes.Writable()) }
-
-// note keeps what the library answered.
-func (s *Service) note(err error) error {
-	if err != nil {
-		s.refuse(err)
-		return err
-	}
-	s.refused.Store(nil)
-	s.checked.Store(true)
-	return nil
-}
-
-func (s *Service) refuse(err error) {
-	s.refused.Store(&refusal{why: err.Error(), empty: errors.Is(err, change.ErrNewLibrary)})
-}
+// refuse keeps why work on an album failed for the library as a whole.
+func (s *Service) refuse(err error) { s.changes.Refuse(err) }
 
 // recheck asks again whether the library can be written, where the page says so:
 // of a refusal that may be over, or a preview it shows as ready. It waits for no
 // other writer, which may scan for an hour: what was known stays then.
 func (s *Service) recheck() {
-	if s.refused.Load() == nil && !s.previewed() {
+	if s.changes.Known().Err == nil && !s.previewed() {
 		return
 	}
-	if err := s.changes.TryWritable(); !errors.Is(err, change.ErrBusy) {
-		_ = s.note(err) // kept for the page
-	}
+	_ = s.changes.TryWritable() // kept for the page
 }
 
 // AskRecheck queues a new look at what the page says keeps Kontor from storing:
@@ -96,7 +72,7 @@ func (s *Service) recheck() {
 // queue does the looking, not the page.
 func (s *Service) AskRecheck() {
 	why, _ := s.Refused()
-	nothing := why == "" && !s.unread() && (s.checked.Load() || !s.previewed())
+	nothing := why == "" && !s.unread() && (s.changes.Known().Asked || !s.previewed())
 	if !s.Writes() || nothing || s.queue.Busy(askRecheck, "") {
 		return
 	}
@@ -108,7 +84,7 @@ func (s *Service) AskRecheck() {
 			}
 			s.stall(unreadable(err))
 		}
-		if why, _ := s.Refused(); why != "" || !s.checked.Load() {
+		if why, _ := s.Refused(); why != "" || !s.changes.Known().Asked {
 			s.recheck()
 		}
 		return nil
@@ -186,7 +162,7 @@ func (s *Service) block() (Block, error) {
 		return "", err
 	case len(shut.Told()) > 0:
 		return BlockShut, nil
-	case s.refused.Load() != nil:
+	case s.changes.Known().Err != nil:
 		return BlockRefused, nil
 	}
 	return "", nil
@@ -198,7 +174,7 @@ func (s *Service) holdup() Block {
 	switch {
 	case why != "" || s.Stalled() != "":
 		return BlockHeld
-	case !s.checked.Load():
+	case !s.changes.Known().Asked:
 		return BlockUnchecked
 	}
 	return ""
@@ -267,5 +243,5 @@ func (r Result) Stage() model.Stage {
 // Unsure names what Waiting hangs on that is not in the database.
 func (s *Service) Unsure() string {
 	why, _ := s.Refused()
-	return fmt.Sprint(s.queue.Changes(), s.Shut(), s.imported(), why, s.Stalled(), s.checked.Load())
+	return fmt.Sprint(s.queue.Changes(), s.Shut(), s.imported(), why, s.Stalled(), s.changes.Known().Asked)
 }

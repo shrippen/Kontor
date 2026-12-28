@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"kontor/internal/files"
@@ -97,8 +98,9 @@ type Service struct {
 	writer  Writer
 	folders files.Folders
 	applied []func(folders []string)
-	guard   func(model.Change) error // see Guard; nil: nothing is asked
-	music   *Service                 // see Require; nil: nothing else is needed
+	guard   func(model.Change) error    // see Guard; nil: nothing is asked
+	music   *Service                    // see Require; nil: nothing else is needed
+	known   atomic.Pointer[Writability] // see Known
 }
 
 // New returns the service.
@@ -194,17 +196,6 @@ func Unwritable(err error) bool {
 	return errors.Is(err, ErrLibrary) || errors.Is(err, ErrNewLibrary) || errors.Is(err, errNoMark) ||
 		errors.Is(err, apply.ErrFolder) || errors.Is(err, apply.ErrReadOnly) ||
 		errors.Is(err, errUnmarked) || errors.Is(err, errBackupAway)
-}
-
-// Writable says whether a change may run now: the library is the known
-// one and no other writer holds it long.
-func (s *Service) Writable() error {
-	unlock, err := s.lock()
-	if err != nil {
-		return err
-	}
-	unlock()
-	return nil
 }
 
 // Tried returns the import, or the change that is not over, that holds an
@@ -367,6 +358,8 @@ func (s *Service) Alone(fn func() error) error {
 // lock waits for other writers and makes sure this is the right library. The
 // first time it marks the library.
 func (s *Service) lock() (unlock func(), err error) {
+	defer func() { s.keep(err) }()
+
 	if err := s.needed(); err != nil {
 		return nil, err
 	}

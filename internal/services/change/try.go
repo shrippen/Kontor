@@ -61,20 +61,3 @@ func (s *Service) resumed() ([]int64, error) {
 	}
 	return ids, s.changes.Resume()
 }
-
-// TryWritable is Writable that waits for no other writer: ErrBusy while one
-// holds the lock. For what only a page asks.
-func (s *Service) TryWritable() error {
-	if err := s.needed(); err != nil {
-		return err
-	}
-	unlock, err := s.writer.TryLock()
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	if err := s.identify(); err != nil {
-		return s.named(err)
-	}
-	return nil
-}

@@ -132,7 +132,7 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 
 	// Before each album: the library not mounted is no album's
 	// fault, and a preview made then would be left behind.
-	if err := s.writable(); err != nil {
+	if err := s.changes.Writable(); err != nil {
 		return err
 	}
 	s.importing.Store(&f.Folder)

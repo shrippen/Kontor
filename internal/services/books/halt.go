@@ -54,9 +54,9 @@ func (s *Service) Halts(library string) ([]Halt, error) {
 	}
 	out := slices.DeleteFunc(r.halts(), func(h Halt) bool { return h.Why == model.HeldScan && (scan.Running || scan.Err == "") })
 
-	switch last, unseen := lib.checked.Load(), lib.unseen.Load(); {
-	case last.state() == UnreadyRefused:
-		out = append(out, Halt{model.HeldRetry, last.why})
+	switch refused, unseen := lib.known().Err, lib.unseen.Load(); {
+	case refused != nil:
+		out = append(out, Halt{model.HeldRetry, refused.Error()})
 	case unseen != nil:
 		out = append(out, Halt{model.HeldRetry, *unseen})
 	}

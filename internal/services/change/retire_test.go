@@ -445,6 +445,28 @@ func TestRetireBackupAway(t *testing.T) {
 	}
 }
 
+// A backup that goes while an original comes back says nothing of the library.
+func TestRetireBackupGoesMidway(t *testing.T) {
+	w := newBackup(t)
+	planned := w.retirement(t, "Fog")
+	if err := w.good().Apply(planned.ID); err != nil {
+		t.Fatal(err)
+	}
+	backup := w.folders[model.RootBackup]
+	away := func() {
+		if err := errors.Join(os.Rename(backup, backup+".away"), os.Mkdir(backup, 0o755)); err != nil {
+			t.Error(err)
+		}
+	}
+	s := w.service(&addingWriter{Writer: w.writer(), add: away})
+	if _, err := s.Undo(planned.ID); !change.Unwritable(err) {
+		t.Fatalf("undo: %v", err)
+	}
+	if got := s.Known(); !got.Asked || got.Err != nil {
+		t.Errorf("of the library: %+v", got)
+	}
+}
+
 // A file that comes while the entry is moved does not stay behind alone: all of
 // it stays.
 func TestRetireFileCameMeanwhile(t *testing.T) {

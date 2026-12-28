@@ -140,7 +140,7 @@ func (s *Service) arrival(folder string) (Arrival, error) {
 	if lib == nil {
 		return out, ErrNoBook
 	}
-	out.WaitingBook, out.Joins, out.Mix, out.Unready = book, joins(book), mixOf(book), lib.checked.Load().state()
+	out.WaitingBook, out.Joins, out.Mix, out.Unready = book, joins(book), mixOf(book), unready(lib.known())
 	out.unscanned = s.scanFailed()
 	out.Asking, out.Asks, out.Unasked = asking, s.in.Asks.Serving(), reasonOf(s.in.Asks.Err(askKind(service), folder))
 	out.AskedOf = service
