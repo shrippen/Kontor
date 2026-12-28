@@ -164,24 +164,22 @@ type origin struct {
 
 func (r *Changes) cameFrom(folder string, until int64) ([]origin, error) {
 	// The names from "A/" on end before "A0", see BelowBusy.
-	rows, err := r.db.Query(`SELECT DISTINCT c.id, c.ended, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
+	seen := map[origin]bool{}
+	err := eachRow(r.db, `SELECT DISTINCT c.id, c.ended, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
 		WHERE s.to_root = ? AND s.to_rel >= ? AND s.to_rel < ? AND s.from_root = ? AND c.library = ? AND c.kind = ? AND c.state = ? AND c.id <= ?`,
-		model.RootLibrary, folder+"/", folder+"0", model.RootLibrary, r.library, model.ChangeMove, model.StateApplied, until)
+		[]any{model.RootLibrary, folder + "/", folder + "0", model.RootLibrary, r.library, model.ChangeMove, model.StateApplied, until}, func(row scanner) error {
+			var id, ended int64
+			var from, to string
+			if err := row.Scan(&id, &ended, &from, &to); err != nil {
+				return err
+			}
+			if path.Dir(to) == folder && path.Dir(from) != folder {
+				seen[origin{change: id, ended: ended, folder: path.Dir(from)}] = true
+			}
+			return nil
+		})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	seen := map[origin]bool{}
-	for rows.Next() {
-		var id, ended int64
-		var from, to string
-		if err := rows.Scan(&id, &ended, &from, &to); err != nil {
-			return nil, err
-		}
-		if path.Dir(to) == folder && path.Dir(from) != folder {
-			seen[origin{change: id, ended: ended, folder: path.Dir(from)}] = true
-		}
-	}
-	return slices.Collect(maps.Keys(seen)), rows.Err()
+	return slices.Collect(maps.Keys(seen)), nil
 }

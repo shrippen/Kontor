@@ -23,24 +23,16 @@ type Tried struct {
 
 // Tried returns the asks of one source, by artist.
 func (r *Discover) Tried(source model.OutsideService) (map[string]Tried, error) {
-	rows, err := r.db.Query("SELECT seed, tried, ok FROM discover_tried WHERE source = ?", source)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]Tried{}
-	for rows.Next() {
+	return keyed(r.db, "SELECT seed, tried, ok FROM discover_tried WHERE source = ?", []any{source}, func(row scanner) (string, Tried, error) {
 		var seed string
 		var at int64
 		var t Tried
-		if err := rows.Scan(&seed, &at, &t.OK); err != nil {
-			return nil, err
+		if err := row.Scan(&seed, &at, &t.OK); err != nil {
+			return seed, t, err
 		}
 		t.At = time.Unix(at, 0)
-		out[seed] = t
-	}
-	return out, rows.Err()
+		return seed, t, nil
+	})
 }
 
 // SetTried notes an ask.
@@ -71,26 +63,25 @@ func (r *Discover) SetSimilar(source model.OutsideService, seed string, artists 
 
 // Similar returns all stored answers.
 func (r *Discover) Similar() ([]model.SimilarAnswer, error) {
-	rows, err := r.db.Query("SELECT source, seed, artist_id, name FROM discover_similar ORDER BY source, seed, rank")
+	var out []model.SimilarAnswer
+	var last string
+	err := eachRow(r.db, "SELECT source, seed, artist_id, name FROM discover_similar ORDER BY source, seed, rank",
+		nil, func(row scanner) error {
+			var source, seed string
+			var a model.Artist
+			if err := row.Scan(&source, &seed, &a.ID, &a.Name); err != nil {
+				return err
+			}
+			if key := source + "/" + seed; key != last {
+				out, last = append(out, model.SimilarAnswer{Seed: seed}), key
+			}
+			out[len(out)-1].Artists = append(out[len(out)-1].Artists, a)
+			return nil
+		})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	var out []model.SimilarAnswer
-	var last string
-	for rows.Next() {
-		var source, seed string
-		var a model.Artist
-		if err := rows.Scan(&source, &seed, &a.ID, &a.Name); err != nil {
-			return nil, err
-		}
-		if key := source + "/" + seed; key != last {
-			out, last = append(out, model.SimilarAnswer{Seed: seed}), key
-		}
-		out[len(out)-1].Artists = append(out[len(out)-1].Artists, a)
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // SetFound replaces the similar artists as worked out, the best first.
@@ -115,25 +106,17 @@ func (r *Discover) SetFound(found []model.Similar) error {
 
 // Found returns them.
 func (r *Discover) Found() ([]model.Similar, error) {
-	rows, err := r.db.Query("SELECT artist_id, name, because FROM discover_found ORDER BY pos")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Similar
-	for rows.Next() {
+	return collect(r.db, "SELECT artist_id, name, because FROM discover_found ORDER BY pos", nil, func(row scanner) (model.Similar, error) {
 		var f model.Similar
 		var because string
-		if err := rows.Scan(&f.Artist.ID, &f.Artist.Name, &because); err != nil {
-			return nil, err
+		if err := row.Scan(&f.Artist.ID, &f.Artist.Name, &because); err != nil {
+			return f, err
 		}
 		if err := json.Unmarshal([]byte(because), &f.Because); err != nil {
-			return nil, err
+			return f, err
 		}
-		out = append(out, f)
-	}
-	return out, rows.Err()
+		return f, nil
+	})
 }
 
 // SetPlays replaces how often each artist was heard, by the key of the name.
@@ -153,22 +136,7 @@ func (r *Discover) SetPlays(plays map[string]int) error {
 
 // Plays returns them.
 func (r *Discover) Plays() (map[string]int, error) {
-	rows, err := r.db.Query("SELECT name, plays FROM discover_plays")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]int{}
-	for rows.Next() {
-		var name string
-		var n int
-		if err := rows.Scan(&name, &n); err != nil {
-			return nil, err
-		}
-		out[name] = n
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT name, plays FROM discover_plays", nil, pair[string, int])
 }
 
 // SetTrouble notes why a source could not be asked, TroubleNone that it could.
@@ -179,22 +147,7 @@ func (r *Discover) SetTrouble(source model.OutsideService, trouble model.SourceT
 
 // Troubles returns the sources that were asked, each with its trouble.
 func (r *Discover) Troubles() (map[model.OutsideService]model.SourceTrouble, error) {
-	rows, err := r.db.Query("SELECT source, trouble FROM discover_sources")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[model.OutsideService]model.SourceTrouble{}
-	for rows.Next() {
-		var source model.OutsideService
-		var trouble model.SourceTrouble
-		if err := rows.Scan(&source, &trouble); err != nil {
-			return nil, err
-		}
-		out[source] = trouble
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT source, trouble FROM discover_sources", nil, pair[model.OutsideService, model.SourceTrouble])
 }
 
 // Hide puts a suggestion aside for good.
@@ -211,19 +164,10 @@ func (r *Discover) Show(h model.Hidden) error {
 
 // Hidden returns what was put aside, by name.
 func (r *Discover) Hidden() ([]model.Hidden, error) {
-	rows, err := r.db.Query("SELECT kind, id, name FROM discover_hidden ORDER BY kind, name COLLATE NOCASE, id")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Hidden
-	for rows.Next() {
-		var h model.Hidden
-		if err := rows.Scan(&h.Kind, &h.ID, &h.Name); err != nil {
-			return nil, err
-		}
-		out = append(out, h)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT kind, id, name FROM discover_hidden ORDER BY kind, name COLLATE NOCASE, id",
+		nil, func(row scanner) (model.Hidden, error) {
+			var h model.Hidden
+			err := row.Scan(&h.Kind, &h.ID, &h.Name)
+			return h, err
+		})
 }

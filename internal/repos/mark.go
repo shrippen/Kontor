@@ -85,25 +85,14 @@ func (r *Mark) Compare(found string) (Identity, error) {
 // Holders returns the other libraries this mark is stored for, also those
 // kontor.yaml no longer names.
 func (r *Mark) Holders(mark string) ([]string, error) {
-	rows, err := r.db.Query("SELECT name FROM meta WHERE "+ofLibraries+" AND value = ? AND name <> ? ORDER BY name", metaLibrary, metaLibrary, mark, r.name)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		if name == metaLibrary {
-			out = append(out, model.MusicLibrary)
-			continue
-		}
-		out = append(out, strings.TrimPrefix(name, metaLibrary+":"))
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT name FROM meta WHERE "+ofLibraries+" AND value = ? AND name <> ? ORDER BY name",
+		[]any{metaLibrary, metaLibrary, mark, r.name}, func(row scanner) (string, error) {
+			name, err := single[string](row)
+			if name == metaLibrary {
+				return model.MusicLibrary, err
+			}
+			return strings.TrimPrefix(name, metaLibrary+":"), err
+		})
 }
 
 // Set stores the mark, and drops it for any other library: it belongs to one.

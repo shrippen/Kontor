@@ -62,27 +62,20 @@ func (r *Watched) SetProfile(artist model.Watched) error {
 
 // All returns the watched artists by name.
 func (r *Watched) All() ([]model.Watched, error) {
-	rows, err := r.db.Query("SELECT artist_id, kind, name, since, kinds, added, mode, quality FROM watched ORDER BY name COLLATE NOCASE, artist_id")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Watched
-	for rows.Next() {
-		var w model.Watched
-		var kinds string
-		var added int64
-		if err := rows.Scan(&w.ID, &w.Kind, &w.Name, &w.Since, &kinds, &added, &w.Mode, &w.Quality); err != nil {
-			return nil, err
-		}
-		if err := json.Unmarshal([]byte(kinds), &w.Kinds); err != nil {
-			return nil, err
-		}
-		w.Added = time.Unix(added, 0)
-		out = append(out, w)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT artist_id, kind, name, since, kinds, added, mode, quality FROM watched ORDER BY name COLLATE NOCASE, artist_id",
+		nil, func(row scanner) (model.Watched, error) {
+			var w model.Watched
+			var kinds string
+			var added int64
+			if err := row.Scan(&w.ID, &w.Kind, &w.Name, &w.Since, &kinds, &added, &w.Mode, &w.Quality); err != nil {
+				return w, err
+			}
+			if err := json.Unmarshal([]byte(kinds), &w.Kinds); err != nil {
+				return w, err
+			}
+			w.Added = time.Unix(added, 0)
+			return w, nil
+		})
 }
 
 // SetGroups replaces the release groups of an artist, as asked at that time.
@@ -159,41 +152,18 @@ func (r *Watched) suggested(id string) (string, error) {
 
 // Asked says when each artist was last asked for.
 func (r *Watched) Asked() (map[string]time.Time, error) {
-	rows, err := r.db.Query("SELECT artist_id, asked FROM discography_asked WHERE asked > 0")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]time.Time{}
-	for rows.Next() {
+	return keyed(r.db, "SELECT artist_id, asked FROM discography_asked WHERE asked > 0", nil, func(row scanner) (string, time.Time, error) {
 		var id string
 		var asked int64
-		if err := rows.Scan(&id, &asked); err != nil {
-			return nil, err
-		}
-		out[id] = time.Unix(asked, 0)
-	}
-	return out, rows.Err()
+		err := row.Scan(&id, &asked)
+		at := time.Unix(asked, 0)
+		return id, at, err
+	})
 }
 
 // Whole says of which artists MusicBrainz' list came in full.
 func (r *Watched) Whole() (map[string]bool, error) {
-	rows, err := r.db.Query("SELECT artist_id FROM discography_asked WHERE asked > 0 AND list = ?", model.ListWhole)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]bool{}
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out[id] = true
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT artist_id FROM discography_asked WHERE asked > 0 AND list = ?", []any{model.ListWhole}, member[string])
 }
 
 // Recent returns by artist the release groups of the watched artists that
@@ -226,24 +196,10 @@ func (r *Watched) Dates(groups []string) (map[string][]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query(`WITH asked AS MATERIALIZED (SELECT artist_id, group_id, date FROM discography
+	return grouped(r.db, `WITH asked AS MATERIALIZED (SELECT artist_id, group_id, date FROM discography
 			WHERE group_id IN (SELECT value FROM json_each(?)))
 		SELECT DISTINCT group_id, date FROM asked JOIN watched USING (artist_id) WHERE date <> ''
-		AND group_id IN (SELECT group_id FROM asked GROUP BY group_id HAVING min(date) <> max(date))`, string(ids))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]string{}
-	for rows.Next() {
-		var id, date string
-		if err := rows.Scan(&id, &date); err != nil {
-			return nil, err
-		}
-		out[id] = append(out[id], date)
-	}
-	return out, rows.Err()
+		AND group_id IN (SELECT group_id FROM asked GROUP BY group_id HAVING min(date) <> max(date))`, []any{string(ids)}, pair[string, string])
 }
 
 // StudioAlbums returns by artist of the library the release groups that are
@@ -262,47 +218,24 @@ func (r *Watched) GroupsOf(id string) ([]model.ReleaseGroup, error) {
 }
 
 func (r *Watched) groups(query string, args ...any) (map[string][]model.ReleaseGroup, error) {
-	rows, err := r.db.Query(query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]model.ReleaseGroup{}
-	for rows.Next() {
+	return grouped(r.db, query, args, func(row scanner) (string, model.ReleaseGroup, error) {
 		var owner, secondary string
 		var g model.ReleaseGroup
-		if err := rows.Scan(&owner, &g.ID, &g.Title, &g.Type, &secondary, &g.FirstDate, &g.Artist); err != nil {
-			return nil, err
+		if err := row.Scan(&owner, &g.ID, &g.Title, &g.Type, &secondary, &g.FirstDate, &g.Artist); err != nil {
+			return owner, g, err
 		}
 		if secondary != "[]" && secondary != "null" { // most have none
 			if err := json.Unmarshal([]byte(secondary), &g.Secondary); err != nil {
-				return nil, err
+				return owner, g, err
 			}
 		}
-		out[owner] = append(out[owner], g)
-	}
-	return out, rows.Err()
+		return owner, g, nil
+	})
 }
 
 // Seen returns what became of the new releases, by release group.
 func (r *Watched) Seen() (map[string]model.NewsState, error) {
-	rows, err := r.db.Query("SELECT group_id, state FROM news_seen")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.NewsState{}
-	for rows.Next() {
-		var id string
-		var state model.NewsState
-		if err := rows.Scan(&id, &state); err != nil {
-			return nil, err
-		}
-		out[id] = state
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT group_id, state FROM news_seen", nil, pair[string, model.NewsState])
 }
 
 // SetSeen keeps what became of releases. A hidden one stays hidden.
@@ -321,29 +254,22 @@ func (r *Watched) SetSeen(ids []string, state model.NewsState, at time.Time) err
 
 // Fetched returns the releases handed to the downloads, by release group.
 func (r *Watched) Fetched() (map[string]model.Handed, error) {
-	rows, err := r.db.Query("SELECT n.group_id, n.download, n.at, ifnull(d.state, ''), ifnull(d.ended, 0), ifnull(d.quality, ''), ifnull(d.note, '') FROM news_fetched n LEFT JOIN downloads d ON d.id = n.download")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.Handed{}
-	for rows.Next() {
-		var id, text string
-		var h model.Handed
-		var at, ended int64
-		if err := rows.Scan(&id, &h.Download, &at, &h.State, &ended, &h.Quality, &text); err != nil {
-			return nil, err
-		}
-		var note model.DownloadNote
-		if err := yaml.Unmarshal([]byte(text), &note); err != nil {
-			return nil, err
-		}
-		h.At, h.Ended = time.Unix(at, 0), fromNanos(ended)
-		h.Have = slices.ContainsFunc(note.Reasons, func(f model.Flaw) bool { return f.Kind == model.FlawHave })
-		out[id] = h
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT n.group_id, n.download, n.at, ifnull(d.state, ''), ifnull(d.ended, 0), ifnull(d.quality, ''), ifnull(d.note, '') FROM news_fetched n LEFT JOIN downloads d ON d.id = n.download",
+		nil, func(row scanner) (string, model.Handed, error) {
+			var id, text string
+			var h model.Handed
+			var at, ended int64
+			if err := row.Scan(&id, &h.Download, &at, &h.State, &ended, &h.Quality, &text); err != nil {
+				return id, h, err
+			}
+			var note model.DownloadNote
+			if err := yaml.Unmarshal([]byte(text), &note); err != nil {
+				return id, h, err
+			}
+			h.At, h.Ended = time.Unix(at, 0), fromNanos(ended)
+			h.Have = slices.ContainsFunc(note.Reasons, func(f model.Flaw) bool { return f.Kind == model.FlawHave })
+			return id, h, nil
+		})
 }
 
 // SetFetched keeps which download a release was handed to.
@@ -361,21 +287,12 @@ func (r *Watched) AddHit(hit model.Hit) error {
 
 // UntoldHits returns the hits no message named yet, by folder.
 func (r *Watched) UntoldHits() ([]model.Hit, error) {
-	rows, err := r.db.Query("SELECT folder, release_id, artist, title FROM hits WHERE told = 0 ORDER BY folder, release_id")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Hit
-	for rows.Next() {
-		var h model.Hit
-		if err := rows.Scan(&h.Folder, &h.ReleaseID, &h.Artist, &h.Title); err != nil {
-			return nil, err
-		}
-		out = append(out, h)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT folder, release_id, artist, title FROM hits WHERE told = 0 ORDER BY folder, release_id",
+		nil, func(row scanner) (model.Hit, error) {
+			var h model.Hit
+			err := row.Scan(&h.Folder, &h.ReleaseID, &h.Artist, &h.Title)
+			return h, err
+		})
 }
 
 // SetHitsTold marks hits as told.

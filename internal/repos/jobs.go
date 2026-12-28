@@ -40,19 +40,10 @@ func (r *Jobs) Drop(queue string, seq int64) error {
 
 // List returns the jobs of a queue in their order.
 func (r *Jobs) List(queue string) ([]model.StoredJob, error) {
-	rows, err := r.db.Query("SELECT seq, kind, key, data, tries FROM jobs WHERE queue = ? ORDER BY seq", queue)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.StoredJob
-	for rows.Next() {
-		var j model.StoredJob
-		if err := rows.Scan(&j.Seq, &j.Kind, &j.Key, &j.Data, &j.Tries); err != nil {
-			return nil, err
-		}
-		out = append(out, j)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT seq, kind, key, data, tries FROM jobs WHERE queue = ? ORDER BY seq",
+		[]any{queue}, func(row scanner) (model.StoredJob, error) {
+			var j model.StoredJob
+			err := row.Scan(&j.Seq, &j.Kind, &j.Key, &j.Data, &j.Tries)
+			return j, err
+		})
 }

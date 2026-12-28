@@ -13,21 +13,7 @@ func (r *Albums) Kept(folder string) ([]string, error) {
 
 // KeptAll returns the protected tags of all albums, by folder.
 func (r *Albums) KeptAll() (map[string][]string, error) {
-	rows, err := r.db.Query("SELECT folder, tag FROM kept_fields")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]string{}
-	for rows.Next() {
-		var folder, tag string
-		if err := rows.Scan(&folder, &tag); err != nil {
-			return nil, err
-		}
-		out[folder] = append(out[folder], tag)
-	}
-	return out, rows.Err()
+	return grouped(r.db, "SELECT folder, tag FROM kept_fields", nil, pair[string, string])
 }
 
 // Keep protects a tag of the album in a folder.

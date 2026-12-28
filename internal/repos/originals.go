@@ -18,27 +18,21 @@ func NewOriginals(d *sql.DB) *Originals { return &Originals{db: d} }
 
 // All returns every original, by name.
 func (r *Originals) All() ([]model.Original, error) {
-	rows, err := r.db.Query(`SELECT o.name, o.loose, o.problem, f.name, f.size, f.changed, f.touched, f.length_ms, f.estimated, f.said, f.problem
-		FROM originals o LEFT JOIN original_files f ON f.original = o.name ORDER BY o.name, f.number`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
 	var out []model.Original
-	for rows.Next() {
+	err := eachRow(r.db, `SELECT o.name, o.loose, o.problem, f.name, f.size, f.changed, f.touched, f.length_ms, f.estimated, f.said, f.problem
+		FROM originals o LEFT JOIN original_files f ON f.original = o.name ORDER BY o.name, f.number`, nil, func(row scanner) error {
 		var one model.Original
 		var name, said, problem sql.NullString
 		var size, changed, touched, length sql.NullInt64
 		var estimated sql.NullBool
-		if err := rows.Scan(&one.Name, &one.Loose, &one.Problem, &name, &size, &changed, &touched, &length, &estimated, &said, &problem); err != nil {
-			return nil, err
+		if err := row.Scan(&one.Name, &one.Loose, &one.Problem, &name, &size, &changed, &touched, &length, &estimated, &said, &problem); err != nil {
+			return err
 		}
 		if len(out) == 0 || out[len(out)-1].Name != one.Name {
 			out = append(out, one)
 		}
 		if !name.Valid {
-			continue // it holds no file
+			return nil // it holds no file
 		}
 
 		file := model.OriginalFile{
@@ -46,12 +40,16 @@ func (r *Originals) All() ([]model.Original, error) {
 			Length: time.Duration(length.Int64) * time.Millisecond, Estimated: estimated.Bool, Problem: problem.String,
 		}
 		if err := json.Unmarshal([]byte(said.String), &file.Said); err != nil {
-			return nil, err
+			return err
 		}
 		last := &out[len(out)-1]
 		last.Files = append(last.Files, file)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // Retired returns the names of the originals a change of any library moved to
@@ -69,22 +67,8 @@ func (r *Originals) Returned() ([]string, error) {
 // changed are the originals of the applied changes of a kind.
 func (r *Originals) changed(kind model.ChangeKind) ([]string, error) {
 	prefix := model.Place{Root: model.RootBackup}.String() // of Change.Folder
-	rows, err := r.db.Query("SELECT substr(folder, length(?1) + 1) FROM changes WHERE kind = ?2 AND state = ?3 AND instr(folder, ?1) = 1",
-		prefix, kind, model.StateApplied)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		out = append(out, name)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT substr(folder, length(?1) + 1) FROM changes WHERE kind = ?2 AND state = ?3 AND instr(folder, ?1) = 1",
+		[]any{prefix, kind, model.StateApplied}, single[string])
 }
 
 // Put replaces an original.
@@ -124,31 +108,24 @@ func (r *Originals) Drop(names []string) error {
 
 // Checks returns the last check of each original that had one, by name.
 func (r *Originals) Checks() (map[string]model.OriginalCheck, error) {
-	rows, err := r.db.Query("SELECT name, library, folder, verdict, file, checked, sources, m4b FROM original_checks")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.OriginalCheck{}
-	for rows.Next() {
-		var one model.OriginalCheck
-		var at int64
-		var sources, m4b string
-		if err := rows.Scan(&one.Name, &one.Library, &one.Folder, &one.Verdict, &one.File, &at, &sources, &m4b); err != nil {
-			return nil, err
-		}
-		one.At = time.Unix(0, at)
-		var bad error
-		if one.Sources, err = unpack(sources); err == nil {
-			one.M4B, bad = unpack(m4b)
-		}
-		if err := errors.Join(err, bad); err != nil {
-			return nil, err
-		}
-		out[one.Name] = one
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT name, library, folder, verdict, file, checked, sources, m4b FROM original_checks",
+		nil, func(row scanner) (string, model.OriginalCheck, error) {
+			var one model.OriginalCheck
+			var at int64
+			var sources, m4b string
+			if err := row.Scan(&one.Name, &one.Library, &one.Folder, &one.Verdict, &one.File, &at, &sources, &m4b); err != nil {
+				return one.Name, one, err
+			}
+			one.At = time.Unix(0, at)
+			var err, bad error
+			if one.Sources, err = unpack(sources); err == nil {
+				one.M4B, bad = unpack(m4b)
+			}
+			if err := errors.Join(err, bad); err != nil {
+				return one.Name, one, err
+			}
+			return one.Name, one, nil
+		})
 }
 
 // PutCheck replaces the check of an original.
