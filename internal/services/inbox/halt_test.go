@@ -36,7 +36,7 @@ func TestHaltAll(t *testing.T) {
 				if !slices.Contains(passes, block) {
 					t.Fatal("say how it comes about and have Halt tell it, or that it passes")
 				}
-				arrange = func(w *waitWorld) { w.checked.Store(false) }
+				arrange = func(*waitWorld) {} // nobody has looked yet
 			}
 			if got, _, err := w.Halt(); got != "" || err != nil {
 				t.Fatalf("told %q before, %v", got, err)

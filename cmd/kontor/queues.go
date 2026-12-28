@@ -86,9 +86,8 @@ func (a *app) queues() []*jobs.Queue {
 }
 
 // restoreJobs has the owner's requests kept from now on and queues those a
-// restart cut off. Call it after the pages are wired and before anything is
-// served. Read-only, the queues that write are not served: their jobs
-// stay as they are.
+// restart cut off. Call it before anything is served. Read-only, the queues
+// that write are not served: their jobs stay as they are.
 func (a *app) restoreJobs() {
 	journal := repos.NewJobs(a.db)
 	for _, row := range a.queueTable() {

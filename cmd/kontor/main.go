@@ -85,8 +85,6 @@ func (a *app) serve(ctx context.Context) error {
 	if ctx.Err() == nil {
 		a.repairOthers()
 	}
-	// The pages come first: a run that is restored makes some of its tasks
-	// by them.
 	pulse := repos.NewPulse(a.db)
 	defer pulse.Close()
 	server := newServer(a.set.Listen, a.pages(pulse))

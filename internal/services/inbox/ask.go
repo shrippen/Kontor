@@ -238,7 +238,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 	if err == nil {
 		_, err = s.planImport(ctx, f.Folder, release, model.OriginOwner, mode, old)
 	}
-	if !s.checked.Load() {
+	if last := s.changes.Known(); !last.Asked || last.Err != nil {
 		s.recheck() // else the new preview is not ready to be stored
 	}
 	if err != nil || f.Problem == "" {
@@ -274,7 +274,7 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 	}
 
 	// Before each album, as in importLocked.
-	if err := s.writable(); err != nil {
+	if err := s.changes.Writable(); err != nil {
 		return err
 	}
 	if err := s.changes.Apply(id); err != nil {
