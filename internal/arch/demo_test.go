@@ -52,6 +52,7 @@ func TestDemoGuardSees(t *testing.T) {
 		{"word cut", "CO\\\nPY demo ./demo\n", false},
 		{"bind", "RUN --mount=type=bind,target=/x true\n", false},
 		{"mount without type", "RUN --mount=source=demo,target=/x true\n", false},
+		{"another escape", "# escape=`\nCOPY cmd `\n    demo ./\n", false},
 		{"mount on the next line", "RUN \\\n    --mount=target=/x true\n", false},
 	} {
 		root := t.TempDir()

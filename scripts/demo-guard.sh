@@ -4,6 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# With another sign for continued lines, what follows would read them wrong.
+if grep -iE '^[[:space:]]*#[[:space:]]*escape[[:space:]]*=' Dockerfile; then
+    echo "demo-guard: the escape directive is not understood" >&2
+    exit 1
+fi
+
 # The Dockerfile as Docker reads it: comments and empty lines dropped, continued
 # lines joined, so that "COPY cmd \" + "demo ./" is one.
 lines="$(grep -vE '^[[:space:]]*(#|$)' Dockerfile | sed -e ':a' -e '/\\[[:space:]]*$/{N; s/\\[[:space:]]*\n//; ba' -e '}')"
