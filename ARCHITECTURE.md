@@ -175,6 +175,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new health check | A function in `checks/`, its texts in both catalogs, a test; data that needs disk or network is gathered by `services/library` (the damage check is not yet in `services/health`) |
 | A new outside service to show on `/gesundheit` | A constant in `model`, its hosts in `cmd/kontor/outside.go`, whether it is set up in `health.go` there, its name in both catalogs |
 | A further source of similar artists | A driver with `Similar`, a constant in `model`, added in `cmd/kontor` (`wireDiscover`), its host and name as for any outside service |
+| Keeping the answers of an outside service | `repos.Kept.Answered` (from memory, else ask and keep); a driver names it as an interface of its own, as `drivers/lyrics` does |
 | A new maintenance proposal | A kind in `model` (`HintKinds`), a case in `checks/hints.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/library` |
 | A new maintenance proposal for audiobooks | A kind in `model` (`BookHintKinds`), a case in `services/bookcare/care.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/books`. It is there and not in `checks/`, which `services/bookcare` may not use |
 | Another way for files to come in | `files/apply` (`Incoming`), reached through `change.Receive` (`ReceivePacked` for one packed file), the names checked in the service that takes them in (`services/inbox`: browser, `services/fetch`: downloads); needs the owner's yes |
