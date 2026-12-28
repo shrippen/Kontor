@@ -48,7 +48,7 @@ Bildnummern: Tareks Sitzung. Status überall: offen.
 - **Erwartet:** Knopf sofort sichtbar, wie bei „Slow Light“.
 - **Beleg:** Bilder 15, 27, 30
 - **Nachgeprüft:** ja
-- **Einordnung:** Die Liste klappt nur bei vielen Zeilen zu. Hier sind es wenige Dateien mit je sehr vielen Tags.
+- **Einordnung:** Die Liste klappt erst ab fünf Dateien zu. Hier sind es vier, jede mit sehr vielen Tags.
 
 ### Q1-03 Ein Album kommt ohne Cover, ohne Hinweis
 
