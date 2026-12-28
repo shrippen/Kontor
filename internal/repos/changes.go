@@ -120,14 +120,20 @@ var ErrNoChange = model.NotFound("no such change")
 // Get returns one change of any library with its steps, to be shown: they
 // lack their Content. A change to be carried out comes from Full.
 func (r *Changes) Get(id int64) (model.Change, error) {
-	change, err := scanChange(r.db.QueryRow("SELECT "+changeCols+" FROM changes WHERE id = ?", id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return change, fmt.Errorf("%w: %d", ErrNoChange, id)
-	}
+	change, err := r.Head(id)
 	if err != nil {
 		return change, err
 	}
 	change.Steps, err = r.steps(id)
+	return change, err
+}
+
+// Head is Get without the steps.
+func (r *Changes) Head(id int64) (model.Change, error) {
+	change, err := scanChange(r.db.QueryRow("SELECT "+changeCols+" FROM changes WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return change, fmt.Errorf("%w: %d", ErrNoChange, id)
+	}
 	return change, err
 }
 

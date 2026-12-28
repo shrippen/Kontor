@@ -2159,7 +2159,7 @@ origin.unreadable: The report cannot be read.
 origin.release: Release
 origin.why.sure: Kontor found it sure.
 origin.why.preferred: "Found sure; your preference (prefer_release) decided among equal releases."
-origin.why.named: "Found sure; among equal releases the one the tags name (ID, barcode or catalogue number)."
+origin.why.named: "Found sure; among equal releases Kontor took the one the tags name (ID, barcode or catalogue number)."
 origin.why.picked: You chose it from the candidates.
 origin.why.entered: Its ID was entered.
 origin.why.bootleg: "Bootleg: no release, its own tags stay."

@@ -2159,7 +2159,7 @@ origin.unreadable: Der Bericht ist nicht lesbar.
 origin.release: Ausgabe
 origin.why.sure: Kontor hat sie als sicher erkannt.
 origin.why.preferred: "Sicher erkannt; unter gleich guten Ausgaben entschied die Vorliebe (prefer_release)."
-origin.why.named: "Sicher erkannt; unter gleich guten Ausgaben entschied die von den Tags genannte (ID, Barcode oder Katalognummer)."
+origin.why.named: "Sicher erkannt; unter gleich guten Ausgaben nahm Kontor die, die die Tags nennen (ID, Barcode oder Katalognummer)."
 origin.why.picked: Du hast sie aus den Kandidaten gewählt.
 origin.why.entered: Ihre ID wurde eingegeben.
 origin.why.bootleg: "Bootleg: keine Ausgabe, die eigenen Tags bleiben."

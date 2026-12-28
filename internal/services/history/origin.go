@@ -33,7 +33,7 @@ func (s *Service) OriginOf(folder string) (Origin, error) {
 		return Origin{}, err
 	}
 	out := Origin{Report: report}
-	if out.Import, err = s.log.Get(id); err != nil {
+	if out.Import, err = s.log.Head(id); err != nil {
 		return Origin{}, err
 	}
 	out.Edited, err = s.log.EditedSince(folder, id)
