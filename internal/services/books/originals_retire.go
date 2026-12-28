@@ -185,6 +185,9 @@ func (s *Service) retire(ctx context.Context, name string, shown BookAt, run int
 	if err := lib.Changes.Writable(); err != nil {
 		return err
 	}
+	if err := s.backup.apart(); err != nil {
+		return halt{err}
+	}
 
 	held, err := s.heldOf(ctx, found.originals[i])
 	if err != nil {
@@ -226,6 +229,9 @@ func (s *Service) heldOf(ctx context.Context, one model.Original) ([]plan.Held, 
 func (s *Service) mayRetire(planned model.Change) error {
 	if s.backup == nil {
 		return ErrNoBackup
+	}
+	if err := s.backup.apart(); err != nil {
+		return err
 	}
 	name := strings.TrimPrefix(planned.Folder, model.Place{Root: model.RootBackup}.String())
 	found, _, err := s.asChecked(context.Background(), name)

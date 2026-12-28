@@ -228,7 +228,7 @@ func (s *Service) mayGoNow(pick OriginalPick) error {
 // judged tells what ends the run from what is of one original alone: a disk
 // that is gone or full fails for all.
 func (s *Service) judged(pick OriginalPick, err error) error {
-	if err == nil || change.Unwritable(err) {
+	if _, ends := errors.AsType[halt](err); err == nil || ends || change.Unwritable(err) {
 		return err
 	}
 	gone := cmp.Or(mounted(s.backup.folders, model.RootBackup), mounted(s.shelves[pick.Book.Library].Folders, model.RootLibrary))

@@ -29,7 +29,9 @@ var errNoneLeft = errors.New("none of the known originals is in backup; is it mo
 type backup struct {
 	store   *repos.Originals
 	folders files.Folders
-	turn    sync.Mutex // one scan at a time
+	// apart says that backup lies in no folder of music or books, nor they in it.
+	apart func() error
+	turn  sync.Mutex // one scan at a time
 	// begun counts the scans, done is the last that ended with all read.
 	begun, done atomic.Int64
 
@@ -64,7 +66,15 @@ type moves struct {
 
 // UseOriginals has the originals in backup read and matched with the books.
 func (s *Service) UseOriginals(store *repos.Originals, folders files.Folders) {
-	s.backup = &backup{store: store, folders: folders, raw: scan.ReadThrough}
+	s.backup = &backup{store: store, folders: folders, raw: scan.ReadThrough, apart: func() error { return nil }}
+}
+
+// AskApart has apart asked before an original goes to the trash, each time: a
+// disk may not have answered at the start, or not have been there.
+func (s *Service) AskApart(apart func() error) {
+	if s.backup != nil {
+		s.backup.apart = apart
+	}
 }
 
 // ScanOriginals reads every original that is new, has changed or could not be

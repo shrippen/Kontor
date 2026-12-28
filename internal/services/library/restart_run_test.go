@@ -239,3 +239,31 @@ func TestLoudUndoneDisc(t *testing.T) {
 		}
 	}
 }
+
+// The repair may end after the runs came back: what still stands is asked when
+// the run begins, else one disc of an album would stay as it is.
+func TestBackAfterLateRepair(t *testing.T) {
+	w := twoDiscs(t)
+	w.measured(t, "Ann/Fog/CD1")
+	w.loudWritten(t)
+	back := w.started(t)
+	held(t, back.runs, func() error { return back.library.AskBack(1) })
+	stand, err := repos.NewChanges(w.db).OfRun(1)
+	if err != nil || len(stand) != 2 {
+		t.Fatal(stand, err)
+	}
+
+	last := w.started(t)
+	restored(t, last.runs)
+	// As the repair does with an undo that a crash cut short.
+	if _, err := w.changes.Undo(stand[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, last.runs)
+	if got := last.library.Many(); got.Done != 1 || len(got.Skipped) != 0 {
+		t.Errorf("taken back: %+v", got)
+	}
+	if n := w.applied(t); n != 0 {
+		t.Errorf("%d changes stand", n)
+	}
+}
