@@ -236,7 +236,7 @@ func TestOriginByItself(t *testing.T) {
 		de, en string
 	}{
 		"sure":      {ferry, "Kontor hat sie als sicher erkannt.", "Kontor found it sure."},
-		"named":     {named, "die von den Tags genannte", "the one the tags name"},
+		"named":     {named, "nahm Kontor die, die die Tags nennen", "the one the tags name"},
 		"preferred": {preferred, "entschied die Vorliebe (prefer_release)", "prefer_release) decided"},
 	} {
 		t.Run(name, func(t *testing.T) {
