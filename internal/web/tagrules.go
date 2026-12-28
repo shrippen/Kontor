@@ -64,12 +64,12 @@ func (s *server) renderTagRules(w http.ResponseWriter, r *http.Request, data tag
 		s.fail(w, err)
 		return
 	}
-	data.Genres, data.Run = genres, s.library.HasGenreRules() && s.library.CanBack()
+	data.Genres, data.Run = genres, s.library.HasGenreRules() && s.albumCare.CanBack()
 	s.render(w, r, "tagregeln", "tagrules.title", data)
 }
 
 func (s *server) askGenres(w http.ResponseWriter, r *http.Request) {
-	s.toMany(w, r, s.library.AskGenres())
+	s.toMany(w, r, s.albumCare.AskGenres())
 }
 
 // showTagRules shows what the rules of the form would meet.

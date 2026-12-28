@@ -16,6 +16,7 @@ import (
 	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
@@ -28,7 +29,7 @@ func (w manyWorld) move(t *testing.T, form url.Values) string {
 	if _, at := postLocation(t, w.server, "/umzug", form); at != "/durchgang" {
 		t.Fatal(at)
 	}
-	return w.stage(t, library.StagePlanned)
+	return w.stage(t, albumcare.StagePlanned)
 }
 
 // The ways to a move lead to one preview, which tells of Navidrome; the run
@@ -44,7 +45,7 @@ func TestMovePages(t *testing.T) {
 
 	preview := w.move(t, url.Values{"wahl": {"1"}})
 	inOrder(t, preview, "3 Alben ziehen um", "Navidrome kann nach einem Umzug Wiedergabezahlen verlieren", "Umziehen", "nur Dateinamen", "1 Titel", "1.flac", "One.flac")
-	if w.lib.Many().Stage != library.StagePlanned {
+	if w.care.Many().Stage != albumcare.StagePlanned {
 		t.Fatal("the preview wrote")
 	}
 
@@ -62,7 +63,7 @@ func TestMovePages(t *testing.T) {
 	_, ask := postBody(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {"1"}})
 	inOrder(t, ask, "Durchgang zurücknehmen?", "Ja, alle zurücknehmen")
 	postLocation(t, w.server, "/durchgang/zurueck", url.Values{"durchgang": {"1"}, "confirm": {"1"}})
-	inOrder(t, w.stage(t, library.StageDone), "Zurückgenommen: 3 von 3 Alben")
+	inOrder(t, w.stage(t, albumcare.StageDone), "Zurückgenommen: 3 von 3 Alben")
 	if _, err := os.Stat(filepath.Join(w.dir, "Ann/[2001] Fog/1.flac")); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestMovePages(t *testing.T) {
 func TestMoveAfterTags(t *testing.T) {
 	w := manyAlbums(t)
 	w.send(t, url.Values{"leeren": {"GENRE"}, "neu.name": {"album"}, "neu.wert": {"Same"}})
-	done := w.write(t, w.stage(t, library.StagePlanned))
+	done := w.write(t, w.stage(t, albumcare.StagePlanned))
 	inOrder(t, done, "3 Alben gehören jetzt in einen anderen Ordner", `action="/umzug"`, `name="album" value="Ann/[2001] Fog"`, "Umzug ansehen")
 }
 
@@ -131,6 +132,7 @@ func TestSpeedMove(t *testing.T) {
 	}
 
 	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
+	care := albumCareOf(t, d, lib, folders)
 	server := serve(t, d, lib)
 	queue, runs := jobs.New(), jobs.New()
 	ctx, stop := context.WithCancel(context.Background())
@@ -139,19 +141,19 @@ func TestSpeedMove(t *testing.T) {
 	served.Go(func() { runs.Serve(ctx) })
 	t.Cleanup(func() { stop(); served.Wait() })
 	lib.UseChanges(change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders), queue)
-	lib.UseRuns(repos.NewChanges(d), runs)
+	care.UseRuns(repos.NewChanges(d), runs)
 	until(t, runs.Serving)
 
 	within(t, "asking for the move of all", pageBudget, func() {
 		postLocation(t, server, "/umzug", url.Values{"alle": {"1"}})
 	})
-	for end := time.Now().Add(time.Minute); lib.Many().Stage != library.StagePlanned; time.Sleep(10 * time.Millisecond) {
+	for end := time.Now().Add(time.Minute); care.Many().Stage != albumcare.StagePlanned; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("no preview")
 		}
 	}
-	if n := len(lib.Many().Moves); n != speedAlbums {
-		t.Fatalf("%d albums in the preview: %+v", n, lib.Many().Skipped[:min(3, len(lib.Many().Skipped))])
+	if n := len(care.Many().Moves); n != speedAlbums {
+		t.Fatalf("%d albums in the preview: %+v", n, care.Many().Skipped[:min(3, len(care.Many().Skipped))])
 	}
 	timed(t, server, "/durchgang")
 	timed(t, server, "/durchgang?seite=3")

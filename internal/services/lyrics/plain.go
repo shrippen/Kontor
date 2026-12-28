@@ -113,7 +113,7 @@ func plainOf(entry model.Entry) PlainAlbum {
 
 // Convert turns the .txt of an album into .lrc without times, and moves those
 // hidden by the words of other lyrics to the trash, as one change of the run (see
-// library.Task). stamp is that of what the page showed. A .txt whose letters
+// albumcare.Task). stamp is that of what the page showed. A .txt whose letters
 // are not known stays: ErrUnclear.
 func (s *Service) Convert(folder, stamp string, run int64) error {
 	if err := s.writable(); err != nil {

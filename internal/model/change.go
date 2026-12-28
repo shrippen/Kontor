@@ -310,3 +310,11 @@ func (c Change) Told() ChangeState {
 // WithinInbox says whether a file only moves in the inbox, as between the lanes.
 // Such a move of a book, also taken back, is no try to take it in.
 func WithinInbox(from, to Root) bool { return from == RootInbox && to == RootInbox }
+
+// SetsAlbumGain says whether a change gives files the loudness of an album,
+// which all its discs share.
+func (c Change) SetsAlbumGain() bool {
+	return slices.ContainsFunc(c.Steps, func(step Step) bool {
+		return step.After[TagAlbumGain] != nil || step.After[TagAlbumGainR128] != nil
+	})
+}

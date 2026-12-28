@@ -8,10 +8,10 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/change"
 	"kontor/internal/services/history"
-	"kontor/internal/services/library"
 )
 
 // Words of audiobooks have no place where music is spoken of, and the other
@@ -74,9 +74,9 @@ func spoken(t *testing.T, page, name string, data any) string {
 func TestRunPageWords(t *testing.T) {
 	for _, code := range langs {
 		lang := i18n.Pick(code)
-		for _, purpose := range []library.Purpose{library.ForTags, library.ForNames, library.ForMove, library.ForBack, library.ForWords, library.ForLoud} {
-			for _, stage := range []library.Stage{library.StagePlanning, library.StageRunning, library.StageDone} {
-				data := manyData{Many: library.Many{Purpose: purpose, Stage: stage, Total: 14, Done: 2}, Seen: 2, StandsCount: 2}
+		for _, purpose := range []albumcare.Purpose{albumcare.ForTags, albumcare.ForNames, albumcare.ForMove, albumcare.ForBack, albumcare.ForWords, albumcare.ForLoud} {
+			for _, stage := range []albumcare.Stage{albumcare.StagePlanning, albumcare.StageRunning, albumcare.StageDone} {
+				data := manyData{Many: albumcare.Many{Purpose: purpose, Stage: stage, Total: 14, Done: 2}, Seen: 2, StandsCount: 2}
 				got := spoken(t, "durchgang", "page", view{Lang: lang, Data: data})
 				if word := bookWords.FindString(got); word != "" {
 					t.Errorf("%s %s %s: %q in %s", code, purpose, stage, word, strings.Join(strings.Fields(got), " "))
@@ -89,7 +89,7 @@ func TestRunPageWords(t *testing.T) {
 		if got := spoken(t, "auswahltexte", "page", view{Lang: lang, Data: search}); bookWords.MatchString(got) {
 			t.Errorf("%s search of lyrics: %q", code, bookWords.FindString(got))
 		}
-		loud := loudData{Run: library.LoudRun{Writing: true, Total: 14}}
+		loud := loudData{Run: albumcare.LoudRun{Writing: true, Total: 14}}
 		if got := spoken(t, "lautheit", "page", view{Lang: lang, Data: loud}); bookWords.MatchString(got) {
 			t.Errorf("%s loudness: %q", code, bookWords.FindString(got))
 		}

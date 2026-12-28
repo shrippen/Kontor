@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"kontor/internal/model"
-	"kontor/internal/services/library"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/lyrics"
 )
 
@@ -100,16 +100,16 @@ func (s *server) writeSure(w http.ResponseWriter, r *http.Request) {
 // askWords queues the run over the albums chosen, by folder with what the page
 // showed of them.
 func (s *server) askWords(w http.ResponseWriter, r *http.Request, do lyrics.Words, chosen map[string]string) {
-	tasks := make([]library.Task, 0, len(chosen))
+	tasks := make([]albumcare.Task, 0, len(chosen))
 	for _, folder := range slices.Sorted(maps.Keys(chosen)) {
 		data, err := lyrics.TaskData(do, chosen[folder])
 		if err != nil {
 			s.fail(w, err)
 			return
 		}
-		tasks = append(tasks, library.Task{Folder: folder, Data: data})
+		tasks = append(tasks, albumcare.Task{Folder: folder, Data: data})
 	}
-	s.toMany(w, r, s.library.AskTasks(library.ForWords, tasks))
+	s.toMany(w, r, s.albumCare.AskTasks(albumcare.ForWords, tasks))
 }
 
 // plains lists a page of the plain lyrics of one album, of the picked ones or

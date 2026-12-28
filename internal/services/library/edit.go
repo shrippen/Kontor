@@ -38,13 +38,15 @@ var (
 	ErrNoEdit = model.Unavailable("there is no such preview")
 	// ErrTagName means a tag cannot have this name.
 	ErrTagName = model.BadInput("not a name for a tag")
+	// ErrSharedValue keeps one disc from being written without the others.
+	ErrSharedValue = model.Unavailable("the discs of this album are written together: use the loudness page, and compute it anew if it is not there")
 	// ErrUnread means the tags are written, but the catalogue has not read the
 	// album since.
 	ErrUnread = errors.New("written, but not read since")
 )
 
-// between separates the values of a tag in a form, as the pages show them.
-const between = "; "
+// Between separates the values of a tag in a form, as the pages show them.
+const Between = "; "
 
 // maxTagName is the longest name a new tag may get.
 const maxTagName = 64
@@ -68,26 +70,36 @@ type edits struct {
 	queue   *jobs.Queue
 }
 
-// guards refuse a preview that may not be carried out. The runs over many
-// albums register them (UseRuns). They are needed without a run too: an edit by
-// hand can give one disc the value of its album.
+// guards refuse a preview that may not be carried out. services/albumcare
+// registers them. They are needed without a run too: an edit by hand can give
+// one disc the value of its album.
 type guards struct {
-	apply func(planned model.Change) error // whoever carries it out; nil: all
-	page  func(planned model.Change) error // the page of an edit, too; nil: all
+	apply func(planned model.Change) error // whoever carries it out
+	page  func(planned model.Change) error // the page of an edit, too
 }
 
-// guardSays asks a guard; none allows all.
+// GuardDiscs has apply asked before any preview is carried out, and page before
+// that of an edit is queued. Without them no edit gets the value of an album.
+func (s *Service) GuardDiscs(apply, page func(planned model.Change) error) {
+	s.guards = guards{apply: apply, page: page}
+}
+
+// guardSays asks a guard. Without one nothing knows whether an album is one of
+// several discs: a value of the album is refused.
 func guardSays(guard func(model.Change) error, planned model.Change) error {
-	if guard == nil {
-		return nil
+	if guard != nil {
+		return guard(planned)
 	}
-	return guard(planned)
+	if planned.Kind == model.ChangeEdit && planned.SetsAlbumGain() {
+		return ErrSharedValue
+	}
+	return nil
 }
 
 // UseChanges lets the owner edit tags. Call it before the pages are served.
 func (s *Service) UseChanges(changes *change.Service, queue *jobs.Queue) {
 	s.edits = edits{changes: changes, queue: queue}
-	// Asked when a change is carried out, so UseRuns may come later.
+	// Asked when a change is carried out, so GuardDiscs may come later.
 	changes.Guard(func(planned model.Change) error { return guardSays(s.guards.apply, planned) })
 	s.resumes()
 }
@@ -199,9 +211,9 @@ func formOf(entry model.Entry) Form {
 	return form
 }
 
-// sharedFields are the fields of an album over these albums, Mixed where their
+// SharedFields are the fields of an album over these albums, Mixed where their
 // tracks differ.
-func (s *Service) sharedFields(folders []string) ([]Field, error) {
+func (s *Service) SharedFields(folders []string) ([]Field, error) {
 	fields := make([]Field, len(albumTags))
 	first := true
 	others := map[string]bool{} // the names of all tags
@@ -277,7 +289,7 @@ func fieldOf(entry model.Entry, rows []map[string]string, name string) Field {
 func shown(tags model.Tags) map[string]string {
 	out := make(map[string]string, len(tags))
 	for name, values := range tags {
-		out[name] = strings.NewReplacer("\r", "", "\n", "").Replace(strings.Join(values, between))
+		out[name] = strings.NewReplacer("\r", "", "\n", "").Replace(strings.Join(values, Between))
 	}
 	return out
 }
@@ -286,7 +298,7 @@ func shown(tags model.Tags) map[string]string {
 // whose text is another than the one shown.
 func (want Wanted) tagsFor(entry model.Entry) (map[string]model.Tags, error) {
 	form := formOf(entry)
-	common, err := want.common(form)
+	common, err := want.Common(form)
 	if err != nil {
 		return nil, err
 	}
@@ -312,8 +324,8 @@ func (want Wanted) tagsFor(entry model.Entry) (map[string]model.Tags, error) {
 	return out, nil
 }
 
-// common is what a form asks of every track.
-func (want Wanted) common(form Form) (model.Tags, error) {
+// Common is what a form asks of every track.
+func (want Wanted) Common(form Form) (model.Tags, error) {
 	out := model.Tags{}
 	for _, field := range slices.Concat(form.Fields, form.More) {
 		text, sent := want.Album[field.Name]
@@ -351,7 +363,7 @@ func valuesOf(name, text string) []string {
 		return []string{text}
 	}
 	var out []string
-	for value := range strings.SplitSeq(text, strings.TrimSpace(between)) {
+	for value := range strings.SplitSeq(text, strings.TrimSpace(Between)) {
 		if value = strings.TrimSpace(value); value != "" {
 			out = append(out, value)
 		}
@@ -434,16 +446,16 @@ func (s *Service) editRun(folder string, id int64) func(context.Context) error {
 		if done.State == model.StateApplied {
 			return s.took(folder, id)
 		}
-		if err := s.written(id, s.edits.changes.Apply(id)); err != nil {
+		if err := s.Written(id, s.edits.changes.Apply(id)); err != nil {
 			return err
 		}
 		return s.took(folder, id)
 	}
 }
 
-// writeShown writes tags, by file, as a change of a run, if catalogue and files
+// WriteShown writes tags, by file, as a change of a run, if catalogue and files
 // are still as the stamp tells.
-func (s *Service) writeShown(folder, stamp string, tags map[string]model.Tags, run int64) error {
+func (s *Service) WriteShown(folder, stamp string, tags map[string]model.Tags, run int64) error {
 	entry, err := s.albums.Entry(folder)
 	if errors.Is(err, ErrNoAlbum) {
 		return ErrStale
@@ -455,11 +467,11 @@ func (s *Service) writeShown(folder, stamp string, tags map[string]model.Tags, r
 	if err != nil {
 		return err
 	}
-	return s.written(id, s.edits.changes.Apply(id))
+	return s.Written(id, s.edits.changes.Apply(id))
 }
 
-// written tells an error after which the change is done from one that stopped it.
-func (s *Service) written(id int64, failed error) error {
+// Written tells an error after which the change is done from one that stopped it.
+func (s *Service) Written(id int64, failed error) error {
 	if failed == nil {
 		return nil
 	}

@@ -305,7 +305,7 @@ func (s *Service) pictureRun(owner string, id int64) func(context.Context) error
 		if done.State == model.StateApplied {
 			return s.pictures.Offers.Drop(owner)
 		}
-		if err := s.written(id, s.edits.changes.Apply(id)); err != nil {
+		if err := s.Written(id, s.edits.changes.Apply(id)); err != nil {
 			return err
 		}
 		return s.pictures.Offers.Drop(owner)

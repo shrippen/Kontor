@@ -28,7 +28,7 @@ func (s *Service) PrintSound(ctx context.Context) (printed int, err error) {
 	if s.printer == nil {
 		return 0, nil
 	}
-	if err := s.identify(); err != nil {
+	if err := s.Identify(); err != nil {
 		return 0, err
 	}
 	files, err := s.albums.Unprinted()

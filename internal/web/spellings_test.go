@@ -13,6 +13,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
@@ -36,9 +37,10 @@ func TestSpellings(t *testing.T) {
 
 	albums := repos.NewAlbums(d)
 	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
+	care := albumCareOf(t, d, lib, folders)
 	server, in := serveInbox(t, d, lib, folders, nil)
 	runs := jobs.New()
-	lib.UseRuns(repos.NewChanges(d), runs)
+	care.UseRuns(repos.NewChanges(d), runs)
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { runs.Serve(ctx); close(done) }()
@@ -49,7 +51,7 @@ func TestSpellings(t *testing.T) {
 	watching(t, in)
 	until(t, queues[in].Serving)
 	until(t, runs.Serving)
-	w := manyWorld{server: server, albums: albums, lib: lib, dir: dir}
+	w := manyWorld{server: server, albums: albums, lib: lib, care: care, dir: dir}
 
 	_, page := get(t, server, "/wartung/schreibweisen", "de")
 	inOrder(t, page, "1 Gruppe", `value="Ann Lee" checked`, "2 Alben", `value="ann lee"`, "1 Album", "Nicht zusammenführen")
@@ -64,7 +66,7 @@ func TestSpellings(t *testing.T) {
 	if at != "/durchgang" {
 		t.Fatal(at)
 	}
-	preview := w.stage(t, library.StagePlanned)
+	preview := w.stage(t, albumcare.StagePlanned)
 	inOrder(t, preview, "1 Album wird geändert", "2 bleiben", "anderen Ordner", "ALBUMARTIST", "ann lee", "Ann Lee")
 	w.write(t, preview)
 	got := []string{w.tag(t, "ann lee/Snow", "ARTIST"), w.tag(t, "ann lee/Snow", "ALBUMARTIST"), w.tag(t, "ann lee/Snow", "ARTISTSORT"), w.tag(t, "ann lee/Snow", "GENRE")}
@@ -112,11 +114,12 @@ func TestSpellingsOffered(t *testing.T) {
 
 	albums := repos.NewAlbums(d)
 	lib := library.New(albums, repos.NewMark(d), folders, rules(t))
+	care := albumCareOf(t, d, lib, folders)
 	lib.UseReleases(oneRelease(release), settings.DefaultArtistLanguage(), plan.TagRules{})
 	lib.UseAnswers(answers)
 	server, in := serveInbox(t, d, lib, folders, nil)
 	runs := jobs.New()
-	lib.UseRuns(repos.NewChanges(d), runs)
+	care.UseRuns(repos.NewChanges(d), runs)
 	work(t, runs)
 	if _, err := lib.Scan(context.Background()); err != nil {
 		t.Fatal(err)
@@ -139,6 +142,6 @@ func TestSpellingsOffered(t *testing.T) {
 
 	form := url.Values{"art": {"artist"}, "name": {"Ann Lee", "ann lee"}, "gueltig": {"Ann Lee"}, "andere": {"Anne Lee"}}
 	postLocation(t, server, "/wartung/schreibweisen", form)
-	w := manyWorld{server: server, albums: albums, lib: lib, dir: dir}
-	inOrder(t, w.stage(t, library.StagePlanned), "ALBUMARTIST", "Ann Lee", "Anne Lee")
+	w := manyWorld{server: server, albums: albums, lib: lib, care: care, dir: dir}
+	inOrder(t, w.stage(t, albumcare.StagePlanned), "ALBUMARTIST", "Ann Lee", "Anne Lee")
 }

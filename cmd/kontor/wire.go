@@ -26,6 +26,7 @@ import (
 	"kontor/internal/paths"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/auth"
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
@@ -95,6 +96,7 @@ type app struct {
 	inbox     *inbox.Service
 	prep      *prepare.Planner // plans the imports of the inbox
 	library   *library.Service
+	albumCare *albumcare.Service // runs over many albums of the library
 	books     *books.Service
 	care      *bookcare.Care // of the shelves of books
 	originals *originals.Service
@@ -200,11 +202,11 @@ func open() (*app, error) {
 	lib.UseReleases(mb, set.ArtistLanguage, rules.Tags)
 	lib.UseTags(set.Tags)
 	runs, measures, follows := jobs.New(), jobs.New(), jobs.New()
-	lib.UseRuns(repos.NewChanges(d), runs)
+	care := wireAlbumCare(d, lib, folders, rules.Paths, set.Tags, changes, queue, runs)
 	lib.UseAnswers(repos.NewAnswers(d))
 	artists.UseJobs(follows)
-	useLoudness(lib, set, rules.Tags, measures)
-	useFingerprints(lib, set, ac)
+	useLoudness(care, set, rules.Tags, measures)
+	useFingerprints(lib, care, set, ac)
 	shelf, backup, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 	useListening(lib, in, shelf)
 
@@ -221,6 +223,7 @@ func open() (*app, error) {
 		inbox:      in,
 		prep:       prep,
 		library:    lib,
+		albumCare:  care,
 		books:      shelf,
 		care:       bookcare.New(shelf, backup),
 		originals:  backup,
@@ -245,7 +248,7 @@ func open() (*app, error) {
 		source:     mb,
 	}
 	// Before the jobs are restored: a run of lyrics needs it to come back.
-	lib.UseTasks(library.ForWords, lyricsTasks(out.lyrics))
+	care.UseTasks(albumcare.ForWords, lyricsTasks(out.lyrics))
 	out.wireDiscover(d, mb, covers.DeezerPace(), fm)
 	out.wireReports(d, dir, changeLog)
 	return out, nil
@@ -302,6 +305,16 @@ func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rule
 	return lib
 }
 
+// wireAlbumCare wires what changes many albums at once, with the guard of
+// their loudness: before any job is restored.
+func wireAlbumCare(d *sql.DB, lib *library.Service, folders files.Folders, rules *paths.Rules, tags settings.Tags, changes *change.Service, queue, runs *jobs.Queue) *albumcare.Service {
+	care := albumcare.New(lib, repos.NewAlbums(d), folders, rules)
+	care.UseTags(tags)
+	care.UseChanges(changes, queue)
+	care.UseRuns(repos.NewChanges(d), runs)
+	return care
+}
+
 // countTrash returns the queue that looks what lies in the trashes.
 func countTrash(changeLog *history.Service) *jobs.Queue {
 	looks := jobs.New()
@@ -334,6 +347,7 @@ func readRules(set settings.Settings) (prepare.Rules, error) {
 func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	a.library.UseJobs(a.examples, pulse.Beat)
 	a.library.UseBeat(pulse.Beat)
+	a.albumCare.UseJobs(a.examples, pulse.Beat)
 	a.originals.UseBeat(pulse.Beat)
 	counts := menu.New(pulse, menu.Sources{
 		Inbox:  []menu.Counter{a.inbox.Waiting, a.books.Waiting},
@@ -345,7 +359,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	})
 	runs := web.Runs{Rescan: func() { ring(a.rescans) }, Queues: a.queues()}
 	return web.Handler(web.Parts{
-		Library: a.library, Books: a.books, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
+		Library: a.library, AlbumCare: a.albumCare, Books: a.books, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
 		Fetch: a.fetch, Waiting: a.entries, Lyrics: a.lyrics, Auth: a.auth, Counts: counts, Health: a.health,
 		Finds: a.finds, Trusted: a.set.Proxies(), Runs: runs,
 	})

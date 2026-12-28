@@ -7,24 +7,29 @@ import (
 
 	"kontor/internal/files"
 	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/health"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/services/lyrics"
 )
 
 // asKontor wires what the pages take from each other's services, as cmd/kontor
 // does, and returns the services on health and lyrics.
-func asKontor(t *testing.T, d *sql.DB, folders files.Folders, changes *change.Service, lib *library.Service, in *inbox.Service, novels *books.Service, care *bookcare.Care, past *history.Service) (*health.Service, *lyrics.Service) {
+func asKontor(t *testing.T, d *sql.DB, folders files.Folders, changes *change.Service, lib *library.Service, queue *jobs.Queue, in *inbox.Service, novels *books.Service, care *bookcare.Care, past *history.Service) (*health.Service, *lyrics.Service, *albumcare.Service) {
 	t.Helper()
 	state, texts := healthOf(t, d, folders), lyricsOf(t, d, folders, changes)
 	orderSources(state, lib, in, novels, care, past)
-	lib.UseTasks(library.ForWords, lyricsTasks(texts))
-	return state, texts
+	albums := albumCareOf(t, d, lib, folders)
+	albums.UseChanges(changes, queue)
+	albums.UseTasks(albumcare.ForWords, lyricsTasks(texts))
+	return state, texts, albums
 }
 
 // orderSources hands the service on health what it says by whether all is in
@@ -76,4 +81,16 @@ func lyricsTasks(words *lyrics.Service) func(folder string, data []byte) func(ru
 			return err
 		}
 	}
+}
+
+var albumCares = map[*library.Service]*albumcare.Service{}
+
+// albumCareOf wires the runs over many albums of lib once, as cmd/kontor does:
+// a test that asks for runs does so before or after the pages are served.
+func albumCareOf(t *testing.T, d *sql.DB, lib *library.Service, folders files.Folders) *albumcare.Service {
+	t.Helper()
+	if albumCares[lib] == nil {
+		keep(t, albumCares, lib, albumcare.New(lib, repos.NewAlbums(d), folders, rules(t)))
+	}
+	return albumCares[lib]
 }

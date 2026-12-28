@@ -215,7 +215,7 @@ func (s *server) rows(lines []history.Line) ([]historyRow, error) {
 // canBack says whether a run of a library can be taken back now.
 func (s *server) canBack(library string) bool {
 	if library == model.MusicLibrary {
-		return s.library.CanBack()
+		return s.albumCare.CanBack()
 	}
 	return s.care.CanBack(library)
 }
