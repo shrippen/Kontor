@@ -267,20 +267,32 @@ func (s *server) toCare(w http.ResponseWriter, r *http.Request, library string, 
 	if query == nil {
 		query = url.Values{}
 	}
-	for why, known := range fixRefused {
+	s.leadBack(w, r, carePath(library), query, refusals{whyField, fixRefused}, err)
+}
+
+// refusals are the reasons a page explains, and the field of its query that
+// names one.
+type refusals struct {
+	field string
+	known map[string]error
+}
+
+// leadBack leads to a page once something is asked for, or was refused with err
+// for a reason the page explains. Any other error fails.
+func (s *server) leadBack(w http.ResponseWriter, r *http.Request, page string, query url.Values, why refusals, err error) {
+	for name, known := range why.known {
 		if errors.Is(err, known) {
-			query.Set(whyField, why)
+			query.Set(why.field, name)
 		}
 	}
-	if err != nil && !query.Has(whyField) {
+	if err != nil && !query.Has(why.field) {
 		s.fail(w, err)
 		return
 	}
-	to := carePath(library)
 	if len(query) > 0 {
-		to += "?" + query.Encode()
+		page += "?" + query.Encode()
 	}
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	http.Redirect(w, r, page, http.StatusSeeOther)
 }
 
 func (s *server) stopFix(w http.ResponseWriter, r *http.Request) {

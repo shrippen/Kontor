@@ -227,19 +227,12 @@ func (s *Care) AskRetireBack(run int64) error {
 	return s.startRetiring(Fixing{Total: len(stand), Run: run, Back: true}, tasks, kept)
 }
 
-// bringBack undoes one change that retired. If the owner did it meanwhile, it
-// is done.
+// bringBack undoes one change that retired.
 func (l *tended) bringBack(id int64) error {
-	_, err := l.Changes.Undo(id)
-	if err == nil || change.Unwritable(err) {
-		return err
-	}
-	made, get := l.Changes.Get(id)
+	err := l.Changes.UndoUnlessDone(id)
 	switch {
-	case get != nil:
+	case err == nil || change.Unwritable(err):
 		return err
-	case errors.Is(err, change.ErrState) && made.State == model.StateUndone:
-		return nil
 	case books.DiskFull(err):
 		return books.EndsRun{Err: err}
 	case errors.Is(err, change.ErrNoOriginal):

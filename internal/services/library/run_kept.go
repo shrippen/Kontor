@@ -242,7 +242,7 @@ func (s *Service) backTasks(kept keptRun) []task {
 			if err := s.mayBack(tie, one.ID); err != nil {
 				return err
 			}
-			return s.backOne(one.ID)
+			return s.edits.changes.UndoUnlessDone(one.ID)
 		}})
 	}
 	return tasks

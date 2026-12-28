@@ -106,23 +106,10 @@ func (s *server) askOriginals(picks []books.OriginalPick) (question, error) {
 // toRun leads back to the originals once a run is asked for, or was refused.
 func (s *server) toRun(w http.ResponseWriter, r *http.Request, err error) {
 	query := url.Values{}
-	for why, known := range runRefused {
-		if errors.Is(err, known) {
-			query.Set(refusedField, why)
-		}
-	}
 	if errors.Is(err, bookcare.ErrNonePicked) {
 		query.Set(tickField, tickNone) // as the owner left them
 	}
-	if err != nil && !query.Has(refusedField) {
-		s.fail(w, err)
-		return
-	}
-	to := originalsPath
-	if len(query) > 0 {
-		to += "?" + query.Encode()
-	}
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	s.leadBack(w, r, originalsPath, query, refusals{refusedField, runRefused}, err)
 }
 
 func (s *server) stopRetiring(w http.ResponseWriter, r *http.Request) {
@@ -130,31 +117,23 @@ func (s *server) stopRetiring(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, originalsPath, http.StatusSeeOther)
 }
 
-// retireBack asks whether to bring back a run; only its form, sent with
-// confirm, queues it. The history leads here too.
+// retireBack brings back a run over originals. The history leads here too.
 func (s *server) retireBack(w http.ResponseWriter, r *http.Request) {
-	if !readForm(w, r, formLimit) {
-		return
-	}
-	run, err := strconv.ParseInt(r.PostFormValue(runField), 10, 64)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if r.PostFormValue("confirm") == confirmed {
-		s.toRun(w, r, s.care.AskRetireBack(run))
-		return
-	}
-
-	stand, err := s.care.RetiredIn(run)
-	if err == nil && len(stand) == 0 {
-		err = bookcare.ErrNoneBack
-	}
-	if err != nil {
-		s.toRun(w, r, err)
-		return
-	}
-	s.render(w, r, "buchfrage", "nav.upkeep", askRetireBack(run, stand))
+	s.takeRun(w, r, runBack{
+		queue: s.care.AskRetireBack,
+		ask: func(run int64) (question, error) {
+			stand, err := s.care.RetiredIn(run)
+			if err == nil && len(stand) == 0 {
+				err = bookcare.ErrNoneBack
+			}
+			if err != nil {
+				return question{}, err
+			}
+			return askRetireBack(run, stand), nil
+		},
+		leave: func(err error) { s.toRun(w, r, err) },
+		show:  func(ask question) { s.render(w, r, "buchfrage", "nav.upkeep", ask) },
+	})
 }
 
 // askRetireBack is the question about all of a run that is still in the trash.

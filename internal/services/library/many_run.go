@@ -243,20 +243,28 @@ func folderOfAll(folders []string) string {
 	return up
 }
 
-// AskBack queues taking back what still stands of a run.
-func (s *Service) AskBack(run int64) error {
+// Newer returns the change that had better go back before these, or 0.
+func (s *Service) Newer(changes []model.Change) (int64, error) { return s.many.log.Newer(changes) }
+
+// NoBack says why a run has nothing to take back.
+func (s *Service) NoBack() error {
 	switch {
 	case !s.canRun():
 		return ErrReadOnly
 	case !s.CanBack():
 		return ErrBusy
 	}
+	return ErrNoneBack
+}
+
+// AskBack queues taking back what still stands of a run.
+func (s *Service) AskBack(run int64) error {
 	stand, err := s.Stands(run)
 	if err != nil {
 		return err
 	}
 	if len(stand) == 0 {
-		return ErrNoneBack
+		return s.NoBack()
 	}
 
 	s.many.mu.Lock()
@@ -271,18 +279,6 @@ func (s *Service) AskBack(run int64) error {
 	s.many.apart = kept.Apart
 	// A move that is taken back is not gone on with.
 	return s.many.log.DropMoves(run)
-}
-
-// backOne undoes one change. If the owner did it meanwhile, it is done.
-func (s *Service) backOne(id int64) error {
-	_, err := s.edits.changes.Undo(id)
-	if !errors.Is(err, change.ErrState) {
-		return err
-	}
-	if made, get := s.edits.changes.Get(id); get == nil && made.State == model.StateUndone {
-		return nil
-	}
-	return err
 }
 
 // startRun queues a run, kept over a restart as data unless that is nil; the
