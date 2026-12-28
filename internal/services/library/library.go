@@ -51,6 +51,7 @@ type Service struct {
 	progress progress
 	edits    edits
 	wanting  wanting
+	proposed proposed
 	loud     loud                            // recomputing loudness (Z-04)
 	printer  Printer                         // nil: no fingerprints for doubles (Z-06)
 	spectrum Spectrum                        // nil: no highs are measured (Z-10)
@@ -297,10 +298,8 @@ func (s *Service) firstTracks() ([]first, *paths.Catalogue, error) {
 	return out, among, err
 }
 
-// Hints proposes the maintenance each album needs (L-09), from the
-// catalogue, and the folders without music the last scan found.
-func (s *Service) Hints() ([]model.Hint, error) {
-	s.settle()
+// hints works the proposals out, see Hints.
+func (s *Service) hints() ([]model.Hint, error) {
 	cards, err := s.albums.Cards()
 	if err != nil {
 		return nil, err
@@ -325,7 +324,8 @@ func (s *Service) Hints() ([]model.Hint, error) {
 	hidden, others := shut.Set(), checks.DiscsOf(shut)
 	// What is not seen now is no copy: the other one may be all there is.
 	cards = slices.DeleteFunc(cards, func(c model.Card) bool { return hidden.Holds(c.Folder) })
-	var out []model.Hint
+	// A hint is large: grown step by step, the list is copied over and over.
+	out := make([]model.Hint, 0, hintsEach*len(cards))
 	for _, c := range cards {
 		want := wanted[c.Folder]
 		if taken[model.FolderForm(want.Path)] {

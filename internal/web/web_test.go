@@ -124,6 +124,7 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	care := careOf(t, novels)
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
+	lib.UseBeat(pulse.Beat)
 	state := healthOf(t, d, folders)
 	type counts = []menu.Counter
 	numbers := menu.New(pulse, menu.Sources{Inbox: counts{in.Waiting, novels.Waiting}, News: counts{artists.Fresh},
@@ -317,6 +318,7 @@ func TestSpeed(t *testing.T) {
 	speedHistory(t, d) // the inbox looks up what became of each folder
 	speedCutoffs(t, d)
 	speedDiscover(t, d)
+	speedTracks(t, d)
 
 	folders := testkit.Folders(t)
 	server, _ := serveInbox(t, d, library.New(albums, repos.NewMark(d), folders, rules(t)), folders, nil)
