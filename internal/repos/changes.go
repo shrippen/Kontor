@@ -368,20 +368,19 @@ func (r *Changes) LastText(folder string) (id int64, err error) {
 	return id, err
 }
 
-// Later returns the first change that wrote the same folder and ended after
-// this one, by number within a second, and still stands, or 0: a preview may
-// be carried out long after a newer one. A change that replaces a folder
-// writes it, and one that replaced the folder this one wrote or replaced counts
-// too. So does an import of what was put into the inbox folder a shelve
-// emptied, or stayed there: what came back would count as imported.
+// Later returns the first change that wrote the same folder, was carried out
+// after this one (turn: a preview may wait longer than a newer one) and still
+// stands, or 0. A change that replaces a folder writes it, and one that
+// replaced the folder this one wrote or replaced counts too. So does an
+// import of what was put into the inbox folder a shelve emptied, or stayed
+// there: what came back would count as imported.
 func (r *Changes) Later(change model.Change) (int64, error) {
 	// + keeps state off its index: most changes are applied, few of the folder.
-	const moment = "coalesce(nullif(ended, 0), created)" // byEnd without the name
 	var id int64
 	args := append(r.inLibrary(), model.ChangeUndo, model.StateApplied, change.ID, change.Folder, change.Replaces, change.Folder, change.Replaces)
 	err := r.db.QueryRow(`SELECT id FROM changes WHERE `+ofLibrary+` AND kind <> ? AND +state = ?
-		AND (`+moment+`, id) > (SELECT `+byEnd+`, c.id FROM changes c WHERE c.id = ?)
-		AND (folder IN (?, ?) OR (replaces <> '' AND replaces IN (?, ?))) ORDER BY `+moment+`, id LIMIT 1`, args...).Scan(&id)
+		AND (turn, id) > (SELECT c.turn, c.id FROM changes c WHERE c.id = ?)
+		AND (folder IN (?, ?) OR (replaces <> '' AND replaces IN (?, ?))) ORDER BY turn, id LIMIT 1`, args...).Scan(&id)
 	if err == nil || !errors.Is(err, sql.ErrNoRows) {
 		return id, err
 	}

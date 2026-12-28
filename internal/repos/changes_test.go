@@ -78,12 +78,9 @@ func TestChangeReplaces(t *testing.T) {
 	changes := repos.NewChanges(d)
 	add := func(folder, replaces string, state model.ChangeState) model.Change {
 		t.Helper()
-		change := model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, Title: folder, Folder: folder, Replaces: replaces, State: model.StatePlanned}
+		change := model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, Title: folder, Folder: folder, Replaces: replaces, State: state}
 		var err error
-		if change.ID, err = changes.Add(change); err == nil {
-			err = changes.SetState(change.ID, state, "") // notes when it ended
-		}
-		if err != nil {
+		if change.ID, err = changes.Add(change); err != nil {
 			t.Fatal(err)
 		}
 		return change
