@@ -45,7 +45,7 @@ func (e EndsRun) Error() string { return e.Err.Error() }
 // Unwrap returns the failure itself.
 func (e EndsRun) Unwrap() error { return e.Err }
 
-// FixPause is how often AwaitFix and a run of checks look.
+// FixPause is how often bookcare.Care.AwaitFix and a run of checks look.
 const FixPause = 500 * time.Millisecond
 
 // ChapterReader reads the chapters of an audio file (drivers/ffmpeg).
@@ -84,7 +84,7 @@ type shelf struct {
 
 // Service reads the libraries of audiobooks and takes books in.
 type Service struct {
-	awaiting atomic.Bool // a job that came back waits for reading, see AwaitFix
+	awaiting atomic.Bool // a job that came back waits for reading, see bookcare.Care.AwaitFix
 	names    []string    // in the order of kontor.yaml
 	shelves  map[string]*shelf
 	chapters ChapterReader // nil: the program is missing

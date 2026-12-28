@@ -160,7 +160,7 @@ func (h onDisk) fileAt(name string) model.Place {
 }
 
 // heard reads the files of a book, in the order the catalogue has them in: that
-// of the reading (inOrder). Whole is false if one that should be whole cannot
+// of the reading (InOrder). Whole is false if one that should be whole cannot
 // be read; a file that is not to be heard has its Problem set.
 func (h onDisk) heard() (tracks []model.Track, whole bool, err error) {
 	whole = true

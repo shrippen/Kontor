@@ -209,7 +209,7 @@ func (s spot) places() []string {
 // inside says whether a folder lies somewhere in another one.
 func inside(outer, folder string) bool { return strings.HasPrefix(folder, outer+"/") }
 
-// asBook are the files of a book as problemOf wants them: the audio first.
+// asBook are the files of a book as books.ProblemOf wants them: the audio first.
 func asBook(files []model.File) []model.BookFile {
 	var out []model.BookFile
 	for _, file := range files {
@@ -271,7 +271,7 @@ func folderHints(book model.BookEntry, at room) (out []model.BookHint) {
 }
 
 // filesHint is the hint for a book that is not one m4b. The inbox joins it
-// unless it refuses the folder: for a name it cannot use, for what problemOf
+// unless it refuses the folder: for a name it cannot use, for what books.ProblemOf
 // finds, or as the library has the folder already.
 func filesHint(book model.BookEntry, taken bool) model.HintKind {
 	if book.Audio == 1 && "."+book.Format == books.M4B {

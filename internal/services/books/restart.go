@@ -14,7 +14,7 @@ import (
 // An m4b that was half joined was never given its name, so it is joined anew.
 
 // A restart finds the libraries and backup unread. A run that came back waits
-// for the reading, and the scans do not wait for it meanwhile (AwaitFix).
+// for the reading, and the scans do not wait for it meanwhile (bookcare.Care.AwaitFix).
 
 // keptStore is what is kept of an import: the preview and what was said yes to.
 type keptStore struct {

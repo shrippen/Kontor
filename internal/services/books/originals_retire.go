@@ -60,7 +60,7 @@ const (
 type Refusal struct {
 	Name string
 	Why  RefuseWhy
-	Err  string // of refusedOther
+	Err  string // of RefusedOther
 }
 
 // Retirable is the original of a row, if it may go now as the database tells.
