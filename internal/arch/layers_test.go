@@ -4,6 +4,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -73,21 +74,22 @@ var allowed = map[string][]string{
 	"internal/drivers/musicbrainz":  {"internal/wrkit"},
 	"internal/drivers/lyrics":       {},
 	"internal/drivers/notify":       {},
-	"internal/drivers/ffmpeg":       {},
+	"internal/drivers/ffmpeg":       {"internal/drivers/program"},
 	"internal/drivers/navidrome":    {},
 	"internal/drivers/plugin":       {},
-	"internal/drivers/keyfinder":    {},
+	"internal/drivers/keyfinder":    {"internal/drivers/program"},
 	"internal/drivers/lastfm":       {},
 	"internal/drivers/listenbrainz": {},
 	"internal/drivers/deezer":       {"internal/wrkit"},
-	"internal/drivers/fpcalc":       {},
+	"internal/drivers/fpcalc":       {"internal/drivers/program"},
 	"internal/drivers/acoustid":     {},
 	"internal/drivers/discogs":      {},
 	"internal/drivers/audnexus":     {},
 	"internal/drivers/audible":      {},
 	"internal/drivers/coverart":     {},
-	"internal/drivers/rsync":        {},
+	"internal/drivers/rsync":        {"internal/drivers/program"},
 	"internal/drivers/oidc":         {},
+	"internal/drivers/program":      {},
 
 	"internal/checks": {"internal/wrkit"},
 	"internal/match":  {"internal/wrkit", "internal/lrc"},
@@ -198,6 +200,34 @@ func TestBreach(t *testing.T) {
 	} {
 		if breach(c.block, c.name) == "" {
 			t.Errorf("%s may import %s", c.block, c.name)
+		}
+	}
+}
+
+// starters may start a program: program keeps the secrets of the environment
+// back, plugin has a sandbox, testkit is for tests.
+var starters = []string{"internal/drivers/program", "internal/drivers/plugin", "internal/testkit"}
+
+// Whatever starts a program past them would hand it every key Kontor holds.
+func TestProgramsGetNoSecrets(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, top := range []string{"cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(root, top), func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			block, err := filepath.Rel(root, filepath.Dir(path))
+			if err != nil || slices.Contains(starters, filepath.ToSlash(block)) {
+				return err
+			}
+			text, err := os.ReadFile(path)
+			if strings.Contains(string(text), "exec.Command") || strings.Contains(string(text), "os.StartProcess") {
+				t.Errorf("%s starts a program itself, not through drivers/program", path)
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
 }
