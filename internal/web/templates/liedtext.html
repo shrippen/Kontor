@@ -4,6 +4,7 @@
 <div class="stack">
 {{if .Fixed}}<p class="callout">{{t $l "lyrics.fixed" .From}}</p>
 {{else}}
+{{if ge .At 0}}<div class="btn-row"><span data-queue="{{.Queue.JSON}}" hidden></span><button type="button" class="btn btn-outline btn-sm" data-play="{{.At}}" data-title="{{or .Track.Title .Track.Name}}" data-play-text="{{t $l "lyrics.play"}}" data-pause-text="{{t $l "lyrics.pause"}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span> <span data-text>{{t $l "lyrics.play"}}</span></button></div>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}
 <p class="sub">{{if eq .From .File}}<code>{{.File}}</code>{{else if .From}}{{t $l "lyrics.becomes" .From .File}}{{else}}{{t $l "lyrics.new" .File}}{{end}}</p>
 
@@ -13,7 +14,7 @@
   {{if .Wrong}}<p class="callout callout-warn" role="alert">{{t $l "lyrics.wrong"}}</p>{{end}}
   {{range .Problems}}<p class="callout callout-warn" role="alert">{{t $l (print "lyrics.flaw." .Flaw) (str .Line) .Text}}</p>{{end}}
   {{if .Same}}<p class="callout">{{t $l "lyrics.same"}}</p>{{end}}
-  <div class="lyrics">{{range lyricLines .Result}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}</div>
+  {{template "words" ($.Data.Words .Result)}}
   {{if and .Can (not .Bad) (not .Wrong) (not .Same) (not .Empty)}}<form class="btn-row" method="post" action="/liedtext-speichern/{{path $a.Folder}}">
     <input type="hidden" name="datei" value="{{.Track.Name}}"><input type="hidden" name="stand" value="{{.Stamp}}">
     <textarea name="text" hidden>
@@ -21,8 +22,11 @@
     <button class="btn btn-accent btn-sm">{{t $l "lyrics.save"}}</button></form>{{end}}
 </section>{{end}}
 
-<form class="stack" method="post" action="/liedtext/{{path $a.Folder}}">
-  <input type="hidden" name="datei" value="{{.Track.Name}}"><input type="hidden" name="stand" value="{{.Input.Stamp}}">
+<form class="stack" method="post" action="{{textURL $a.Folder .Track.Name}}" data-draft="{{$a.Folder}}/{{.Track.Name}}" data-stamp="{{.Input.Stamp}}"{{with .Sent}} data-sent="{{.}}"{{end}}{{if and .Checked (not .Checked.Same)}} data-unsaved{{end}}>
+  <input type="hidden" name="datei" value="{{.Track.Name}}"><input type="hidden" name="stand" value="{{.Input.Stamp}}"><input type="hidden" name="entwurf">
+  <p class="callout" data-restored role="status" hidden>{{t $l "lyrics.restored"}} <button type="button" class="btn btn-outline btn-sm" data-discard>{{t $l "lyrics.discard"}}</button></p>
+  <p class="callout callout-warn" data-stale role="status" hidden>{{t $l "lyrics.draft.stale"}} <button type="button" class="btn btn-outline btn-sm" data-take>{{t $l "lyrics.take"}}</button> <button type="button" class="btn btn-quiet btn-sm" data-drop>{{t $l "lyrics.discard"}}</button></p>
+  {{if ge .At 0}}<div class="btn-row" data-stamping="{{.Source}}" hidden><button type="button" class="btn btn-outline btn-sm" data-settime aria-keyshortcuts="Control+Enter">{{t $l "lyrics.settime"}}</button><span class="sub" data-hint role="status" data-first="{{t $l "lyrics.settime.first"}}">{{t $l "lyrics.settime.hint"}}</span></div>{{end}}
   <label class="field"><span class="field-label">{{t $l "lyrics.text"}}</span><textarea class="input rules-text" name="text" rows="18" spellcheck="false" autocomplete="off">
 {{.Input.Text}}</textarea></label>
   <div class="edit-grid">
@@ -32,6 +36,7 @@
   </div>
   <div class="btn-row"><button class="btn {{if .Checked}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "lyrics.preview"}}</button></div>
 </form>
+<script src="/static/liedtext.js" defer></script>
 {{end}}
 </div>
 {{end}}{{end}}

@@ -19,7 +19,7 @@
 
   {{else if eq .Tab "texte"}}
   {{template "pick" (list $l .)}}
-  {{if .Lyrics}}<div class="lyrics">{{range .Lyrics}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}</div>{{else if .Unread}}<p>{{t $l "lyrics.fixed" .Unread}}</p>{{else}}<p>{{t $l "album.nolyrics"}}</p>{{end}}
+  {{if .Lyrics}}{{template "words" .Words}}{{else if .Unread}}<p>{{t $l "lyrics.fixed" .Unread}}</p>{{else}}<p>{{t $l "album.nolyrics"}}</p>{{end}}
 
   {{else if eq .Tab "tags"}}
   {{if .Tags}}<section><h2 class="h-label">{{t $l "edit.album"}}</h2>{{template "tag-table" (list $l .Tags)}}</section>{{end}}

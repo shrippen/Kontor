@@ -5,12 +5,13 @@
 {{if not .CanCompare}}<p class="callout callout-warn" role="status">{{t $l "doubles.noprogram"}}</p>{{end}}
 {{if lt .Printed .Files}}<div><p>{{t $l "doubles.printed" (num $l .Printed) (num $l .Files)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Printed .Files}}%"></i></div></div>{{end}}
 {{if and .CanRemove (not .OfHidden) .Total}}<form class="btn-row" method="post" action="/wartung/doppelte/alben"><button class="btn btn-outline btn-sm">{{t $l "twice.look"}}</button></form>{{end}}
-{{range .Groups}}<section>
+{{range $n, $group := .Groups}}<section data-sounds>
+  <span data-queue="{{index $.Data.Heard $n}}" hidden></span>
   {{if .Sampler}}<p><span class="pill" data-state="off">{{t $l "doubles.sampler"}}</span></p>{{end}}
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "col.title"}}</th><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.format"}}</th><th class="num">{{t $l "doubles.bitrate"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead>
-    <tbody>{{range .Tracks}}<tr><td data-card="title" data-label="{{t $l "col.title"}}">{{or .Title .Name}}<br><small>{{.Artist}}</small></td>
-      <td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{or .Album .Folder}}</a><br><small>{{.AlbumArtist}}</small></td>
+    <tbody>{{range $i, $_ := .Tracks}}<tr><td data-card="title" data-label="{{t $l "col.title"}}">{{or .Title .Name}} <button type="button" class="btn btn-quiet btn-sm btn-icon" data-play="{{$i}}" data-title="{{or .Title .Name}} ({{copyName .}})" aria-label="{{t $l "player.play.of" (or .Title .Name)}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span></button><br><small>{{.Artist}}</small></td>
+      <td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{or .Album (copyName .)}}</a><br><small>{{.AlbumArtist}}</small></td>
       <td data-label="{{t $l "upkeep.format"}}">{{format $l .Codec}}</td>
       <td class="num" data-label="{{t $l "doubles.bitrate"}}">{{.Bitrate}} kbit/s</td>
       <td class="num" data-label="{{t $l "col.length"}}">{{clock .Length}}</td></tr>{{end}}</tbody>

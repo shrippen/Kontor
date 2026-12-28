@@ -35,6 +35,7 @@ type Service struct {
 	orders    orders                     // what one order for all still has to store
 	fulls     atomic.Int64               // see Fulls
 	dropped   sync.Map                   // folders whose kept ask was not done, see replaced
+	player    files.Converting           // nil: what browsers cannot play is not heard
 }
 
 // New returns the service.
