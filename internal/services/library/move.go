@@ -462,7 +462,7 @@ func unchangedSince(move AlbumMove, entries []model.Entry, found []model.File) e
 		}
 	}
 	for _, file := range found {
-		if scan.Music(file.Name) && !known[file.Name] && !strings.HasPrefix(path.Base(file.Name), ".") {
+		if scan.Music(file.Name) && !known[file.Name] && !model.AppleDouble(file.Name) {
 			return &leftOut{why: skipStale, other: file.Name}
 		}
 	}

@@ -124,8 +124,13 @@ func Read(body io.Reader, most int) ([]byte, error) {
 // withoutAddress keeps the cause of net/http's error and drops the address
 // it quotes, e.g. `Get "https://…&api_key=…": EOF` becomes `EOF`.
 func withoutAddress(err error) error {
-	if quoting := (*url.Error)(nil); errors.As(err, &quoting) {
-		return quoting.Err
+	quoting := (*url.Error)(nil)
+	if !errors.As(err, &quoting) {
+		return err
 	}
-	return err
+	// A redirect that is no address is quoted once more, as text.
+	if strings.Contains(quoting.Err.Error(), "Location header") {
+		return errRedirect
+	}
+	return quoting.Err
 }

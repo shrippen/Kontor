@@ -9,7 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
+
+	"kontor/internal/drivers/program"
 )
 
 // Program is the name rsync is found by.
@@ -17,9 +18,6 @@ const Program = "rsync"
 
 // errMissing means there is no rsync.
 var errMissing = errors.New("rsync is missing")
-
-// stopWait is how long a killed rsync may hold its output open.
-const stopWait = time.Second
 
 // options have rsync write straight to the name it is given (else a killed
 // one leaves a name of its own behind), keep time and rights, and flush the
@@ -49,19 +47,17 @@ func (c *Client) Copy(ctx context.Context, from, to string) error {
 	if to, err = filepath.Abs(to); err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, c.program, append(options[:len(options):len(options)], from, to)...)
-	cmd.WaitDelay = stopWait
+	cmd := program.Command(ctx, c.program, append(options[:len(options):len(options)], from, to)...)
 	var log bytes.Buffer
 	cmd.Stderr = &log
 
 	err = cmd.Run()
-	exit := new(exec.ExitError)
-	switch {
-	case err == nil:
+	switch program.Ended(ctx, err) {
+	case program.Done:
 		return nil
-	case ctx.Err() != nil:
+	case program.Canceled:
 		return ctx.Err()
-	case errors.As(err, &exit):
+	case program.Stopped, program.Failed:
 		return fmt.Errorf("rsync: %w: %s", err, strings.TrimSpace(log.String()))
 	}
 	return fmt.Errorf("%w: %w", errMissing, err)

@@ -13,3 +13,11 @@ var audioExts = map[string]bool{
 
 // IsAudio tells by the extension whether a file carries tags.
 func IsAudio(name string) bool { return audioExts[strings.ToLower(path.Ext(name))] }
+
+// appleDouble starts the file macOS puts beside another, with that one's name
+// behind it.
+const appleDouble = "._"
+
+// AppleDouble says whether a file is one of these: "._01.flac" holds no sound.
+// Other names with a dot in front are the owner's: "...One.flac".
+func AppleDouble(name string) bool { return strings.HasPrefix(path.Base(name), appleDouble) }

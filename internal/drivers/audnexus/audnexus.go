@@ -103,6 +103,9 @@ func (c *Client) get(ctx context.Context, asin, below, region string, out any) e
 		return errRegion
 	}
 	data, status, err := c.service.Get(ctx, api+asin+below+"?"+url.Values{"region": {region}}.Encode(), nil)
+	if errors.Is(err, outside.ErrTooLong) {
+		return fmt.Errorf("%w: %w", ErrAnswer, err)
+	}
 	if err != nil {
 		return err
 	}

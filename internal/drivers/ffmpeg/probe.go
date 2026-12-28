@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"kontor/internal/drivers/program"
 	"kontor/internal/model"
 )
 
@@ -85,13 +86,13 @@ type report struct {
 
 func (c *Client) probe(ctx context.Context, file string, more ...string) (report, error) {
 	var out report
-	program, err := exec.LookPath(filepath.Join(filepath.Dir(c.program), probeProgram))
+	ffprobe, err := exec.LookPath(filepath.Join(filepath.Dir(c.program), probeProgram))
 	if err != nil {
 		return out, fmt.Errorf("%w: %w", ErrMissing, err)
 	}
 	args := append([]string{"-v", "error", "-protocol_whitelist", "file", "-of", "json",
 		"-show_streams", "-show_format"}, more...)
-	cmd := exec.CommandContext(ctx, program, append(args, "file:"+file)...)
+	cmd := program.Command(ctx, ffprobe, append(args, "file:"+file)...)
 	var found bytes.Buffer
 	cmd.Stdout = &found
 

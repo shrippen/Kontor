@@ -12,11 +12,18 @@ Lizenz GPL-3.0, Quellcode auch des Images: [github.com/shrippen/Kontor](https://
 | [LASTENHEFT.md](LASTENHEFT.md) | Anforderungen mit Nummer und Priorität, Entscheidungen |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Bausteine, Schichten, wohin Neues gehört (Englisch) |
 | [DESIGN.md](DESIGN.md) | Ansichten und Bedienung |
+| [UMSTIEG.md](UMSTIEG.md) | Umstieg von beets, Schritt für Schritt |
 | [skizzen/index.html](skizzen/index.html) | Klickbare Skizze (im Browser öffnen, Daten erfunden) |
 
 ## Installation
 
 Das Image (amd64 und arm64) ist `ghcr.io/shrippen/kontor`: `latest` ist das neueste Release, `edge` der Entwicklungsstand (`main`). Bis zum ersten Release gibt es nur `edge`: `KONTOR_TAG=edge` in `.env`. Vorlage [docker-compose.example.yml](docker-compose.example.yml); mit `KONTOR_TAG=1.2` in `.env` bleibt man bei einer Version. Selbst bauen (BuildKit nötig): `docker build -t kontor .`
+
+Das Image ist signiert. Prüfen mit [cosign](https://docs.sigstore.dev/), `<digest>` steht in der Ausgabe von `docker pull`:
+
+    cosign verify ghcr.io/shrippen/kontor@<digest> \
+      --certificate-identity-regexp '^https://github\.com/shrippen/Kontor/\.github/workflows/ci\.yml@refs/(heads/main|tags/v.*)$' \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 Vor dem ersten Start gehört `kontor.yaml` ins Konfigurationsverzeichnis (Vorlage `kontor.example.yaml`), danach setzt `docker compose exec kontor kontor password` das Passwort. Cover, Disc-Bilder und Künstlerbilder wählt man je Album bzw. Künstler nach einer Suche aus; für Künstler ohne eigenen Ordner braucht es `artist_images`. Eingang, Bibliothek und Papierkorb liegen am besten in einem Volume; wer `backup` (Originale der Hörbücher) einträgt, braucht auch dafür eines; die Wartung der Hörbücher führt dann zu „Originale“, wo geprüfte Originale in den Papierkorb kommen: eines je Knopf, oder alle angehakten einer Seite (je 200) nach einer gemeinsamen Vorschau in einem Lauf, der sich abbrechen und als Ganzes zurücknehmen lässt. Ab dem ersten Wegräumen liegt darin die leere Datei `.kontor-backup`; bitte liegen lassen: An ihr erkennt Kontor, dass die Platte eingehängt ist, ohne sie holt „Rückgängig“ nichts zurück (das nächste Wegräumen legt sie neu an). Während einer Änderung dort kommt `.kontor-open-<Nr>` dazu. Ging eine der beiden verloren, nennt die Fehlermeldung den Pfad, unter dem sie neu anzulegen ist; das nur, wenn dort wirklich die Platte der Originale eingehängt ist. Ohne Container gilt der Ordner aus `KONTOR_CONFIG`, sonst `/config`; `make run` nimmt `./config`.
 

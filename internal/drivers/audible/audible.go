@@ -107,6 +107,9 @@ func (c *Client) search(ctx context.Context, author, title, region string) ([]mo
 // get asks for an address and reads the answer into out.
 func (c *Client) get(ctx context.Context, address string, out any) error {
 	data, status, err := c.service.Get(ctx, address, nil)
+	if errors.Is(err, outside.ErrTooLong) {
+		return fmt.Errorf("%w: %w", ErrAnswer, err)
+	}
 	if err != nil {
 		return err
 	}

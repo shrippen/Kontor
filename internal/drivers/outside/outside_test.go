@@ -96,6 +96,16 @@ func TestRedirectKeepsPace(t *testing.T) {
 	}
 }
 
+// A redirect nobody can read is quoted by net/http, and may repeat the address.
+func TestBrokenRedirect(t *testing.T) {
+	client := &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusFound, Body: http.NoBody, Header: http.Header{"Location": {"https://a b/?key=" + secret}}}, nil
+	})}
+	if _, _, err := New(client, rules(9)).Get(t.Context(), "https://a.example/", nil); !errors.Is(err, errRedirect) || strings.Contains(err.Error(), secret) {
+		t.Errorf("%v", err)
+	}
+}
+
 // The address may hold a key.
 func TestErrorsHideAddress(t *testing.T) {
 	srv := httptest.NewServer(nil)

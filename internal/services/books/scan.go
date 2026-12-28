@@ -260,7 +260,7 @@ func sounds(list []model.File) bool {
 }
 
 // Hidden leaves out a title with dots: "...und ewig.m4b".
-func Hidden(file model.File) bool { return strings.HasPrefix(path.Base(file.Name), "._") }
+func Hidden(file model.File) bool { return model.AppleDouble(file.Name) }
 
 // readAll reads many books, several at once, and stores each as it is done.
 func (s *Service) readAll(ctx context.Context, lib *shelf, todo map[string][]model.File) error {
