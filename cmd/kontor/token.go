@@ -36,7 +36,7 @@ func (a *app) token(out io.Writer, args []string) error {
 
 	switch args[0] {
 	case "new":
-		secret, err := a.auth.NewToken(args[1], may)
+		secret, err := a.auth.NewToken(args[1], may, "")
 		if err != nil {
 			return err
 		}

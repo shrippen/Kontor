@@ -68,14 +68,24 @@ func (s *server) showSignIn(w http.ResponseWriter, r *http.Request, status int, 
 
 // signedIn tells whether the request carries a valid sign-in.
 func (s *server) signedIn(r *http.Request) (bool, error) {
+	session, err := s.session(r)
+	return session != "", err
+}
+
+// session is the valid sign-in the request carries, or "".
+func (s *server) session(r *http.Request) (string, error) {
 	// Any of that name counts: a neighbour can put one of its own first,
 	// e.g. a subdomain over HTTP, which must not lock the owner out.
 	for _, cookie := range r.CookiesNamed(sessionName(r)) {
-		if ok, err := s.auth.SignedIn(cookie.Value); ok || err != nil {
-			return ok, err
+		ok, err := s.auth.SignedIn(cookie.Value)
+		if err != nil {
+			return "", err
+		}
+		if ok {
+			return cookie.Value, nil
 		}
 	}
-	return false, nil
+	return "", nil
 }
 
 // signInPage sends who is signed in already to the shelf, as the page

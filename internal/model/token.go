@@ -8,6 +8,8 @@ type Token struct {
 	Name    string
 	May     TokenRight
 	Created time.Time
+	Person  string // who made it, as a sign-in keeps it; "" for the password
+	Barred  bool   // that person may not enter any more, so it opens nothing
 }
 
 // TokenRight is what a token may do.
