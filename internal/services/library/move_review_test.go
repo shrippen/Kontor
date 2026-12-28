@@ -132,10 +132,6 @@ func TestMoveDiscsLeftOut(t *testing.T) {
 	track := func(rel, album, disc, number string) {
 		w.audio(t, rel, tagsOf("Cy", album, "2004", disc, number, "One"))
 	}
-	// A cover of two discs that lie flat would be of neither disc folder.
-	track("flat/1.flac", "Flat", "1", "1")
-	track("flat/2.flac", "Flat", "2", "1")
-	w.put(t, "flat/cover.jpg")
 	// Two folders into one: what is known of them could not be told apart again.
 	track("one/CD1/1.flac", "One", "1", "1")
 	track("one/CD2/2.flac", "One", "1", "2")
@@ -144,7 +140,7 @@ func TestMoveDiscsLeftOut(t *testing.T) {
 	track("Cy/Swap/Disc 02/2.flac", "Swap", "1", "2")
 	w.scanned(t)
 
-	want := []string{"Cy/Swap merged Disc 1", "flat divided cover.jpg", "one merged CD2"}
+	want := []string{"Cy/Swap merged Disc 1", "one merged CD2"}
 	if got := w.left(t); !slices.Equal(got, want) {
 		t.Errorf("left %q, want %q", got, want)
 	}

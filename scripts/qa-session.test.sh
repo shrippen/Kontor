@@ -50,10 +50,15 @@ mkdir -p "$work/other/library"
 touch "$work/other/library/keep"
 ! "$root/demo/start.sh" --dir "$work/other" --port 1 > /dev/null 2>&1 || fail "the demo ran in a full folder"
 [ -f "$work/other/library/keep" ] || fail "the demo removed a file that was not its own"
-mkdir -p "$work/mine/profile" "$work/mine/demo"
-touch "$work/mine/profile/keep" "$work/mine/demo/other"
-said="$("$session" start "$work/mine" 2>&1 > /dev/null)" && fail "a session started in a folder of someone else"
+# The profile mark on its own: nothing else in the folder stands in the way.
+mkdir -p "$work/mine/profile"
+touch "$work/mine/profile/keep"
+sessions+=("$work/mine") # stopped at the end, should it start all the same
+! "$session" start "$work/mine" > /dev/null 2>&1 || fail "a session started in a folder of someone else"
 [ -f "$work/mine/profile/keep" ] || fail "the session removed a profile that was not its own"
+mkdir -p "$work/theirs/demo"
+touch "$work/theirs/demo/other"
+said="$("$session" start "$work/theirs" 2>&1 > /dev/null)" && fail "a session started over a demo of someone else"
 [[ "$said" != *Traceback* ]] || fail "a refusal ends in a traceback"
 echo "ok: foreign folders stay"
 

@@ -1,8 +1,6 @@
 package repos
 
 import (
-	"encoding/hex"
-	"encoding/json"
 	"math"
 	"path"
 	"slices"
@@ -136,19 +134,14 @@ func (r *Changes) TriedStates(folders []string) (map[string]model.ChangeState, e
 //
 //	"a/One/" < "a/One/01.flac" < "a/One0"
 func (r *Changes) events(folders []string) (map[string][]event, error) {
-	// As hex: a name need not be UTF-8, which JSON would change.
-	hexed := make([]string, len(folders))
-	for i, folder := range folders {
-		hexed[i] = hex.EncodeToString([]byte(folder))
-	}
-	names, err := json.Marshal(hexed)
+	names, err := hexNames(folders)
 	if err != nil {
 		return nil, err
 	}
 	// plan.Clear gives each copy from the inbox a move of its own into the trash, so
 	// a preview with fewer such moves than copies is not cleared (plan.Cleared).
 	// Comparing the places themselves made a full inbox slow.
-	rows, err := r.db.Query(`WITH asked AS (SELECT CAST(unhex(value) AS TEXT) AS folder FROM json_each(?))
+	rows, err := r.db.Query(`WITH asked(folder) AS (`+namesAsked+`)
 		SELECT t.folder, c.id, c.library, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash),
 			min(t.came) = 0, c.origin = ?, c.created, sum(t.copy) <= sum(t.trash), max(t.via)
 		FROM (
@@ -161,7 +154,7 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 			WHERE s.to_root = ? AND s.to_rel > f.folder || '/' AND s.to_rel < f.folder || '0'
 		) t JOIN changes c ON c.id = t.id LEFT JOIN changes u ON u.id = c.undoes
 		GROUP BY t.folder, c.id ORDER BY c.id DESC`,
-		string(names), model.OriginOwner,
+		names, model.OriginOwner,
 		model.StepMove, model.RootTrash, model.StepCopy, model.RootInbox, model.RootInbox)
 	if err != nil {
 		return nil, err

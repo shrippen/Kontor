@@ -123,16 +123,16 @@ func (r *Albums) Sound(folder string) (model.Sound, error) {
 // Sounds is Sound for many albums in two queries; a folder with no album
 // is missing from the result.
 func (r *Albums) Sounds(folders []string) (map[string]model.Sound, error) {
-	names, err := json.Marshal(folders)
+	names, err := hexNames(folders)
 	if err != nil {
 		return nil, err
 	}
-	expected, err := r.expected(string(names))
+	expected, err := r.expected(names)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := r.db.Query(`SELECT folder, length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks
-		WHERE folder IN (SELECT value FROM json_each(?)) ORDER BY folder`, string(names))
+		WHERE folder IN (`+namesAsked+`) ORDER BY folder`, names)
 	if err != nil {
 		return nil, err
 	}
@@ -173,9 +173,9 @@ func (r *Albums) Sounds(folders []string) (map[string]model.Sound, error) {
 }
 
 // expected returns the expected track count of each album named in the
-// JSON list of folders.
+// list of folders, as hexNames made it.
 func (r *Albums) expected(names string) (map[string]int, error) {
-	rows, err := r.db.Query("SELECT folder, expected FROM albums WHERE folder IN (SELECT value FROM json_each(?))", names)
+	rows, err := r.db.Query("SELECT folder, expected FROM albums WHERE folder IN ("+namesAsked+")", names)
 	if err != nil {
 		return nil, err
 	}

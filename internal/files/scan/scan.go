@@ -23,15 +23,6 @@ import (
 	"kontor/internal/model"
 )
 
-var audioExts = map[string]bool{
-	".aac": true, ".aif": true, ".aiff": true, ".alac": true, ".ape": true, ".flac": true,
-	".m4a": true, ".m4b": true, ".mp3": true, ".mpc": true, ".ogg": true, ".opus": true, ".wav": true,
-	".wma": true, ".wv": true,
-}
-
-// isAudio tells by the extension whether a file carries tags.
-func isAudio(name string) bool { return audioExts[strings.ToLower(filepath.Ext(name))] }
-
 // Tags reads the tags of one audio file, every name as it is in the file.
 func Tags(abs string) (model.Tags, error) {
 	if err := files.Ordinary(abs); err != nil {
@@ -262,7 +253,7 @@ func Damaged(ctx context.Context, folders files.Folders, place model.Place) ([]m
 
 	out := []model.Damaged{}
 	for _, name := range names {
-		if !isAudio(name) {
+		if !model.IsAudio(name) {
 			continue
 		}
 		if ctx.Err() != nil {
@@ -385,7 +376,7 @@ func Read(folders files.Folders, place model.Place, names []model.File) (model.F
 func read(dir string, place model.Place, names []model.File) model.Folder {
 	out := model.Folder{Place: place}
 	for _, file := range names {
-		if !isAudio(file.Name) {
+		if !model.IsAudio(file.Name) {
 			out.Others = append(out.Others, file)
 			if lyricExt(file.Name) {
 				out.Lyrics = append(out.Lyrics, lyricsOf(dir, file.Name))
@@ -457,7 +448,7 @@ func isTemp(entry fs.DirEntry) bool { return strings.HasPrefix(entry.Name(), mod
 
 func hasAudio(list []model.File) bool {
 	for _, file := range list {
-		if isAudio(file.Name) {
+		if model.IsAudio(file.Name) {
 			return true
 		}
 	}
@@ -487,4 +478,4 @@ func touched(info fs.FileInfo) time.Time {
 }
 
 // Music says whether a name is that of an audio file Kontor reads.
-func Music(name string) bool { return isAudio(name) }
+func Music(name string) bool { return model.IsAudio(name) }

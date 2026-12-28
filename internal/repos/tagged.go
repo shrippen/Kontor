@@ -15,11 +15,11 @@ func (r *Albums) Tagged(folders []string, visit func(folder string, track model.
 		FROM tracks t LEFT JOIN track_tags g ON g.track_id = t.id`
 	var args []any
 	if folders != nil {
-		list, err := json.Marshal(folders)
+		list, err := hexNames(folders)
 		if err != nil {
 			return err
 		}
-		query, args = query+" WHERE t.folder IN (SELECT value FROM json_each(?))", []any{string(list)}
+		query, args = query+" WHERE t.folder IN ("+namesAsked+")", []any{list}
 	}
 
 	rows, err := r.db.Query(query+" ORDER BY t.folder, t.disc, t.track, t.name", args...)
