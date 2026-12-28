@@ -47,6 +47,9 @@ var (
 	draftASIN = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 )
 
+// IsASIN says whether a text has the form of an ASIN.
+func IsASIN(text string) bool { return draftASIN.MatchString(text) }
+
 // percent is how the progress of a joining counts.
 const percent = 100
 

@@ -17,6 +17,7 @@ import (
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/originals"
 	"kontor/internal/testkit"
 )
 
@@ -418,7 +419,7 @@ func TestFixNumberRestart(t *testing.T) {
 		}
 	}
 
-	w.care = New(w.s) // nothing but the history knows of the runs
+	w.care = New(w.s.shelves, w.s.Service) // nothing but the history knows of the runs
 	if err := w.care.AskTexts(novels, []Pick{{Folder: "gone"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -456,12 +457,12 @@ func TestFixTextsStale(t *testing.T) {
 func TestCheckStoppedBesideAFixRun(t *testing.T) {
 	w, begin := wrong(t, map[string]string{"[A]": "A", "[B]": "B", "[C]": "C"})
 	w.folders[novels][model.RootBackup] = t.TempDir()
-	w.UseOriginals(repos.NewOriginals(w.db), w.folders[novels])
+	w.orig.UseOriginals(repos.NewOriginals(w.db), w.folders[novels])
 	checks := jobs.New()
-	w.UseDecoder(noDecoder{}, checks)
+	w.orig.UseDecoder(noDecoder{}, checks)
 	serving(t, checks)
 	ordered := make(chan struct{}, 9)
-	w.UseRescan(func(string) { ordered <- struct{}{} })
+	w.orig.UseRescan(func(string) { ordered <- struct{}{} })
 	picks, _, _ := w.moves(t)
 	if err := w.AskFolders(novels, picks); err != nil {
 		t.Fatal(err)
@@ -473,20 +474,20 @@ func TestCheckStoppedBesideAFixRun(t *testing.T) {
 	seen := model.Change{Kind: model.ChangeMove, Folder: "Ann/[A]", State: model.StateApplied, Created: time.Now()}
 	_, err := repos.NewChanges(w.db).Of(novels).Add(seen)
 	must(t, err)
-	must(t, w.AskOriginals())
+	must(t, w.orig.AskOriginals())
 	select {
 	case <-ordered:
 	case <-reader.asked: // the check reads itself
 	case <-time.After(30 * time.Second):
-		t.Fatalf("not waiting: %+v", w.Checking())
+		t.Fatalf("not waiting: %+v", w.orig.Checking())
 	}
-	if !w.Checking().Running {
-		t.Fatalf("not waiting: %+v", w.Checking())
+	if !w.orig.Checking().Running {
+		t.Fatalf("not waiting: %+v", w.orig.Checking())
 	}
-	w.StopOriginals()
+	w.orig.StopOriginals()
 	close(reader.go_)
 	drained(t, checks)
-	if got := w.Checking(); got.Running || got.Err != "" {
+	if got := w.orig.Checking(); got.Running || got.Err != "" {
 		t.Errorf("run: %+v", got)
 	}
 
@@ -500,7 +501,7 @@ func TestCheckStoppedBesideAFixRun(t *testing.T) {
 }
 
 // noDecoder is there, so that a check may be asked for, and decodes nothing.
-type noDecoder struct{ books.Decoder }
+type noDecoder struct{ originals.Decoder }
 
 // waiting tells of each file it is asked for and answers once go_ is closed.
 type waiting struct{ asked, go_ chan struct{} }

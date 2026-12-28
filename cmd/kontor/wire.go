@@ -6,7 +6,6 @@ package main
 import (
 	"database/sql"
 	"fmt"
-	"kontor/internal/checks"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"kontor/internal/checks"
 	"kontor/internal/db"
 	"kontor/internal/drivers/acoustid"
 	"kontor/internal/drivers/coverart"
@@ -39,6 +39,7 @@ import (
 	"kontor/internal/services/library"
 	lyricsrv "kontor/internal/services/lyrics"
 	"kontor/internal/services/menu"
+	"kontor/internal/services/originals"
 	"kontor/internal/services/prepare"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
@@ -86,18 +87,19 @@ type app struct {
 	// libraries has the services of all libraries; changes is that of the music.
 	libraries change.Libraries
 
-	set     settings.Settings
-	config  string // the folder of kontor.yaml
-	db      *sql.DB
-	backups string
-	changes *change.Service
-	inbox   *inbox.Service
-	prep    *prepare.Planner // plans the imports of the inbox
-	library *library.Service
-	books   *books.Service
-	care    *bookcare.Care // of the shelves of books
-	history *history.Service
-	health  *health.Service
+	set       settings.Settings
+	config    string // the folder of kontor.yaml
+	db        *sql.DB
+	backups   string
+	changes   *change.Service
+	inbox     *inbox.Service
+	prep      *prepare.Planner // plans the imports of the inbox
+	library   *library.Service
+	books     *books.Service
+	care      *bookcare.Care // of the shelves of books
+	originals *originals.Service
+	history   *history.Service
+	health    *health.Service
 	// backedUp tells measure that backup has looked.
 	backedUp chan struct{}
 	machine  atomic.Pointer[health.Machine] // nil: askMachine has not ended
@@ -203,7 +205,7 @@ func open() (*app, error) {
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
 	useFingerprints(lib, set, ac)
-	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
+	shelf, backup, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 	useListening(lib, in, shelf)
 
 	out := &app{
@@ -220,7 +222,8 @@ func open() (*app, error) {
 		prep:       prep,
 		library:    lib,
 		books:      shelf,
-		care:       bookcare.New(shelf),
+		care:       bookcare.New(shelf, backup),
+		originals:  backup,
 		history:    changeLog,
 		fetch:      supply,
 		queue:      queue,
@@ -331,7 +334,7 @@ func readRules(set settings.Settings) (prepare.Rules, error) {
 func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	a.library.UseJobs(a.examples, pulse.Beat)
 	a.library.UseBeat(pulse.Beat)
-	a.books.UseBeat(pulse.Beat)
+	a.originals.UseBeat(pulse.Beat)
 	counts := menu.New(pulse, menu.Sources{
 		Inbox:  []menu.Counter{a.inbox.Waiting, a.books.Waiting},
 		News:   []menu.Counter{a.artists.Fresh},
@@ -342,7 +345,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	})
 	runs := web.Runs{Rescan: func() { ring(a.rescans) }, Queues: a.queues()}
 	return web.Handler(web.Parts{
-		Library: a.library, Books: a.books, Care: a.care, Inbox: a.inbox, History: a.history, Artists: a.artists,
+		Library: a.library, Books: a.books, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
 		Fetch: a.fetch, Waiting: a.entries, Lyrics: a.lyrics, Auth: a.auth, Counts: counts, Health: a.health,
 		Finds: a.finds, Trusted: a.set.Proxies(), Runs: runs,
 	})

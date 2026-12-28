@@ -192,6 +192,9 @@ type Track struct {
 	Recordings []string
 }
 
+// Readable says whether the file could be read.
+func (t Track) Readable() bool { return t.Problem == "" }
+
 // Audio is the technical side of a track.
 type Audio struct {
 	Codec      string // as TagLib names it, e.g. "flac", "mpeg"
@@ -236,6 +239,14 @@ type Folder struct {
 	Tracks []Track
 	Others []File
 	Lyrics []LyricFile // of Others, those that may be lyrics
+}
+
+// Below is the name of a file of the folder, as seen from it: "CD1/01.mp3".
+func (f Folder) Below(track Track) string {
+	if f.Place.Rel == "." {
+		return track.Place.Rel
+	}
+	return strings.TrimPrefix(track.Place.Rel, f.Place.Rel+"/")
 }
 
 // Reading says which albums or books a scan reads.

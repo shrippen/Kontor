@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"cmp"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 )
 
 // What an original says of itself, and whether all of it is known.
@@ -27,11 +28,11 @@ const appleDouble = 64 << 10
 // harmless says whether a file that is no audio file is known to be harmless.
 func harmless(file model.File) bool {
 	name := strings.ToLower(path.Base(file.Name))
-	if Hidden(file) {
+	if books.Hidden(file) {
 		return file.Size <= appleDouble
 	}
 	ext := path.Ext(name)
-	return slices.Contains(systemFiles, name) || model.PictureExts[ext] || slices.Contains(harmlessExts, ext)
+	return books.SystemFile(name) || model.PictureExts[ext] || slices.Contains(harmlessExts, ext)
 }
 
 // source is an original with what it says of its book.
@@ -105,8 +106,8 @@ func (s *source) claim() {
 
 // nameKey is what the same authors and title share, the disc aside, or "".
 func nameKey(title string, authors []string) string {
-	name, _, rest := discMark.cut(title)
-	who := Writers(authors)
+	name, _, rest := books.CutDisc(title)
+	who := books.Writers(authors)
 	if name == "" || who == "" {
 		return ""
 	}
@@ -116,7 +117,7 @@ func nameKey(title string, authors []string) string {
 // titleKey is a title to find a book by, its part aside: "Fog Teil 2" may be
 // "Fog". It finds candidates only and makes nothing sure.
 func titleKey(title string) string {
-	name, _, _ := partMark.cut(title)
+	name, _, _ := books.CutPart(title)
 	return name
 }
 
@@ -148,7 +149,7 @@ func unfit(from source) MatchWhy {
 
 // severalIn says whether the files name different books.
 func severalIn(from source) bool {
-	titles, authors := Mixed(from.said)
+	titles, authors := books.Mixed(from.said)
 	other := slices.ContainsFunc(from.said, func(s model.BookSaid) bool { return s.ASIN != "" && s.ASIN != from.asin })
 	return titles || authors || other
 }

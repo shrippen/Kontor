@@ -1,9 +1,10 @@
-package books
+package originals
 
 import (
 	"context"
 	"sync"
 
+	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 )
 
@@ -34,7 +35,7 @@ type matchKey struct {
 type Review struct {
 	Ready, Unchecked, Unsure, NoBook, Failed []Match
 
-	Checking Progress
+	Checking books.Progress
 	Reading  bool   // backup is read for the page
 	ReadErr  string // why that failed
 	CanCheck bool   // ffmpeg is there
@@ -106,7 +107,7 @@ func (s *Service) Warm() {
 func (s *Service) Review() (Review, error) {
 	var out Review
 	if s.backup == nil {
-		return out, ErrNoBackup
+		return out, books.ErrNoBackup
 	}
 	if err := s.readForPage(); err != nil {
 		return out, err
@@ -123,13 +124,14 @@ func (s *Service) Review() (Review, error) {
 	}
 
 	out.CanCheck = s.backup.decoder != nil
-	out.CanMove = s.in != nil && s.in.Fixes.Serving()
+	fixes, _ := s.books.Queues()
+	out.CanMove = fixes != nil && fixes.Serving()
 	out.Moving = map[string]bool{}
 	for _, one := range matches {
 		if moving[one.Name] {
 			out.Moving[one.Name] = true
 		}
-		out.GaveUp = out.GaveUp || s.in != nil && GivenUp(s.in.Fixes, askRetire, one.Name) != nil
+		out.GaveUp = out.GaveUp || fixes != nil && books.GivenUp(fixes, askRetire, one.Name) != nil
 		group := out.group(one)
 		*group = append(*group, one)
 	}

@@ -25,6 +25,7 @@ import (
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
+	"kontor/internal/services/originals"
 	"kontor/internal/testkit"
 )
 
@@ -38,6 +39,7 @@ const (
 type originalsSite struct {
 	server  *httptest.Server
 	books   *books.Service
+	backup  *originals.Service
 	db      *sql.DB
 	folders files.Folders
 	history *jobs.Queue // takes changes back; not served yet
@@ -61,7 +63,7 @@ const (
 )
 
 // originalsPages starts them; fill puts files there before the library is read.
-func originalsPages(t *testing.T, decoder books.Decoder, mode writing, fill func(files.Folders)) originalsSite {
+func originalsPages(t *testing.T, decoder originals.Decoder, mode writing, fill func(files.Folders)) originalsSite {
 	t.Helper()
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	folders[model.RootBackup] = t.TempDir()
@@ -73,17 +75,19 @@ func originalsPages(t *testing.T, decoder books.Decoder, mode writing, fill func
 		fill(folders)
 	}
 	service := books.New([]books.Library{{Name: shelfName, Folders: folders, Books: repos.NewBooks(d, shelfName), Marks: repos.NewMark(d).Of(shelfName), Paths: bookRules(), Changes: changes}})
-	service.UseOriginals(repos.NewOriginals(d), folders)
+	backup := originalsOf(t, service)
+	backup.UseOriginals(repos.NewOriginals(d), folders)
 	pulse := repos.NewPulse(d)
 	t.Cleanup(func() { pulse.Close() })
-	service.UseBeat(pulse.Beat)
+	backup.UseBeat(pulse.Beat)
 	checks, fixes := jobs.New(), jobs.New()
-	service.UseDecoder(decoder, checks)
+	backup.UseDecoder(decoder, checks)
 	service.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: jobs.New(), Fixes: fixes, Looks: jobs.New()})
+	backup.Resume()
 	if _, err := service.Scan(t.Context(), shelfName, func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.ScanOriginals(t.Context()); err != nil {
+	if _, err := backup.ScanOriginals(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	keep(t, bookServices, d, service)
@@ -96,7 +100,7 @@ func originalsPages(t *testing.T, decoder books.Decoder, mode writing, fill func
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), music, rules(t)), music, nil)
 	libraries[in][shelfName] = changes
 	keep(t, databases, server, d)
-	return originalsSite{server, service, d, folders, queues[in], fixes, music}
+	return originalsSite{server, service, backup, d, folders, queues[in], fixes, music}
 }
 
 // stored puts an original and its book into the catalogues, as long as each
@@ -175,9 +179,9 @@ func TestOriginalsGroups(t *testing.T) {
 // Each reason has its text in both languages.
 func TestOriginalsTexts(t *testing.T) {
 	keys := []string{"originals.failed.length", "originals.failed.unreadable", "originals.new", "originals.stale"}
-	for _, why := range []books.MatchWhy{books.WhyNoAudio, books.WhyNoBook, books.WhyShut, books.WhyOdd, books.WhyOwn, books.WhyBroken,
-		books.WhyUnheard, books.WhyMixed, books.WhyLength, books.WhyEstimated, books.WhyNoM4B, books.WhyNoProof, books.WhyConflict,
-		books.WhyBooks, books.WhyNamesakes, books.WhyOriginals, books.WhyLibraries, books.WhyBackup, books.WhyUnread} {
+	for _, why := range []originals.MatchWhy{originals.WhyNoAudio, originals.WhyNoBook, originals.WhyShut, originals.WhyOdd, originals.WhyOwn, originals.WhyBroken,
+		originals.WhyUnheard, originals.WhyMixed, originals.WhyLength, originals.WhyEstimated, originals.WhyNoM4B, originals.WhyNoProof, originals.WhyConflict,
+		originals.WhyBooks, originals.WhyNamesakes, originals.WhyOriginals, originals.WhyLibraries, originals.WhyBackup, originals.WhyUnread} {
 		keys = append(keys, "originals.why."+string(why))
 	}
 	for _, why := range []string{"changed", "notready", "busy", "gone"} {
@@ -249,7 +253,7 @@ func sound(t *testing.T, path, seconds string) {
 }
 
 // fogSite has one book and its original.
-func fogSite(t *testing.T, decoder books.Decoder) originalsSite {
+func fogSite(t *testing.T, decoder originals.Decoder) originalsSite {
 	t.Helper()
 	if _, err := exec.LookPath(ffmpeg.Program); err != nil {
 		t.Skipf("no ffmpeg here: %v", err)
@@ -273,7 +277,7 @@ func TestOriginalsChecking(t *testing.T) {
 	says(t, s.server, originalsPage+"/stand?pruefen", `"running":true`, `"total":1`)
 
 	post(t, s.server, originalsPage+"/stopp", nil, "")
-	until(t, func() bool { return !s.books.Checking().Running })
+	until(t, func() bool { return !s.backup.Checking().Running })
 	says(t, s.server, originalsPage, "Abgebrochen", ">Prüfen<")
 }
 

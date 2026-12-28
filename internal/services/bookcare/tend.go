@@ -4,6 +4,7 @@ import (
 	"sync/atomic"
 
 	"kontor/internal/services/books"
+	"kontor/internal/services/originals"
 )
 
 // Care keeps the shelves in order: it says what the books there need, moves them,
@@ -11,9 +12,11 @@ import (
 // of it but the hook for scans:
 //
 //	Care ─► books.Service: Names, Partial, Blocks, Library, Queues, HoldTurn, …
+//	Care ─► originals.Service: the runs over originals
 //	Care ◄─ books.Service: ScanHook
 type Care struct {
 	books  *books.Service
+	backup *originals.Service // the originals, which runs move to the trash
 	tended map[string]*tended
 	// originals is the run over originals, which spans the libraries.
 	originals fixing
@@ -34,8 +37,8 @@ type tended struct {
 
 // New returns the care for the libraries of shelves. It has to be there before
 // their first scan.
-func New(shelves *books.Service) *Care {
-	s := &Care{books: shelves, tended: map[string]*tended{}}
+func New(shelves *books.Service, backup *originals.Service) *Care {
+	s := &Care{books: shelves, backup: backup, tended: map[string]*tended{}}
 	for _, name := range shelves.Names() {
 		s.tended[name] = &tended{Library: shelves.Library(name), partial: func() bool { return shelves.Partial(name) }}
 	}

@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"cmp"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 )
 
 // Which book is an original the source of? A sure answer will let the owner
@@ -102,7 +103,7 @@ type shelved struct {
 
 // oneM4B says whether a book is what an original can have become.
 func (b shelved) oneM4B() bool {
-	return b.card.Audio == 1 && "."+b.card.Format == M4B && b.card.Broken == 0 && b.card.Length > 0
+	return b.card.Audio == 1 && "."+b.card.Format == books.M4B && b.card.Broken == 0 && b.card.Length > 0
 }
 
 // coverage is why nothing can be sure whatever the books are, "" if all books
@@ -127,10 +128,10 @@ type index struct {
 // as an original of an audio drama is compared with hundreds.
 type bookKeys struct{ asin, name, title string }
 
-func indexOf(books []shelved) index {
-	out := index{all: books, keys: make([]bookKeys, len(books)), asin: map[string][]int{}, title: map[string][]int{}, name: map[string][]int{}}
-	for i, book := range books {
-		if asin := book.card.Clean().ASIN; draftASIN.MatchString(asin) {
+func indexOf(held []shelved) index {
+	out := index{all: held, keys: make([]bookKeys, len(held)), asin: map[string][]int{}, title: map[string][]int{}, name: map[string][]int{}}
+	for i, book := range held {
+		if asin := book.card.Clean().ASIN; books.IsASIN(asin) {
 			out.keys[i].asin = asin
 			out.asin[asin] = append(out.asin[asin], i)
 		}
@@ -146,7 +147,7 @@ func indexOf(books []shelved) index {
 			out.byLength = append(out.byLength, i)
 		}
 	}
-	slices.SortStableFunc(out.byLength, func(a, b int) int { return cmp.Compare(books[a].card.Length, books[b].card.Length) })
+	slices.SortStableFunc(out.byLength, func(a, b int) int { return cmp.Compare(held[a].card.Length, held[b].card.Length) })
 	return out
 }
 
@@ -230,8 +231,8 @@ type judged struct {
 }
 
 // match assigns every original to the books.
-func match(originals []model.Original, books []shelved, all coverage) []Match {
-	x := indexOf(books)
+func match(originals []model.Original, held []shelved, all coverage) []Match {
+	x := indexOf(held)
 	found := make([]judged, len(originals))
 	claims := map[int]int{}   // how many originals have length and proof for a book
 	names := map[string]int{} // how many have these authors and title
@@ -319,7 +320,7 @@ func (x index) nameOnly(from source, i int) bool {
 // says nothing.
 func (x index) elsewhere(from source, i int) bool {
 	keys := x.keys[i]
-	if draftASIN.MatchString(from.asin) {
+	if books.IsASIN(from.asin) {
 		others := slices.ContainsFunc(x.asin[from.asin], func(j int) bool { return j != i })
 		if others || keys.asin != "" && keys.asin != from.asin {
 			return true

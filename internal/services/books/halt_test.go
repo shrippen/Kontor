@@ -105,7 +105,7 @@ var arranged = map[model.BookHeld]func(t *testing.T, w intake){
 
 func failedScan(t *testing.T, w intake) {
 	w.shelves[plays].partial.Store(true)
-	w.shelves[plays].progress.set(Progress{Err: "is it mounted?"})
+	w.shelves[plays].progress.Set(Progress{Err: "is it mounted?"})
 }
 
 func unclearBooks(why model.BookHeld) func(*testing.T, intake) {
@@ -146,7 +146,7 @@ func TestHaltsScanRuns(t *testing.T) {
 	w.scanned(t)
 	for _, now := range []Progress{{Running: true}, {}} {
 		w.shelves[plays].partial.Store(true)
-		w.shelves[plays].progress.set(now)
+		w.shelves[plays].progress.Set(now)
 		if got := w.halted(t); len(got) != 0 {
 			t.Errorf("%+v: told %q", now, got)
 		}

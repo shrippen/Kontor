@@ -128,12 +128,14 @@ func TestOriginalsRunEndsWhileRead(t *testing.T) {
 		quiet(t, func() bool { return care.Retiring().Running })
 	})
 	reader := books.New([]books.Library{{Name: shelfName, Folders: s.folders, Books: repos.NewBooks(s.db, shelfName), Marks: repos.NewMark(s.db).Of(shelfName), Paths: bookRules()}})
-	reader.UseOriginals(repos.NewOriginals(read), s.folders)
+	backup := originalsOf(t, reader)
+	backup.UseOriginals(repos.NewOriginals(read), s.folders)
 	reader.UseInbox(books.Inbox{Waiting: repos.NewWaitingBooks(s.db), Queue: jobs.New(), Fixes: s.fixes, Looks: jobs.New()})
+	backup.Resume()
 	if _, err := reader.Scan(t.Context(), shelfName, func(look func() error) error { return look() }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reader.ScanOriginals(t.Context()); err != nil {
+	if _, err := backup.ScanOriginals(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	keep(t, bookServices, s.db, reader)

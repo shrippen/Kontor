@@ -23,7 +23,7 @@ import (
 // The number goes before the tags: so the owner can set any order by renaming.
 func InOrder(tracks []model.Track) {
 	slices.SortFunc(tracks, func(a, b model.Track) int {
-		return cmp.Or(byName(path.Dir(a.Place.Rel), path.Dir(b.Place.Rel)), byName(a.Place.Rel, b.Place.Rel))
+		return cmp.Or(ByName(path.Dir(a.Place.Rel), path.Dir(b.Place.Rel)), ByName(a.Place.Rel, b.Place.Rel))
 	})
 	for len(tracks) > 0 {
 		folder := path.Dir(tracks[0].Place.Rel)
@@ -38,7 +38,8 @@ func InOrder(tracks []model.Track) {
 	}
 }
 
-func byName(a, b string) int {
+// ByName compares two names as they are counted, "2" before "10".
+func ByName(a, b string) int {
 	return cmp.Or(natcmp.Compare(strings.ToLower(a), strings.ToLower(b)), cmp.Compare(a, b))
 }
 

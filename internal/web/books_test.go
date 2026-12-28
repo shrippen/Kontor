@@ -20,6 +20,7 @@ import (
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/library"
+	"kontor/internal/services/originals"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
@@ -31,9 +32,19 @@ var bookFolders = map[*sql.DB]map[string]files.Folders{}
 // cares hold the one Care of each service a test has pages or runs for.
 var cares = map[*books.Service]*bookcare.Care{}
 
+// originalServices hold the originals of each service of books.
+var originalServices = map[*books.Service]*originals.Service{}
+
+func originalsOf(t testing.TB, service *books.Service) *originals.Service {
+	if originalServices[service] == nil {
+		keep(t, originalServices, service, originals.New(service))
+	}
+	return originalServices[service]
+}
+
 func careOf(t testing.TB, service *books.Service) *bookcare.Care {
 	if cares[service] == nil {
-		keep(t, cares, service, bookcare.New(service))
+		keep(t, cares, service, bookcare.New(service, originalsOf(t, service)))
 	}
 	return cares[service]
 }

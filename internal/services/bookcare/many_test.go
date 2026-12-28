@@ -17,16 +17,32 @@ import (
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/originals"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
 
 const dramas = "Dramas"
 
-// many is two libraries with a book each, both originals checked: Fog of
+// shelves names books.Service, so that site can embed both services.
+type shelves = books.Service
+
+// site is the originals with the books they are matched with.
+type site struct {
+	*shelves
+	*originals.Service
+}
+
+// useInbox hands the books an inbox and has the moves come back.
+func (s site) useInbox(in books.Inbox) {
+	s.UseInbox(in)
+	s.Resume()
+}
+
+// manySite is two libraries with a book each, both originals checked: Fog of
 // Novels, Sea of Dramas. They share inbox, trash and backup.
 type manySite struct {
-	s               *books.Service
+	s               site
 	care            *Care
 	backup, trash   string
 	libraries       map[string]string // folder by name
@@ -67,14 +83,15 @@ func many(t *testing.T) manySite {
 			t.Fatal(err)
 		}
 	}
-	w.s = books.New(libs)
+	held := books.New(libs)
+	w.s = site{held, originals.New(held)}
 	w.s.UseOriginals(repos.NewOriginals(d), shared)
 	checks := jobs.New()
 	w.s.UseDecoder(program, checks)
 	queue := jobs.New()
 	w.fixes = queue
-	w.s.UseInbox(books.Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
-	w.care = New(w.s)
+	w.s.useInbox(books.Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
+	w.care = New(w.s.shelves, w.s.Service)
 
 	sea := []string{"-metadata", "album=Sea"}
 	noise(t, filepath.Join(w.libraries[novels], checkedBook), "12", "12")
@@ -129,7 +146,7 @@ func (w manySite) check(t *testing.T) {
 }
 
 // picks are the ready originals as the page shows them.
-func (w manySite) picks(t *testing.T, names ...string) (out []books.OriginalPick) {
+func (w manySite) picks(t *testing.T, names ...string) (out []originals.OriginalPick) {
 	t.Helper()
 	found, err := w.s.Review()
 	if err != nil {
@@ -138,12 +155,12 @@ func (w manySite) picks(t *testing.T, names ...string) (out []books.OriginalPick
 	for _, name := range names {
 		for _, one := range found.Ready {
 			if one.Name == name {
-				out = append(out, books.OriginalPick{Name: name, Book: one.Books[0], Seen: one.Seen})
+				out = append(out, originals.OriginalPick{Name: name, Book: one.Books[0], Seen: one.Seen})
 			}
 		}
 	}
 	if len(out) != len(names) {
-		t.Fatalf("not ready: %v of %v", names, review(t, w.s))
+		t.Fatalf("not ready: %v of %v", names, review(t, w.s.Service))
 	}
 	return out
 }
@@ -167,7 +184,7 @@ func (w manySite) ended(t *testing.T) string {
 	return out
 }
 
-func (w manySite) run(t *testing.T, picks []books.OriginalPick) string {
+func (w manySite) run(t *testing.T, picks []originals.OriginalPick) string {
 	t.Helper()
 	if err := w.care.AskRetireAll(picks); err != nil {
 		t.Fatal(err)

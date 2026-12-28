@@ -1,4 +1,6 @@
-package books
+// Package originals keeps the originals of the audiobooks: it matches them with
+// the books of services/books, checks them and moves them to the trash.
+package originals
 
 import (
 	"cmp"
@@ -15,11 +17,9 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 )
-
-// ErrNoBackup means kontor.yaml names no folder of originals.
-var ErrNoBackup = model.NotFound("no folder of originals")
 
 // errNoneLeft means that backup lost at once all the originals that are known,
 // and not by Kontor: another disk, or one not mounted, in its place.
@@ -37,7 +37,7 @@ type backup struct {
 
 	decoder Decoder // nil: the program is missing
 	queue   *jobs.Queue
-	checked progress // of the run that checks, see originals_check.go
+	checked books.Tracker // of the run that checks, see check.go
 	// raw reads a file as it is, without decoding; a test may have it fail.
 	raw func(context.Context, files.Folders, model.Place) error
 	// rescan orders the scan of a library; nil: nobody reads them
@@ -64,6 +64,29 @@ type moves struct {
 	returns  int            // all of those
 }
 
+// Service reads the originals, matches them with the books, checks them and
+// moves them to the trash.
+type Service struct {
+	books  *books.Service
+	backup *backup // nil: kontor.yaml names no folder of originals
+}
+
+// New returns the service of the originals of these libraries, and guards their
+// move to the trash.
+func New(shelves *books.Service) *Service {
+	s := &Service{books: shelves}
+	shelves.GuardRetire(s.mayRetire)
+	return s
+}
+
+// Resume has the moves that were asked for come back after a restart. Call it
+// once books.UseInbox has handed in the queue they wait in.
+func (s *Service) Resume() {
+	if fixes, _ := s.books.Queues(); fixes != nil {
+		jobs.ResumeData(fixes, askRetire, s.retireAgain)
+	}
+}
+
 // UseOriginals has the originals in backup read and matched with the books.
 func (s *Service) UseOriginals(store *repos.Originals, folders files.Folders) {
 	s.backup = &backup{store: store, folders: folders, raw: scan.ReadThrough, apart: func() error { return nil }}
@@ -83,7 +106,7 @@ func (s *Service) AskApart(apart func() error) {
 // all that was known is gone at once, see stillThere.
 func (s *Service) ScanOriginals(ctx context.Context) (read int, err error) {
 	if s.backup == nil {
-		return 0, ErrNoBackup
+		return 0, books.ErrNoBackup
 	}
 	s.backup.turn.Lock()
 	defer s.backup.turn.Unlock()
@@ -257,7 +280,7 @@ func filesOfOriginal(one model.Original) (out []model.File) {
 
 // isSound says whether a file of an original is one of its audio files; macOS
 // leaves "._1.mp3" beside "1.mp3".
-func isSound(file model.File) bool { return !Hidden(file) && scan.Music(file.Name) }
+func isSound(file model.File) bool { return !books.Hidden(file) && scan.Music(file.Name) }
 
 // read opens the audio files of an original and puts them first, in the order
 // they are heard. What cannot be read says so in its Problem.
@@ -282,7 +305,7 @@ func (b *backup) read(one model.Original) (model.Original, error) {
 	if err != nil {
 		return one, err
 	}
-	InOrder(found.Tracks)
+	books.InOrder(found.Tracks)
 
 	listed := map[string]model.File{}
 	for _, file := range sound {
@@ -291,10 +314,10 @@ func (b *backup) read(one model.Original) (model.Original, error) {
 	one.Files = nil
 	for _, track := range found.Tracks {
 		file := model.OriginalFile{
-			File:   listed[below(found, track)],
-			Length: track.Length, Said: SaidBy(track), Problem: track.Problem,
+			File:   listed[found.Below(track)],
+			Length: track.Length, Said: books.SaidBy(track), Problem: track.Problem,
 		}
-		if readable(track) {
+		if track.Readable() {
 			if file.Estimated, err = scan.Estimated(b.folders, track.Place); err != nil {
 				file.Problem = err.Error()
 			}
@@ -386,10 +409,10 @@ func unseenPart(one model.Original) bool {
 // or old. Else it changes with every scan of one.
 func (s *Service) settled() (string, error) {
 	var out []string
-	for _, name := range s.names {
-		lib := s.shelves[name]
-		scans := lib.scans.Load()
-		unread, err := lib.unread()
+	for _, name := range s.books.Names() {
+		lib := s.books.Library(name)
+		scans, _ := s.books.LastScan(name)
+		unread, err := s.books.Unread(name)
 		if err != nil {
 			return "", err
 		}
@@ -397,11 +420,11 @@ func (s *Service) settled() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		changing, err := lib.changing()
+		changing, err := unfinished(lib)
 		if err != nil {
 			return "", err
 		}
-		now, err := s.Progress(name)
+		now, err := s.books.Progress(name)
 		if err != nil {
 			return "", err
 		}
@@ -413,8 +436,8 @@ func (s *Service) settled() (string, error) {
 	return "libraries " + strings.Join(out, " "), nil
 }
 
-// changing says whether a change of the library is not over.
-func (l *shelf) changing() (bool, error) {
+// unfinished says whether a change of the library is not over.
+func unfinished(l *books.Library) (bool, error) {
 	if l.Changes == nil {
 		return false, nil
 	}
@@ -423,9 +446,9 @@ func (l *shelf) changing() (bool, error) {
 
 // shelved are the books of all libraries, in the order of their places.
 func (s *Service) shelved() ([]shelved, error) {
-	var books []shelved
-	for _, name := range s.names {
-		lib := s.shelves[name]
+	var out []shelved
+	for _, name := range s.books.Names() {
+		lib := s.books.Library(name)
 		cards, err := lib.Books.Cards()
 		if err != nil {
 			return nil, err
@@ -439,11 +462,11 @@ func (s *Service) shelved() ([]shelved, error) {
 			return nil, err
 		}
 		for _, card := range cards {
-			books = append(books, shelved{library: name, card: card, chapters: chapters[card.Folder], sound: soundOf(files[card.Folder])})
+			out = append(out, shelved{library: name, card: card, chapters: chapters[card.Folder], sound: soundOf(files[card.Folder])})
 		}
 	}
-	slices.SortFunc(books, func(a, b shelved) int {
-		return byName(path.Join(a.library, a.card.Folder), path.Join(b.library, b.card.Folder))
+	slices.SortFunc(out, func(a, b shelved) int {
+		return books.ByName(path.Join(a.library, a.card.Folder), path.Join(b.library, b.card.Folder))
 	})
-	return books, nil
+	return out, nil
 }

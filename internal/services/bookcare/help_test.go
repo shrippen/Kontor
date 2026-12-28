@@ -23,6 +23,7 @@ import (
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/originals"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
@@ -103,6 +104,7 @@ const (
 // intake is two libraries with one inbox, trash and work folders of their own.
 type intake struct {
 	*books.Service
+	orig *originals.Service
 	*Care
 	in      books.Inbox // what was handed in: its queues are these
 	db      *sql.DB
@@ -149,9 +151,11 @@ func (w *intake) restart(t *testing.T) {
 		libraries = append(libraries, one)
 	}
 	w.Service = books.New(libraries)
-	w.Care = New(w.Service)
+	w.orig = originals.New(w.Service)
+	w.Care = New(w.Service, w.orig)
 	// Only the queue of the inbox is served; the others wait to be.
 	w.handIn(books.Inbox{Waiting: repos.NewWaitingBooks(w.db), Queue: jobs.New(), Fixes: jobs.New(), Looks: jobs.New(), Joiner: w.joiner})
+	w.orig.Resume()
 	serving(t, w.in.Queue)
 }
 
@@ -171,7 +175,9 @@ func (w *intake) keeping(t *testing.T) (joins, fixes *jobs.Queue) {
 	joins.Keep("joins", journal)
 	fixes.Keep("fixes", journal)
 	w.handIn(books.Inbox{Waiting: repos.NewWaitingBooks(w.db), Queue: joins, Fixes: fixes, Looks: jobs.New(), Joiner: w.joiner})
-	w.Care = New(w.Service)
+	w.orig = originals.New(w.Service)
+	w.orig.Resume()
+	w.Care = New(w.Service, w.orig)
 	return joins, fixes
 }
 
@@ -412,7 +418,7 @@ func noise(t *testing.T, path string, seconds, loud string, options ...string) {
 }
 
 // review names the originals of each group of the page.
-func review(t *testing.T, s *books.Service) string {
+func review(t *testing.T, s *originals.Service) string {
 	t.Helper()
 	found, err := s.Review()
 	if err != nil {
@@ -421,7 +427,7 @@ func review(t *testing.T, s *books.Service) string {
 	var out []string
 	for _, group := range []struct {
 		name string
-		list []books.Match
+		list []originals.Match
 	}{{"ready", found.Ready}, {"unchecked", found.Unchecked}, {"unsure", found.Unsure}, {"nobook", found.NoBook}, {"failed", found.Failed}} {
 		for _, one := range group.list {
 			out = append(out, group.name+" "+one.Name)

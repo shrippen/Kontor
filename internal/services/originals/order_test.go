@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 )
 
 // A change that ends just as it is asked whether one is at work ends nothing.
@@ -29,7 +30,7 @@ func TestCheckChangeEndsBetween(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	ctx, stop := context.WithTimeout(context.Background(), 4*FixPause)
+	ctx, stop := context.WithTimeout(context.Background(), 4*books.FixPause)
 	defer stop()
 	if _, err := s.awaitRead(ctx); err != nil {
 		t.Error(err)
@@ -57,28 +58,28 @@ func TestCheckNewBookMeanwhile(t *testing.T) {
 // wait once that scan is over and the library still behind.
 func TestCheckOrdersOnce(t *testing.T) {
 	cases := map[string]struct {
-		read func(t *testing.T, s *Service) // what becomes of the order
+		read func(t *testing.T, s site) // what becomes of the order
 		want error
 	}{
-		"not read yet": {func(*testing.T, *Service) {}, context.DeadlineExceeded},
-		"read and still behind": {func(t *testing.T, s *Service) {
-			if _, err := s.Scan(context.Background(), novels, atOnce); err != nil {
+		"not read yet": {func(*testing.T, site) {}, context.DeadlineExceeded},
+		"read and still behind": {func(t *testing.T, s site) {
+			// A scan that is over and has not looked: the change stays unseen.
+			if _, err := s.Scan(context.Background(), novels, func(func() error) error { return nil }); err != nil {
 				t.Error(err)
 			}
-			s.shelves[novels].ended.Store(-1)
 		}, errUnsettled},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			s, _, _, _, _ := twoChecked(t)
+			s, _, _, _, log := twoChecked(t)
 			readOriginals(t, s, 2)
-			s.shelves[novels].ended.Store(-1)
+			changed(t, log)
 			orders := 0
 			s.UseRescan(func(string) {
 				orders++
 				c.read(t, s)
 			})
-			ctx, stop := context.WithTimeout(context.Background(), 8*FixPause)
+			ctx, stop := context.WithTimeout(context.Background(), 8*books.FixPause)
 			defer stop()
 			if _, err := s.awaitRead(ctx); !errors.Is(err, c.want) || orders != 1 {
 				t.Errorf("%v, %d orders", err, orders)
@@ -89,9 +90,9 @@ func TestCheckOrdersOnce(t *testing.T) {
 
 // Without who reads the libraries there is nothing to wait for.
 func TestCheckNobodyReads(t *testing.T) {
-	s, _, _, _, _ := twoChecked(t)
+	s, _, _, _, log := twoChecked(t)
 	readOriginals(t, s, 2)
-	s.shelves[novels].ended.Store(-1)
+	changed(t, log)
 	s.UseRescan(nil)
 	if _, err := s.awaitRead(context.Background()); !errors.Is(err, errUnsettled) {
 		t.Error(err)
@@ -118,7 +119,7 @@ func TestCheckOrdersForEachChange(t *testing.T) {
 			ends()
 		}
 	})
-	ctx, stop := context.WithTimeout(context.Background(), 8*FixPause)
+	ctx, stop := context.WithTimeout(context.Background(), 8*books.FixPause)
 	defer stop()
 	if _, err := s.awaitRead(ctx); err != nil || orders != 2 {
 		t.Errorf("%v, %d orders", err, orders)

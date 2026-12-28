@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
 )
@@ -27,7 +28,7 @@ func TestOriginalsEndWhileRead(t *testing.T) {
 		t.Run(one.name, func(t *testing.T) {
 			folders, d := testkit.Folders(t), testkit.Database(t)
 			folders[model.RootBackup] = t.TempDir()
-			s := New([]Library{libraryOn(d, novels, folders)})
+			s := siteOf(libraryOn(d, novels, folders))
 			s.UseOriginals(repos.NewOriginals(d), folders)
 			must(t, s.backup.store.Put(model.Original{Name: "Fog"}))
 			// As read already: the page orders no read of its own.
@@ -37,7 +38,7 @@ func TestOriginalsEndWhileRead(t *testing.T) {
 
 			queue := jobs.New()
 			s.UseDecoder(nil, queue)
-			s.UseInbox(Inbox{Fixes: queue})
+			s.useInbox(books.Inbox{Fixes: queue})
 			ctx, stop := context.WithCancel(context.Background())
 			done := make(chan struct{})
 			go func() { queue.Serve(ctx); close(done) }()

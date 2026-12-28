@@ -1,4 +1,4 @@
-package books
+package originals
 
 import (
 	"cmp"
@@ -15,6 +15,7 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 )
 
@@ -98,13 +99,13 @@ func (s *Service) UseRescan(order func(library string)) {
 func (s *Service) AskOriginals() error {
 	switch {
 	case s.backup == nil:
-		return ErrNoBackup
+		return books.ErrNoBackup
 	case s.backup.decoder == nil:
 		return ErrNoDecoder
 	case s.backup.queue.Busy(askCheck, ""):
 		return nil // asked twice
 	}
-	s.backup.checked.set(Progress{})
+	s.backup.checked.Set(books.Progress{})
 	s.backup.refused.Store(nil)
 	s.backup.failed.Store(nil) // the run reads backup anew
 	return jobs.AddData(s.backup.queue, askCheck, "", struct{}{}, s.checkWork)
@@ -118,16 +119,14 @@ func (s *Service) StopOriginals() {
 }
 
 // Checking says how far the check is, and why the last one was given up.
-func (s *Service) Checking() Progress {
+func (s *Service) Checking() books.Progress {
 	if s.backup == nil || s.backup.queue == nil {
-		return Progress{}
+		return books.Progress{}
 	}
 	running := s.backup.queue.Busy(askCheck, "") // first: a run that ends now has counted all
 	err := s.backup.queue.Err(askCheck, "")
 
-	s.backup.checked.mu.Lock()
-	defer s.backup.checked.mu.Unlock()
-	out := s.backup.checked.now
+	out := s.backup.checked.Get()
 	out.Running = running
 	if err != nil {
 		out.Err = err.Error()
@@ -153,7 +152,7 @@ func (s *Service) checkOriginals(ctx context.Context) error {
 		}
 	}
 
-	s.backup.checked.set(Progress{Total: len(todo)})
+	s.backup.checked.Set(books.Progress{Total: len(todo)})
 	var first error
 	unchecked := 0
 	for _, name := range todo {
@@ -164,7 +163,7 @@ func (s *Service) checkOriginals(ctx context.Context) error {
 		case err != nil:
 			return err
 		}
-		s.backup.checked.step()
+		s.backup.checked.Step()
 	}
 	s.Warm()
 	if unchecked > 0 {
@@ -204,7 +203,7 @@ func (s *Service) awaitRead(ctx context.Context) (compared, error) {
 		select {
 		case <-ctx.Done():
 			return compared{}, ctx.Err()
-		case <-time.After(FixPause):
+		case <-time.After(books.FixPause):
 		}
 	}
 }
@@ -219,8 +218,8 @@ type ordered struct {
 // the one that is due may be hours away, or none is. Once for each count of ended changes, which asked remembers. It is
 // errUnsettled once that scan is over and the library still behind.
 func (s *Service) orderScan(name string, asked map[string]ordered) error {
-	lib := s.shelves[name]
-	ended, err := lib.changesEnded()
+	lib := s.books.Library(name)
+	ended, err := lib.ChangesEnded()
 	if err != nil {
 		return err
 	}
@@ -231,13 +230,15 @@ func (s *Service) orderScan(name string, asked map[string]ordered) error {
 	case !done || last.ended != ended:
 		// Counted first: the scan may begin at once. One that goes on has
 		// perhaps looked already; the order then has another follow it.
-		asked[name] = ordered{ended: ended, scans: lib.scans.Load()}
+		begun, _ := s.books.LastScan(name)
+		asked[name] = ordered{ended: ended, scans: begun}
 		s.backup.rescan(name)
 		return nil
 	}
 
-	now, err := s.Progress(name)
-	if err != nil || now.Running || lib.scans.Load() == last.scans {
+	begun, _ := s.books.LastScan(name)
+	now, err := s.books.Progress(name)
+	if err != nil || now.Running || begun == last.scans {
 		return err
 	}
 	// Seen over twice: a scan counts before it says that it runs.
@@ -260,7 +261,7 @@ type holdup struct {
 }
 
 func (s *Service) holdup() (out holdup, err error) {
-	for _, name := range s.names {
+	for _, name := range s.books.Names() {
 		one, err := s.holdupIn(name)
 		if err != nil || one.passing {
 			return one, err
@@ -286,13 +287,13 @@ func (s *Service) holdup() (out holdup, err error) {
 
 // holdupIn is holdup of one library, see settled.
 func (s *Service) holdupIn(name string) (out holdup, err error) {
-	lib := s.shelves[name]
-	now, err := s.Progress(name)
+	lib := s.books.Library(name)
+	now, err := s.books.Progress(name)
 	if err != nil || now.Running {
 		return holdup{passing: now.Running}, err
 	}
 	// A change that is not over ends by itself only while one is at work.
-	changing, err := lib.changing()
+	changing, err := unfinished(lib)
 	if err != nil {
 		return out, err
 	}
@@ -302,21 +303,22 @@ func (s *Service) holdupIn(name string) (out holdup, err error) {
 			return holdup{passing: running}, err
 		}
 		// It may have ended between the two questions.
-		changing, err = lib.changing()
+		changing, err = unfinished(lib)
 		out.passing = !changing
 		out.why = "a change of " + name + " is not over"
 		return out, err
 	}
 
-	ended, err := lib.changesEnded()
-	if err != nil || ended != lib.ended.Load() {
+	ended, err := lib.ChangesEnded()
+	_, seen := s.books.LastScan(name)
+	if err != nil || ended != seen {
 		return holdup{behind: name}, err
 	}
 	shut, err := lib.Books.Shut()
 	if len(shut.Told()) > 0 {
 		out.why = "not all folders of " + name + " can be looked at"
 	}
-	if lib.partial.Load() {
+	if s.books.Partial(name) {
 		out.why = name + " was not read in full"
 	}
 	return out, err
@@ -481,20 +483,20 @@ func mounted(folders files.Folders, root model.Root) error {
 // meant is the one book to compare a measured original with: the one that fits
 // its measured lengths, else the one it was matched with before.
 func (c compared) meant(i int, check model.OriginalCheck) (shelved, bool) {
-	books := c.matches[i].Books
+	meant := c.matches[i].Books
 	if check.Verdict != model.CheckUnreadable {
 		again := c
 		again.checks = maps.Clone(c.checks)
 		again.checks[check.Name] = check
 		again.match()
 		if len(again.matches[i].Books) == 1 {
-			books = again.matches[i].Books
+			meant = again.matches[i].Books
 		}
 	}
-	if len(books) != 1 {
+	if len(meant) != 1 {
 		return shelved{}, false
 	}
-	book, ok := c.book(books[0])
+	book, ok := c.book(meant[0])
 	return book, ok && book.oneM4B()
 }
 
@@ -510,8 +512,8 @@ func (c compared) book(at BookAt) (shelved, bool) {
 // original. errMoved: the book is not on the disk as catalogued, or changed
 // while it was decoded.
 func (s *Service) verify(ctx context.Context, book shelved, check *model.OriginalCheck) error {
-	lib := s.shelves[book.library]
-	before, err := lib.soundNow(book.card.Folder, book.sound)
+	lib := s.books.Library(book.library)
+	before, err := soundNow(lib, book.card.Folder, book.sound)
 	if err != nil {
 		return err
 	}
@@ -536,7 +538,7 @@ func (s *Service) verify(ctx context.Context, book shelved, check *model.Origina
 		check.M4B = append(check.M4B, measured)
 	}
 
-	after, err := lib.soundNow(book.card.Folder, book.sound)
+	after, err := soundNow(lib, book.card.Folder, book.sound)
 	if err != nil {
 		return err
 	}
@@ -568,7 +570,7 @@ func lengths(sources []model.Measured, m4b time.Duration) model.CheckVerdict {
 // they are on the disk; none if one is gone. What else lies in its folder is of
 // no matter: the next scan tells of new ones. An error if the whole library is
 // gone.
-func (l *shelf) soundNow(folder string, named []model.File) ([]model.File, error) {
+func soundNow(l *books.Library, folder string, named []model.File) ([]model.File, error) {
 	var out []model.File
 	for _, file := range named {
 		now, err := scan.Stat(l.Folders, model.Place{Root: model.RootLibrary, Rel: path.Join(folder, file.Name)})
@@ -611,7 +613,7 @@ func (c *compared) match() {
 
 	for i := range c.matches {
 		c.checkOf(&c.matches[i], c.originals[i])
-		c.matches[i].Seen = Shown(byFileName(c.originals[i]))
+		c.matches[i].Seen = books.Shown(byFileName(c.originals[i]))
 	}
 }
 

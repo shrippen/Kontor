@@ -8,6 +8,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/originals"
 )
 
 // The runs of Care outlive a restart as the requests of the inbox do (books):
@@ -160,7 +161,7 @@ func (l *tended) unlessPut(run int64, put task) task {
 
 // retireAllWork is a run over originals that came back.
 func (s *Care) retireAllWork(_ string, kept keptOriginals) func(context.Context) error {
-	if !s.books.HasOriginals() {
+	if !s.backup.HasOriginals() {
 		return func(context.Context) error { return books.ErrNoBackup }
 	}
 	defer s.books.HoldTurn()()
@@ -175,7 +176,7 @@ func (s *Care) retireAllWork(_ string, kept keptOriginals) func(context.Context)
 	s.originals.next(now)
 	run := s.retiringRun(tasks)
 	return func(ctx context.Context) error {
-		if err := s.books.ReadAgain(ctx); err != nil {
+		if err := s.backup.ReadAgain(ctx); err != nil {
 			s.originals.fail(err)
 			return err
 		}
@@ -187,10 +188,10 @@ func (s *Care) retireAllWork(_ string, kept keptOriginals) func(context.Context)
 // that is gone are told in now.
 func (s *Care) retireTasks(kept keptOriginals, now *Fixing) (tasks []task) {
 	for _, one := range kept.Picks {
-		pick := books.OriginalPick{Name: string(one.Name), Book: books.BookAt{Library: one.Library, Folder: string(one.Folder)}, Seen: one.Seen}
+		pick := originals.OriginalPick{Name: string(one.Name), Book: originals.BookAt{Library: one.Library, Folder: string(one.Folder)}, Seen: one.Seen}
 		lib := s.tended[one.Library]
 		if lib == nil {
-			now.skip(Pick{Folder: pick.Name}, FixSkip{Why: FixWhy(books.RefusedGone)})
+			now.skip(Pick{Folder: pick.Name}, FixSkip{Why: FixWhy(originals.RefusedGone)})
 			continue
 		}
 		tasks = append(tasks, task{lib: lib, pick: Pick{Folder: pick.Name}, do: s.retireOnce(pick, kept.Run)})
@@ -199,9 +200,9 @@ func (s *Care) retireTasks(kept keptOriginals, now *Fixing) (tasks []task) {
 }
 
 // retireOnce moves an original unless that is done.
-func (s *Care) retireOnce(pick books.OriginalPick, run int64) func(context.Context) error {
+func (s *Care) retireOnce(pick originals.OriginalPick, run int64) func(context.Context) error {
 	return func(ctx context.Context) error {
-		retired, err := s.books.Retired()
+		retired, err := s.backup.Retired()
 		if err != nil || slices.Contains(retired, pick.Name) {
 			return err
 		}

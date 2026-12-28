@@ -55,6 +55,9 @@ func CutPart(title string) (name, no, rest string) { return partMark.cut(title) 
 // Roman is the number of a mark in letters, 2 for "ii", or below 1 if it is none.
 func Roman(no string) int { return slices.Index(romans, no) }
 
+// Romans are those numbers, from 1 on.
+func Romans() []string { return slices.Clone(romans[1:]) }
+
 // romans are the numbers a mark may have in letters, "Part II".
 var romans = []string{"", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"}
 
@@ -244,11 +247,14 @@ func several(planned model.Change) bool {
 // mayStore refuses a change that takes files from the inbox, unless it is the
 // newest preview of a waiting book, all of which is known, and which is one book
 // or what the owner said yes to. Every import comes through here, by a page or by
-// the command line. One that retires an original is asked for in mayRetire; other
+// the command line. One that retires an original is asked for in GuardRetire; other
 // changes pass.
 func (s *Service) mayStore(planned model.Change) error {
 	if planned.Retires() {
-		return s.mayRetire(planned)
+		if s.retiring == nil {
+			return ErrNoBackup
+		}
+		return s.retiring(planned)
 	}
 	// A move to the other lane takes nothing in (lane.go).
 	if planned.Kind == model.ChangeShelve || !several(planned) {

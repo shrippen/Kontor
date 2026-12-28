@@ -19,6 +19,7 @@ import (
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/originals"
 )
 
 func TestRetireAllAndBack(t *testing.T) {
@@ -71,9 +72,9 @@ func TestRetireAllPicked(t *testing.T) {
 
 	stale := sea
 	stale.Seen = "other"
-	nowhere := books.OriginalPick{Name: "Nowhere", Book: fog.Book}
-	elsewhere := books.OriginalPick{Name: "Rain", Book: books.BookAt{Library: "none"}}
-	if got := w.run(t, []books.OriginalPick{stale, fog, nowhere, fog, elsewhere}); got != "1 of 4, Rain gone, Nowhere gone, Sea changed" {
+	nowhere := originals.OriginalPick{Name: "Nowhere", Book: fog.Book}
+	elsewhere := originals.OriginalPick{Name: "Rain", Book: originals.BookAt{Library: "none"}}
+	if got := w.run(t, []originals.OriginalPick{stale, fog, nowhere, fog, elsewhere}); got != "1 of 4, Rain gone, Nowhere gone, Sea changed" {
 		t.Error(got)
 	}
 	if w.there("Fog") || !w.there("Sea") {
@@ -82,7 +83,7 @@ func TestRetireAllPicked(t *testing.T) {
 
 	other := sea
 	other.Book = fog.Book
-	if got := w.run(t, []books.OriginalPick{other}); got != "0 of 1, Sea changed" {
+	if got := w.run(t, []originals.OriginalPick{other}); got != "0 of 1, Sea changed" {
 		t.Error(got)
 	}
 	if err := w.care.AskRetireAll(nil); !errors.Is(err, ErrNonePicked) {
@@ -150,8 +151,8 @@ func TestRetireAllRestart(t *testing.T) {
 
 	// Anew: nothing but the history knows of the run.
 	queue := jobs.New()
-	w.s.UseInbox(books.Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
-	w.care = New(w.s)
+	w.s.useInbox(books.Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
+	w.care = New(w.s.shelves, w.s.Service)
 	go queue.Serve(t.Context())
 	for !queue.Serving() {
 		time.Sleep(time.Millisecond)
