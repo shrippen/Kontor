@@ -76,4 +76,19 @@
 {{define "fix-ending"}}<a href="{{endingURL (index . 1)}}">{{t (index . 0) "ending.title"}}</a>{{end}}
 
 {{/* player is the frame of the bar at the lower edge, with its texts: the language. player.js builds what is in it, so that a page has no buttons of the bar without scripts. Hidden until something plays. */}}
-{{define "player"}}<div class="player-bar" id="player" role="region" aria-label="{{t . "player.label"}}" hidden data-signout="/abmelden" data-of="{{t . "player.of" "%1" "%2"}}" data-say-play="{{t . "player.play"}}" data-say-pause="{{t . "player.pause"}}" data-say-back="{{t . "player.back"}}" data-say-next="{{t . "player.next"}}" data-say-place="{{t . "player.place"}}" data-say-close="{{t . "player.close"}}" data-play-of="{{t . "player.play.of" "%s"}}" data-pause-of="{{t . "player.pause.of" "%s"}}" data-gone="{{t . "player.gone"}}" data-busy="{{t . "player.busy"}}" data-failed="{{t . "player.failed"}}" data-signedout="{{t . "player.signedout"}}" data-unsure="{{t . "player.unsure"}}" data-reload="{{t . "scan.reload"}}"></div>{{end}}
+{{define "player"}}<div class="player-bar" id="player" role="region" aria-label="{{t . "player.label"}}" hidden data-signout="/abmelden" data-of="{{t . "player.of" "%1" "%2"}}" data-say-play="{{t . "player.play"}}" data-say-pause="{{t . "player.pause"}}" data-say-back="{{t . "player.back"}}" data-say-next="{{t . "player.next"}}" data-say-place="{{t . "player.place"}}" data-say-close="{{t . "player.close"}}" data-play-of="{{t . "player.play.of" "%s"}}" data-pause-of="{{t . "player.pause.of" "%s"}}" data-gone="{{t . "player.gone"}}" data-listed="{{t . "player.listed"}}" data-busy="{{t . "player.busy"}}" data-failed="{{t . "player.failed"}}" data-signedout="{{t . "player.signedout"}}" data-unsure="{{t . "player.unsure"}}" data-reload="{{t . "scan.reload"}}"></div>{{end}}
+
+{{/* hearing is what a button fetches to listen to: tracks, or the chapters of a book (web/hear.go). */}}
+{{define "hearing"}}{{$l := .Lang}}{{with .Data}}<div data-sounds>
+{{if .Queue}}<div class="btn-row"><button type="button" class="btn btn-outline btn-sm" data-queue="{{.Queue}}" hidden>{{t $l "player.all"}}</button></div>
+<div class="table-wrap"><table class="table"><tbody>
+{{range .Tracks}}<tr><td class="num"><button type="button" class="btn btn-quiet btn-sm btn-icon" data-play="{{.At}}" data-title="{{.Title}}" aria-label="{{t $l "player.play.of" .Title}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span></button></td><td><code class="break">{{.Title}}</code></td><td class="num">{{clock .Length}}</td></tr>{{end}}
+{{range .Cues}}<tr><td class="num"><button type="button" class="btn btn-quiet btn-sm btn-icon" data-cue="{{.Seconds}}" data-track="{{.File}}" data-title="{{.Title}}" aria-label="{{t $l "player.play.of" .Title}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span></button></td><td>{{.Title}}</td><td class="num">{{clock .Start}}</td></tr>{{end}}
+</tbody></table></div>
+{{else}}<p class="sub">{{t $l "player.nothing"}}</p>{{end}}</div>{{end}}{{end}}
+
+{{/* loader fetches a list to listen to and shows it below: (language, address, text of the button). */}}
+{{define "loader"}}<div class="stack" data-loader><div class="btn-row"><button type="button" class="btn btn-quiet btn-sm" data-load="{{index . 1}}" hidden>{{t (index . 0) (index . 2)}}</button></div><span class="sr-only" role="status" data-note></span><div data-loaded></div></div>{{end}}
+
+{{/* words are lines of lyrics; a line with a time is a button that plays from it: (sungLines of web/album.go). */}}
+{{define "words"}}{{$at := .At}}<div class="lyrics">{{range .Lines}}{{if and .At (ge $at 0)}}<button type="button" data-cue="{{.At}}" data-track="{{$at}}"><span class="num">{{.Time}}</span><span>{{.Text}}</span></button>{{else}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}{{end}}</div>{{end}}

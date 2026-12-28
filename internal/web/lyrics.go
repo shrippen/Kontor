@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"errors"
 	"html/template"
 	"net/http"
@@ -22,8 +23,9 @@ const (
 	noneKey    = "nichts" // the yes came without a tick
 
 	fileField  = "datei" // a track's file name
-	yesField   = "ja"    // what is ticked
-	stampsUnd  = "s."    // the stamp of what was ticked, by its name
+	draftField = "entwurf"
+	yesField   = "ja" // what is ticked
+	stampsUnd  = "s." // the stamp of what was ticked, by its name
 	markField  = "instrumental"
 	markOn     = "1"
 	textLimit  = 2 << 20
@@ -137,6 +139,40 @@ type textData struct {
 	lyrics.Draft
 	Input   lyrics.Input
 	Checked *lyrics.Checked
+	Sent    string // names the draft in the tab the preview was made of (liedtext.js)
+	Queue   sounds // the tracks of the album
+	At      int    // the track edited in Queue; -1: it cannot be played
+}
+
+// Words are a text as the track is heard by it.
+func (d textData) Words(text string) sungLines { return sungLines{Lines: lines(text), At: d.At} }
+
+// Source is the address of the track's sound in the queue, else "".
+func (d textData) Source() string {
+	if d.At < 0 {
+		return ""
+	}
+	var list playing
+	if err := json.Unmarshal([]byte(d.Queue.JSON), &list); err != nil {
+		return ""
+	}
+	return list.Tracks[d.At].Source
+}
+
+// showText is the editor with what plays the track.
+func (s *server) showText(w http.ResponseWriter, r *http.Request, data textData) {
+	entry, err := s.library.Album(data.Album.Folder)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	data.Queue, data.At = soundsOf(entry), -1
+	for i, track := range entry.Tracks {
+		if track.Name == data.Track.Name {
+			data.At = data.Queue.At[i]
+		}
+	}
+	s.render(w, r, "liedtext", "lyrics.edit", data)
 }
 
 func (s *server) textPage(w http.ResponseWriter, r *http.Request) {
@@ -145,7 +181,7 @@ func (s *server) textPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, r, "liedtext", "lyrics.edit", textData{Draft: draft, Input: lyrics.Input{Stamp: draft.Stamp, Text: draft.Text}})
+	s.showText(w, r, textData{Draft: draft, Input: lyrics.Input{Stamp: draft.Stamp, Text: draft.Text}})
 }
 
 func (s *server) checkText(w http.ResponseWriter, r *http.Request) {
@@ -163,7 +199,7 @@ func (s *server) checkText(w http.ResponseWriter, r *http.Request) {
 	if !checked.Wrong {
 		in.Text, in.Shift, in.From, in.To = checked.Result, "", "", ""
 	}
-	s.render(w, r, "liedtext", "lyrics.edit", textData{Draft: checked.Draft, Input: in, Checked: &checked})
+	s.showText(w, r, textData{Draft: checked.Draft, Input: in, Checked: &checked, Sent: r.PostForm.Get(draftField)})
 }
 
 func (s *server) saveText(w http.ResponseWriter, r *http.Request) {

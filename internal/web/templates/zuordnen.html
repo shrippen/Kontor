@@ -6,11 +6,12 @@
 {{if .Saved}}<p class="callout">{{t $l "pair.kept"}}</p>{{end}}
 {{if eq .State "reading"}}<p class="callout" aria-live="polite">{{t $l "pair.reading"}} <a href="{{pairURL .Folder}}">{{t $l "watch.reload"}}</a></p>
 {{else if eq .State "ready"}}<p class="sub">{{t $l "pair.hint"}}</p>
+{{with .Queue}}<div class="btn-row"><button type="button" class="btn btn-outline btn-sm" data-queue="{{.}}" hidden>{{t $l "player.all"}}</button></div>{{end}}
 <form class="stack" method="post" action="/eingang/zuordnen/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="release" value="{{.Release}}">
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th scope="col">{{t $l "pair.file"}}</th><th scope="col">{{t $l "pair.track"}}</th></tr></thead>
     <tbody>{{range $i, $f := .Inbox}}{{$choice := index $v.Selected $i}}<tr>
-      <td><code class="break">{{$f.Name}}</code><br><span class="sub">{{if $f.Number}}{{if $f.Disc}}{{$f.Disc}}.{{end}}{{$f.Number}}{{else}}–{{end}} · {{clock $f.Length}}{{with $f.Title}} · {{.}}{{end}}</span></td>
+      <td><button type="button" class="btn btn-quiet btn-sm btn-icon" data-play="{{$i}}" data-title="{{$f.Name}}" aria-label="{{t $l "player.play.of" $f.Name}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span></button> <code class="break">{{$f.Name}}</code><br><span class="sub">{{if $f.Number}}{{if $f.Disc}}{{$f.Disc}}.{{end}}{{$f.Number}}{{else}}–{{end}} · {{clock $f.Length}}{{with $f.Title}} · {{.}}{{end}}</span></td>
       <td><label><span class="sr-only">{{t $l "pair.for" $f.Name}}</span><select class="select" name="t{{$i}}">
         <option value="">{{t $l "pair.open"}}</option>
         {{range $n, $track := $v.Tracks}}<option value="{{$n}}"{{if eq $n $choice}} selected{{end}}>{{$track.Disc}}.{{$track.Number}} · {{clock $track.Length}} · {{$track.Title}}</option>{{end}}

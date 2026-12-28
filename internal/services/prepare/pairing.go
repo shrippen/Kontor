@@ -165,7 +165,7 @@ func (p *Planner) Pairing(ctx context.Context, folder, releaseID string) (model.
 			return out, &folderError{err}
 		}
 		file := model.PairFile{
-			Name: below(folder, track), Sum: sum, Title: wrkit.Get(track.Tags, model.TagTitle), Length: track.Length,
+			Name: below(folder, track), Codec: track.Audio.Codec, Sum: sum, Title: wrkit.Get(track.Tags, model.TagTitle), Length: track.Length,
 			Proposed: model.Unchosen, Heard: match.HeardAs(track, release.Tracks),
 		}
 		if wrkit.Get(track.Tags, model.TagDisc) != "" {

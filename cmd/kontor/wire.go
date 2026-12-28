@@ -208,9 +208,9 @@ func open() (*app, error) {
 	lib.UseAnswers(repos.NewAnswers(d))
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
-	usePrinter(lib)
-	useListening(lib, set, ac)
+	useFingerprints(lib, set, ac)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
+	useListening(lib, in, shelf)
 
 	out := &app{
 		libraries:    libraries,
@@ -505,6 +505,12 @@ func useLoudness(lib *library.Service, set settings.Settings, rules plan.TagRule
 	lib.UseMeter(meter, set.LoudnessTarget, rules, queue)
 }
 
+// useFingerprints hands over what works with them.
+func useFingerprints(lib *library.Service, set settings.Settings, ac *acoustid.Client) {
+	usePrinter(lib)
+	useSoundCheck(lib, set, ac)
+}
+
 // usePrinter lets the server find the same recording twice (Z-06): local
 // only, so it needs no key of AcoustID.
 func usePrinter(lib *library.Service) {
@@ -517,12 +523,11 @@ func usePrinter(lib *library.Service) {
 	lib.UseRatings(audio.Rated)
 }
 
-// useListening hands over what listens to the files: the player, the measure of
-// the highs and the check of the tags against the sound.
-func useListening(lib *library.Service, set settings.Settings, ac *acoustid.Client) {
-	usePlayer(lib)
+// useListening hands over what listens to the files: the player and the measure of
+// the highs.
+func useListening(lib *library.Service, in *inbox.Service, shelf *books.Service) {
+	usePlayer(lib, in, shelf)
 	useSpectrum(lib)
-	useSoundCheck(lib, set, ac)
 }
 
 // newAcoustID is the one client of AcoustID, so all share its limit; nil
@@ -550,13 +555,17 @@ func useSoundCheck(lib *library.Service, set settings.Settings, ac *acoustid.Cli
 }
 
 // usePlayer lets what browsers cannot play be converted while listened to.
-func usePlayer(lib *library.Service) {
+// One player for all: the limit of what is converted at once is for all.
+func usePlayer(lib *library.Service, in *inbox.Service, shelf *books.Service) {
 	program, err := ffmpeg.New(ffmpeg.Program)
 	if err != nil {
 		slog.Warn("only what browsers play can be listened to", "err", err)
 		return
 	}
-	lib.UsePlayer(ffmpeg.NewPlayer(program))
+	player := ffmpeg.NewPlayer(program)
+	lib.UsePlayer(player)
+	in.UsePlayer(player)
+	shelf.UsePlayer(player)
 }
 
 // useSpectrum lets the server find lossless files made from lossy ones (Z-10).

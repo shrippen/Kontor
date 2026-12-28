@@ -93,6 +93,7 @@
   <div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th></tr></thead><tbody>
   {{range $i, $f := .Parts}}<tr><td class="num">{{add $i 1}}</td><td>{{$f.Name}}{{if $f.Problem}} <span class="pill" data-state="bad">{{t $l "album.broken"}}</span>{{end}}</td><td class="num">{{size $l $f.Size}}</td></tr>{{end}}
   </tbody></table></div></details>{{end}}
+{{if .Audio}}{{template "loader" (list $l (arrivalListURL .Folder) "player.chapters")}}{{end}}
 {{if or .Chapters .Chosen}}<section>
   {{if and .Chosen .Joins}}{{template "chapters" (list $l .Chosen.Chapters)}}<p class="sub">{{t $l "arrival.data.taken" .Chosen.Service.Name}}</p>
   {{if $free}}<div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/eigenes" formnovalidate name="was" value="chapters">{{t $l "arrival.data.own.chapters"}}</button></div>{{end}}
