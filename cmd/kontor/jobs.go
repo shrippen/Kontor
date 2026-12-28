@@ -249,8 +249,7 @@ func (a *app) checkRevised(ctx context.Context) {
 	}
 }
 
-// scan reads the library while no change runs (ARCHITECTURE: two runs never
-// hold the same folder).
+// scan reads the library while no change runs.
 func (a *app) scan(ctx context.Context) (library.Result, error) {
 	result, err := a.library.ScanWithin(ctx, a.changes.Alone)
 	a.noteScan(ctx, musicScan(result), err)
