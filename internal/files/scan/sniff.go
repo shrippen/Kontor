@@ -140,7 +140,7 @@ func MisnamedIn(folders files.Folders, place model.Place) ([]model.Misnamed, err
 
 	out := []model.Misnamed{} // none, which is not the same as not looked at
 	for _, name := range names {
-		if !isAudio(name) {
+		if !model.IsAudio(name) {
 			continue
 		}
 		format, err := misnamed(filepath.Join(dir, filepath.FromSlash(name)))

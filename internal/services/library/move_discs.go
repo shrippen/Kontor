@@ -47,9 +47,36 @@ func (a AlbumMove) folderOf(name string) string {
 	return "."
 }
 
+// Where the tracks of a folder part into several, as two discs that lie flat,
+// each goes with its lyrics. What an import puts beside the tracks (cover, cue,
+// log) goes where an import puts it, with the first disc of the album; all else
+// goes to the folder of the album, above the discs:
+//
+//	Cy/Old/{1.flac, 2.flac, cover.jpg, booklet.pdf}
+//	  ─► Cy/Big/{Disc 01/{01.flac, cover.jpg}, Disc 02/01.flac, booklet.pdf}
+//	Cy/Old/CD1/{1.flac, 2.flac, booklet.pdf}
+//	  ─► Cy/Big/{Disc 01/01.flac, Disc 02/01.flac, booklet.pdf}
+
+// parting are the folders of an album whose tracks part.
+type parting struct {
+	folders map[string]bool
+	first   string // the folder of the album's first disc: "Disc 01"
+}
+
+// of is where a file goes that is no track and no lyrics of one, from the
+// folder in that parts.
+func (p parting) of(in, name string) string {
+	base := path.Base(name)
+	placed := model.CoverRank(base) >= 0 || slices.Contains(model.SheetExts, strings.ToLower(path.Ext(base)))
+	if placed && path.Dir(name) == in && !strings.HasPrefix(base, ".") {
+		return path.Join(p.first, base)
+	}
+	return strings.TrimPrefix(name, in+"/")
+}
+
 // discDirs leaves the album out where two of its folders would become one, or
-// a file of a folder whose tracks part has no one place to go to.
-func discDirs(move AlbumMove, names, stems map[string]string, found []model.File) (discMoves, error) {
+// a file of a folder whose tracks part has no one disc to go to.
+func discDirs(move AlbumMove, tracks []heard, names map[string]string, found []model.File) (discMoves, parting, error) {
 	goes := map[string]map[string]bool{} // folder of the album → those its tracks go to
 	for rel, to := range names {
 		in := path.Dir(rel)
@@ -59,14 +86,14 @@ func discDirs(move AlbumMove, names, stems map[string]string, found []model.File
 		goes[in][path.Dir(to)] = true
 	}
 
-	out, taken := discMoves{}, map[string]bool{}
+	out, parts, taken := discMoves{}, parting{folders: map[string]bool{}}, map[string]bool{}
 	for _, in := range slices.Sorted(maps.Keys(goes)) {
 		into := slices.Sorted(maps.Keys(goes[in]))
 		for _, to := range into {
 			folder := path.Join(move.To, to)
 			other := folder != path.Join(move.Folder, in) && slices.Contains(move.folders, folder)
 			if taken[model.AnyCaseForm(to)] || other {
-				return nil, &leftOut{why: skipMerged, other: in}
+				return nil, parts, &leftOut{why: skipMerged, other: in}
 			}
 			taken[model.AnyCaseForm(to)] = true
 		}
@@ -79,26 +106,97 @@ func discDirs(move AlbumMove, names, stems map[string]string, found []model.File
 		}
 		// Tracks that stay would lose what Kontor knows to those that go.
 		if move.To == move.Folder && slices.Contains(into, in) {
-			return nil, &leftOut{why: skipDivided, other: path.Join(move.Folder, in)}
+			return nil, parts, &leftOut{why: skipDivided, other: path.Join(move.Folder, in)}
 		}
-		if name := homeless(move, in, names, stems, found); name != "" {
-			return nil, &leftOut{why: skipDivided, other: name}
+		if name := torn(in, names, found); name != "" {
+			return nil, parts, &leftOut{why: skipDivided, other: name}
+		}
+		parts.folders[in] = true
+	}
+	if len(parts.folders) == 0 {
+		return out, parts, nil
+	}
+	first, err := firstDisc(tracks, names)
+	parts.first = first
+	return out, parts, err
+}
+
+// firstDisc is where the tracks of the lowest disc of the album go. Each track
+// must name its disc.
+func firstDisc(tracks []heard, names map[string]string) (string, error) {
+	out, lowest := "", 0
+	for _, t := range tracks {
+		if t.disc == 0 {
+			return "", &leftOut{why: skipDivided, other: t.rel}
+		}
+		if lowest == 0 || t.disc < lowest {
+			out, lowest = path.Dir(names[t.rel]), t.disc
 		}
 	}
 	return out, nil
 }
 
-// homeless is a file of a folder that is neither a track nor lyrics of one, or
-// "". Hidden files do not count.
-func homeless(move AlbumMove, in string, names, stems map[string]string, found []model.File) string {
+// torn is a lyric file of a folder that tracks of two discs could take, or "".
+func torn(in string, names map[string]string, found []model.File) string {
+	goes := map[string]map[string]bool{} // stem → folders of its tracks
+	for rel, to := range names {
+		stem := stemOf(rel)
+		if goes[stem] == nil {
+			goes[stem] = map[string]bool{}
+		}
+		goes[stem][path.Dir(to)] = true
+	}
 	for _, file := range found {
-		_, track := names[file.Name]
-		_, ofTrack := stems[stemOf(file.Name)]
-		lyrics := checks.IsLyric(file.Name) && ofTrack
-		hidden := strings.HasPrefix(file.Name, ".") || strings.Contains(file.Name, "/.")
-		if !track && !lyrics && !hidden && move.folderOf(file.Name) == in {
+		if path.Dir(file.Name) == in && checks.IsLyric(file.Name) && len(goes[stemOf(file.Name)]) > 1 {
 			return file.Name
 		}
 	}
 	return ""
+}
+
+// apart leaves the album out where a disc folder it makes would lie beside one
+// that differs only in case or form, or where a file has its name. dests are
+// the new names of all files, empty the folders without a file there.
+func apart(made, dests, empty []string) error {
+	files := map[string]bool{}
+	there := spellings{}
+	for _, folder := range empty {
+		there.add(folder)
+	}
+	for _, dest := range dests {
+		files[model.AnyCaseForm(dest)] = true
+		there.add(path.Dir(dest))
+	}
+
+	for _, dir := range made {
+		if files[model.AnyCaseForm(dir)] {
+			return &leftOut{why: skipNames, other: dir}
+		}
+		if other := there.other(dir); other != "" {
+			return &leftOut{why: skipSpelling, other: other}
+		}
+	}
+	return nil
+}
+
+// ontoFolder leaves the album out where a file is to take the name of a folder
+// that stands until its files have left it: "CD1/CD1" cannot become "CD1".
+// dests are those of found, in order.
+func ontoFolder(found []model.File, dests, empty []string) error {
+	standing := map[string]bool{}
+	for _, folder := range empty {
+		standing[model.AnyCaseForm(folder)] = true
+	}
+	for _, file := range found {
+		for up := path.Dir(file.Name); up != "."; up = path.Dir(up) {
+			standing[model.AnyCaseForm(up)] = true
+		}
+	}
+
+	for i, dest := range dests {
+		if dest != found[i].Name && standing[model.AnyCaseForm(dest)] {
+			return &leftOut{why: skipNames, other: dest}
+		}
+	}
+	return nil
 }

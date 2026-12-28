@@ -28,7 +28,7 @@ func Heard(folders files.Folders, place model.Place) (model.Track, error) {
 // it hidden ("._01.flac", ".kontor-x/01.flac"), and no link that leaves the
 // folder.
 func audible(folders files.Folders, folder model.Place, name string) bool {
-	if !isAudio(name) || !filepath.IsLocal(name) || strings.Contains("/"+name, "/.") {
+	if !model.IsAudio(name) || !filepath.IsLocal(name) || strings.Contains("/"+name, "/.") {
 		return false
 	}
 	dir, err := folders.Abs(folder)

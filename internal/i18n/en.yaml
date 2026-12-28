@@ -1812,7 +1812,7 @@ many.why.inside: "the new folder would lie in the old one"
 many.why.split: "the rules spread the tracks over several folders"
 many.why.files: "a file cannot be moved"
 many.why.onefolder: "on this disk both names are the same folder"
-many.why.divided: "the rules part the folder into several disc folders, with no place for"
+many.why.divided: "the rules part the folder into several disc folders, with no clear place for"
 many.why.merged: "the rules would put several of its folders into one, among them"
 trash.title: Trash
 trash.sub: "What Kontor has put away, newest first."
