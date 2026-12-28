@@ -457,9 +457,6 @@ func (s *Service) applyLocked(id int64) error {
 	if change.Kind == model.ChangeImport && !plan.Cleared(change) {
 		return fmt.Errorf("apply change %d: %w", id, ErrOutdated)
 	}
-	if slices.ContainsFunc(change.Steps, emptied) {
-		return fmt.Errorf("apply change %d: %w", id, ErrSuperseded)
-	}
 	if err := s.freeAll(change); err != nil {
 		return err
 	}
@@ -468,6 +465,9 @@ func (s *Service) applyLocked(id int64) error {
 	}
 	if err := s.once(change); err != nil {
 		return err
+	}
+	if slices.ContainsFunc(change.Steps, emptied) {
+		return fmt.Errorf("apply change %d: %w", id, ErrSuperseded)
 	}
 	// A preview from before may write into a misnamed file.
 	if err := s.endingsFit(change); err != nil {

@@ -3,6 +3,7 @@ package db
 import (
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // A database at 0080 loses what changes that are over wrote, and what previews
@@ -47,5 +48,38 @@ func TestOpenOldPictures(t *testing.T) {
 	}
 	if want := "5 6 7 8 10 11"; kept != want {
 		t.Errorf("kept %s, want %s", kept, want)
+	}
+}
+
+// A long history does not keep Kontor from starting: the work grows with the
+// previews left over, not with their pairs. These 2,000 imports took more than
+// six minutes when all steps from the inbox were read for each pair.
+func TestOpenLongHistory(t *testing.T) {
+	const allowed = time.Minute // a few seconds on a busy machine
+
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old := openAt(t, path, "0081_old_contents.sql")
+	for _, query := range []string{
+		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+			INSERT INTO changes (id, kind, title, folder, state, origin, created)
+			SELECT i, 'import', 'T', 'A/' || i, iif(i % 10 = 0, 'planned', 'applied'), 'owner', i FROM n`,
+		`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 23)
+			INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after)
+			SELECT c.id, i, 'copy', 'inbox', 'auto/' || c.id || '/' || i, 'library', 'A/' || c.id || '/' || i, 's', '{}', '{}' FROM changes c, n`,
+	} {
+		if _, err := old.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old.Close()
+
+	start := time.Now()
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+	if took := time.Since(start); took > allowed {
+		t.Errorf("opened after %v", took)
 	}
 }

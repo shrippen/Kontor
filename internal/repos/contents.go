@@ -20,7 +20,9 @@ func (r *Changes) supersede(tx *sql.Tx, id int64, change model.Change) error {
 	args := []any{id, r.library, change.Kind, model.StatePlanned}
 	switch change.Kind {
 	case model.ChangeImport:
-		older = "id IN (SELECT o.change_id FROM steps n JOIN steps o ON o.from_root = n.from_root AND o.from_rel = n.from_rel WHERE n.change_id = ?1 AND n.from_root = ?5)"
+		// From the few steps of this one: CROSS JOIN and + keep it from reading
+		// all of the inbox.
+		older = "id IN (SELECT o.change_id FROM steps n CROSS JOIN steps o ON o.from_root = n.from_root AND o.from_rel = n.from_rel WHERE n.change_id = ?1 AND +n.from_root = ?5)"
 		args = append(args, model.RootInbox)
 	case model.ChangePicture:
 		older = "folder = ?5"

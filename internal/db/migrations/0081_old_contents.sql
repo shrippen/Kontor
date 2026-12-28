@@ -8,9 +8,16 @@ BEGIN
 END;
 DELETE FROM contents WHERE change_id IN (SELECT id FROM changes WHERE state IN ('applied', 'failed', 'undone'));
 
--- Previews a newer one took the place of, as repos.supersede tells them.
+-- Previews a newer one took the place of, as repos.supersede tells them. From
+-- the steps of the old one to those of the same file: CROSS JOIN keeps the
+-- order, + keeps from_root off the index, which would read the whole inbox.
 DELETE FROM contents WHERE change_id IN (
-    SELECT o.id FROM changes o JOIN changes n ON n.id > o.id AND n.library = o.library AND n.kind = o.kind AND n.origin = 'owner'
-    WHERE o.state = 'planned' AND (o.kind = 'picture' AND n.folder = o.folder
-        OR o.kind = 'import' AND EXISTS (SELECT 1 FROM steps ns JOIN steps os ON os.from_root = ns.from_root AND os.from_rel = ns.from_rel
-            WHERE ns.change_id = n.id AND ns.from_root = 'inbox' AND os.change_id = o.id)));
+    SELECT o.id FROM changes o
+    CROSS JOIN steps os ON os.change_id = o.id
+    CROSS JOIN steps ns ON ns.from_root = os.from_root AND ns.from_rel = os.from_rel AND ns.change_id > o.id
+    CROSS JOIN changes n ON n.id = ns.change_id
+    WHERE o.state = 'planned' AND o.kind = 'import' AND +os.from_root = 'inbox'
+        AND n.kind = o.kind AND n.library = o.library AND n.origin = 'owner');
+DELETE FROM contents WHERE change_id IN (
+    SELECT id FROM (SELECT id, state, max(id) OVER (PARTITION BY library, folder) AS newest FROM changes WHERE kind = 'picture')
+    WHERE state = 'planned' AND id < newest);

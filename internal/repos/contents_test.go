@@ -2,6 +2,7 @@ package repos_test
 
 import (
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -105,5 +106,36 @@ func TestContentsStayAtWork(t *testing.T) {
 	}
 	if !holds(t, log, id) {
 		t.Error("a running change lost its cover")
+	}
+}
+
+// Storing a preview stays quick with a long history: it holds up all other
+// writing. It took half a second when it read all steps from the inbox.
+func TestSpeedSupersede(t *testing.T) {
+	const allowed = 100 * time.Millisecond
+
+	d := testkit.Database(t)
+	for _, query := range []string{
+		`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10000)
+			INSERT INTO changes (id, kind, title, folder, state, origin, created) SELECT i, 'import', 'T', 'A', 'applied', 'owner', i FROM n`,
+		`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 23)
+			INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after)
+			SELECT c.id, i, 'copy', 'inbox', 'auto/' || c.id || '/' || i, 'library', 'A', 's', '{}', '{}' FROM changes c, n`,
+	} {
+		if _, err := d.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	log, best := repos.NewChanges(d), time.Hour
+	for range 5 {
+		start := time.Now()
+		if _, err := log.Add(coverFrom(model.ChangeImport, model.OriginOwner, "auto/Fog", "Ann/Fog")); err != nil {
+			t.Fatal(err)
+		}
+		best = min(best, time.Since(start))
+	}
+	if !raced && best > allowed {
+		t.Errorf("stored after %v", best)
 	}
 }
