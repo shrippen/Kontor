@@ -20,6 +20,10 @@ const (
 	saidNote = `document.querySelector("[data-inbox-said]")`
 	// staysFor is longer than the announcement is shown by itself.
 	staysFor = 8 * time.Second
+	// tapGap parts the taps of a double tap; staysAfterTap is longer than a
+	// tapped note keeps taking clicks.
+	tapGap        = 150 * time.Millisecond
+	staysAfterTap = time.Second
 	// answerLimit is how long an asking may go unanswered (live.js), in ms.
 	answerLimit = 20000
 )
@@ -208,6 +212,105 @@ func TestInboxLiveHungRequest(t *testing.T) {
 	until(t, func() bool { return requests.of(standAsk) > hung })
 	if got := b.eval(`window.limit`); got != float64(answerLimit) {
 		t.Errorf("given up after %v ms", got)
+	}
+	b.noErrors()
+}
+
+// A second tap right after the first does not reach what lies below; what comes
+// meanwhile is shown as ever, and no focus stays on the note that leaves.
+func TestInboxLiveDoubleTap(t *testing.T) {
+	demand(t)
+	server, in := manyInbox(t)
+	requests := counted(server)
+	watching(t, in)
+	b := signedIn(t, server, "/eingang")
+	b.window(390, 844)
+	b.ready()
+	preview := func(name string) {
+		t.Helper()
+		post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/" + name}}, "same-origin")
+		pageHas(t, server, `name="folder" value="bootleg/`+name+`"><input type="hidden" name="change"`)
+	}
+	announced := func(name string) {
+		t.Helper()
+		preview(name)
+		b.eval(look)
+		b.wait(saidNote + `.textContent.includes("` + name + `")`)
+		time.Sleep(shownIn)
+	}
+	center := func() (float64, float64) {
+		at := b.eval(`(() => { const r = ` + saidNote + `.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()`).([]any)
+		return at[0].(float64), at[1].(float64)
+	}
+	tap := func(x, y float64) {
+		b.mouse("mousePressed", x, y)
+		b.mouse("mouseReleased", x, y)
+	}
+
+	announced("F00")
+	x, y := center()
+	tap(x, y)
+	time.Sleep(tapGap)
+	if b.eval(fmt.Sprintf(`%s.contains(document.elementFromPoint(%v, %v))`, saidNote, x, y)) != true {
+		t.Error("a second tap reaches what lies below")
+	}
+	tap(x, y)
+	b.wait(saidNote + `.hidden`)
+	if got := requests.of("POST /eingang/einlagern"); got != 0 {
+		t.Errorf("the double tap stored %d folders", got)
+	}
+
+	announced("F01")
+	preview("F02")
+	b.eval(saidNote + `.querySelector("button").focus()`)
+	b.key("Enter", 13, false)
+	if b.eval(saidNote+`.contains(document.activeElement)`) != false {
+		t.Error("the focus stays on the note that leaves")
+	}
+	b.eval(look)
+	b.wait(saidNote + `.textContent.includes("F02")`)
+	time.Sleep(staysAfterTap)
+	if b.eval(`!`+saidNote+`.hidden && getComputedStyle(`+saidNote+`).opacity === "1"`) != true {
+		t.Error("what came while the last one left is not shown")
+	}
+	b.noErrors()
+}
+
+// In low and narrow windows the notes stay below the header and off the buttons
+// of the bar, as far as there is room.
+func TestInboxLiveNotesLow(t *testing.T) {
+	demand(t)
+	server, in := inboxWith(t)
+	watching(t, in)
+	b := signedIn(t, server, "/eingang")
+	b.ready()
+	b.eval(liveRow + `.querySelector("input[name=pick]").click()`)
+	post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Live"}}, "same-origin")
+	pageHas(t, server, storeForm)
+	b.eval(look)
+	b.wait(`!document.querySelector("[data-inbox-stale]").hidden`)
+
+	// off names the notes above the header's lower edge and on a button of the bar.
+	const off = `(() => {
+		const notes = [...document.querySelectorAll(".toast-stack>.toast")].filter((n) => n.offsetHeight).map((n) => [n.textContent.trim().slice(0, 12), n.getBoundingClientRect()]);
+		const head = document.querySelector("body > .nav").getBoundingClientRect().bottom;
+		const controls = [...document.querySelectorAll("#many button, #many select")].map((c) => [c.textContent.trim().slice(0, 12), c.getBoundingClientRect()]);
+		return notes.flatMap(([name, n]) => [
+			...(n.top < head ? [name + ": under the header by " + Math.round(head - n.top)] : []),
+			...controls.filter(([, c]) => n.left < c.right && c.left < n.right && n.top < c.bottom && c.top < n.bottom).map(([button]) => name + ": on " + button),
+		]).join("; ");
+	})()`
+	for _, size := range []struct {
+		width, height int
+		playing       bool
+	}{{844, 390, false}, {667, 375, false}, {360, 640, true}, {320, 568, false}} {
+		b.window(size.width, size.height)
+		b.eval(fmt.Sprintf(`document.getElementById("player").hidden = %v`, !size.playing))
+		b.eval(`scrollTo({ top: document.body.scrollHeight, behavior: "instant" })`)
+		time.Sleep(shownIn)
+		if got := b.eval(off); got != "" {
+			t.Errorf("%dx%d playing %v: %v", size.width, size.height, size.playing, got)
+		}
 	}
 	b.noErrors()
 }

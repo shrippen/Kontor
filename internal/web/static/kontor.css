@@ -185,4 +185,6 @@ dialog.quick{margin-block:4vh auto}
 .toast-stack>.toast{max-width:min(26rem,calc(100vw - 2rem))}
 .toast-stack>.toast a{white-space:nowrap}
 /* Kante lifts its notes above the menu and what plays, not above the bar of the ticked: it sticks or stands in the page (bar.js). Kante's own offsets are more specific. */
-:root[data-many] .toast-stack{bottom:min(calc(var(--many-lift) + .6rem),calc(100dvh - 12rem))!important}
+:root[data-many] .toast-stack{bottom:min(calc(var(--many-lift) + .6rem),calc(100dvh - var(--notes-room)))!important}
+[data-inbox-said][data-leaving]{opacity:0}
+[data-inbox-said][data-leaving] button{visibility:hidden}

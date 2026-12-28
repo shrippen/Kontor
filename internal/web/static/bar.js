@@ -21,18 +21,36 @@
   }, { signal: window.pageSignal });
   document.addEventListener("change", say, { signal: window.pageSignal });
 
-  // The notes of the page lie above the bar, wherever on the page it stands:
-  // how far up that is, is told to kontor.css.
+  // The notes of the page lie above the bar, wherever on the page it stands, but
+  // never under the header, which needs room for itself and for them
+  // (kontor.css). Without room above they stay at their own place, if the bar
+  // stands higher up in the page and that place is clear of it.
+  const notes = document.querySelector("#view .toast-stack");
   const sizes = new ResizeObserver(lift);
   function lift() {
     const root = document.documentElement;
+    root.removeAttribute("data-many"); // to measure the notes at their own place
+    if (!bar.isConnected) {
+      sizes.disconnect();
+      return;
+    }
+
     const box = bar.getBoundingClientRect();
-    const shown = box.height > 0 && box.top < innerHeight && box.bottom > 0;
-    root.toggleAttribute("data-many", shown);
-    if (shown) root.style.setProperty("--many-lift", `${Math.ceil(innerHeight - box.top)}px`);
-    if (!bar.isConnected) sizes.disconnect();
+    if (!box.height || box.top >= innerHeight || box.bottom <= 0) {
+      return;
+    }
+    const rest = notes.getBoundingClientRect();
+    const room = Math.ceil(document.querySelector("body > .nav").getBoundingClientRect().bottom + rest.height);
+    if (box.top < room && rest.top >= box.bottom) {
+      return;
+    }
+
+    root.style.setProperty("--many-lift", `${Math.ceil(innerHeight - box.top)}px`);
+    root.style.setProperty("--notes-room", `${room}px`);
+    root.setAttribute("data-many", "");
   }
   sizes.observe(bar);
+  sizes.observe(notes);
   sizes.observe(document.body);
   window.addEventListener("scroll", lift, { passive: true, signal: window.pageSignal });
   window.addEventListener("resize", lift, { signal: window.pageSignal });
