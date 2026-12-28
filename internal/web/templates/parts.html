@@ -29,10 +29,11 @@
 
 {{/* changes lists changes by day: (language, days). A run is one line to unfold. */}}
 {{define "changes"}}{{$l := index . 0}}{{range index . 1}}<section class="history-day"><h2 class="h-label">{{dayName $l .Date}}</h2>
-<ul class="history-list">{{range .Rows}}<li><span class="cover-art is-row"{{with .Face.Color}} style="--c:{{css .}}"{{end}}>{{if .Face.Color}}<img src="{{.Cover}}" alt="" loading="lazy" decoding="async">{{else}}<span class="cover-title" aria-hidden="true">{{.Called}}</span>{{end}}</span>
+<ul class="history-list">{{range $row := .Rows}}<li><span class="cover-art is-row"{{with .Face.Color}} style="--c:{{css .}}"{{end}}>{{if .Face.Color}}<img src="{{.Cover}}" alt="" loading="lazy" decoding="async">{{else}}<span class="cover-title" aria-hidden="true">{{.Called}}</span>{{end}}</span>
   <div>{{if .Run}}{{template "run" (list $l .)}}{{else}}<a href="/verlauf/{{.ID}}">{{line $l .}}</a>{{end}}
-    <small>{{hour .Created}}{{if not .Run}}{{with .By}} · {{.}}{{end}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</small>
-    {{if not .Run}}{{with .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .}}</p>{{end}}{{end}}</div>
+    <small>{{hour .When}}{{if not .Run}}{{with .By}} · {{.}}{{end}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</small>
+    {{if not .Run}}{{with .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .}}</p>{{end}}{{end}}
+    {{with .First}}<p class="sub">{{t $l (print "history.first." $row.Why)}} <a href="/verlauf/{{.ID}}" data-first>{{line $l .}}</a></p>{{end}}{{if and (eq .Why "library") (not .Run) (not .Waiting)}}<p class="sub">{{t $l "history.why.library" .Library}}</p>{{end}}</div>
   <div class="history-end">{{range offs $l .}}<span class="pill" data-state="{{pill .State}}">{{.Text}}</span>{{end}}{{if not .Run}}{{template "change-action" (list $l . "btn btn-quiet btn-sm")}}{{end}}</div></li>{{end}}</ul></section>{{end}}{{end}}
 
 {{/* run is a line for all changes of a run: (language, line). */}}

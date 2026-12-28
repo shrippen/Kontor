@@ -15,8 +15,21 @@ import (
 type historyRow struct {
 	history.Line
 	Face  model.Face
-	Cover string // address of the small cover
-	Back  int    // changes of its run that can be taken back at once, or 0
+	Cover string      // address of the small cover
+	Back  int         // changes of its run that can be taken back at once, or 0
+	First *historyRow // the Cause of the line, or nil
+}
+
+// previewGap is from how long before its end a preview is worth naming.
+const previewGap = time.Minute
+
+// Previewed is when the preview of a change was made, if well before it ended,
+// else zero.
+func (r historyRow) Previewed() time.Time {
+	if r.When().Sub(r.Created) <= previewGap {
+		return time.Time{}
+	}
+	return r.Created
 }
 
 // historyDay is the lines of one day.
@@ -151,14 +164,14 @@ func lineOffs(lang i18n.Lang, r historyRow) (out []off) {
 	return out
 }
 
-// days groups lines, newest first, by the day they were made on.
+// days groups lines, latest first, by the day they ended on.
 func days(rows []historyRow) (out []historyDay) {
 	for _, r := range rows {
-		if last := len(out) - 1; last >= 0 && sameDay(out[last].Date, r.Created) {
+		if last := len(out) - 1; last >= 0 && sameDay(out[last].Date, r.When()) {
 			out[last].Rows = append(out[last].Rows, r)
 			continue
 		}
-		out = append(out, historyDay{Date: r.Created, Rows: []historyRow{r}})
+		out = append(out, historyDay{Date: r.When(), Rows: []historyRow{r}})
 	}
 	return out
 }
@@ -209,7 +222,30 @@ func (s *server) rows(lines []history.Line) ([]historyRow, error) {
 		}
 		out = append(out, row)
 	}
-	return out, nil
+	return out, s.firsts(out)
+}
+
+// firsts gives the lines the rows of their causes, all read at once.
+func (s *server) firsts(rows []historyRow) error {
+	var causes []history.Line
+	for _, r := range rows {
+		if r.Cause != nil {
+			causes = append(causes, history.Line{Entry: *r.Cause})
+		}
+	}
+	if len(causes) == 0 {
+		return nil
+	}
+	found, err := s.rows(causes)
+	if err != nil {
+		return err
+	}
+	for i := range rows {
+		if rows[i].Cause != nil {
+			rows[i].First, found = &found[0], found[1:]
+		}
+	}
+	return nil
 }
 
 // canBack says whether a run of a library can be taken back now.

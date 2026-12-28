@@ -308,7 +308,7 @@ func (a *app) list(out io.Writer) error {
 		return err
 	}
 	for _, c := range changes {
-		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s", c.ID, c.Created.Format("2006-01-02 15:04"), c.Kind, c.Told(), oneLine(c.Title))
+		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s", c.ID, c.When().Format("2006-01-02 15:04"), c.Kind, c.Told(), oneLine(c.Title))
 		if c.Library != model.MusicLibrary {
 			fmt.Fprintf(out, "\tlibrary %s", oneLine(c.Library))
 		}

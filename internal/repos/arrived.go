@@ -11,15 +11,15 @@ import (
 // what alters its files later, as tagging, does not bring it in again.
 func (r *Books) Arrived() (map[string]time.Time, error) {
 	out := map[string]time.Time{}
-	err := eachRow(r.db, "SELECT kind, folder, replaces, created FROM changes WHERE library = ? AND state = ? AND kind IN (?, ?) ORDER BY id",
+	err := eachRow(r.db, "SELECT kind, folder, replaces, "+byEnd+" FROM changes c WHERE library = ? AND state = ? AND kind IN (?, ?) ORDER BY id",
 		[]any{r.library, model.StateApplied, model.ChangeImport, model.ChangeMove}, func(row scanner) error {
 			var kind model.ChangeKind
 			var folder, from string
-			var created int64
-			if err := row.Scan(&kind, &folder, &from, &created); err != nil {
+			var ended int64
+			if err := row.Scan(&kind, &folder, &from, &ended); err != nil {
 				return err
 			}
-			came, known := time.Unix(created, 0), true
+			came, known := time.Unix(ended, 0), true
 			if kind == model.ChangeMove {
 				came, known = out[from]
 				delete(out, from)

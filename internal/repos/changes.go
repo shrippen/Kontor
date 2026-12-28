@@ -32,7 +32,10 @@ func (r *Changes) Of(library string) *Changes { return &Changes{db: r.db, librar
 // Library is the one the store is for.
 func (r *Changes) Library() string { return r.library }
 
-const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins, run, spared, doubts"
+const changeCols = "id, library, kind, title, folder, state, note, coalesce(undoes, 0), created, origin, replaces, joins, run, spared, doubts, ended"
+
+// byEnd is model.Change.When in SQL, for changes named c.
+const byEnd = "coalesce(nullif(c.ended, 0), c.created)"
 
 // ofLibrary picks the changes that count for a folder of one library: its
 // own, and every shelve or undo of one, whose folder is one of the inbox.
@@ -618,32 +621,36 @@ func end(tx *sql.Tx, change model.Change) error {
 }
 
 func (r *Changes) steps(id int64) ([]model.Step, error) {
-	return collect(r.db, `SELECT kind, from_root, from_rel, to_root, to_rel, from_sum, to_sum, before, after, images
-		FROM steps WHERE change_id = ? ORDER BY seq`, []any{id}, func(row scanner) (model.Step, error) {
-		var step model.Step
-		var before, after string
-		if err := row.Scan(&step.Kind, &step.From.Root, &step.From.Rel, &step.To.Root, &step.To.Rel,
-			&step.FromSum, &step.ToSum, &before, &after, &step.Images); err != nil {
-			return step, err
-		}
-		if err := json.Unmarshal([]byte(before), &step.Before); err != nil {
-			return step, err
-		}
-		if err := json.Unmarshal([]byte(after), &step.After); err != nil {
-			return step, err
-		}
-		return step, nil
-	})
+	return collect(r.db, "SELECT "+stepCols+" FROM steps WHERE change_id = ? ORDER BY seq", []any{id}, scanStep)
+}
+
+const stepCols = "kind, from_root, from_rel, to_root, to_rel, from_sum, to_sum, before, after, images"
+
+func scanStep(row scanner) (model.Step, error) {
+	var step model.Step
+	var before, after string
+	if err := row.Scan(&step.Kind, &step.From.Root, &step.From.Rel, &step.To.Root, &step.To.Rel,
+		&step.FromSum, &step.ToSum, &before, &after, &step.Images); err != nil {
+		return step, err
+	}
+	if err := json.Unmarshal([]byte(before), &step.Before); err != nil {
+		return step, err
+	}
+	err := json.Unmarshal([]byte(after), &step.After)
+	return step, err
 }
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanChange(row scanner) (model.Change, error) {
 	var change model.Change
-	var created int64
+	var created, ended int64
 	var joins, spared, doubts string
-	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run, &spared, &doubts)
+	err := row.Scan(&change.ID, &change.Library, &change.Kind, &change.Title, &change.Folder, &change.State, &change.Note, &change.Undoes, &created, &change.Origin, &change.Replaces, &joins, &change.Run, &spared, &doubts, &ended)
 	change.Created = time.Unix(created, 0)
+	if ended != 0 {
+		change.Ended = time.Unix(ended, 0)
+	}
 	if change.State == model.StateRunning && change.Note == cutNote {
 		change.Cut, change.Note = true, "" // no text of a failure
 	}

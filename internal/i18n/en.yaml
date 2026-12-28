@@ -869,6 +869,9 @@ history.why.later: "This later change has to go back first:"
 history.newer: "There is a newer change at this place, better take it back first:"
 history.why.open: "This change must come to an end first:"
 history.why.library: "Its library “%s” is no longer in kontor.yaml."
+history.first.later: "Undo first:"
+history.first.open: "Finishes first:"
+history.planned: "Previewed %s"
 inbox.resting: "The database is a copy that was put back. Kontor no longer knows what you have taken back since, so it takes in nothing and fetches nothing new by itself; downloads that had begun are paused. Look at what lies in “auto”, move what should not go into the library, then allow it again."
 inbox.resting.end: Take in by itself again
 inbox.upload: Upload
@@ -1686,6 +1689,10 @@ deed.done.cover: "Cover of %s replaced"
 deed.wish.cover: "Replace the cover of %s"
 deed.done.artist: "Picture of %s replaced"
 deed.wish.artist: "Replace the picture of %s"
+deed.done.cover.new: "Added the cover of %s"
+deed.wish.cover.new: "Add the cover of %s"
+deed.done.artist.new: "Added the picture of %s"
+deed.wish.artist.new: "Add the picture of %s"
 pictures.deezer: "Search Deezer"
 pictures.changed: "The picture is not there like that any more. Search again."
 pictures.left: "Not kept, as at most 60 MB are held together: %s pictures."
@@ -2180,6 +2187,8 @@ origin.why.bootleg: "Bootleg: no release, its own tags stay."
 origin.why.own: Taken in with its own tags, without a release.
 origin.by.auto: "Imported automatically (preview of %s)."
 origin.by.owner: "Imported by you (preview of %s)."
+origin.on.auto: "Imported automatically on %s."
+origin.on.owner: "Imported by you on %s."
 origin.replaced: It replaced an album that was there.
 origin.joined: It only added missing tracks; this is about those.
 origin.change: See the change

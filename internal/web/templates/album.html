@@ -51,7 +51,8 @@
   <section><h2 class="h-label">{{t $l "origin.release"}}</h2>
   {{with .Chosen}}<p><a href="https://musicbrainz.org/release/{{.ID}}" rel="noreferrer">{{.Title}}{{with .Artist}} – {{.}}{{end}}</a>{{if .Year}} ({{.Year}}){{end}}{{with .Country}} · {{.}}{{end}}{{with .Format}} · {{.}}{{end}}</p>{{end}}
   <p>{{t $l (print "origin.why." .Why)}}</p>
-  <p>{{t $l (print "origin.by." $o.Import.Origin) (when $l $o.Import.Created)}}{{if $o.Import.Replaces}} {{t $l "origin.replaced"}}{{end}}{{if $o.Import.Joins}} {{t $l "origin.joined"}}{{end}} <a href="/verlauf/{{$o.Import.ID}}">{{t $l "origin.change"}}</a></p>
+  {{$by := "origin.on."}}{{if $o.Import.Ended.IsZero}}{{$by = "origin.by."}}{{end}}
+  <p>{{t $l (print $by $o.Import.Origin) (when $l $o.Import.When)}}{{if $o.Import.Replaces}} {{t $l "origin.replaced"}}{{end}}{{if $o.Import.Joins}} {{t $l "origin.joined"}}{{end}} <a href="/verlauf/{{$o.Import.ID}}">{{t $l "origin.change"}}</a></p>
   {{if $o.Edited}}<p>{{t $l "origin.edited"}} <a href="?reiter=verlauf">{{t $l "origin.history"}}</a></p>{{end}}</section>
   {{if .Candidates}}{{$chosen := ""}}{{with .Chosen}}{{$chosen = .ID}}{{end}}<section><h2 class="h-label">{{t $l "origin.candidates"}}</h2>
   <div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "origin.release"}}</th><th class="num">{{t $l "origin.match"}}</th><th>{{t $l "origin.reasons"}}</th></tr></thead><tbody>

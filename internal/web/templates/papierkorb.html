@@ -39,7 +39,7 @@
 {{/* trash-item is a change whose files lie in the trash: (language, item). */}}
 {{define "trash-item"}}{{$l := index . 0}}{{with index . 1}}{{$item := .}}{{with .Row}}<span class="cover-art is-row"{{with .Face.Color}} style="--c:{{css .}}"{{end}}>{{if .Face.Color}}<img src="{{.Cover}}" alt="" loading="lazy" decoding="async">{{else}}<span class="cover-title" aria-hidden="true">{{.Called}}</span>{{end}}</span>
   <div><a href="/verlauf/{{.ID}}">{{line $l .}}</a>
-    <small>{{t $l (print "trash.why." $item.Reason)}} · {{dayName $l .Created}}, {{hour .Created}}{{with .By}} · {{.}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</small>
+    <small>{{t $l (print "trash.why." $item.Reason)}} · {{dayName $l .When}}, {{hour .When}}{{with .By}} · {{.}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</small>
     <small>{{if $item.Partial}}{{t $l "trash.partial" (num $l $item.Held.Files) (num $l $item.Put)}} · {{size $l $item.Held.Bytes}}{{else if eq $item.Counted "done"}}{{many $l "history.files.count" $item.Held.Files}} · {{size $l $item.Held.Bytes}}{{else if eq $item.Counted "waiting"}}{{t $l "trash.waiting"}}{{else if eq $item.Counted "open"}}{{t $l "trash.later"}}{{else}}{{t $l "trash.uncounted"}}{{end}}</small>
     {{if $item.Undoing.ID}}<small><strong>{{t $l "trash.undoing" (t $l (print "history.state." $item.Undoing.Told))}}</strong> <a href="/verlauf/{{$item.Undoing.ID}}">{{t $l "trash.look.undo"}}<span class="sr-only">: {{line $l .}}</span></a></small>
     {{else if $item.Open}}<small><strong>{{t $l "trash.open" (t $l (print "history.state." .Told))}}</strong> <a href="/verlauf/{{.ID}}">{{t $l "trash.look"}}<span class="sr-only">: {{line $l .}}</span></a></small>{{end}}

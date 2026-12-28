@@ -869,6 +869,9 @@ history.why.later: "Erst muss diese spätere Änderung zurück:"
 history.newer: "Für diesen Ort gibt es eine neuere Änderung, nimm sie besser zuerst zurück:"
 history.why.open: "Erst muss diese Änderung zu Ende gehen:"
 history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
+history.first.later: "Erst zurück:"
+history.first.open: "Erst zu Ende:"
+history.planned: "Vorschau vom %s"
 inbox.resting: "Die Datenbank ist eine zurückgespielte Kopie. Was du seither zurückgenommen hast, weiß Kontor nicht mehr; deshalb lagert es nichts von selbst ein und holt nichts Neues; angefangene Downloads sind angehalten. Sieh nach, was in „auto“ liegt, verschiebe, was nicht in die Bibliothek soll, und gib es dann frei."
 inbox.resting.end: Wieder von selbst einlagern
 inbox.upload: Hochladen
@@ -1686,6 +1689,10 @@ deed.done.cover: "Cover von %s ersetzt"
 deed.wish.cover: "Cover von %s ersetzen"
 deed.done.artist: "Bild von %s ersetzt"
 deed.wish.artist: "Bild von %s ersetzen"
+deed.done.cover.new: "Cover von %s hinzugefügt"
+deed.wish.cover.new: "Cover von %s hinzufügen"
+deed.done.artist.new: "Bild von %s hinzugefügt"
+deed.wish.artist.new: "Bild von %s hinzufügen"
 pictures.deezer: "Bei Deezer suchen"
 pictures.changed: "Das Bild ist nicht mehr so da. Such noch einmal."
 pictures.left: "Nicht behalten, weil zusammen höchstens 60 MB aufgehoben werden: %s Bilder."
@@ -2180,6 +2187,8 @@ origin.why.bootleg: "Bootleg: keine Ausgabe, die eigenen Tags bleiben."
 origin.why.own: Ohne Ausgabe mit den eigenen Tags eingelagert.
 origin.by.auto: "Automatisch eingelagert (Vorschau vom %s)."
 origin.by.owner: "Von dir eingelagert (Vorschau vom %s)."
+origin.on.auto: "Automatisch eingelagert am %s."
+origin.on.owner: "Von dir eingelagert am %s."
 origin.replaced: Ersetzte ein vorhandenes Album.
 origin.joined: Ergänzte nur fehlende Titel; die Angaben gelten für diese.
 origin.change: Änderung ansehen
