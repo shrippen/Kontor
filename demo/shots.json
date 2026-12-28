@@ -1,0 +1,45 @@
+{
+  "kind": "web",
+  "start": "demo/start.sh {lang} --dir \"$SHOT_DIR/demo\" --port {port}",
+  "ready_line": "Password:",
+  "base": "http://127.0.0.1:{port}",
+  "timeout": 600,
+  "viewport": [1280, 800],
+  "setup": [
+    {"goto": "/anmelden"},
+    {"fill": "input[type=password]", "value": "{password}"},
+    {"press": "Enter"},
+    {"sleep": 1500}
+  ],
+  "shots": [
+    {"name": "shelf", "url": "/", "viewport": [1280, 740], "settle": 1500},
+    {"name": "inbox", "url": "/eingang", "settle": 1500},
+    {
+      "name": "preview",
+      "url": "/eingang",
+      "actions": [
+        {"click": "li[data-item='preview/Noor Abendroth - Slow Light'] > details.actions > summary"},
+        {"click": "li[data-item='preview/Noor Abendroth - Slow Light'] button[data-preview]"},
+        {"sleep": 15000},
+        {"goto": "/eingang"},
+        {"click": "li[data-item='preview/Noor Abendroth - Slow Light'] > details.actions > summary"},
+        {"click": "li[data-item='preview/Noor Abendroth - Slow Light'] summary:text-matches('^\\s*(Preview|Vorschau):', 'i')"},
+        {"eval": "document.querySelector(\"li[data-item='preview/Noor Abendroth - Slow Light']\").scrollIntoView()"}
+      ],
+      "settle": 1500
+    },
+    {
+      "name": "history",
+      "actions": [
+        {"click": "li[data-item='preview/Noor Abendroth - Slow Light'] button.btn-accent"},
+        {"sleep": 15000},
+        {"goto": "/verlauf"}
+      ],
+      "viewport": [1280, 440],
+      "settle": 1500
+    },
+    {"name": "music", "url": "/bibliothek", "settle": 2000},
+    {"name": "book", "url": "/eingang/hoerbuch?folder=preview%2FAudiobooks%2FSieben+Sekunden", "settle": 2000},
+    {"name": "rules", "url": "/wartung/regeln", "settle": 2000}
+  ]
+}
