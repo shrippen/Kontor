@@ -11,7 +11,7 @@ import (
 
 // orderRounds is how often two orders are placed at once: without a shared lock
 // they pass each other in some rounds only.
-const orderRounds = 50
+const orderRounds = 300
 
 // Two orders at the same time start one run: the other is told it is not now.
 func TestOrdersAtOnce(t *testing.T) {
@@ -43,17 +43,48 @@ func TestOrdersAtOnce(t *testing.T) {
 			if takesBack {
 				other = func() error { return w.AskBack(novels, done[0].Run) }
 			}
-			for round := range orderRounds {
-				one, two := atSameTime(texts, other)
-				if one != nil {
-					one, two = two, one
-				}
-				if one != nil || !errors.Is(two, ErrNotNow) {
-					t.Fatalf("round %d: %v and %v", round, one, two)
-				}
-				w.StopFix(novels)
-			}
+			oneStarts(t, texts, other, func() { w.StopFix(novels) })
 		})
+	}
+}
+
+// The same for runs over originals, which span the libraries.
+func TestRetireOrdersAtOnce(t *testing.T) {
+	for name, takesBack := range map[string]bool{"two runs": false, "a run and taking one back": true} {
+		t.Run(name, func(t *testing.T) {
+			w := many(t)
+			w.serve()
+			if got := w.run(t, w.picks(t, "Fog")); got != "1 of 1" {
+				t.Fatal(got)
+			}
+			done := w.care.Retiring().Run
+
+			picks := w.picks(t, "Sea")
+			retire := func() error { return w.care.AskRetireAll(picks) }
+			other := retire
+			if takesBack {
+				other = func() error { return w.care.AskRetireBack(done) }
+			}
+			release := w.held(t) // the run that starts stays in the queue
+			defer release()
+			oneStarts(t, retire, other, w.care.StopRetiring)
+		})
+	}
+}
+
+// oneStarts places two orders at once, round after round: one is taken, the
+// other told it is not now. stop drops the run that was taken.
+func oneStarts(t *testing.T, first, second func() error, stop func()) {
+	t.Helper()
+	for round := range orderRounds {
+		one, two := atSameTime(first, second)
+		if one != nil {
+			one, two = two, one
+		}
+		if one != nil || !errors.Is(two, ErrNotNow) {
+			t.Fatalf("round %d: %v and %v", round, one, two)
+		}
+		stop()
 	}
 }
 
