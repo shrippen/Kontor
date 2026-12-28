@@ -69,7 +69,8 @@ type edits struct {
 }
 
 // guards refuse a preview that may not be carried out. The runs over many
-// albums register them (UseRuns), as only they make such previews.
+// albums register them (UseRuns). They are needed without a run too: an edit by
+// hand can give one disc the value of its album.
 type guards struct {
 	apply func(planned model.Change) error // whoever carries it out; nil: all
 	page  func(planned model.Change) error // the page of an edit, too; nil: all

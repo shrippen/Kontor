@@ -43,11 +43,16 @@ func TestOnce(t *testing.T) {
 
 	held := make(chan struct{})
 	defer close(held)
-	_, err := once.Get(q, func() (int64, error) { return beat, nil }, kind, "slow", func() (int, error) {
-		<-held
-		return 0, nil
-	})
-	if !errors.Is(err, jobs.ErrCounting) {
-		t.Error("the page waits:", err)
+	for range 2 { // the second page finds the work of the first
+		_, err := once.Get(q, func() (int64, error) { return beat, nil }, kind, "slow", func() (int, error) {
+			<-held
+			return 0, nil
+		})
+		if !errors.Is(err, jobs.ErrCounting) {
+			t.Error("the page waits:", err)
+		}
+	}
+	if n := len(q.List()); n != 1 {
+		t.Errorf("%d jobs for one answer", n)
 	}
 }

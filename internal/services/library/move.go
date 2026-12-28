@@ -31,6 +31,8 @@ import (
 // keeps its own. No file stays behind; empty folders do, and are named.
 
 const (
+	// longestPath is what Linux takes, in bytes.
+	longestPath = 4095
 	// artistStem names the picture of an artist in his folder: "artist.jpg".
 	artistStem = "artist"
 )
@@ -476,7 +478,7 @@ func (m *mover) fits(move AlbumMove) error {
 			return err
 		}
 		long := func(name string) bool { return len(name) > paths.LongestName }
-		if len(abs) > paths.LongestPath || slices.ContainsFunc(strings.Split(rel, "/"), long) {
+		if len(abs) > longestPath || slices.ContainsFunc(strings.Split(rel, "/"), long) {
 			return &leftOut{why: skipLong, other: rel}
 		}
 	}

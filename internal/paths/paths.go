@@ -16,11 +16,8 @@ import (
 	"kontor/internal/settings"
 )
 
-// LongestName and LongestPath are what Linux takes, in bytes.
-const (
-	LongestName = 255
-	LongestPath = 4095
-)
+// LongestName is what Linux takes for the name of a file, in bytes.
+const LongestName = 255
 
 var (
 	// ErrTags means the tags give no path: one is missing or gives no name.
