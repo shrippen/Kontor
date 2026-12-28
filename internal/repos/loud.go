@@ -34,23 +34,21 @@ func (r *Albums) SetNoLoudness(folder string, files []model.TrackRow, why []mode
 
 // NoLoudness returns those files that are still the same, by folder and name.
 func (r *Albums) NoLoudness() (map[string]map[string]model.NoValue, error) {
-	rows, err := r.db.Query("SELECT c.folder, c.name, c.why FROM no_loudness c JOIN files f ON " + sameFile)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
 	out := map[string]map[string]model.NoValue{}
-	for rows.Next() {
+	err := eachRow(r.db, "SELECT c.folder, c.name, c.why FROM no_loudness c JOIN files f ON "+sameFile, nil, func(row scanner) error {
 		var folder, name string
 		var why model.NoValue
-		if err := rows.Scan(&folder, &name, &why); err != nil {
-			return nil, err
+		if err := row.Scan(&folder, &name, &why); err != nil {
+			return err
 		}
 		if out[folder] == nil {
 			out[folder] = map[string]model.NoValue{}
 		}
 		out[folder][name] = why
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	return out, nil
 }

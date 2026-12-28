@@ -49,7 +49,7 @@ func (s *Service) Spellings() (Groups, error) {
 	if s.many == nil {
 		return s.readSpellings()
 	}
-	return s.many.spellings.get(s, askSpellings, s.readSpellings)
+	return s.many.spellings.get(s, askSpellings, "", s.readSpellings)
 }
 
 func (s *Service) readSpellings() (Groups, error) {

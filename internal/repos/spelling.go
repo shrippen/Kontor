@@ -44,18 +44,12 @@ func (r *Albums) Rejoin(kind model.NameKind, names []string) error {
 
 // Each calls visit with every answer a service gave that had something.
 func (r *Answers) Each(service string, visit func(answer string)) error {
-	rows, err := r.db.Query("SELECT answer FROM answers WHERE service = ? AND answer <> ''", service)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
+	return eachRow(r.db, "SELECT answer FROM answers WHERE service = ? AND answer <> ''", []any{service}, func(row scanner) error {
 		var answer string
-		if err := rows.Scan(&answer); err != nil {
+		if err := row.Scan(&answer); err != nil {
 			return err
 		}
 		visit(answer)
-	}
-	return rows.Err()
+		return nil
+	})
 }

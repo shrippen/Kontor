@@ -16,33 +16,26 @@ var ErrNoAlbum = model.NotFound("no such album")
 // Cards returns every album as lists show it.
 func (r *Albums) Cards() ([]model.Card, error) {
 	// Instrumental: what the lyrics say, and the marked tracks that have none.
-	rows, err := r.db.Query(`SELECT a.folder, a.artist, a.title, a.year, a.tracks, a.expected, a.problems,
+	return collect(r.db, `SELECT a.folder, a.artist, a.title, a.year, a.tracks, a.expected, a.problems,
 		a.lyrics, a.codec, a.cover, coalesce(c.color, ''), coalesce(n.added, 0), a.synced, a.bit_depth,
 		a.instrumental + coalesce(i.marked, 0), a.release_id, a.genre, a.length_ms
 		FROM albums a LEFT JOIN covers c USING (folder) LEFT JOIN album_notes n USING (folder)
 		LEFT JOIN (SELECT folder, count(*) AS marked FROM track_notes JOIN tracks USING (folder, name)
-			WHERE instrumental = 1 AND tracks.lyrics = ? GROUP BY folder) i USING (folder)`, model.LyricsNone)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Card
-	for rows.Next() {
-		var c model.Card
-		var added, length int64
-		if err := rows.Scan(&c.Folder, &c.Artist, &c.Title, &c.Year, &c.Tracks, &c.Expected, &c.Problems,
-			&c.Lyrics, &c.Codec, &c.Cover, &c.Color, &added, &c.Synced, &c.BitDepth, &c.Instrumental, &c.ReleaseID,
-			&c.Genre, &length); err != nil {
-			return nil, err
-		}
-		c.Length = time.Duration(length) * time.Millisecond
-		if added > 0 {
-			c.Added = time.Unix(added, 0)
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
+			WHERE instrumental = 1 AND tracks.lyrics = ? GROUP BY folder) i USING (folder)`,
+		[]any{model.LyricsNone}, func(row scanner) (model.Card, error) {
+			var c model.Card
+			var added, length int64
+			if err := row.Scan(&c.Folder, &c.Artist, &c.Title, &c.Year, &c.Tracks, &c.Expected, &c.Problems,
+				&c.Lyrics, &c.Codec, &c.Cover, &c.Color, &added, &c.Synced, &c.BitDepth, &c.Instrumental, &c.ReleaseID,
+				&c.Genre, &length); err != nil {
+				return c, err
+			}
+			c.Length = time.Duration(length) * time.Millisecond
+			if added > 0 {
+				c.Added = time.Unix(added, 0)
+			}
+			return c, nil
+		})
 }
 
 // Thumb returns the small cover of an album; empty if there is none.
@@ -101,23 +94,18 @@ func (r *Albums) Sound(folder string) (model.Sound, error) {
 		return model.Sound{}, err
 	}
 
-	rows, err := r.db.Query(`SELECT length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks WHERE folder = ?`, folder)
+	tracks, err := collect(r.db, `SELECT length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks WHERE folder = ?`,
+		[]any{folder}, func(row scanner) (model.Track, error) {
+			var t model.Track
+			var length int64
+			err := row.Scan(&length, &t.Audio.Codec, &t.Audio.Bitrate, &t.Audio.SampleRate, &t.Audio.BitDepth, &t.Problem)
+			t.Length = time.Duration(length) * time.Millisecond
+			return t, err
+		})
 	if err != nil {
 		return model.Sound{}, err
 	}
-	defer rows.Close()
-
-	var tracks []model.Track
-	for rows.Next() {
-		var t model.Track
-		var length int64
-		if err := rows.Scan(&length, &t.Audio.Codec, &t.Audio.Bitrate, &t.Audio.SampleRate, &t.Audio.BitDepth, &t.Problem); err != nil {
-			return model.Sound{}, err
-		}
-		t.Length = time.Duration(length) * time.Millisecond
-		tracks = append(tracks, t)
-	}
-	return model.SoundOf(tracks, album.Expected), rows.Err()
+	return model.SoundOf(tracks, album.Expected), nil
 }
 
 // Sounds is Sound for many albums in two queries; a folder with no album
@@ -131,24 +119,18 @@ func (r *Albums) Sounds(folders []string) (map[string]model.Sound, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query(`SELECT folder, length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks
-		WHERE folder IN (`+namesAsked+`) ORDER BY folder`, names)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
 	// One folder after the other, all in the same slice: a slice of its own for
 	// each of hundreds of albums is much to throw away for a page.
 	out := make(map[string]model.Sound, len(expected))
 	var tracks []model.Track
 	last := ""
-	for rows.Next() {
+	err = eachRow(r.db, `SELECT folder, length_ms, codec, bitrate, sample_rate, bit_depth, problem FROM tracks
+		WHERE folder IN (`+namesAsked+`) ORDER BY folder`, []any{names}, func(row scanner) error {
 		var folder string
 		var t model.Track
 		var length int64
-		if err := rows.Scan(&folder, &length, &t.Audio.Codec, &t.Audio.Bitrate, &t.Audio.SampleRate, &t.Audio.BitDepth, &t.Problem); err != nil {
-			return nil, err
+		if err := row.Scan(&folder, &length, &t.Audio.Codec, &t.Audio.Bitrate, &t.Audio.SampleRate, &t.Audio.BitDepth, &t.Problem); err != nil {
+			return err
 		}
 		t.Length = time.Duration(length) * time.Millisecond
 		if folder != last {
@@ -156,8 +138,9 @@ func (r *Albums) Sounds(folders []string) (map[string]model.Sound, error) {
 			tracks, last = tracks[:0], folder
 		}
 		tracks = append(tracks, t)
-	}
-	if err := rows.Err(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	out[last] = model.SoundOf(tracks, expected[last])
@@ -175,88 +158,49 @@ func (r *Albums) Sounds(folders []string) (map[string]model.Sound, error) {
 // expected returns the expected track count of each album named in the
 // list of folders, as hexNames made it.
 func (r *Albums) expected(names string) (map[string]int, error) {
-	rows, err := r.db.Query("SELECT folder, expected FROM albums WHERE folder IN ("+namesAsked+")", names)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]int{}
-	for rows.Next() {
-		var folder string
-		var n int
-		if err := rows.Scan(&folder, &n); err != nil {
-			return nil, err
-		}
-		out[folder] = n
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT folder, expected FROM albums WHERE folder IN ("+namesAsked+")", []any{names}, pair[string, int])
 }
 
 func (r *Albums) tracks(folder string) ([]model.TrackRow, error) {
-	rows, err := r.db.Query(`SELECT t.name, t.disc, t.track, t.title, t.artist, t.length_ms, t.codec, t.bitrate,
+	return collect(r.db, `SELECT t.name, t.disc, t.track, t.title, t.artist, t.length_ms, t.codec, t.bitrate,
 		t.sample_rate, t.bit_depth, t.pictures, t.lyrics, t.problem, coalesce(f.size, 0), coalesce(f.changed, 0), coalesce(g.tags, '{}')
 		FROM tracks t LEFT JOIN track_tags g ON g.track_id = t.id
 		LEFT JOIN files f ON f.folder = t.folder AND f.name = t.name
-		WHERE t.folder = ? ORDER BY t.disc, t.track, t.name`, folder)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.TrackRow
-	for rows.Next() {
+		WHERE t.folder = ? ORDER BY t.disc, t.track, t.name`, []any{folder}, func(row scanner) (model.TrackRow, error) {
 		var t model.TrackRow
 		var length, changed int64
 		var tags string
-		if err := rows.Scan(&t.Name, &t.Disc, &t.Number, &t.Title, &t.Artist, &length, &t.Audio.Codec, &t.Audio.Bitrate,
+		if err := row.Scan(&t.Name, &t.Disc, &t.Number, &t.Title, &t.Artist, &length, &t.Audio.Codec, &t.Audio.Bitrate,
 			&t.Audio.SampleRate, &t.Audio.BitDepth, &t.Pictures, &t.Lyrics, &t.Problem, &t.Size, &changed, &tags); err != nil {
-			return nil, err
+			return t, err
 		}
 		t.Length, t.Changed = time.Duration(length)*time.Millisecond, time.Unix(0, changed)
 		if err := json.Unmarshal([]byte(tags), &t.Tags); err != nil {
-			return nil, err
+			return t, err
 		}
-		out = append(out, t)
-	}
-	return out, rows.Err()
+		return t, nil
+	})
 }
 
 func (r *Albums) others(folder string) ([]model.File, error) {
-	rows, err := r.db.Query(`SELECT name, size, changed FROM files
-		WHERE folder = ?1 AND name NOT IN (SELECT name FROM tracks WHERE folder = ?1) ORDER BY name`, folder)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.File
-	for rows.Next() {
-		var f model.File
-		var changed int64
-		if err := rows.Scan(&f.Name, &f.Size, &changed); err != nil {
-			return nil, err
-		}
-		f.Changed = time.Unix(0, changed)
-		out = append(out, f)
-	}
-	return out, rows.Err()
+	return collect(r.db, `SELECT name, size, changed FROM files
+		WHERE folder = ?1 AND name NOT IN (SELECT name FROM tracks WHERE folder = ?1) ORDER BY name`,
+		[]any{folder}, func(row scanner) (model.File, error) {
+			var f model.File
+			var changed int64
+			if err := row.Scan(&f.Name, &f.Size, &changed); err != nil {
+				return f, err
+			}
+			f.Changed = time.Unix(0, changed)
+			return f, nil
+		})
 }
 
 func (r *Albums) sideLyrics(folder string) ([]model.LyricFile, error) {
-	rows, err := r.db.Query("SELECT name, text, clear FROM side_lyrics WHERE folder = ? ORDER BY name", folder)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.LyricFile
-	for rows.Next() {
-		var f model.LyricFile
-		if err := rows.Scan(&f.Name, &f.Text, &f.Clear); err != nil {
-			return nil, err
-		}
-		out = append(out, f)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT name, text, clear FROM side_lyrics WHERE folder = ? ORDER BY name",
+		[]any{folder}, func(row scanner) (model.LyricFile, error) {
+			var f model.LyricFile
+			err := row.Scan(&f.Name, &f.Text, &f.Clear)
+			return f, err
+		})
 }

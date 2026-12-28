@@ -77,29 +77,21 @@ func (r *Downloads) Get(id int64) (model.Download, error) {
 func (r *Downloads) All() ([]model.Download, error) { return r.query("") }
 
 func (r *Downloads) query(where string, args ...any) ([]model.Download, error) {
-	rows, err := r.db.Query("SELECT id, "+downloadCols+" FROM downloads "+where+" ORDER BY created, id", args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Download
-	for rows.Next() {
+	return collect(r.db, "SELECT id, "+downloadCols+" FROM downloads "+where+" ORDER BY created, id", args, func(row scanner) (model.Download, error) {
 		var d model.Download
 		var note string
 		var created, ended int64
-		err := rows.Scan(&d.ID, &d.Plugin, &d.Ref, &d.Artist, &d.Title, &d.Barcode, &d.Tracks, &d.URL, &d.Quality,
+		err := row.Scan(&d.ID, &d.Plugin, &d.Ref, &d.Artist, &d.Title, &d.Barcode, &d.Tracks, &d.URL, &d.Quality,
 			&d.State, &note, &d.Done, &d.Total, &d.Release, &d.Folder, &created, &ended)
 		if err != nil {
-			return nil, err
+			return d, err
 		}
 		if err := yaml.Unmarshal([]byte(note), &d.Note); err != nil {
-			return nil, fmt.Errorf("note of download %d: %w", d.ID, err)
+			return d, fmt.Errorf("note of download %d: %w", d.ID, err)
 		}
 		d.Created, d.Ended = fromNanos(created), fromNanos(ended)
-		out = append(out, d)
-	}
-	return out, rows.Err()
+		return d, nil
+	})
 }
 
 // Move changes the state of a download that is in one of from; it says

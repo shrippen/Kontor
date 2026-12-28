@@ -26,24 +26,10 @@ func (r *Albums) DueSound(due Due, limit int) ([]string, error) {
 	if _, err := r.db.Exec("DELETE FROM heard AS h WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + sameHeard + ")"); err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query(`SELECT t.folder FROM tracks t LEFT JOIN heard h ON h.folder = t.folder AND h.name = t.name
+	return collect(r.db, `SELECT t.folder FROM tracks t LEFT JOIN heard h ON h.folder = t.folder AND h.name = t.name
 		WHERE t.problem = '' AND `+dueHeard+`
 		GROUP BY t.folder ORDER BY EXISTS (SELECT 1 FROM heard x WHERE x.folder = t.folder AND x.failed = 1), MIN(ifnull(h.asked, 0)), t.folder LIMIT ?`,
-		due.Answered.Unix(), due.Failed.Unix(), limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []string
-	for rows.Next() {
-		var folder string
-		if err := rows.Scan(&folder); err != nil {
-			return nil, err
-		}
-		out = append(out, folder)
-	}
-	return out, rows.Err()
+		[]any{due.Answered.Unix(), due.Failed.Unix(), limit}, single[string])
 }
 
 // SoundAsked counts the albums with an answer since then, and all that were
@@ -57,39 +43,31 @@ func (r *Albums) SoundAsked(since time.Time) (answered, tried int, err error) {
 // UnheardTracks are the files of an album that are due, with what their tags
 // say; those that failed last, or they would keep the others waiting.
 func (r *Albums) UnheardTracks(folder string, due Due) ([]model.TaggedSound, error) {
-	rows, err := r.db.Query(`SELECT f.name, f.size, f.changed, t.artist, t.title, g.tags FROM tracks t
+	return collect(r.db, `SELECT f.name, f.size, f.changed, t.artist, t.title, g.tags FROM tracks t
 		JOIN files f ON f.folder = t.folder AND f.name = t.name JOIN track_tags g ON g.track_id = t.id
 		LEFT JOIN heard h ON h.folder = f.folder AND h.name = f.name AND h.size = f.size AND h.changed = f.changed
 		WHERE t.folder = ? AND t.problem = '' AND `+dueHeard+` ORDER BY ifnull(h.failed, 0), ifnull(h.asked, 0), t.disc, t.track, t.name`,
-		folder, due.Answered.Unix(), due.Failed.Unix())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.TaggedSound
-	for rows.Next() {
-		one := model.TaggedSound{AlbumFile: model.AlbumFile{Folder: folder}}
-		var changed int64
-		var raw []byte
-		if err := rows.Scan(&one.Name, &one.Size, &changed, &one.Artist, &one.Title, &raw); err != nil {
-			return nil, err
-		}
-		var tags model.Tags
-		if err := json.Unmarshal(raw, &tags); err != nil {
-			return nil, err
-		}
-		if ids := tags[model.TagRecordingID]; len(ids) > 0 {
-			one.RecordingID = ids[0]
-		}
-		if albums := tags[model.TagAlbum]; len(albums) > 0 {
-			one.Album = albums[0]
-		}
-		one.ReleaseType = tags[model.TagReleaseType]
-		one.Changed = time.Unix(0, changed)
-		out = append(out, one)
-	}
-	return out, rows.Err()
+		[]any{folder, due.Answered.Unix(), due.Failed.Unix()}, func(row scanner) (model.TaggedSound, error) {
+			one := model.TaggedSound{AlbumFile: model.AlbumFile{Folder: folder}}
+			var changed int64
+			var raw []byte
+			if err := row.Scan(&one.Name, &one.Size, &changed, &one.Artist, &one.Title, &raw); err != nil {
+				return one, err
+			}
+			var tags model.Tags
+			if err := json.Unmarshal(raw, &tags); err != nil {
+				return one, err
+			}
+			if ids := tags[model.TagRecordingID]; len(ids) > 0 {
+				one.RecordingID = ids[0]
+			}
+			if albums := tags[model.TagAlbum]; len(albums) > 0 {
+				one.Album = albums[0]
+			}
+			one.ReleaseType = tags[model.TagReleaseType]
+			one.Changed = time.Unix(0, changed)
+			return one, nil
+		})
 }
 
 // SetHeard keeps the answer for a file; other is what speaks against its tags,
@@ -132,18 +110,12 @@ func (r *Albums) Misheard() (map[string][]model.Misheard, int, error) {
 
 // misheardOf reads what the query picks, and the stamps of those ever hidden.
 func (r *Albums) misheardOf(query string, args ...any) (map[string][]model.Misheard, map[string]string, error) {
-	rows, err := r.db.Query(query, args...)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-
 	out, stamps := map[string][]model.Misheard{}, map[string]string{}
-	for rows.Next() {
+	err := eachRow(r.db, query, args, func(row scanner) error {
 		var one model.Misheard
 		var artist, stamp string
-		if err := rows.Scan(&one.Folder, &one.Disc, &one.Number, &one.Artist, &one.Title, &one.Heard.ID, &artist, &one.Heard.Title, &one.Off, &stamp); err != nil {
-			return nil, nil, err
+		if err := row.Scan(&one.Folder, &one.Disc, &one.Number, &one.Artist, &one.Title, &one.Heard.ID, &artist, &one.Heard.Title, &one.Off, &stamp); err != nil {
+			return err
 		}
 		if artist != "" {
 			one.Heard.Artists = []string{artist}
@@ -152,11 +124,15 @@ func (r *Albums) misheardOf(query string, args ...any) (map[string][]model.Mishe
 		if stamp != "" {
 			stamps[one.Folder] = stamp
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, nil, err
 	}
 	for _, tracks := range out {
 		slices.SortFunc(tracks, inOrder)
 	}
-	return out, stamps, rows.Err()
+	return out, stamps, nil
 }
 
 func inOrder(a, b model.Misheard) int {

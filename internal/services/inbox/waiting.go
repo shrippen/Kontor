@@ -2,7 +2,6 @@ package inbox
 
 import (
 	"context"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -108,37 +107,26 @@ func (s *Service) again(ctx context.Context, f model.Found, now time.Time) (outc
 }
 
 // searchAgain searches a folder that holds what it held before and keeps
-// the new releases. A failure of MusicBrainz is only logged and counts for
-// no search.
+// the new releases. A failure of MusicBrainz counts for no search.
 func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time, tries int, fresh prepare.Freshness) (outcome, error) {
 	before := f
-	taken, err := s.takenFrom(f.Folder)
-	if err != nil {
-		return notAsked, err
+	got, err := s.lookUp(ctx, before, now, fresh)
+	if err != nil || got.out == missed {
+		return got.out, err
 	}
-	candidates, seen, err := s.look(ctx, f.Folder, fresh)
-	out := answered
-	switch {
-	case ctx.Err() != nil:
-		return notAsked, ctx.Err()
-	case prepare.FolderFault(err):
-		f.Problem, out = problemOf(err), notAsked
-	case err != nil:
-		slog.Warn("search inbox folder again", "folder", f.Folder, "err", err)
-		s.miss(before, now, taken)
-		return missed, nil
-	default:
+	if got.problem != "" {
+		f.Problem = got.problem
+	} else {
 		f.Problem, f.Existing = "", ""
 	}
-	s.unmiss(f.Folder)
-	candidates = keepEarlier(&f, before, candidates, seen, s.rules.Sure)
+	candidates := keepEarlier(&f, before, got.candidates, got.seen, s.rules.Sure)
 	// Reported first: a sure folder is not searched again, so a crash after
 	// the search is stored would lose the hit.
 	f.Candidates = candidates
 	if err := s.report(f); err != nil {
-		return out, err
+		return got.out, err
 	}
-	return out, s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing, Unheard: seen.Unheard})
+	return got.out, s.matches.SetSearch(before, model.Found{Searched: now, Tries: tries, Candidates: candidates, Problem: f.Problem, Existing: f.Existing, Unheard: got.seen.Unheard})
 }
 
 // OnHit has report told of each search that finds a release for an album that

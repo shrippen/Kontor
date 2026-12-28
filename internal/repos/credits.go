@@ -10,63 +10,30 @@ import (
 // Credits returns for every album the artist and release group its first
 // track names, in one query.
 func (r *Albums) Credits() ([]model.Credit, error) {
-	rows, err := r.db.Query("SELECT folder, artist, artist_id, group_id FROM albums ORDER BY folder")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Credit
-	for rows.Next() {
-		var c model.Credit
-		if err := rows.Scan(&c.Folder, &c.Artist, &c.ArtistID, &c.GroupID); err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT folder, artist, artist_id, group_id FROM albums ORDER BY folder",
+		nil, func(row scanner) (model.Credit, error) {
+			var c model.Credit
+			err := row.Scan(&c.Folder, &c.Artist, &c.ArtistID, &c.GroupID)
+			return c, err
+		})
 }
 
 // Credited returns how the release of each album names its artist, by
 // folder and each name once (tracks may differ), where the tags say: with English names (artist_language) that is
 // the original one, e.g. "久石譲" for an album of "Joe Hisaishi".
 func (r *Albums) Credited() (map[string][]string, error) {
-	rows, err := r.db.Query(`SELECT DISTINCT t.folder, json_extract(g.tags, '$.' || ? || '[0]') AS credit
-		FROM tracks t JOIN track_tags g ON g.track_id = t.id WHERE credit <> ''`, model.TagAlbumArtistCredit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]string{}
-	for rows.Next() {
-		var folder, name string
-		if err := rows.Scan(&folder, &name); err != nil {
-			return nil, err
-		}
-		out[folder] = append(out[folder], name)
-	}
-	return out, rows.Err()
+	return grouped(r.db, `SELECT DISTINCT t.folder, json_extract(g.tags, '$.' || ? || '[0]') AS credit
+		FROM tracks t JOIN track_tags g ON g.track_id = t.id WHERE credit <> ''`, []any{model.TagAlbumArtistCredit}, pair[string, string])
 }
 
 // AlbumArtists returns every MusicBrainz ID and name the files give as an
 // artist of an album: of a shared album the pair ("Ann & Bo") and each of both.
 func (r *Albums) AlbumArtists() ([]model.AlbumArtist, error) {
-	rows, err := r.db.Query("SELECT folder, artist_id, name FROM album_artists")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.AlbumArtist
-	for rows.Next() {
+	return collect(r.db, "SELECT folder, artist_id, name FROM album_artists", nil, func(row scanner) (model.AlbumArtist, error) {
 		var a model.AlbumArtist
-		if err := rows.Scan(&a.Folder, &a.ID, &a.Name); err != nil {
-			return nil, err
-		}
-		out = append(out, a)
-	}
-	return out, rows.Err()
+		err := row.Scan(&a.Folder, &a.ID, &a.Name)
+		return a, err
+	})
 }
 
 // putArtists stores what AlbumArtists lists of an album. Migration 0075 does

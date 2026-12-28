@@ -46,22 +46,13 @@ func (r *Albums) SetTree(bare map[string][]model.File, unread []string, foreign 
 
 // BareFolders returns what the folders without music hold themselves.
 func (r *Albums) BareFolders() (map[string]model.Bare, error) {
-	rows, err := r.db.Query("SELECT folder, sum(name <> ''), max(unread) FROM bare_files GROUP BY folder")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.Bare{}
-	for rows.Next() {
-		var folder string
-		var b model.Bare
-		if err := rows.Scan(&folder, &b.Files, &b.Unread); err != nil {
-			return nil, err
-		}
-		out[folder] = b
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT folder, sum(name <> ''), max(unread) FROM bare_files GROUP BY folder",
+		nil, func(row scanner) (string, model.Bare, error) {
+			var folder string
+			var b model.Bare
+			err := row.Scan(&folder, &b.Files, &b.Unread)
+			return folder, b, err
+		})
 }
 
 // Foreign returns the files that do not belong to the music, by folder.
@@ -78,19 +69,9 @@ func (r *Albums) FilesIn(folder string) ([]model.AlbumFile, error) {
 }
 
 func (r *Albums) placed(query string, args ...any) ([]model.AlbumFile, error) {
-	rows, err := r.db.Query(query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.AlbumFile
-	for rows.Next() {
+	return collect(r.db, query, args, func(row scanner) (model.AlbumFile, error) {
 		var f model.AlbumFile
-		if err := rows.Scan(&f.Folder, &f.Name, &f.Size); err != nil {
-			return nil, err
-		}
-		out = append(out, f)
-	}
-	return out, rows.Err()
+		err := row.Scan(&f.Folder, &f.Name, &f.Size)
+		return f, err
+	})
 }

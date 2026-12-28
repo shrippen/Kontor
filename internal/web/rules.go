@@ -43,20 +43,30 @@ func (d rulesData) FitsNow() int { return d.Albums - d.OffNow }
 func (d rulesData) Open() bool { return d.Done || d.Stale || d.Wrong != "" }
 
 func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
-	text, err := s.library.RulesText()
-	if err != nil {
-		s.fail(w, err)
+	data, ok := s.startRules(w, s.library.RulesText)
+	if !ok {
 		return
 	}
-	data := rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread}
 	// Rules that do not work have no examples; trying them says why.
-	data.Shown, err = s.library.Shown(text.Text)
+	var err error
+	data.Shown, err = s.library.Shown(data.Text)
 	data.Counting = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Counting && !errors.Is(err, library.ErrRules) {
 		s.fail(w, err)
 		return
 	}
 	s.render(w, r, "regeln", "rules.title", data)
+}
+
+// startRules is the form of a page of rules before anything was sent; false if
+// it answered.
+func (s *server) startRules(w http.ResponseWriter, read func() (library.RuleText, error)) (rulesData, bool) {
+	text, err := read()
+	if err != nil {
+		s.fail(w, err)
+		return rulesData{}, false
+	}
+	return rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread}, true
 }
 
 // rulesForm reads what was sent; false if it did not do, then it answered.
@@ -68,19 +78,27 @@ func rulesForm(w http.ResponseWriter, r *http.Request) (rulesData, bool) {
 	return rulesData{Text: text(rulesField), Tried: text(triedField), Stamp: r.PostForm.Get(stampField)}, true
 }
 
-// saveRules writes rules that were tried into kontor.yaml. Others than those
+// ruleSave is how one page of rules saves and what it shows when it did not.
+type ruleSave struct {
+	path  string // of the page
+	save  func(text, stamp string) error
+	tried func(rulesData) // shows what they would do
+	show  func(rulesData) // shows the form and why nothing was saved
+}
+
+// saveTried writes rules that were tried into kontor.yaml. Others than those
 // are tried first: the owner sees what they do before saving them.
-func (s *server) saveRules(w http.ResponseWriter, r *http.Request) {
+func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave) {
 	data, ok := rulesForm(w, r)
 	if !ok {
 		return
 	}
 	if data.Text != data.Tried {
 		data.Edited = true
-		s.showTried(w, r, data)
+		page.tried(data)
 		return
 	}
-	err := s.library.SaveRules(data.Text, data.Stamp)
+	err := page.save(data.Text, data.Stamp)
 	switch {
 	case errors.Is(err, library.ErrRules):
 		data.Wrong = whyWrong(err)
@@ -90,10 +108,19 @@ func (s *server) saveRules(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	default:
-		http.Redirect(w, r, rulesPath, http.StatusSeeOther)
+		http.Redirect(w, r, page.path, http.StatusSeeOther)
 		return
 	}
-	s.render(w, r, "regeln", "rules.title", data)
+	page.show(data)
+}
+
+func (s *server) saveRules(w http.ResponseWriter, r *http.Request) {
+	s.saveTried(w, r, ruleSave{
+		path:  rulesPath,
+		save:  s.library.SaveRules,
+		tried: func(data rulesData) { s.showTried(w, r, data) },
+		show:  func(data rulesData) { s.render(w, r, "regeln", "rules.title", data) },
+	})
 }
 
 // whyWrong is what is wrong with rules, in the words of the error.
@@ -109,19 +136,28 @@ func (s *server) tryRules(w http.ResponseWriter, r *http.Request) {
 	s.showTried(w, r, data)
 }
 
-// showTried shows what the rules of the form would do.
-func (s *server) showTried(w http.ResponseWriter, r *http.Request, data rulesData) {
-	found, err := s.library.Try(data.Text)
+// tried takes in how trying the rules went; false if it answered.
+func (s *server) tried(w http.ResponseWriter, data *rulesData, err error) bool {
 	switch {
 	case errors.Is(err, library.ErrRules):
 		data.Wrong = whyWrong(err)
 	case err != nil:
 		s.fail(w, err)
-		return
+		return false
 	default:
-		data.Done, data.Trial = true, found
-		data.Moves = found.Moves[:min(len(found.Moves), upkeepRows)]
-		data.Rest = len(found.Moves) - len(data.Moves)
+		data.Done = true
 	}
+	return true
+}
+
+// showTried shows what the rules of the form would do.
+func (s *server) showTried(w http.ResponseWriter, r *http.Request, data rulesData) {
+	found, err := s.library.Try(data.Text)
+	if !s.tried(w, &data, err) {
+		return
+	}
+	data.Trial = found // empty when the rules do not work
+	data.Moves = found.Moves[:min(len(found.Moves), upkeepRows)]
+	data.Rest = len(found.Moves) - len(data.Moves)
 	s.render(w, r, "regeln", "rules.title", data)
 }

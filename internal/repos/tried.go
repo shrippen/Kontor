@@ -141,7 +141,7 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	// plan.Clear gives each copy from the inbox a move of its own into the trash, so
 	// a preview with fewer such moves than copies is not cleared (plan.Cleared).
 	// Comparing the places themselves made a full inbox slow.
-	rows, err := r.db.Query(`WITH asked(folder) AS (`+namesAsked+`)
+	return grouped(r.db, `WITH asked(folder) AS (`+namesAsked+`)
 		SELECT t.folder, c.id, c.library, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash),
 			min(t.came) = 0, c.origin = ?, c.created, sum(t.copy) <= sum(t.trash), max(t.via)
 		FROM (
@@ -153,24 +153,13 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 			FROM asked f CROSS JOIN steps s
 			WHERE s.to_root = ? AND s.to_rel > f.folder || '/' AND s.to_rel < f.folder || '0'
 		) t JOIN changes c ON c.id = t.id LEFT JOIN changes u ON u.id = c.undoes
-		GROUP BY t.folder, c.id ORDER BY c.id DESC`,
-		names, model.OriginOwner,
-		model.StepMove, model.RootTrash, model.StepCopy, model.RootInbox, model.RootInbox)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]event{}
-	for rows.Next() {
+		GROUP BY t.folder, c.id ORDER BY c.id DESC`, []any{names, model.OriginOwner,
+		model.StepMove, model.RootTrash, model.StepCopy, model.RootInbox, model.RootInbox}, func(row scanner) (string, event, error) {
 		var folder string
 		var e event
-		if err := rows.Scan(&folder, &e.id, &e.library, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash, &e.out, &e.owner, &e.created, &e.cleared, &e.via); err != nil {
-			return nil, err
-		}
-		out[folder] = append(out[folder], e)
-	}
-	return out, rows.Err()
+		err := row.Scan(&folder, &e.id, &e.library, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash, &e.out, &e.owner, &e.created, &e.cleared, &e.via)
+		return folder, e, err
+	})
 }
 
 // Taken counts for each folder the changes that took files out of it: an
@@ -281,24 +270,9 @@ func (r *Changes) Imported(change model.Change) ([]model.Change, error) {
 	for _, state := range model.OpenStates {
 		args = append(args, state)
 	}
-	rows, err := r.db.Query("SELECT "+changeCols+` FROM changes
+	return collect(r.db, "SELECT "+changeCols+` FROM changes
 		WHERE id IN (SELECT change_id FROM steps WHERE from_root = ?
 			AND from_rel IN (SELECT from_rel FROM steps WHERE change_id = ? AND from_root = ?))
 		AND id <> ? AND (id > ? OR id = ?) AND kind = ? AND state IN (?`+strings.Repeat(", ?", len(model.OpenStates))+`)
-		ORDER BY folder`,
-		args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Change
-	for rows.Next() {
-		other, err := scanChange(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, other)
-	}
-	return out, rows.Err()
+		ORDER BY folder`, args, scanChange)
 }

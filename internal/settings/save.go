@@ -66,15 +66,22 @@ func read(configDir, key string) (Section, error) {
 	return sectionOf(data, key)
 }
 
-// only keeps the section of key, to compare it alone.
-func only(set Settings, key string) Settings {
+// put gives dst the section of key that src has.
+func put(dst *Settings, src Settings, key string) {
 	switch key {
 	case tagsKey:
-		return Settings{Tags: set.Tags}
+		dst.Tags = src.Tags
 	case artistsKey:
-		return Settings{ArtistLanguage: set.ArtistLanguage}
+		dst.ArtistLanguage = src.ArtistLanguage
+	default:
+		dst.Paths = src.Paths
 	}
-	return Settings{Paths: set.Paths}
+}
+
+// only keeps the section of key, to compare it alone.
+func only(set Settings, key string) (out Settings) {
+	put(&out, set, key)
+	return out
 }
 
 // parsed reads the text of the section of key into settings that hold it alone.
@@ -208,14 +215,7 @@ func fits(old, fresh []byte, text, key string) error {
 	if err != nil {
 		return errors.Join(ErrSection, err)
 	}
-	switch key {
-	case tagsKey:
-		was.Tags = want.Tags
-	case artistsKey:
-		was.ArtistLanguage = want.ArtistLanguage
-	default:
-		was.Paths = want.Paths
-	}
+	put(&was, want, key)
 	if !reflect.DeepEqual(was, is) {
 		return ErrSection
 	}
