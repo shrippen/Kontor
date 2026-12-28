@@ -20,7 +20,7 @@ Vorlage ist [kontor.example.yaml](kontor.example.yaml). Was in beets wohin gehö
 | `paths: comp` | Regel mit `when: { comp: "1" }` |
 | `paths: albumtype:soundtrack` | Regel mit `when: { albumtypes: soundtrack }` |
 | `replace` | `paths: replace`, gleiche Reihenfolge |
-| `max_filename_length` | `paths: max_name` (in Bytes, mit Endung) |
+| `max_filename_length` | `paths: max_name` (in Bytes, mit Endung; höchstens 240) |
 | `import: copy`/`move` | entfällt: Kontor kopiert und legt die Originale in den Papierkorb |
 
 - Die erste passende Regel gilt, von oben nach unten.
@@ -29,7 +29,7 @@ Vorlage ist [kontor.example.yaml](kontor.example.yaml). Was in beets wohin gehö
 
 ## 3. Einlesen
 
-Server starten und Passwort setzen. Kontor liest dann selbst ein; warten, bis unter „Musik“ alle Alben stehen:
+`docker-compose.yml` anpassen (README, „Installation“), Server starten und Passwort setzen. Kontor liest dann selbst ein; warten, bis unter „Musik“ alle Alben stehen:
 
     docker compose up -d
     docker compose exec kontor kontor password
@@ -58,7 +58,7 @@ Meldet er `beets keeps only absolute paths`, ist beets älter als 2.10. Dann bee
 
 ## 5. Pfadregeln prüfen
 
-„Wartung → Pfadregeln“ zeigt an Beispielen, wohin Alben kämen, und „Wartung“ nennt je Album, wo der Ordner abweicht. Regeln ändern, bis möglichst wenige umziehen müssten. Eine geänderte Regel verschiebt nichts.
+„Wartung → Pfadregeln“ zeigt an Beispielen, wohin Alben kämen, und „Wartung“ nennt je Album, wo der Ordner abweicht. Regeln dort ändern und „Ausprobieren“, bis möglichst wenige umziehen müssten. Gespeicherte Regeln gelten erst nach `docker compose restart kontor`. Eine geänderte Regel verschiebt nichts.
 
 ## 6. Schreiben erlauben
 
