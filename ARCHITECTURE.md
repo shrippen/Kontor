@@ -17,7 +17,7 @@ All under `internal/` unless the path starts elsewhere.
 | Path | Its one task |
 |---|---|
 | `cmd/kontor/` | The program: opens the database, wires the parts (`wire.go`, with the names of all environment variables), lists the background runs, starts the server. Decides nothing. |
-| `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (search, preview, show, apply, undo, retry, changes, adopt, beets, password, token) calls one service and prints its answer, `scan` those of the music and the audiobooks, as does `rebuild`, which reads all anew, after a copy of the database and not beside the server (`rebuild.go`: a lock in the config folder); `restore` puts a copy of the database back, under the same lock and without opening the one there is; `serve`, `healthcheck` and `version` run the program. It builds no part: `wire.go` does. |
+| `cmd/kontor/cli.go` | The command line, a second way to work besides the pages. Each command for the work (search, preview, show, apply, undo, retry, changes, adopt, beets, password, token) calls one service and prints its answer, `scan` those of the music and the audiobooks, as does `rebuild`, which reads all anew, after a copy of the database and not beside the server (`rebuild.go`: a lock in the config folder); `restore` puts a copy of the database back, under the same lock and without opening the one there is; `serve`, `healthcheck` and `version` run the program. It builds no part of the program: `wire.go` does. |
 | `web/` | Pages, forms, live progress. A page reads only what is already in the database. Also the HTTP API below `/api/v1/` (`api.go`, described in `openapi.yaml`): JSON from the same services, by token alone; it starts a scan and a search. With a token that may write it also stores the preview of a number and takes one change back (`apichange.go`), nothing else. The sound (`/ton/...`, `listen.go`) is no page: it reads the file, or has it converted, as it is heard; a list of tracks or chapters that needs the disk is a fragment below `/ton/`, fetched by a button (`hear.go`). While something plays, `static/swap.js` fetches pages itself and swaps their content (`swap.go`: redirects, the build of the pages). |
 | `services/` | The application logic, one package per topic: `inbox`, `waiting`, `library`, `books`, `bookcare`, `watch`, `discover`, `fetch`, `history`, `auth` (the password, the sign-in at an OpenID Connect provider, who is signed in, the tokens of the API), `menu`, `lyrics`, `health`; planned: `structure`. Two serve the other topics: `jobs` and `change`; `prepare` serves the inbox alone, `bookcare` builds on `books`. |
 | `services/library/` | The catalogue of the music and what is done with it from the pages. `quick.go`: the albums and artists for the search from anywhere (`/suche`), as `services/books/quick.go` the books; pages and actions of it are links that `web/` names. `twice.go`: of two albums that hold the same it reads what `checks` needs (fingerprints, damage, links, what a removal takes: the discs, or the folder above them) and asks again under the lock of the writer, right before each change, that both are as shown. The ratings players keep in MP3 files are read by a function `cmd/kontor` hands in (`files/audio`). `hints.go` keeps the maintenance proposals until something is written to the database. `ending.go`: gives the files of an album the extension of their content, by renaming alone. `heard.go`: asks AcoustID in the quiet hours what the files are, fingerprinted anew (the prints for doubles are too short), and keeps where `checks` says the tags are wrong. `loud*.go` writes the discs of an album all or none; as the guard of the music's `change.Service` it refuses a preview that gives one disc the value of the album, unless that run applies it. |
@@ -29,7 +29,7 @@ All under `internal/` unless the path starts elsewhere.
 | `services/menu/` | The numbers beside the points of the menu. It adds up what functions of the other services count, handed in by `cmd/kontor`, and remembers it until something is written to the database (`repos.Pulse`), by this program or another. |
 | `services/history/` | The changes of all libraries: the pages of the history, undo and retry, how an album came in (`origin.go`, read on its own, not with the list of changes), and the trash (`trash.go`): a job has each `services/change` list what lies in its trash, with sizes, and keeps per library and change at rest what is still there, in memory; the page shows that and the rest as one sum, and reads the steps only of changes the count does not know. A trash whose folder is gone, or that has none of the files it had and lies on another device than they did (where no look saw that yet: that holds nothing at all), is said to be perhaps not mounted. A change whose undo is not over counts as not at rest. Putting back is undo. |
 | `services/health/` | Whether collection and Kontor are well: measures free space (a disk has two seconds to answer, and is not asked again while it has not), counts each trash once a day, keeps a year of days, how scans ended and what was last heard of each outside service, and counts the warnings for the menu. Sends the report (`digest.go`): at 8:00, what came in, waits, failed and warns since the end of the last period, which is kept and moves only once the message went; after a start only once the disks were measured, or after a quarter of an hour; after a standby once they were measured anew, or after 75 minutes. What other services know comes in as their functions (`cmd/kontor/health.go`). `cmd/kontor` hears the outside services in the one transport all drivers end in (`outside.go`); no address and no error text is kept. Also the diagnosis report (`diagnosis*.go`): YAML of what is named there, nothing else, errors by their kind; what it cannot know comes from `cmd/kontor/diagnosis.go`. |
-| `services/jobs/` | The only place that starts, queues, locks, cancels and resumes a long run. A job with data is kept in the table `jobs` and comes back after a restart (`journal.go`, `data.go`); each service says per kind how. A run over many albums or books keeps what each is to get and its number; which have it the history tells. A job that brought the program down three times is given up. |
+| `services/jobs/` | Queues what the owner asks for, one job after the other, cancels it and brings it back after a restart. It locks no folder, and other background runs do not go through it ("Known deviations"). A job with data is kept in the table `jobs` and comes back after a restart (`journal.go`, `data.go`); each service says per kind how. A run over many albums or books keeps what each is to get and its number; which have it the history tells. A job that brought the program down three times is given up. |
 | `services/change/` | The only way to alter music files: preview, apply, undo, repair after a crash. One service per library; `Libraries` finds that of a change. |
 | `repos/` | The SQL, per topic, and the transaction. |
 | `db/` | Opening the database, migrations, backup (the copy has the fingerprints empty, taken anew from the files, and the jobs, which must not be done again; of the pictures to choose from only uploads and what a planned change shows, the rest can be searched again). Each copy is checked and may go to a second folder too (`database_copy`), marked by the first copy: without the mark it counts as not mounted; `restore.go` puts one back; then nothing is taken in or fetched by itself until the owner says so (`resting`), downloads in line are paused, and a change that was at work in the copy is judged by the files (`services/change/restored.go`). |
@@ -75,24 +75,29 @@ edit, cover, lyrics, moving folders, undo):
                     ├─► plan ─► change (steps, each with before and after)
  state wanted ──────┘             │ stored, shown as preview
                                   ▼
- jobs: lock folders ─► check "before" still holds ─► per step: apply, mark done
+ one change at a time ─► check "before" still holds ─► per step: apply, mark done
                                   ▼
  one transaction: catalogue updated, change marked applied ─► tell Navidrome
 ```
 
 - Each block uses only the blocks its arrow points to, plus `model`, `settings`,
-  `i18n`. Nothing reaches up. `web` and the commands never touch repos, files or
-  drivers; both work through the services. Only wiring the parts in `cmd/kontor` creates
-  them.
+  `i18n`. Besides the arrows, `services/fetch` uses `crypto`, and `match` and
+  `services/lyrics` use `lrc`. Nothing reaches up. `web` and the commands never touch
+  repos, files or drivers; both work through the services. `wire.go` in `cmd/kontor`
+  creates them. Outside it `cmd/kontor` uses `db` and `repos` directly for the copies of the
+  database, `restore`, `rebuild`, the kept jobs, the pulse and the health page.
 - Besides `jobs` and `change` a service uses no other service, with two exceptions. The inbox
   uses `prepare`, and no other service does; `web` and the commands take the kinds of preview
   from it. `bookcare` may use `books`, never the other way round.
 - A page never waits for disk or network. What needs them is a run in `jobs`; its
   result arrives as live progress.
-- Only `services/change` uses `files/apply`. No other code creates, moves, changes or
+- Only `services/change` writes through `files/apply`. `cmd/kontor` builds the writer and names
+  its errors in the diagnosis report; `testkit` uses it for tests. No other code creates, moves, changes or
   deletes anything in inbox, library, trash, `backup` (there only to the trash and back,
-  beside its marks) or the folder of artist pictures (`artist_images`, pictures only). A plugin writes only into its own `data/` and, while
-  it fetches, the staging folder of that download.
+  beside its marks) or the folder of artist pictures (`artist_images`, pictures only). With Landlock
+  (Linux 6.2 or later) a plugin can write only into its own `data/` and, while it fetches, the
+  staging folder of that download. Without it nothing holds a plugin back; Kontor says so in its log
+  and on the page of the plugins.
 - `files/apply` is to know four steps: copy, move, tags, side file. It never
   overwrites and never deletes a file; what must go is moved to the trash. Only folders
   it left empty are removed, except the lanes of the inbox. It never alters a file in
@@ -127,9 +132,10 @@ edit, cover, lyrics, moving folders, undo):
   library does not wait for that. One that cannot be repaired now blocks its own album only.
   A change that failed only goes back, also after a crash. The library and `backup` carry a mark, so an
   empty mount point is not taken for them.
-- Only `jobs` is to start background work; "Known deviations" says what else does. A run
-  locks every folder it will touch; two runs never hold the same folder. The list of runs is
-  in `serve` (`cmd/kontor/main.go`).
+- Only `jobs` is to start background work; "Known deviations" says what else does. No run
+  locks single folders: `services/change` carries out one change at a time, for all libraries,
+  under one lock, which a scan of the music holds too. The list of runs is in `serve`
+  (`cmd/kontor/main.go`).
 - The pure blocks do no I/O and take the time as input. Folder names need to know which
   names are taken: the service reads that from `repos` and passes it in.
 - An album is described by its tags. A MusicBrainz release is only a proposal for tags;
@@ -185,7 +191,8 @@ edit, cover, lyrics, moving folders, undo):
   `services/`, and the step tags. The repeated search of the lane `prepare`
   is in `inbox`: it is the same search on a slower beat. The damage check of the library is in
   `library`, not yet moved to `health`.
-- `jobs` is only a queue, one job after the other, in memory. A restart keeps what the owner
+- `jobs` is only a queue, one job after the other, in memory; what has data is also kept in the
+  table `jobs`. A restart keeps what the owner
   asked for: of the inbox preview, store, store all, move, trash, split and search and the voiding
   of its previews; undo, retry, the writing of tags and pictures; the runs over many albums (a move
   by `repos/moves.go`), measuring loudness, searching and writing lyrics, renaming to the right endings; of the audiobooks preview,
@@ -194,8 +201,7 @@ edit, cover, lyrics, moving folders, undo):
   dropped. The main one takes
   the owner's requests (preview, store, store all clean ones, move, trash, split, search, recheck,
   tag edit, undo, retry, reading a folder to assign it by hand, and of the page "Bei MusicBrainz eintragen" reading the files, asking
-  whether it is there, asking Discogs). Missing: locking folders (`services/change` runs
-  one change at a time under a lock of its own), and the other runs: scan of the music and of each
+  whether it is there, asking Discogs). Not in it are the other runs: scan of the music and of each
   library of audiobooks, damage check, taking and comparing fingerprints, checking the tags against the sound, measuring where the highs of lossless files stop, comparing albums with MusicBrainz, backup, the measuring of
   `health` (after each look of the backup, or without it if that hangs), the count of a trash, the inbox watch of
   music and audiobooks, the look for new albums of the watched artists, telling Navidrome, the look for interrupted changes,

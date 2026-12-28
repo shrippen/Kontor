@@ -168,7 +168,7 @@ func breach(block, name string) string {
 			continue
 		}
 		if !slices.ContainsFunc(musicUser, func(user string) bool { return strings.HasPrefix(block+"/", strings.TrimSuffix(user, "/")+"/") }) {
-			return "only wrkit, files and drivers know wrtag"
+			return "only wrkit, files, drivers and testkit know wrtag"
 		}
 	}
 	return ""
