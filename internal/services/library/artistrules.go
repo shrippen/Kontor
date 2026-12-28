@@ -73,7 +73,7 @@ func (s *Service) TryArtists(text string) ([]ArtistEffect, error) {
 	}
 
 	found := map[string]ArtistEffect{} // by ID
-	err = s.keptReleases(func(release model.Release) {
+	err = s.KeptReleases(func(release model.Release) {
 		now := checks.ArtistChoices(release, s.source.names)
 		for id, then := range checks.ArtistChoices(release, tried) {
 			was := now[id]
@@ -92,8 +92,8 @@ func (s *Service) TryArtists(text string) ([]ArtistEffect, error) {
 // MusicBrainz; nothing is asked. Call it before use.
 func (s *Service) UseAnswers(answers *repos.Answers) { s.answers = answers }
 
-// keptReleases visits the releases of the kept answers of MusicBrainz.
-func (s *Service) keptReleases(visit func(model.Release)) error {
+// KeptReleases visits the releases of the kept answers of MusicBrainz.
+func (s *Service) KeptReleases(visit func(model.Release)) error {
 	if s.answers == nil {
 		return nil
 	}

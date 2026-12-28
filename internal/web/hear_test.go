@@ -17,6 +17,7 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
@@ -276,7 +277,7 @@ func TestTwiceHear(t *testing.T) {
 	}
 
 	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
-	preview := html.UnescapeString(w.stage(t, library.StagePlanned))
+	preview := html.UnescapeString(w.stage(t, albumcare.StagePlanned))
 	inOrder(t, preview, "Titel vergleichen (2)", `data-queue="`, `"group":"0","version":"Geht"`, `"group":"0","version":"Bleibt"`,
 		`"group":"1"`, "„Geht“ ist 3,2 dB lauter", `data-play="2"`, `data-play="3"`)
 }

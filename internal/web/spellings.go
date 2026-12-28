@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"kontor/internal/model"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/library"
 )
 
@@ -27,7 +28,7 @@ const spellingRows = 20
 type spellingsData struct {
 	Kind    model.NameKind
 	Kinds   []look
-	Groups  []library.Group
+	Groups  []albumcare.Group
 	Reading bool // the albums are still read
 	Can     bool
 	Same    bool
@@ -42,18 +43,18 @@ type spellingsData struct {
 func (s *server) spellingsPage(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	kind := kindOf(params.Get(kindParam))
-	data := spellingsData{Kind: kind, Can: s.library.CanBack(), Same: params.Has(sameKey)}
+	data := spellingsData{Kind: kind, Can: s.albumCare.CanBack(), Same: params.Has(sameKey)}
 	for _, one := range []model.NameKind{model.NameArtist, model.NameGenre} {
 		data.Kinds = append(data.Kinds, look{Text: "spell." + string(one), Link: spellingsPath + "?" + kindParam + "=" + string(one), On: one == kind})
 	}
 
 	data.Hidden = params.Has(hiddenKey)
 	var err error
-	if data.Apart, err = s.library.Apart(kind); err != nil {
+	if data.Apart, err = s.albumCare.Apart(kind); err != nil {
 		s.fail(w, err)
 		return
 	}
-	found, err := s.library.Spellings()
+	found, err := s.albumCare.Spellings()
 	data.Reading = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Reading {
 		s.fail(w, err)
@@ -82,7 +83,7 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 	kind, names := kindOf(r.PostForm.Get(kindParam)), r.PostForm[spelledField]
 	back := spellingsPath + "?" + kindParam + "=" + string(kind)
 	if r.PostForm.Has(rejoinField) {
-		if err := s.library.Rejoin(kind, names); err != nil {
+		if err := s.albumCare.Rejoin(kind, names); err != nil {
 			s.fail(w, err)
 			return
 		}
@@ -90,7 +91,7 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostForm.Has(apartField) {
-		if err := s.library.KeepApart(kind, names); err != nil {
+		if err := s.albumCare.KeepApart(kind, names); err != nil {
 			s.fail(w, err)
 			return
 		}
@@ -102,7 +103,7 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 	if to == "" {
 		to = r.PostForm.Get(validField)
 	}
-	err := s.library.AskMerge(kind, names, to)
+	err := s.albumCare.AskMerge(kind, names, to)
 	if errors.Is(err, library.ErrSame) {
 		http.Redirect(w, r, back+"&"+sameKey, http.StatusSeeOther)
 		return

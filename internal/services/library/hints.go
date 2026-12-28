@@ -24,6 +24,10 @@ type proposed struct {
 // hintsEach is a guess at how many proposals an album has; more only cost time.
 const hintsEach = 5
 
+// ProposeLoudness has albums without loudness tags proposed: it can be
+// measured. Call it before the pages are served.
+func (s *Service) ProposeLoudness() { s.proposed.loudness = true }
+
 // UseBeat has the proposals kept; beat is another number after each write to
 // the database. Call it before the pages are served.
 func (s *Service) UseBeat(beat func() (int64, error)) { s.proposed.beat = beat }
@@ -32,7 +36,7 @@ func (s *Service) UseBeat(beat func() (int64, error)) { s.proposed.beat = beat }
 // catalogue, and the folders without music the last scan found. The list is
 // shared: who reads it must not change it.
 func (s *Service) Hints() ([]model.Hint, error) {
-	s.settle()
+	s.Settle()
 	if s.proposed.beat == nil {
 		return s.hints()
 	}
@@ -115,7 +119,7 @@ func (s *Service) hints() ([]model.Hint, error) {
 	out = append(out, checks.PlainHints(plains, cards)...)
 
 	if s.proposed.loudness {
-		loudless, err := s.loudless()
+		loudless, err := s.Loudless()
 		if err != nil {
 			return nil, err
 		}
@@ -164,8 +168,8 @@ func (s *Service) Found() (model.Count, error) {
 	return model.CountHints(kinds), nil
 }
 
-// loudless are the folders of the albums that lack values they can get.
-func (s *Service) loudless() ([]string, error) {
+// Loudless are the folders of the albums that lack values they can get.
+func (s *Service) Loudless() ([]string, error) {
 	folders, err := s.albums.Loudless()
 	if err != nil {
 		return nil, err

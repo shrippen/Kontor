@@ -11,6 +11,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -78,7 +79,7 @@ func TestVersionsInBrowser(t *testing.T) {
 		}
 	}
 	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
-	w.stage(t, library.StagePlanned)
+	w.stage(t, albumcare.StagePlanned)
 
 	b := signedIn(t, w.server, "/durchgang")
 	b.eval(`window.addEventListener("error", (e) => console.error(e.message))`)

@@ -9,6 +9,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
@@ -181,7 +182,7 @@ func editError(lang i18n.Lang, err error) string {
 		return i18n.T(lang, "edit.stale")
 	case errors.Is(err, lyrics.ErrUnclear):
 		return lyricsError(lang, err)
-	case errors.Is(err, library.ErrOtherDisc):
+	case errors.Is(err, albumcare.ErrOtherDisc):
 		return i18n.T(lang, "loud.other.held")
 	case errors.Is(err, jobs.ErrGivenUp):
 		return i18n.T(lang, "job.givenup")

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"kontor/internal/services/albumcare"
 	"kontor/internal/services/library"
 )
 
@@ -24,7 +25,7 @@ const restAlbums = "rest"
 const loudLimit = 1 << 20
 
 type loudData struct {
-	Run library.LoudRun
+	Run albumcare.LoudRun
 	Can bool // false while read-only or without ffmpeg
 
 	Ready, Same, Written int
@@ -32,7 +33,7 @@ type loudData struct {
 	Sample               int  // albums to try the writing on, or 0
 	Waits                bool // no sample, as the rest of one waits
 
-	Rows       []library.LoudAlbum // of this page
+	Rows       []albumcare.LoudAlbum // of this page
 	Back, More string
 }
 
@@ -51,14 +52,14 @@ func (s *server) soundRoutes(mux *http.ServeMux) {
 }
 
 func (s *server) loudPage(w http.ResponseWriter, r *http.Request) {
-	run := s.library.LoudStatus()
-	data := loudData{Run: run, Can: s.library.CanLoud(),
-		Ready: run.Count(library.LoudReady), Same: run.Count(library.LoudSame), Written: run.Count(library.LoudWritten),
-		Unmeasured: run.Count(library.LoudUnmeasured)}
+	run := s.albumCare.LoudStatus()
+	data := loudData{Run: run, Can: s.albumCare.CanLoud(),
+		Ready: run.Count(albumcare.LoudReady), Same: run.Count(albumcare.LoudSame), Written: run.Count(albumcare.LoudWritten),
+		Unmeasured: run.Count(albumcare.LoudUnmeasured)}
 
-	data.Waits = s.library.LoudSampleWaits()
-	if s.library.CanLoudSample() {
-		data.Sample = library.SampleSize
+	data.Waits = s.albumCare.LoudSampleWaits()
+	if s.albumCare.CanLoudSample() {
+		data.Sample = albumcare.SampleSize
 	}
 
 	rows, part := cutList(run.Albums, loudShown, rowAddress(r.URL.Query(), loudPath+"?", ""))
@@ -72,11 +73,11 @@ func (s *server) askLoudness(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostForm.Has(allAlbums) {
-		s.toLoud(w, r, s.library.AskAllLoudness())
+		s.toLoud(w, r, s.albumCare.AskAllLoudness())
 		return
 	}
 	if r.PostForm.Has(restAlbums) {
-		s.toLoud(w, r, s.library.AskLoudRest())
+		s.toLoud(w, r, s.albumCare.AskLoudRest())
 		return
 	}
 	folders := r.PostForm[folderField]
@@ -88,7 +89,7 @@ func (s *server) askLoudness(w http.ResponseWriter, r *http.Request) {
 		}
 		folders = picked
 	}
-	s.toLoud(w, r, s.library.AskLoudness(folders))
+	s.toLoud(w, r, s.albumCare.AskLoudness(folders))
 }
 
 func (s *server) writeLoudness(w http.ResponseWriter, r *http.Request) {
@@ -96,27 +97,27 @@ func (s *server) writeLoudness(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !r.PostForm.Has(sampleField) {
-		s.toLoud(w, r, s.library.AskLoudWrite())
+		s.toLoud(w, r, s.albumCare.AskLoudWrite())
 		return
 	}
 
 	// A sample is looked at on the page of the run, as is what it left.
-	err := s.library.AskLoudSample()
-	if errors.Is(err, library.ErrNoEdit) || errors.Is(err, library.ErrNoLoud) || errors.Is(err, library.ErrLoudBusy) {
+	err := s.albumCare.AskLoudSample()
+	if errors.Is(err, library.ErrNoEdit) || errors.Is(err, albumcare.ErrNoLoud) || errors.Is(err, albumcare.ErrLoudBusy) {
 		err = nil // sent by a first click, or outdated
 	}
 	s.toMany(w, r, err)
 }
 
 func (s *server) stopLoudness(w http.ResponseWriter, r *http.Request) {
-	s.library.StopLoudness()
+	s.albumCare.StopLoudness()
 	s.toLoud(w, r, nil)
 }
 
 // toLoud leads to the run; one that is going on shows there, and so does that
 // nothing is left to write.
 func (s *server) toLoud(w http.ResponseWriter, r *http.Request, err error) {
-	if err != nil && !errors.Is(err, library.ErrLoudBusy) && !errors.Is(err, library.ErrNoLoud) {
+	if err != nil && !errors.Is(err, albumcare.ErrLoudBusy) && !errors.Is(err, albumcare.ErrNoLoud) {
 		s.fail(w, err)
 		return
 	}
@@ -125,7 +126,7 @@ func (s *server) toLoud(w http.ResponseWriter, r *http.Request, err error) {
 
 // loudState is how far the run is, for the progress bar.
 func (s *server) loudState(w http.ResponseWriter, _ *http.Request) {
-	run := s.library.LoudStatus()
+	run := s.albumCare.LoudStatus()
 	out := scanState{Running: run.Measuring || run.Writing, Read: run.Done, Total: run.Total}
 	if run.Err != nil {
 		out.Err = run.Err.Error()

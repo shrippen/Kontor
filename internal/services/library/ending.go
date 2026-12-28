@@ -115,7 +115,7 @@ func (s *Service) renameWork(_ string, w writing) func(context.Context) error {
 		if err != nil || done.State == model.StateApplied {
 			return err
 		}
-		return s.written(w.Change, s.edits.changes.Apply(w.Change))
+		return s.Written(w.Change, s.edits.changes.Apply(w.Change))
 	}
 }
 

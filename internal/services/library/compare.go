@@ -53,6 +53,9 @@ func (s *Service) UseReleases(releases Releases, names settings.ArtistLanguage, 
 	s.source = source{releases: releases, names: names, rules: rules}
 }
 
+// Names are the rules of the artists' names that imports follow.
+func (s *Service) Names() settings.ArtistLanguage { return s.source.names }
+
 // Comparison is an album beside its entry at MusicBrainz.
 type Comparison struct {
 	Can     bool // false while the files may not be written

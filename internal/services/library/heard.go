@@ -69,7 +69,7 @@ func (s *Service) CheckTags(ctx context.Context, now time.Time) (asked int, err 
 	if s.sound.finder == nil {
 		return 0, nil
 	}
-	if err := s.identify(); err != nil {
+	if err := s.Identify(); err != nil {
 		return 0, err
 	}
 	had, tried, err := s.albums.SoundAsked(now.Add(-soundNight))

@@ -7,7 +7,7 @@ import (
 )
 
 // The genre rules on the page of the tag rules, and applying those in use to
-// the albums there are: a run over many albums (many_genres.go).
+// the albums there are: a run over many albums (services/albumcare).
 
 // GenreEffect is a genre of the library and what the rules make of it: itself,
 // others joined, or "" if it is left out.
@@ -48,7 +48,7 @@ func (s *Service) TryGenres(text string) ([]GenreEffect, error) {
 	}
 	var out []GenreEffect
 	for _, one := range ranked(oneSpelling(counts)) {
-		becomes := func(rules plan.TagRules) string { return strings.Join(rules.Genres([]string{one.Name}), between) }
+		becomes := func(rules plan.TagRules) string { return strings.Join(rules.Genres([]string{one.Name}), Between) }
 		out = append(out, GenreEffect{Name: one.Name, Albums: one.Count, Now: becomes(now), Then: becomes(then)})
 	}
 	return out, nil

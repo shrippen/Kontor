@@ -84,6 +84,7 @@ func openChrome(t *testing.T) *chromeTab {
 	// user namespaces for it.
 	cmd := exec.Command(program, "--headless=new", "--mute-audio", "--no-sandbox", "--disable-gpu", "--no-first-run",
 		"--autoplay-policy=no-user-gesture-required", "--window-size=1280,800", "--user-data-dir="+t.TempDir(),
+		"--password-store=basic", // without a desktop it waits for a key store
 		"--remote-debugging-pipe")
 	cmd.ExtraFiles = []*os.File{read, write} // its 3 and 4
 	cmd.Env = append(os.Environ(), "SDL_AUDIODRIVER=dummy")
