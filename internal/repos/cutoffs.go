@@ -23,24 +23,19 @@ func (r *Albums) Uncut() ([]model.SongFile, error) {
 		if _, err := tx.Exec("DELETE FROM cutoffs AS c WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + sameCut + ")"); err != nil {
 			return err
 		}
-		rows, err := tx.Query(`SELECT f.folder, f.name, f.size, f.changed, t.codec, t.sample_rate, t.length_ms FROM tracks t
+		var err error
+		out, err = collect(tx, `SELECT f.folder, f.name, f.size, f.changed, t.codec, t.sample_rate, t.length_ms FROM tracks t
 			JOIN files f ON f.folder = t.folder AND f.name = t.name
-			WHERE NOT EXISTS (SELECT 1 FROM cutoffs c WHERE ` + sameCut + `) ORDER BY f.folder, f.name`)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-
-		for rows.Next() {
+			WHERE NOT EXISTS (SELECT 1 FROM cutoffs c WHERE `+sameCut+`) ORDER BY f.folder, f.name`, nil, func(row scanner) (model.SongFile, error) {
 			var s model.SongFile
 			var changed, ms int64
-			if err := rows.Scan(&s.Folder, &s.Name, &s.Size, &changed, &s.Codec, &s.SampleRate, &ms); err != nil {
-				return err
+			if err := row.Scan(&s.Folder, &s.Name, &s.Size, &changed, &s.Codec, &s.SampleRate, &ms); err != nil {
+				return s, err
 			}
 			s.Length, s.Changed = time.Duration(ms)*time.Millisecond, time.Unix(0, changed)
-			out = append(out, s)
-		}
-		return rows.Err()
+			return s, nil
+		})
+		return err
 	})
 	return out, err
 }
@@ -78,20 +73,14 @@ func (r *Albums) CutoffsOf(folder string) (model.FolderCuts, error) {
 // measured reads the measures the clause picks, and whether each folder is
 // hidden as it measures now.
 func (r *Albums) measured(where string, args []any) (map[string]model.FolderCuts, error) {
-	rows, err := r.db.Query("SELECT c.folder, c.hz, c.drop_db, c.rest_db, ifnull(h.measured, '') FROM cutoffs c"+
-		" JOIN files f ON "+sameCut+" LEFT JOIN fake_hidden h ON h.folder = c.folder"+where+" ORDER BY c.folder, c.name", args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
 	out := map[string]model.FolderCuts{}
 	lines, hidden := map[string][]string{}, map[string]string{}
-	for rows.Next() {
+	err := eachRow(r.db, "SELECT c.folder, c.hz, c.drop_db, c.rest_db, ifnull(h.measured, '') FROM cutoffs c"+
+		" JOIN files f ON "+sameCut+" LEFT JOIN fake_hidden h ON h.folder = c.folder"+where+" ORDER BY c.folder, c.name", args, func(row scanner) error {
 		var folder, stamp string
 		var c model.Cutoff
-		if err := rows.Scan(&folder, &c.Hz, &c.Drop, &c.Rest, &stamp); err != nil {
-			return nil, err
+		if err := row.Scan(&folder, &c.Hz, &c.Drop, &c.Rest, &stamp); err != nil {
+			return err
 		}
 		m := out[folder]
 		m.Cuts = append(m.Cuts, c)
@@ -99,13 +88,17 @@ func (r *Albums) measured(where string, args []any) (map[string]model.FolderCuts
 		if stamp != "" {
 			lines[folder], hidden[folder] = append(lines[folder], stampCut(c)), stamp
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	for folder, now := range lines {
 		m := out[folder]
 		m.Hidden = stampOf(now) == hidden[folder]
 		out[folder] = m
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // stampCut is the line of a file in what stands for the measures of a folder.
@@ -121,22 +114,17 @@ func stampOf(lines []string) string {
 // HideFake keeps an album off the list of those made from lossy files, while
 // its files measure as they do now.
 func (r *Albums) HideFake(folder string) error {
-	rows, err := r.db.Query("SELECT c.hz, c.drop_db, c.rest_db FROM cutoffs c JOIN files f ON "+sameCut+
-		" WHERE c.folder = ?", folder)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-
 	var lines []string
-	for rows.Next() {
+	err := eachRow(r.db, "SELECT c.hz, c.drop_db, c.rest_db FROM cutoffs c JOIN files f ON "+sameCut+
+		" WHERE c.folder = ?", []any{folder}, func(row scanner) error {
 		var c model.Cutoff
-		if err := rows.Scan(&c.Hz, &c.Drop, &c.Rest); err != nil {
+		if err := row.Scan(&c.Hz, &c.Drop, &c.Rest); err != nil {
 			return err
 		}
 		lines = append(lines, stampCut(c))
-	}
-	if err := rows.Err(); err != nil || len(lines) == 0 {
+		return nil
+	})
+	if err != nil || len(lines) == 0 {
 		return err
 	}
 	_, err = r.db.Exec("INSERT OR REPLACE INTO fake_hidden (folder, measured) VALUES (?, ?)", folder, stampOf(lines))

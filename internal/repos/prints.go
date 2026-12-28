@@ -21,24 +21,20 @@ func (r *Albums) Unprinted() ([]model.AlbumFile, error) {
 		if _, err := tx.Exec("DELETE FROM prints AS p WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + samePrint + ")"); err != nil {
 			return err
 		}
-		rows, err := tx.Query(`SELECT f.folder, f.name, f.size, f.changed FROM tracks t
+		var err error
+		out, err = collect(tx, `SELECT f.folder, f.name, f.size, f.changed FROM tracks t
 			JOIN files f ON f.folder = t.folder AND f.name = t.name
-			WHERE NOT EXISTS (SELECT 1 FROM prints p WHERE ` + samePrint + `) ORDER BY f.folder, f.name`)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-
-		for rows.Next() {
-			var file model.AlbumFile
-			var changed int64
-			if err := rows.Scan(&file.Folder, &file.Name, &file.Size, &changed); err != nil {
-				return err
-			}
-			file.Changed = time.Unix(0, changed)
-			out = append(out, file)
-		}
-		return rows.Err()
+			WHERE NOT EXISTS (SELECT 1 FROM prints p WHERE `+samePrint+`) ORDER BY f.folder, f.name`,
+			nil, func(row scanner) (model.AlbumFile, error) {
+				var file model.AlbumFile
+				var changed int64
+				if err := row.Scan(&file.Folder, &file.Name, &file.Size, &changed); err != nil {
+					return file, err
+				}
+				file.Changed = time.Unix(0, changed)
+				return file, nil
+			})
+		return err
 	})
 	return out, err
 }
@@ -72,18 +68,12 @@ func (r *Changes) CarryPrint(rel string, was model.File) error {
 // EachPrint hands over the prints of the files that are still the same, one by
 // one and the shortest first, so that they need not all be in memory.
 func (r *Albums) EachPrint(take func(model.Print)) error {
-	rows, err := r.db.Query("SELECT p.folder, p.name, p.length_ms, p.items FROM prints p JOIN files f ON " + samePrint +
-		" WHERE length(p.items) > 0 ORDER BY p.length_ms")
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
+	return eachRow(r.db, "SELECT p.folder, p.name, p.length_ms, p.items FROM prints p JOIN files f ON "+samePrint+
+		" WHERE length(p.items) > 0 ORDER BY p.length_ms", nil, func(row scanner) error {
 		var p model.Print
 		var ms int64
 		var data []byte
-		if err := rows.Scan(&p.Folder, &p.Name, &ms, &data); err != nil {
+		if err := row.Scan(&p.Folder, &p.Name, &ms, &data); err != nil {
 			return err
 		}
 		p.Length = time.Duration(ms) * time.Millisecond
@@ -92,8 +82,8 @@ func (r *Albums) EachPrint(take func(model.Print)) error {
 			p.Items[i] = binary.LittleEndian.Uint32(data[4*i:])
 		}
 		take(p)
-	}
-	return rows.Err()
+		return nil
+	})
 }
 
 // Printed counts the audio files with a print of them as they are now, and all.
@@ -143,31 +133,30 @@ func (r *Albums) Doubles(list model.DoubleList, offset, limit int) ([]model.Doub
 	if err != nil {
 		return nil, 0, err
 	}
-	rows, err := r.db.Query(`SELECT d.grp, d.key, d.folder, d.name, t.artist, t.title, a.title, a.artist, a.type, t.codec, t.bitrate, t.length_ms
+	var out []model.DoubleGroup
+	last := -1
+	err = eachRow(r.db, `SELECT d.grp, d.key, d.folder, d.name, t.artist, t.title, a.title, a.artist, a.type, t.codec, t.bitrate, t.length_ms
 		FROM doubles d JOIN tracks t ON t.folder = d.folder AND t.name = d.name JOIN albums a ON a.folder = d.folder
-		WHERE d.grp IN (`+groupsOf(list)+` ORDER BY d.grp LIMIT ? OFFSET ?) ORDER BY d.grp, d.folder, d.name`, limit, offset)
+		WHERE d.grp IN (`+groupsOf(list)+` ORDER BY d.grp LIMIT ? OFFSET ?) ORDER BY d.grp, d.folder, d.name`,
+		[]any{limit, offset}, func(row scanner) error {
+			var grp int
+			var key string
+			var t model.DoubleTrack
+			var ms int64
+			if err := row.Scan(&grp, &key, &t.Folder, &t.Name, &t.Artist, &t.Title, &t.Album, &t.AlbumArtist, &t.Type, &t.Codec, &t.Bitrate, &ms); err != nil {
+				return err
+			}
+			t.Length = time.Duration(ms) * time.Millisecond
+			if grp != last {
+				out, last = append(out, model.DoubleGroup{Key: key}), grp
+			}
+			out[len(out)-1].Tracks = append(out[len(out)-1].Tracks, t)
+			return nil
+		})
 	if err != nil {
 		return nil, 0, err
 	}
-	defer rows.Close()
-
-	var out []model.DoubleGroup
-	last := -1
-	for rows.Next() {
-		var grp int
-		var key string
-		var t model.DoubleTrack
-		var ms int64
-		if err := rows.Scan(&grp, &key, &t.Folder, &t.Name, &t.Artist, &t.Title, &t.Album, &t.AlbumArtist, &t.Type, &t.Codec, &t.Bitrate, &ms); err != nil {
-			return nil, 0, err
-		}
-		t.Length = time.Duration(ms) * time.Millisecond
-		if grp != last {
-			out, last = append(out, model.DoubleGroup{Key: key}), grp
-		}
-		out[len(out)-1].Tracks = append(out[len(out)-1].Tracks, t)
-	}
-	return out, total, rows.Err()
+	return out, total, nil
 }
 
 // HideDouble keeps a group off the page for good.
@@ -185,24 +174,17 @@ func (r *Albums) ShowDouble(key string) error {
 // Songs returns every audio file of the library, by folder and name, with
 // whether there is a print of it as it is now.
 func (r *Albums) Songs() ([]model.SongFile, error) {
-	rows, err := r.db.Query(`SELECT t.folder, t.name, t.codec, t.bitrate, t.sample_rate, t.bit_depth, t.length_ms, t.lyrics, t.problem,
-		f.size, f.changed, EXISTS (SELECT 1 FROM prints p WHERE ` + samePrint + ` AND length(p.items) > 0)
-		FROM tracks t JOIN files f ON f.folder = t.folder AND f.name = t.name ORDER BY t.folder, t.name`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.SongFile
-	for rows.Next() {
-		var s model.SongFile
-		var ms, changed int64
-		if err := rows.Scan(&s.Folder, &s.Name, &s.Codec, &s.Bitrate, &s.SampleRate, &s.BitDepth, &ms, &s.Lyrics, &s.Problem,
-			&s.Size, &changed, &s.Printed); err != nil {
-			return nil, err
-		}
-		s.Length, s.Changed = time.Duration(ms)*time.Millisecond, time.Unix(0, changed)
-		out = append(out, s)
-	}
-	return out, rows.Err()
+	return collect(r.db, `SELECT t.folder, t.name, t.codec, t.bitrate, t.sample_rate, t.bit_depth, t.length_ms, t.lyrics, t.problem,
+		f.size, f.changed, EXISTS (SELECT 1 FROM prints p WHERE `+samePrint+` AND length(p.items) > 0)
+		FROM tracks t JOIN files f ON f.folder = t.folder AND f.name = t.name ORDER BY t.folder, t.name`,
+		nil, func(row scanner) (model.SongFile, error) {
+			var s model.SongFile
+			var ms, changed int64
+			if err := row.Scan(&s.Folder, &s.Name, &s.Codec, &s.Bitrate, &s.SampleRate, &s.BitDepth, &ms, &s.Lyrics, &s.Problem,
+				&s.Size, &changed, &s.Printed); err != nil {
+				return s, err
+			}
+			s.Length, s.Changed = time.Duration(ms)*time.Millisecond, time.Unix(0, changed)
+			return s, nil
+		})
 }

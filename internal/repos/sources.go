@@ -3,21 +3,7 @@ package repos
 // Sources returns where the albums of the inbox come from, by the name of
 // their folder without the lane (W-02).
 func (r *Matches) Sources() (map[string]string, error) {
-	rows, err := r.db.Query("SELECT name, url FROM sources")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]string{}
-	for rows.Next() {
-		var name, url string
-		if err := rows.Scan(&name, &url); err != nil {
-			return nil, err
-		}
-		out[name] = url
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT name, url FROM sources", nil, pair[string, string])
 }
 
 // SetSource stores, or replaces, where an album comes from; "" forgets it.

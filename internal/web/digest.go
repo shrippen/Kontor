@@ -154,11 +154,14 @@ func withWay(out digest, c model.Change) digest {
 // audiobook say.
 var (
 	technicalTags   = []string{"ARTISTS", "ALBUMARTISTS", "BARCODE", "GROUPING", "MVIN", "MVNM", "PART", "TVEPISODEID", "TVSHOW"}
-	technicalStarts = []string{"MUSICBRAINZ_", "ACOUSTID_", "REPLAYGAIN_"}
+	technicalStarts = []string{"MUSICBRAINZ_", "ACOUSTID_", "REPLAYGAIN_", "R128_"}
 	technicalEnds   = []string{"_CREDIT", "SORT"}
 )
 
 func technical(name string) bool {
+	if name == model.TagAlbumComment { // "deluxe edition"
+		return false
+	}
 	return slices.Contains(technicalTags, name) ||
 		slices.ContainsFunc(technicalStarts, func(start string) bool { return strings.HasPrefix(name, start) }) ||
 		slices.ContainsFunc(technicalEnds, func(end string) bool { return strings.HasSuffix(name, end) })

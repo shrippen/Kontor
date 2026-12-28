@@ -29,21 +29,8 @@ const bookCols = `folder, title, authors, narrators, series, part, year, asin, l
 
 // Cards returns every book as lists show it.
 func (r *Books) Cards() ([]model.BookEntry, error) {
-	rows, err := r.db.Query("SELECT "+bookCols+" FROM books WHERE library = ?", r.library)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.BookEntry
-	for rows.Next() {
-		book, err := scanBook(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, book)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT "+bookCols+" FROM books WHERE library = ?",
+		[]any{r.library}, func(row scanner) (model.BookEntry, error) { return scanBook(row) })
 }
 
 // Unread returns the folders of the books not all of which could be read.
@@ -78,64 +65,41 @@ func (r *Books) Get(folder string) (model.BookEntry, error) {
 }
 
 func (r *Books) chapters(id int64) ([]model.Chapter, error) {
-	rows, err := r.db.Query("SELECT start_ms, title FROM book_chapters WHERE book_id = ? ORDER BY number", id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Chapter
-	for rows.Next() {
-		var chapter model.Chapter
-		var start int64
-		if err := rows.Scan(&start, &chapter.Title); err != nil {
-			return nil, err
-		}
-		chapter.Start = time.Duration(start) * time.Millisecond
-		out = append(out, chapter)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT start_ms, title FROM book_chapters WHERE book_id = ? ORDER BY number",
+		[]any{id}, func(row scanner) (model.Chapter, error) {
+			var chapter model.Chapter
+			var start int64
+			if err := row.Scan(&start, &chapter.Title); err != nil {
+				return chapter, err
+			}
+			chapter.Start = time.Duration(start) * time.Millisecond
+			return chapter, nil
+		})
 }
 
 func (r *Books) filesOf(id int64) ([]model.BookFile, error) {
-	rows, err := r.db.Query("SELECT name, size, changed, problem FROM book_files WHERE book_id = ? ORDER BY name", id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.BookFile
-	for rows.Next() {
-		var file model.BookFile
-		var changed int64
-		if err := rows.Scan(&file.Name, &file.Size, &changed, &file.Problem); err != nil {
-			return nil, err
-		}
-		file.Changed = time.Unix(0, changed)
-		out = append(out, file)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT name, size, changed, problem FROM book_files WHERE book_id = ? ORDER BY name",
+		[]any{id}, func(row scanner) (model.BookFile, error) {
+			var file model.BookFile
+			var changed int64
+			if err := row.Scan(&file.Name, &file.Size, &changed, &file.Problem); err != nil {
+				return file, err
+			}
+			file.Changed = time.Unix(0, changed)
+			return file, nil
+		})
 }
 
 // ChapterStarts returns where the chapters of each book begin, by folder.
 func (r *Books) ChapterStarts() (map[string][]time.Duration, error) {
-	rows, err := r.db.Query(`SELECT b.folder, c.start_ms FROM books b JOIN book_chapters c ON c.book_id = b.id
-		WHERE b.library = ? ORDER BY b.id, c.number`, r.library)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]time.Duration{}
-	for rows.Next() {
+	return grouped(r.db, `SELECT b.folder, c.start_ms FROM books b JOIN book_chapters c ON c.book_id = b.id
+		WHERE b.library = ? ORDER BY b.id, c.number`, []any{r.library}, func(row scanner) (string, time.Duration, error) {
 		var folder string
 		var start int64
-		if err := rows.Scan(&folder, &start); err != nil {
-			return nil, err
-		}
-		out[folder] = append(out[folder], time.Duration(start)*time.Millisecond)
-	}
-	return out, rows.Err()
+		err := row.Scan(&folder, &start)
+		at := time.Duration(start) * time.Millisecond
+		return folder, at, err
+	})
 }
 
 // Thumb returns the small cover of a book; empty if there is none.
@@ -151,44 +115,22 @@ func (r *Books) Thumb(folder string) ([]byte, error) {
 
 // Files returns what the last scan saw, per book.
 func (r *Books) Files() (map[string][]model.File, error) {
-	rows, err := r.db.Query(`SELECT b.folder, f.name, f.size, f.changed FROM books b JOIN book_files f ON f.book_id = b.id
-		WHERE b.library = ?`, r.library)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]model.File{}
-	for rows.Next() {
+	return grouped(r.db, `SELECT b.folder, f.name, f.size, f.changed FROM books b JOIN book_files f ON f.book_id = b.id
+		WHERE b.library = ?`, []any{r.library}, func(row scanner) (string, model.File, error) {
 		var folder string
 		var file model.File
 		var changed int64
-		if err := rows.Scan(&folder, &file.Name, &file.Size, &changed); err != nil {
-			return nil, err
+		if err := row.Scan(&folder, &file.Name, &file.Size, &changed); err != nil {
+			return folder, file, err
 		}
 		file.Changed = time.Unix(0, changed)
-		out[folder] = append(out[folder], file)
-	}
-	return out, rows.Err()
+		return folder, file, nil
+	})
 }
 
 // Descriptions returns those of the books whose desc.txt is not in UTF-8.
 func (r *Books) Descriptions() (map[string]string, error) {
-	rows, err := r.db.Query("SELECT folder, description FROM books WHERE library = ? AND desc_other", r.library)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]string{}
-	for rows.Next() {
-		var folder, text string
-		if err := rows.Scan(&folder, &text); err != nil {
-			return nil, err
-		}
-		out[folder] = text
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT folder, description FROM books WHERE library = ? AND desc_other", []any{r.library}, pair[string, string])
 }
 
 // Put replaces a book.

@@ -19,24 +19,20 @@ func (r *Albums) Unchecked() ([]model.AlbumFile, error) {
 		if _, err := tx.Exec("DELETE FROM checked AS c WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + sameFile + ")"); err != nil {
 			return err
 		}
-		rows, err := tx.Query(`SELECT f.folder, f.name, f.size, f.changed FROM tracks t
+		var err error
+		out, err = collect(tx, `SELECT f.folder, f.name, f.size, f.changed FROM tracks t
 			JOIN files f ON f.folder = t.folder AND f.name = t.name
-			WHERE NOT EXISTS (SELECT 1 FROM checked c WHERE `+sameFile+` AND c.damage <> ?) ORDER BY f.folder, f.name`, model.Unread)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-
-		for rows.Next() {
-			var file model.AlbumFile
-			var changed int64
-			if err := rows.Scan(&file.Folder, &file.Name, &file.Size, &changed); err != nil {
-				return err
-			}
-			file.Changed = time.Unix(0, changed)
-			out = append(out, file)
-		}
-		return rows.Err()
+			WHERE NOT EXISTS (SELECT 1 FROM checked c WHERE `+sameFile+` AND c.damage <> ?) ORDER BY f.folder, f.name`,
+			[]any{model.Unread}, func(row scanner) (model.AlbumFile, error) {
+				var file model.AlbumFile
+				var changed int64
+				if err := row.Scan(&file.Folder, &file.Name, &file.Size, &changed); err != nil {
+					return file, err
+				}
+				file.Changed = time.Unix(0, changed)
+				return file, nil
+			})
+		return err
 	})
 	return out, err
 }
@@ -51,22 +47,13 @@ func (r *Albums) SetChecked(file model.AlbumFile, found model.Damage) error {
 // Damaged returns the files found damaged that are still the same, by
 // folder.
 func (r *Albums) Damaged() (map[string][]model.Damaged, error) {
-	rows, err := r.db.Query("SELECT c.folder, c.name, c.damage FROM checked c JOIN files f ON " + sameFile + " WHERE c.damage <> '' ORDER BY c.folder, c.name")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]model.Damaged{}
-	for rows.Next() {
-		var folder string
-		var d model.Damaged
-		if err := rows.Scan(&folder, &d.File, &d.What); err != nil {
-			return nil, err
-		}
-		out[folder] = append(out[folder], d)
-	}
-	return out, rows.Err()
+	return grouped(r.db, "SELECT c.folder, c.name, c.damage FROM checked c JOIN files f ON "+sameFile+" WHERE c.damage <> '' ORDER BY c.folder, c.name",
+		nil, func(row scanner) (string, model.Damaged, error) {
+			var folder string
+			var d model.Damaged
+			err := row.Scan(&folder, &d.File, &d.What)
+			return folder, d, err
+		})
 }
 
 // Checked counts the audio files that were checked as they are now, and all

@@ -39,26 +39,19 @@ func (r *Lyrics) PutFind(folder string, find Find) error {
 
 // Finds returns what was found for the tracks of an album, by track.
 func (r *Lyrics) Finds(folder string) (map[string]Find, error) {
-	rows, err := r.db.Query(`SELECT name, source, text, sure, album, length, failed,
-		asked_artist, asked_title, asked_album, asked_length FROM lyric_finds WHERE folder = ?`, folder)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]Find{}
-	for rows.Next() {
-		var find Find
-		var length, asked int64
-		if err := rows.Scan(&find.Name, &find.Lyric.Source, &find.Lyric.Text, &find.Sure, &find.Lyric.Album, &length, &find.Failed,
-			&find.Asked.Artist, &find.Asked.Title, &find.Asked.Album, &asked); err != nil {
-			return nil, err
-		}
-		find.Lyric.Length = time.Duration(length) * time.Millisecond
-		find.Asked.Length = time.Duration(asked) * time.Millisecond
-		out[find.Name] = find
-	}
-	return out, rows.Err()
+	return keyed(r.db, `SELECT name, source, text, sure, album, length, failed,
+		asked_artist, asked_title, asked_album, asked_length FROM lyric_finds WHERE folder = ?`,
+		[]any{folder}, func(row scanner) (string, Find, error) {
+			var find Find
+			var length, asked int64
+			if err := row.Scan(&find.Name, &find.Lyric.Source, &find.Lyric.Text, &find.Sure, &find.Lyric.Album, &length, &find.Failed,
+				&find.Asked.Artist, &find.Asked.Title, &find.Asked.Album, &asked); err != nil {
+				return find.Name, find, err
+			}
+			find.Lyric.Length = time.Duration(length) * time.Millisecond
+			find.Asked.Length = time.Duration(asked) * time.Millisecond
+			return find.Name, find, nil
+		})
 }
 
 // PickedFind is a found text of a picked album, with its track as the
@@ -73,53 +66,36 @@ type PickedFind struct {
 // FoundPicked returns the texts found for the picked albums, by artist, album
 // and track.
 func (r *Lyrics) FoundPicked() ([]PickedFind, error) {
-	rows, err := r.db.Query(`SELECT folder, a.artist, a.title, t.name, t.title, t.artist, t.length_ms, t.lyrics,
+	return collect(r.db, `SELECT folder, a.artist, a.title, t.name, t.title, t.artist, t.length_ms, t.lyrics,
 		f.text, f.sure, f.asked_artist, f.asked_title, f.asked_album, f.asked_length, coalesce(n.instrumental, 0)
 		FROM lyric_finds f JOIN picked USING (folder) JOIN albums a USING (folder) JOIN tracks t USING (folder, name)
 		LEFT JOIN track_notes n USING (folder, name)
-		WHERE f.text <> '' ORDER BY a.artist, a.title, folder, t.name`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []PickedFind
-	for rows.Next() {
+		WHERE f.text <> '' ORDER BY a.artist, a.title, folder, t.name`, nil, func(row scanner) (PickedFind, error) {
 		var one PickedFind
 		var length, asked int64
 		q := &one.Find.Asked
-		if err := rows.Scan(&one.Album.Folder, &one.Album.Artist, &one.Album.Title, &one.Track.Name, &one.Track.Title,
+		if err := row.Scan(&one.Album.Folder, &one.Album.Artist, &one.Album.Title, &one.Track.Name, &one.Track.Title,
 			&one.Track.Artist, &length, &one.Track.Lyrics, &one.Find.Lyric.Text, &one.Find.Sure,
 			&q.Artist, &q.Title, &q.Album, &asked, &one.Marked); err != nil {
-			return nil, err
+			return one, err
 		}
 		one.Track.Length = time.Duration(length) * time.Millisecond
 		q.Length = time.Duration(asked) * time.Millisecond
 		one.Find.Name = one.Track.Name
-		out = append(out, one)
-	}
-	return out, rows.Err()
+		return one, nil
+	})
 }
 
 // PickedSides returns the names of the files of lyrics of the picked albums,
 // by folder.
 func (r *Lyrics) PickedSides() (map[string][]model.LyricFile, error) {
-	rows, err := r.db.Query("SELECT folder, name FROM side_lyrics JOIN picked USING (folder)")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]model.LyricFile{}
-	for rows.Next() {
-		var folder string
-		var file model.LyricFile
-		if err := rows.Scan(&folder, &file.Name); err != nil {
-			return nil, err
-		}
-		out[folder] = append(out[folder], file)
-	}
-	return out, rows.Err()
+	return grouped(r.db, "SELECT folder, name FROM side_lyrics JOIN picked USING (folder)",
+		nil, func(row scanner) (string, model.LyricFile, error) {
+			var folder string
+			var file model.LyricFile
+			err := row.Scan(&folder, &file.Name)
+			return folder, file, err
+		})
 }
 
 // Drop forgets what was found for a track.
@@ -131,21 +107,7 @@ func (r *Lyrics) Drop(folder, name string) error {
 // Marks returns the tracks of an album the owner, or beets, marked as
 // instrumental.
 func (r *Lyrics) Marks(folder string) (map[string]bool, error) {
-	rows, err := r.db.Query("SELECT name FROM track_notes WHERE folder = ? AND instrumental = 1", folder)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]bool{}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		out[name] = true
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT name FROM track_notes WHERE folder = ? AND instrumental = 1", []any{folder}, member[string])
 }
 
 // SetMarks marks tracks of an album, or takes their marks back; with a mark,

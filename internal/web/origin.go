@@ -1,11 +1,6 @@
 package web
 
-import (
-	"slices"
-	"strings"
-
-	"kontor/internal/model"
-)
+import "kontor/internal/model"
 
 // shownSources is the order of the sources on the album page: the exceptions
 // first, MusicBrainz last, as that is what one expects (#291).
@@ -40,7 +35,7 @@ func bySource(report *model.ImportReport) []sourceRow {
 					continue
 				}
 				one := sourceField{Name: field.Name, Detail: from.Detail, Tracks: from.Tracks}
-				if forPrograms(field.Name) {
+				if technical(field.Name) {
 					row.Technical = append(row.Technical, one)
 					continue
 				}
@@ -52,11 +47,4 @@ func bySource(report *model.ImportReport) []sourceRow {
 		}
 	}
 	return out
-}
-
-// forPrograms says whether a tag is for programs more than for people:
-// IDs of MusicBrainz, credits and the lists of artists.
-func forPrograms(tag string) bool {
-	return strings.HasPrefix(tag, "MUSICBRAINZ_") && strings.HasSuffix(tag, "ID") ||
-		strings.HasSuffix(tag, "_CREDIT") || slices.Contains([]string{"ARTISTS", model.TagAlbumArtists}, tag)
 }

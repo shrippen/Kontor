@@ -23,22 +23,7 @@ func (r *Albums) SetLeftovers(rest map[string]int) error {
 
 // Leftovers returns the folders without music and their file counts.
 func (r *Albums) Leftovers() (map[string]int, error) {
-	rows, err := r.db.Query("SELECT folder, files FROM leftovers")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]int{}
-	for rows.Next() {
-		var folder string
-		var n int
-		if err := rows.Scan(&folder, &n); err != nil {
-			return nil, err
-		}
-		out[folder] = n
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT folder, files FROM leftovers", nil, pair[string, int])
 }
 
 // SetStrays replaces the lyrics left in folders without music.
@@ -63,22 +48,12 @@ func (r *Albums) SetStrays(strays map[string]model.Stray) error {
 
 // Strays returns the lyrics left in folders without music, by folder.
 func (r *Albums) Strays() (map[string]model.Stray, error) {
-	rows, err := r.db.Query("SELECT folder, album, lyrics, taken FROM strays")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.Stray{}
-	for rows.Next() {
+	return keyed(r.db, "SELECT folder, album, lyrics, taken FROM strays", nil, func(row scanner) (string, model.Stray, error) {
 		var folder string
 		var s model.Stray
-		if err := rows.Scan(&folder, &s.Album, &s.Lyrics, &s.Taken); err != nil {
-			return nil, err
-		}
-		out[folder] = s
-	}
-	return out, rows.Err()
+		err := row.Scan(&folder, &s.Album, &s.Lyrics, &s.Taken)
+		return folder, s, err
+	})
 }
 
 // SetPlains replaces the plain lyrics of the albums.
@@ -102,20 +77,10 @@ func (r *Albums) SetPlains(plains map[string]model.Plain) error {
 
 // Plains returns the plain lyrics of the albums, by folder.
 func (r *Albums) Plains() (map[string]model.Plain, error) {
-	rows, err := r.db.Query("SELECT folder, convert, spare FROM plain")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.Plain{}
-	for rows.Next() {
+	return keyed(r.db, "SELECT folder, convert, spare FROM plain", nil, func(row scanner) (string, model.Plain, error) {
 		var folder string
 		var p model.Plain
-		if err := rows.Scan(&folder, &p.Convert, &p.Spare); err != nil {
-			return nil, err
-		}
-		out[folder] = p
-	}
-	return out, rows.Err()
+		err := row.Scan(&folder, &p.Convert, &p.Spare)
+		return folder, p, err
+	})
 }

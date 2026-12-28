@@ -77,44 +77,28 @@ func (r *Drafts) SetKnown(name string, asked model.Draft, known []model.Candidat
 
 // Names lists the folders that have a draft, the newest first.
 func (r *Drafts) Names() ([]string, error) {
-	rows, err := r.db.Query("SELECT name FROM drafts ORDER BY read DESC, name")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			return nil, err
-		}
-		out = append(out, name)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT name FROM drafts ORDER BY read DESC, name", nil, single[string])
 }
 
 // Sources returns what other places say of the album of a folder.
 func (r *Drafts) Sources(name string) ([]model.DraftSource, error) {
-	rows, err := r.db.Query("SELECT sources FROM draft_sources WHERE name = ? ORDER BY place", name)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
 	var out []model.DraftSource
-	for rows.Next() {
+	err := eachRow(r.db, "SELECT sources FROM draft_sources WHERE name = ? ORDER BY place", []any{name}, func(row scanner) error {
 		var data string
-		if err := rows.Scan(&data); err != nil {
-			return nil, err
+		if err := row.Scan(&data); err != nil {
+			return err
 		}
 		var some []model.DraftSource
 		if err := json.Unmarshal([]byte(data), &some); err != nil {
-			return nil, err
+			return err
 		}
 		out = append(out, some...)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // SetSources keeps what one place says, instead of what it said before;
