@@ -138,7 +138,7 @@ Bildnummern: Tareks Sitzung. Status überall: gewählt (Eigentümer, 28.12.2026,
 - **Erwartet:** Klar, welche Dateien gemeint sind und was dann geschieht.
 - **Beleg:** Bilder 30, 40
 - **Nachgeprüft:** ja
-- **Einordnung:** Gemeint ist der Ordner im Eingang auf dem Server; das Zurücknehmen lehnt dann ab und lässt alles, wie es ist. Beides steht nicht da.
+- **Einordnung:** Gemeint ist der Ordner im Eingang auf dem Server; das Zurücknehmen lehnt dann ab und lässt alles, wie es ist. Das erste steht nicht da, das zweite ist unverständlich gesagt.
 
 ## Nicht bestätigt
 
