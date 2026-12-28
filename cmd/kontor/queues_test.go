@@ -25,7 +25,7 @@ func TestAPIListsAllQueues(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.db.Close()
-	secret, err := a.auth.NewToken("test", model.TokenReads)
+	secret, err := a.auth.NewToken("test", model.TokenReads, "")
 	if err != nil {
 		t.Fatal(err)
 	}

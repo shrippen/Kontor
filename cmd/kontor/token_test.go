@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -28,6 +29,19 @@ func TestTokenCommand(t *testing.T) {
 	if list := kontor(t, "token"); list != "" {
 		t.Errorf("after revoking:\n%s", list)
 	}
+	// Made in a sign-in from a provider that kontor.yaml no longer names.
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = repos.NewAuth(a.db).AddToken("hers", "hash", "https://auth.example.org ann-7", model.TokenWrites, time.Now())
+	if err := errors.Join(err, a.db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if list := kontor(t, "token"); !strings.Contains(list, "\tbarred\thers\n") {
+		t.Errorf("not told that it is barred:\n%s", list)
+	}
+	kontor(t, "token", "revoke", "2")
 	for _, args := range [][]string{{"token", "new"}, {"token", "new", "--write"}, {"token", "drop", "1"}, {"token", "revoke", "x"}, {"token", "revoke", "1"}} {
 		if err := run(context.Background(), args, io.Discard); err == nil {
 			t.Errorf("%v: no error", args)
