@@ -248,7 +248,7 @@ func isPicture(name string) bool { return model.PictureExts[strings.ToLower(path
 func ofNoBook(name string) bool {
 	name = strings.ToLower(name)
 	base := path.Base(name)
-	return strings.HasPrefix(base, "._") || books.SystemFile(base) || slices.Contains(strings.Split(name, "/"), systemFolder) ||
+	return model.AppleDouble(name) || books.SystemFile(base) || slices.Contains(strings.Split(name, "/"), systemFolder) ||
 		isPicture(base) && slices.Contains(peopleStems, strings.TrimSuffix(base, path.Ext(base)))
 }
 
