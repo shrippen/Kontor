@@ -17,23 +17,15 @@ func (r *Auth) AddToken(name, hash, person string, may model.TokenRight, now tim
 
 // Tokens lists the tokens, the oldest first.
 func (r *Auth) Tokens() ([]model.Token, error) {
-	rows, err := r.db.Query("SELECT id, name, person, may, created FROM api_tokens ORDER BY id")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Token
-	for rows.Next() {
+	return collect(r.db, "SELECT id, name, person, may, created FROM api_tokens ORDER BY id", nil, func(row scanner) (model.Token, error) {
 		var token model.Token
 		var created int64
-		if err := rows.Scan(&token.ID, &token.Name, &token.Person, &token.May, &created); err != nil {
-			return nil, err
+		if err := row.Scan(&token.ID, &token.Name, &token.Person, &token.May, &created); err != nil {
+			return token, err
 		}
 		token.Created = time.Unix(created, 0)
-		out = append(out, token)
-	}
-	return out, rows.Err()
+		return token, nil
+	})
 }
 
 // TokenMay says what the token of this hash may do and who made it; "" if none

@@ -36,23 +36,16 @@ func (r *Matches) SetCover(unit model.Found, cover model.Cover, kind CoverKept) 
 
 // Covers says of which inbox folders a cover was read, by folder.
 func (r *Matches) Covers() (map[string]KeptCover, error) {
-	rows, err := r.db.Query("SELECT folder, changed, files, bytes, color, sum, stand_in FROM inbox_covers")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]KeptCover{}
-	for rows.Next() {
-		var k KeptCover
-		var changed int64
-		if err := rows.Scan(&k.Unit.Folder, &changed, &k.Unit.Files, &k.Unit.Bytes, &k.Color, &k.Sum, &k.Kind); err != nil {
-			return nil, err
-		}
-		k.Unit.Changed = time.Unix(0, changed)
-		out[k.Unit.Folder] = k
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT folder, changed, files, bytes, color, sum, stand_in FROM inbox_covers",
+		nil, func(row scanner) (string, KeptCover, error) {
+			var k KeptCover
+			var changed int64
+			if err := row.Scan(&k.Unit.Folder, &changed, &k.Unit.Files, &k.Unit.Bytes, &k.Color, &k.Sum, &k.Kind); err != nil {
+				return k.Unit.Folder, k, err
+			}
+			k.Unit.Changed = time.Unix(0, changed)
+			return k.Unit.Folder, k, nil
+		})
 }
 
 // Cover is the small picture of an inbox folder; empty if it has none.

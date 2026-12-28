@@ -18,25 +18,17 @@ func (r *Matches) SetPairing(p model.Pairing) error {
 
 // Pairings returns every stored pairing, by folder.
 func (r *Matches) Pairings() (map[string]model.Pairing, error) {
-	rows, err := r.db.Query("SELECT folder, data FROM pairings")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.Pairing{}
-	for rows.Next() {
+	return keyed(r.db, "SELECT folder, data FROM pairings", nil, func(row scanner) (string, model.Pairing, error) {
 		var folder, data string
-		if err := rows.Scan(&folder, &data); err != nil {
-			return nil, err
-		}
 		var p model.Pairing
-		if err := json.Unmarshal([]byte(data), &p); err != nil {
-			return nil, err
+		if err := row.Scan(&folder, &data); err != nil {
+			return folder, p, err
 		}
-		out[folder] = p
-	}
-	return out, rows.Err()
+		if err := json.Unmarshal([]byte(data), &p); err != nil {
+			return folder, p, err
+		}
+		return folder, p, nil
+	})
 }
 
 // DropPairing forgets the pairing of a folder.

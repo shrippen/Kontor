@@ -107,24 +107,16 @@ func (r *Offers) Expire(oldest time.Time) error {
 // List returns the offers of an owner in the order they were found, without
 // their pictures.
 func (r *Offers) List(owner string) ([]model.Offer, error) {
-	rows, err := r.db.Query(`SELECT sum, source, note, address, medium, disc, width, height, size, place
-		FROM picture_offers WHERE owner = ? ORDER BY added, rowid`, owner)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Offer
-	for rows.Next() {
+	return collect(r.db, `SELECT sum, source, note, address, medium, disc, width, height, size, place
+		FROM picture_offers WHERE owner = ? ORDER BY added, rowid`, []any{owner}, func(row scanner) (model.Offer, error) {
 		var o model.Offer
 		var place string
-		if err := rows.Scan(&o.Sum, &o.Source, &o.Note, &o.Address, &o.Medium, &o.Disc, &o.Width, &o.Height, &o.Size, &place); err != nil {
-			return nil, err
+		if err := row.Scan(&o.Sum, &o.Source, &o.Note, &o.Address, &o.Medium, &o.Disc, &o.Width, &o.Height, &o.Size, &place); err != nil {
+			return o, err
 		}
 		o.Place = placeOf(place)
-		out = append(out, o)
-	}
-	return out, rows.Err()
+		return o, nil
+	})
 }
 
 // placeOf reads a place as Place.String writes it.

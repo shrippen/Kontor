@@ -17,20 +17,11 @@ func (r *Albums) Reread() ([]string, error) { return r.folders("SELECT folder FR
 // Misnamed returns, per album, the files whose extension does not fit their
 // content (#288).
 func (r *Albums) Misnamed() (map[string][]model.Misnamed, error) {
-	rows, err := r.db.Query("SELECT folder, name, format FROM misnamed ORDER BY folder, name")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]model.Misnamed{}
-	for rows.Next() {
-		var folder string
-		var one model.Misnamed
-		if err := rows.Scan(&folder, &one.File, &one.Format); err != nil {
-			return nil, err
-		}
-		out[folder] = append(out[folder], one)
-	}
-	return out, rows.Err()
+	return grouped(r.db, "SELECT folder, name, format FROM misnamed ORDER BY folder, name",
+		nil, func(row scanner) (string, model.Misnamed, error) {
+			var folder string
+			var one model.Misnamed
+			err := row.Scan(&folder, &one.File, &one.Format)
+			return folder, one, err
+		})
 }

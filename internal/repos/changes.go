@@ -141,21 +141,16 @@ func (r *Changes) Full(id int64) (model.Change, error) {
 	if err != nil {
 		return change, err
 	}
-	rows, err := r.db.Query("SELECT seq, data FROM contents WHERE change_id = ?", id)
-	if err != nil {
-		return change, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
+	err = eachRow(r.db, "SELECT seq, data FROM contents WHERE change_id = ?", []any{id}, func(row scanner) error {
 		var seq int
 		var data []byte
-		if err := rows.Scan(&seq, &data); err != nil {
-			return change, err
+		if err := row.Scan(&seq, &data); err != nil {
+			return err
 		}
 		change.Steps[seq].Content = string(data) // seq counts the steps from 0
-	}
-	return change, rows.Err()
+		return nil
+	})
+	return change, err
 }
 
 // List returns the newest changes of all libraries first, without their steps.
@@ -184,21 +179,7 @@ func (r *Changes) DoneOfRun(run int64) ([]model.Change, error) {
 
 // list returns the changes a query picks, without their steps.
 func (r *Changes) list(which string, args ...any) ([]model.Change, error) {
-	rows, err := r.db.Query("SELECT "+changeCols+" FROM changes "+which, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Change
-	for rows.Next() {
-		change, err := scanChange(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, change)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT "+changeCols+" FROM changes "+which, args, scanChange)
 }
 
 // Unfinished returns the numbers of the changes a crash interrupted.
@@ -223,41 +204,13 @@ func (r *Changes) Joined() ([]string, error) {
 	for _, state := range model.OpenStates {
 		args = append(args, state)
 	}
-	rows, err := r.db.Query("SELECT DISTINCT s.from_rel FROM steps s JOIN changes c ON c.id = s.change_id WHERE s.from_root = ? AND c.state IN (?"+
-		strings.Repeat(", ?", len(model.OpenStates)-1)+")", args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []string
-	for rows.Next() {
-		var file string
-		if err := rows.Scan(&file); err != nil {
-			return nil, err
-		}
-		out = append(out, file)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT DISTINCT s.from_rel FROM steps s JOIN changes c ON c.id = s.change_id WHERE s.from_root = ? AND c.state IN (?"+
+		strings.Repeat(", ?", len(model.OpenStates)-1)+")", args, single[string])
 }
 
 // ids reads the numbers a query selects.
 func (r *Changes) ids(query string, args ...any) ([]int64, error) {
-	rows, err := r.db.Query(query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		out = append(out, id)
-	}
-	return out, rows.Err()
+	return collect(r.db, query, args, single[int64])
 }
 
 // FolderBusy returns a change of the folder, as the folder it touches or
@@ -306,7 +259,8 @@ func (r *Changes) NotOver() (out model.NotOver, err error) {
 //	move Ann/x ─► Ann/Fog  failed: about what is in Ann/x, else about both folders
 func (r *Changes) Failed() (map[string]model.NotOver, error) {
 	// Beside max a bare column is that of the same row.
-	rows, err := r.db.Query(`WITH done AS (SELECT id, library, state, folder, replaces, state = ?1 AS off, kind = ?2 AS moves
+	out := map[string]model.NotOver{}
+	err := eachRow(r.db, `WITH done AS (SELECT id, library, state, folder, replaces, state = ?1 AS off, kind = ?2 AS moves
 				FROM changes WHERE state <> ?3 AND NOT (state = ?1 AND kind IN (?4, ?5))),
 			about AS (SELECT id, library, state, folder AS at FROM done WHERE NOT (off AND moves)
 				UNION ALL SELECT id, library, state, replaces FROM done WHERE replaces <> '' AND (moves OR NOT off)),
@@ -314,22 +268,19 @@ func (r *Changes) Failed() (map[string]model.NotOver, error) {
 				WHERE (library, at) IN (SELECT library, at FROM about WHERE state = ?1) GROUP BY library, at)
 		SELECT library, count(*), min(id) FROM newest WHERE state = ?1
 			AND (library, at) IN (SELECT ?6, folder FROM albums UNION ALL SELECT library, folder FROM books) GROUP BY library`,
-		model.StateFailed, model.ChangeMove, model.StatePlanned, model.ChangeImport, model.ChangeShelve, model.MusicLibrary)
+		[]any{model.StateFailed, model.ChangeMove, model.StatePlanned, model.ChangeImport, model.ChangeShelve, model.MusicLibrary}, func(row scanner) error {
+			var library string
+			var found model.NotOver
+			if err := row.Scan(&library, &found.Count, &found.Oldest); err != nil {
+				return err
+			}
+			out[library] = found
+			return nil
+		})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	out := map[string]model.NotOver{}
-	for rows.Next() {
-		var library string
-		var found model.NotOver
-		if err := rows.Scan(&library, &found.Count, &found.Oldest); err != nil {
-			return nil, err
-		}
-		out[library] = found
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // cutNote is the note of a running change that was interrupted.
@@ -478,22 +429,19 @@ func (r *Changes) Newer(changes []model.Change) (int64, error) {
 		return 0, nil // no move or text: nothing holds
 	}
 
-	rows, err := r.db.Query("SELECT id, kind, folder, replaces FROM changes WHERE library = ? AND (id > ? OR kind = ?) AND kind IN (?, ?, ?) AND state = ? ORDER BY id DESC",
-		r.library, near.oldest, model.ChangeImport, model.ChangeMove, model.ChangeImport, model.ChangeText, model.StateApplied)
-	if err != nil {
-		return 0, err
-	}
 	var found []model.Change
-	for rows.Next() {
-		var one model.Change
-		if err := rows.Scan(&one.ID, &one.Kind, &one.Folder, &one.Replaces); err != nil {
-			return 0, errors.Join(err, rows.Close())
-		}
-		if near.has(one) {
-			found = append(found, one)
-		}
-	}
-	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+	err := eachRow(r.db, "SELECT id, kind, folder, replaces FROM changes WHERE library = ? AND (id > ? OR kind = ?) AND kind IN (?, ?, ?) AND state = ? ORDER BY id DESC",
+		[]any{r.library, near.oldest, model.ChangeImport, model.ChangeMove, model.ChangeImport, model.ChangeText, model.StateApplied}, func(row scanner) error {
+			var one model.Change
+			if err := row.Scan(&one.ID, &one.Kind, &one.Folder, &one.Replaces); err != nil {
+				return err
+			}
+			if near.has(one) {
+				found = append(found, one)
+			}
+			return nil
+		})
+	if err != nil {
 		return 0, err
 	}
 
@@ -670,30 +618,22 @@ func end(tx *sql.Tx, change model.Change) error {
 }
 
 func (r *Changes) steps(id int64) ([]model.Step, error) {
-	rows, err := r.db.Query(`SELECT kind, from_root, from_rel, to_root, to_rel, from_sum, to_sum, before, after, images
-		FROM steps WHERE change_id = ? ORDER BY seq`, id)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Step
-	for rows.Next() {
+	return collect(r.db, `SELECT kind, from_root, from_rel, to_root, to_rel, from_sum, to_sum, before, after, images
+		FROM steps WHERE change_id = ? ORDER BY seq`, []any{id}, func(row scanner) (model.Step, error) {
 		var step model.Step
 		var before, after string
-		if err := rows.Scan(&step.Kind, &step.From.Root, &step.From.Rel, &step.To.Root, &step.To.Rel,
+		if err := row.Scan(&step.Kind, &step.From.Root, &step.From.Rel, &step.To.Root, &step.To.Rel,
 			&step.FromSum, &step.ToSum, &before, &after, &step.Images); err != nil {
-			return nil, err
+			return step, err
 		}
 		if err := json.Unmarshal([]byte(before), &step.Before); err != nil {
-			return nil, err
+			return step, err
 		}
 		if err := json.Unmarshal([]byte(after), &step.After); err != nil {
-			return nil, err
+			return step, err
 		}
-		out = append(out, step)
-	}
-	return out, rows.Err()
+		return step, nil
+	})
 }
 
 type scanner interface{ Scan(dest ...any) error }

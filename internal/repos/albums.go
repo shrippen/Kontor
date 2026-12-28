@@ -25,21 +25,7 @@ func (r *Albums) Get(folder string) (model.Album, error) {
 
 // All returns every album, by artist, year and title.
 func (r *Albums) All() ([]model.Album, error) {
-	rows, err := r.db.Query("SELECT " + albumCols + " FROM albums ORDER BY artist, year, title, folder")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.Album
-	for rows.Next() {
-		album, err := scanAlbum(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, album)
-	}
-	return out, rows.Err()
+	return collect(r.db, "SELECT "+albumCols+" FROM albums ORDER BY artist, year, title, folder", nil, scanAlbum)
 }
 
 // Folders returns the folder of every album.
@@ -57,20 +43,14 @@ func (r *Albums) OfRelease(releaseID string) ([]string, error) {
 
 // Names calls each with the folder, artist and title of every album.
 func (r *Albums) Names(each func(folder, artist, title string)) error {
-	rows, err := r.db.Query("SELECT folder, artist, title FROM albums ORDER BY folder")
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
+	return eachRow(r.db, "SELECT folder, artist, title FROM albums ORDER BY folder", nil, func(row scanner) error {
 		var folder, artist, title string
-		if err := rows.Scan(&folder, &artist, &title); err != nil {
+		if err := row.Scan(&folder, &artist, &title); err != nil {
 			return err
 		}
 		each(folder, artist, title)
-	}
-	return rows.Err()
+		return nil
+	})
 }
 
 // Below returns the folders of the albums that lie in a subfolder of folder.
@@ -84,21 +64,7 @@ func (r *Albums) Colors(folders []string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query("SELECT folder, color FROM covers WHERE folder IN ("+namesAsked+")", list)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]string{}
-	for rows.Next() {
-		var folder, color string
-		if err := rows.Scan(&folder, &color); err != nil {
-			return nil, err
-		}
-		out[folder] = color
-	}
-	return out, rows.Err()
+	return keyed(r.db, "SELECT folder, color FROM covers WHERE folder IN ("+namesAsked+")", []any{list}, pair[string, string])
 }
 
 // Faces returns how lists show the albums in these folders, by folder.
@@ -113,22 +79,12 @@ func faces(d *sql.DB, query string, folders []string, args ...any) (map[string]m
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.Query(query, append([]any{list}, args...)...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]model.Face{}
-	for rows.Next() {
+	return keyed(d, query, append([]any{list}, args...), func(row scanner) (string, model.Face, error) {
 		var folder string
 		var face model.Face
-		if err := rows.Scan(&folder, &face.Title, &face.By, &face.Color); err != nil {
-			return nil, err
-		}
-		out[folder] = face
-	}
-	return out, rows.Err()
+		err := row.Scan(&folder, &face.Title, &face.By, &face.Color)
+		return folder, face, err
+	})
 }
 
 // OfReleases returns the folders of the albums of each of the releases, by
@@ -138,48 +94,21 @@ func (r *Albums) OfReleases(releaseIDs []string) (map[string][]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query("SELECT release_id, folder FROM albums WHERE release_id <> '' AND release_id IN (SELECT value FROM json_each(?)) ORDER BY folder", string(ids))
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]string{}
-	for rows.Next() {
-		var release, folder string
-		if err := rows.Scan(&release, &folder); err != nil {
-			return nil, err
-		}
-		out[release] = append(out[release], folder)
-	}
-	return out, rows.Err()
+	return grouped(r.db, "SELECT release_id, folder FROM albums WHERE release_id <> '' AND release_id IN (SELECT value FROM json_each(?)) ORDER BY folder",
+		[]any{string(ids)}, pair[string, string])
 }
 
 // Contents returns what each album holds, one line per track ("1.2
 // Title"; disc 0 when the file names none), for the albums whose release
 // lies in another folder too.
 func (r *Albums) Contents() (map[string]string, error) {
-	rows, err := r.db.Query(`SELECT folder, group_concat(disc || '.' || track || ' ' || title, char(10)) FROM
+	return keyed(r.db, `SELECT folder, group_concat(disc || '.' || track || ' ' || title, char(10)) FROM
 		(SELECT folder, CASE WHEN json_extract(g.tags, '$.DISCNUMBER') IS NULL THEN 0 ELSE disc END AS disc, track, title
 		FROM tracks t LEFT JOIN track_tags g ON g.track_id = t.id WHERE folder IN
 			(SELECT folder FROM albums WHERE release_id IN
 				(SELECT release_id FROM albums WHERE release_id <> '' GROUP BY release_id HAVING count(*) > 1))
 		ORDER BY folder, disc, track, title)
-		GROUP BY folder`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string]string{}
-	for rows.Next() {
-		var folder, content string
-		if err := rows.Scan(&folder, &content); err != nil {
-			return nil, err
-		}
-		out[folder] = content
-	}
-	return out, rows.Err()
+		GROUP BY folder`, nil, pair[string, string])
 }
 
 // Broken returns the folders with files that could not be read.
@@ -194,43 +123,22 @@ func (r *Albums) Uncovered() ([]string, error) {
 }
 
 func (r *Albums) folders(query string, args ...any) ([]string, error) {
-	rows, err := r.db.Query(query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []string
-	for rows.Next() {
-		var folder string
-		if err := rows.Scan(&folder); err != nil {
-			return nil, err
-		}
-		out = append(out, folder)
-	}
-	return out, rows.Err()
+	return collect(r.db, query, args, single[string])
 }
 
 // Files returns what the last scan saw, per folder.
 func (r *Albums) Files() (map[string][]model.File, error) {
-	rows, err := r.db.Query("SELECT folder, name, size, changed FROM files ORDER BY folder, name")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := map[string][]model.File{}
-	for rows.Next() {
-		var folder string
-		var file model.File
-		var changed int64
-		if err := rows.Scan(&folder, &file.Name, &file.Size, &changed); err != nil {
-			return nil, err
-		}
-		file.Changed = time.Unix(0, changed)
-		out[folder] = append(out[folder], file)
-	}
-	return out, rows.Err()
+	return grouped(r.db, "SELECT folder, name, size, changed FROM files ORDER BY folder, name",
+		nil, func(row scanner) (string, model.File, error) {
+			var folder string
+			var file model.File
+			var changed int64
+			if err := row.Scan(&folder, &file.Name, &file.Size, &changed); err != nil {
+				return folder, file, err
+			}
+			file.Changed = time.Unix(0, changed)
+			return folder, file, nil
+		})
 }
 
 // Put replaces these albums in one transaction.

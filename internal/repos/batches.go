@@ -18,25 +18,17 @@ const batched = `SELECT c.id, c.library, c.state, c.note, coalesce(u.run, c.run)
 // Batches returns limit batches of all libraries after the first offset, that
 // with the newest change first. A change of no run is a batch of its own.
 func (r *Changes) Batches(limit, offset int) ([]model.BatchSum, error) {
-	rows, err := r.db.Query(`SELECT max(id), library, batch, back AND batch > 0, max(what), count(*),
+	return collect(r.db, `SELECT max(id), library, batch, back AND batch > 0, max(what), count(*),
 		sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ? AND note = ?), sum(state IN (?, ?))
 		FROM (`+batched+`) GROUP BY CASE batch WHEN 0 THEN id END, library, batch, back ORDER BY max(id) DESC LIMIT ? OFFSET ?`,
-		model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck, model.StateRunning, cutNote, model.StateRunning, model.StateReverting, limit, offset)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []model.BatchSum
-	for rows.Next() {
-		var b model.BatchSum
-		if err := rows.Scan(&b.Newest, &b.Library, &b.Run, &b.Back, &b.Kind, &b.Total, &b.Done, &b.Undone, &b.Failed, &b.Stuck, &b.Cut, &b.Busy); err != nil {
-			return nil, err
-		}
-		b.Busy -= b.Cut
-		out = append(out, b)
-	}
-	return out, rows.Err()
+		[]any{model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck, model.StateRunning, cutNote, model.StateRunning, model.StateReverting, limit, offset}, func(row scanner) (model.BatchSum, error) {
+			var b model.BatchSum
+			if err := row.Scan(&b.Newest, &b.Library, &b.Run, &b.Back, &b.Kind, &b.Total, &b.Done, &b.Undone, &b.Failed, &b.Stuck, &b.Cut, &b.Busy); err != nil {
+				return b, err
+			}
+			b.Busy -= b.Cut
+			return b, nil
+		})
 }
 
 // OfBatch returns the numbers of limit changes of a batch after the first
@@ -56,27 +48,26 @@ func (r *Changes) Samples(batches []model.Batch, limit int) (map[model.Batch][]m
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query(`SELECT batch, back, `+changeCols+` FROM changes JOIN (
+	out := map[model.Batch][]model.Change{}
+	err = eachRow(r.db, `SELECT batch, back, `+changeCols+` FROM changes JOIN (
 			SELECT id AS at, batch, back, row_number() OVER (PARTITION BY library, batch, back
 				ORDER BY CASE state WHEN ? THEN 0 WHEN ? THEN 0 WHEN ? THEN 2 WHEN ? THEN 3 ELSE 1 END, id DESC) AS place
 			FROM (`+batched+`) WHERE (library, batch, back) IN (SELECT value ->> 'Library', value ->> 'Run', value ->> 'Back' FROM json_each(?))
-		) ON at = id WHERE place <= ? ORDER BY place`, model.StateFailed, model.StateStuck, model.StateUndone, model.StateApplied, string(list), limit)
+		) ON at = id WHERE place <= ? ORDER BY place`,
+		[]any{model.StateFailed, model.StateStuck, model.StateUndone, model.StateApplied, string(list), limit}, func(row scanner) error {
+			var in model.Batch
+			change, err := scanChange(prefixed{row, []any{&in.Run, &in.Back}})
+			if err != nil {
+				return err
+			}
+			in.Library = change.Library
+			out[in] = append(out[in], change)
+			return nil
+		})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	out := map[model.Batch][]model.Change{}
-	for rows.Next() {
-		var in model.Batch
-		change, err := scanChange(prefixed{rows, []any{&in.Run, &in.Back}})
-		if err != nil {
-			return nil, err
-		}
-		in.Library = change.Library
-		out[in] = append(out[in], change)
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // Writers returns the newest change of any library that wrote each folder of
@@ -88,28 +79,27 @@ func (r *Changes) Writers(ids []int64) (map[string]int64, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query(`WITH asked AS (SELECT id, folder, replaces FROM changes WHERE id IN (SELECT value FROM json_each(?))),
+	out := map[string]int64{}
+	err = eachRow(r.db, `WITH asked AS (SELECT id, folder, replaces FROM changes WHERE id IN (SELECT value FROM json_each(?))),
 			names AS (SELECT folder AS name FROM asked UNION SELECT replaces FROM asked WHERE replaces <> '')
 		SELECT id, folder, replaces FROM changes WHERE id > (SELECT min(id) FROM asked) AND kind <> ? AND state = ?
-			AND (folder IN (SELECT name FROM names) OR replaces IN (SELECT name FROM names)) ORDER BY id`, string(list), model.ChangeUndo, model.StateApplied)
+			AND (folder IN (SELECT name FROM names) OR replaces IN (SELECT name FROM names)) ORDER BY id`,
+		[]any{string(list), model.ChangeUndo, model.StateApplied}, func(row scanner) error {
+			var id int64
+			var folder, replaced string
+			if err := row.Scan(&id, &folder, &replaced); err != nil {
+				return err
+			}
+			out[folder] = id
+			if replaced != "" {
+				out[replaced] = id
+			}
+			return nil
+		})
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	out := map[string]int64{}
-	for rows.Next() {
-		var id int64
-		var folder, replaced string
-		if err := rows.Scan(&id, &folder, &replaced); err != nil {
-			return nil, err
-		}
-		out[folder] = id
-		if replaced != "" {
-			out[replaced] = id
-		}
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 // prefixed scans a row that has columns of its own before those of a change.
