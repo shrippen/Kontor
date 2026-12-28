@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"kontor/internal/checks"
 	"kontor/internal/model"
@@ -92,6 +93,8 @@ type loud struct {
 	target float64 // of ReplayGain, in LUFS
 	rules  plan.TagRules
 	queue  *jobs.Queue // measuring takes long and delays no change
+
+	writing atomic.Int64 // the change the run applies now, see mayWrite
 
 	mu  sync.Mutex // guards now
 	now LoudRun

@@ -54,6 +54,48 @@ func TestLoudnessOneDiscAlone(t *testing.T) {
 	}
 }
 
+// Nor by whoever else has the stored preview applied, as "kontor apply" or
+// the page after a restart, when the run that knows the discs is gone.
+func TestLoudnessOneDiscStored(t *testing.T) {
+	w := twoDiscs(t)
+	run := w.measured(t, "Ann/Fog/CD1")
+
+	err := w.changes.Apply(run.Albums[0].Change)
+	if !errors.Is(err, library.ErrSharedValue) {
+		t.Fatalf("one disc: %v", err)
+	}
+	if got := w.tagsAt(t, disc1); got[albumGain] != nil {
+		t.Errorf("written: %v", got[albumGain])
+	}
+}
+
+// The page refuses it at once, also when the last run is of another album.
+func TestLoudnessOneDiscForgotten(t *testing.T) {
+	w := loudWorld(t, deaf{}, 3, func(w world) {
+		w.made(t, disc1, loudTone, discTags("1"))
+		w.made(t, disc2, quietTone, discTags("2"))
+		w.made(t, "Ann/Sea/1.flac", quietTone, model.Tags{"ALBUM": {"Sea"}})
+	})
+	preview := w.measured(t, "Ann/Fog/CD1").Albums[0].Change
+	w.measured(t, "Ann/Sea")
+
+	if err := w.library.AskWrite("Ann/Fog/CD1", preview); !errors.Is(err, library.ErrSharedValue) {
+		t.Fatalf("one disc: %v", err)
+	}
+}
+
+// An album of one folder has no disc to wait for.
+func TestLoudnessStoredAlone(t *testing.T) {
+	w := loudWorld(t, deaf{}, 1, func(w world) {
+		w.made(t, "Ann/Sea/1.flac", quietTone, model.Tags{"ALBUM": {"Sea"}})
+	})
+	run := w.measured(t, "Ann/Sea")
+
+	if err := w.changes.Apply(run.Albums[0].Change); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A run is taken back for all discs of an album or for none.
 func TestLoudnessDiscsBack(t *testing.T) {
 	w := twoDiscs(t)
