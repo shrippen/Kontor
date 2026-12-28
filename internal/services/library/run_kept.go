@@ -110,7 +110,7 @@ func unless(before made, folder string, do func() error) func() error {
 // tasksOf are the tasks of a run, asked for now or back after a restart.
 func (s *Service) tasksOf(kept keptRun) ([]task, error) {
 	if kept.Back != nil {
-		return s.backTasks(kept)
+		return s.backTasks(kept), nil
 	}
 	before := s.madeBy(kept.Run)
 	if kept.Discs != nil {
@@ -224,8 +224,33 @@ func (s *Service) UseTasks(why Purpose, of func(folder string, data []byte) func
 	s.taskers[why] = of
 }
 
-// backTasks take back what of the kept changes still stands.
-func (s *Service) backTasks(kept keptRun) ([]task, error) {
+// backTasks take back what of the kept changes still stands once the run begins:
+// when it comes back after a restart, the repair may not be over.
+func (s *Service) backTasks(kept keptRun) []task {
+	standing := sync.OnceValues(func() (map[int64]*tie, error) { return s.standing(kept) })
+	tasks := make([]task, 0, len(kept.Back))
+	for _, one := range kept.Back {
+		tasks = append(tasks, task{folder: string(one.Folder), do: func() error {
+			ties, err := standing()
+			if err != nil {
+				return err
+			}
+			tie, there := ties[one.ID]
+			if !there {
+				return nil // taken back before a restart
+			}
+			if err := s.mayBack(tie, one.ID); err != nil {
+				return err
+			}
+			return s.backOne(one.ID)
+		}})
+	}
+	return tasks
+}
+
+// standing are the kept changes that stand, with the discs each belongs to, or
+// nil.
+func (s *Service) standing(kept keptRun) (map[int64]*tie, error) {
 	all, err := s.many.log.OfRun(kept.Run)
 	if err != nil {
 		return nil, err
@@ -239,23 +264,9 @@ func (s *Service) backTasks(kept keptRun) ([]task, error) {
 	if err != nil {
 		return nil, err
 	}
-	standing := map[int64]bool{}
+	out := map[int64]*tie{}
 	for _, one := range stand {
-		standing[one.ID] = true
+		out[one.ID] = ties[one.ID]
 	}
-
-	tasks := make([]task, 0, len(kept.Back))
-	for _, one := range kept.Back {
-		tie, there := ties[one.ID], standing[one.ID]
-		tasks = append(tasks, task{folder: string(one.Folder), do: func() error {
-			if !there {
-				return nil // taken back before a restart
-			}
-			if err := s.mayBack(tie, one.ID); err != nil {
-				return err
-			}
-			return s.backOne(one.ID)
-		}})
-	}
-	return tasks, nil
+	return out, nil
 }

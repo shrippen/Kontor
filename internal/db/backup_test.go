@@ -249,3 +249,51 @@ func TestNewest(t *testing.T) {
 		t.Errorf("newest %v %v, want %v", at, err, want)
 	}
 }
+
+// Pictures a search found can be searched again, so the copy has neither them
+// nor the note of the search. What the owner uploaded stays, and what a
+// planned change shows.
+func TestBackupLeavesOutFinds(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, query := range []string{
+		`INSERT INTO picture_offers (owner, sum, medium, source, note, address, disc, width, height, size, place, added, picture, thumb)
+			SELECT 'album:a', column1, 0, column2, '', '', 0, 1, 1, 1, '', 1, randomblob(1000000), x'00'
+			FROM (VALUES ('net', 'caa'), ('file', 'folder'), ('own', 'upload'), ('planned', 'deezer'), ('done', 'caa'))`,
+		"INSERT INTO picture_looks (owner, looked, missed, left_out) VALUES ('album:a', 1, '', 0)",
+		`INSERT INTO changes (id, kind, title, folder, state, created) VALUES (1, 'picture', 't', 'a', 'planned', 1), (2, 'picture', 't', 'a', 'applied', 1)`,
+		`INSERT INTO steps (change_id, seq, kind, from_root, from_rel, to_root, to_rel, from_sum, before, after)
+			VALUES (1, 0, 'write', 'library', 'a/cover.jpg', 'library', 'a/cover.jpg', 'planned', '{}', '{}'),
+				(2, 0, 'write', 'library', 'a/cover.jpg', 'library', 'a/cover.jpg', 'done', '{}', '{}')`,
+	} {
+		if _, err := d.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	if err := Backup(d, dir, time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := Open(filepath.Join(dir, "kontor-2026-12-20.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	var kept string
+	if err := again.QueryRow("SELECT group_concat(sum) FROM (SELECT sum FROM picture_offers ORDER BY sum)").Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	if kept != "own,planned" {
+		t.Error("pictures in the copy:", kept)
+	}
+	if n := rowsOf(t, again, "picture_looks"); n != 0 {
+		t.Error("searches in the copy:", n)
+	}
+	if n := rowsOf(t, d, "picture_offers"); n != 5 {
+		t.Error("in the database:", n)
+	}
+}

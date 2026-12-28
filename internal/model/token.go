@@ -8,6 +8,8 @@ type Token struct {
 	Name    string
 	May     TokenRight
 	Created time.Time
+	Person  string // who made it, as a sign-in keeps it; "" for the password
+	Barred  bool   // kontor.yaml no longer lets that person in: it opens nothing
 }
 
 // TokenRight is what a token may do.

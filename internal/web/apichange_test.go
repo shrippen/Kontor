@@ -18,7 +18,7 @@ import (
 
 func writerOf(t *testing.T, server *httptest.Server) string {
 	t.Helper()
-	secret, err := signIns[server].NewToken("writer", model.TokenWrites)
+	secret, err := signIns[server].NewToken("writer", model.TokenWrites, "")
 	if err != nil {
 		t.Fatal(err)
 	}

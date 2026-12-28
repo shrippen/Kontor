@@ -18,9 +18,7 @@ import (
 // backupKey is the setting of the originals, as a message names it.
 const backupKey = string(model.RootBackup)
 
-// checkBackup refuses a folder of originals that lies in a folder Kontor works
-// in, or holds one. Links are followed: what goes from there to the trash must
-// not be music, a book or Kontor's own data, which all lies in configDir.
+// checkBackup is CheckBackup at the start, which a disk that hangs does not hold up.
 func (s Settings) checkBackup(configDir string) error {
 	if s.Backup == "" {
 		return nil
@@ -28,7 +26,24 @@ func (s Settings) checkBackup(configDir string) error {
 	if !filepath.IsAbs(s.Backup) {
 		return fmt.Errorf("%s: need an absolute path, got %q", backupKey, s.Backup)
 	}
+	err := s.CheckBackup(configDir)
+	if errors.Is(err, errSlow) {
+		slog.Warn("the disk of backup, or of a folder it must not lie in, does not answer; where it lies is checked before an original goes to the trash")
+		return nil
+	}
+	return err
+}
 
+// CheckBackup refuses a folder of originals that lies in a folder Kontor works
+// in, or holds one. Links are followed: what goes from there to the trash must
+// not be music, a book or Kontor's own data, which all lies in configDir. A
+// disk that does not answer is an error.
+func (s Settings) CheckBackup(configDir string) error {
+	return inTime(diskWait, func() error { return s.apart(configDir) })
+}
+
+// apart is CheckBackup however long the disks take.
+func (s Settings) apart(configDir string) error {
 	others := map[string]string{"the config folder": configDir, "inbox": s.Inbox, "library": s.Library, "trash": s.Trash}
 	for _, library := range s.Libraries {
 		others["libraries: "+library.Name+": library"] = library.Library
@@ -64,11 +79,14 @@ func (s Settings) checkBackup(configDir string) error {
 	return nil
 }
 
-// diskWait is how long the disk of the second copy may take to answer.
+// diskWait is how long the disks may take to answer a check of where folders lie.
 const diskWait = 5 * time.Second
 
-// inTime gives a check of the disk so long. One that hangs is no reason not to
-// start: the page on health tells of it.
+// errSlow means a disk did not answer in time. That is no reason not to start:
+// the page on health tells of it.
+var errSlow = errors.New("a disk does not answer")
+
+// inTime gives a check of the disk so long, else it is errSlow.
 func inTime(wait time.Duration, check func() error) error {
 	done := make(chan error, 1)
 	go func() { done <- check() }()
@@ -76,8 +94,7 @@ func inTime(wait time.Duration, check func() error) error {
 	case err := <-done:
 		return err
 	case <-time.After(wait):
-		slog.Warn("the disk of database_copy, or of a folder it must not lie in, does not answer; where it lies is checked before the next copy")
-		return nil
+		return errSlow
 	}
 }
 
@@ -98,7 +115,12 @@ func (s Settings) checkDatabaseCopy(configDir string) error {
 			return fmt.Errorf("database_copy lies in %s", name)
 		}
 	}
-	return inTime(diskWait, s.CheckCopy)
+	err := inTime(diskWait, s.CheckCopy)
+	if errors.Is(err, errSlow) {
+		slog.Warn("the disk of database_copy, or of a folder it must not lie in, does not answer; where it lies is checked before the next copy")
+		return nil
+	}
+	return err
 }
 
 // notForCopies are the folders the second copy must not lie in, by what the

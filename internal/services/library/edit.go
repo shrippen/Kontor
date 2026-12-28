@@ -74,6 +74,7 @@ type edits struct {
 // UseChanges lets the owner edit tags. Call it before the pages are served.
 func (s *Service) UseChanges(changes *change.Service, queue *jobs.Queue) {
 	s.edits = edits{changes: changes, queue: queue}
+	changes.Guard(s.mayWrite)
 	s.resumes()
 }
 
@@ -384,6 +385,9 @@ func (s *Service) AskWrite(folder string, id int64) error {
 	}
 	if s.sharesValue(id) {
 		return ErrSharedValue
+	}
+	if err := s.mayWrite(planned); err != nil {
+		return err
 	}
 	if err := s.edits.changes.Spares(planned); err != nil {
 		return err

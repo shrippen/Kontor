@@ -131,7 +131,8 @@ listen: ":8080"
 # counts only if the provider sends it in the ID token as verified, also
 # where the provider's "sub" is that address. Empty:
 # nobody. A refused sign-in is logged with its sub. Who is taken off the list
-# is signed out at the next start; tokens of the API they made stay valid.
+# is signed out at the next start, and tokens of the API they made in such a
+# sign-in hold no more.
 # oidc:
 #   issuer: https://auth.example.org
 #   client_id: kontor

@@ -27,8 +27,8 @@ const (
 )
 
 // restoreJobs has the owner's requests kept from now on and queues those a
-// restart cut off. Call it after the repair, after the pages are wired and before
-// anything is served. Read-only, the queues that write are not served: their jobs
+// restart cut off. Call it after the pages are wired and before anything is
+// served. Read-only, the queues that write are not served: their jobs
 // stay as they are.
 func (a *app) restoreJobs() {
 	journal := repos.NewJobs(a.db)
@@ -276,10 +276,14 @@ func (a *app) watchInbox(ctx context.Context) {
 // work does what the owner asks for on the pages (store, move, undo), one
 // after the other; nothing while the read-only switch is on. The example of the
 // path rules changes nothing and has its own queue, so no music waits for it.
+// The rest waits for the repair: jobs that came back ask what was done before.
 func (a *app) work(ctx context.Context) {
 	a.start(ctx, a.examples.Serve)
 	if a.set.ReadOnly {
 		return
+	}
+	for _, queue := range []*jobs.Queue{a.runs, a.measures, a.queue} {
+		queue.After(a.repaired)
 	}
 	a.start(ctx, a.runs.Serve)
 	a.start(ctx, a.measures.Serve)
