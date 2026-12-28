@@ -629,6 +629,10 @@ inbox.pick: "Auswählen: %s"
 inbox.asked: "%s Aufträge angenommen, %s übersprungen."
 inbox.stale: Die Vorschau ist veraltet; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
+inbox.cover.found: "Cover: Cover Art Archive"
+inbox.cover.none: "Kein Cover: Das Cover Art Archive hat für diese Ausgabe keines. Nach dem Einlagern kannst du am Album eines suchen oder hochladen."
+inbox.cover.failed: "Kein Cover: Das Cover Art Archive hat nicht brauchbar geantwortet. Nach dem Einlagern kannst du am Album eines suchen oder hochladen."
+inbox.cover.blocked: "Kein brauchbares Cover: Im Album liegt schon eine kaputte Bilddatei mit diesem Namen. Nach dem Einlagern kannst du am Album ein Cover suchen oder hochladen."
 inbox.computing: Vorschau wird berechnet
 inbox.queued: Kontor ist dran.
 inbox.oldpreview: "%s: Die Vorschau ist veraltet und würde in eine falsch benannte Datei schreiben. Mach eine neue Vorschau."
@@ -881,6 +885,10 @@ history.why.later: "Erst muss diese spätere Änderung zurück:"
 history.newer: "Für diesen Ort gibt es eine neuere Änderung, nimm sie besser zuerst zurück:"
 history.why.open: "Erst muss diese Änderung zu Ende gehen:"
 history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
+history.first.later: "Erst zurück:"
+history.first.open: "Erst zu Ende:"
+history.planned: "Vorschau vom %s"
+history.preview.at: "Vorschau:"
 inbox.resting: "Die Datenbank ist eine zurückgespielte Kopie. Was du seither zurückgenommen hast, weiß Kontor nicht mehr; deshalb lagert es nichts von selbst ein und holt nichts Neues; angefangene Downloads sind angehalten. Sieh nach, was in „auto“ liegt, verschiebe, was nicht in die Bibliothek soll, und gib es dann frei."
 inbox.resting.end: Wieder von selbst einlagern
 inbox.upload: Hochladen
@@ -1698,6 +1706,10 @@ deed.done.cover: "Cover von %s ersetzt"
 deed.wish.cover: "Cover von %s ersetzen"
 deed.done.artist: "Bild von %s ersetzt"
 deed.wish.artist: "Bild von %s ersetzen"
+deed.done.cover.new: "Cover von %s hinzugefügt"
+deed.wish.cover.new: "Cover von %s hinzufügen"
+deed.done.artist.new: "Bild von %s hinzugefügt"
+deed.wish.artist.new: "Bild von %s hinzufügen"
 pictures.deezer: "Bei Deezer suchen"
 pictures.changed: "Das Bild ist nicht mehr so da. Such noch einmal."
 pictures.left: "Nicht behalten, weil zusammen höchstens 60 MB aufgehoben werden: %s Bilder."
@@ -2192,6 +2204,8 @@ origin.why.bootleg: "Bootleg: keine Ausgabe, die eigenen Tags bleiben."
 origin.why.own: Ohne Ausgabe mit den eigenen Tags eingelagert.
 origin.by.auto: "Automatisch eingelagert (Vorschau vom %s)."
 origin.by.owner: "Von dir eingelagert (Vorschau vom %s)."
+origin.on.auto: "Automatisch eingelagert am %s."
+origin.on.owner: "Von dir eingelagert am %s."
 origin.replaced: Ersetzte ein vorhandenes Album.
 origin.joined: Ergänzte nur fehlende Titel; die Angaben gelten für diese.
 origin.change: Änderung ansehen
@@ -2224,6 +2238,7 @@ origin.source.lyrics: Liedtextquelle
 origin.source.folder: Datei aus dem Eingangsordner
 origin.source.embedded: Bild aus den Titeln
 origin.source.there: schon im Album
+origin.source.coverart: Cover Art Archive
 origin.tracks: "Titel"
 origin.more: "und %s weitere"
 origin.technical: "%s technische Felder"

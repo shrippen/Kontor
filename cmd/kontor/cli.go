@@ -190,8 +190,7 @@ func (a *app) onChange(out io.Writer, command, number string) error {
 		return err
 	}
 	if command == "show" {
-		printChange(out, found)
-		return nil
+		return a.show(out, found)
 	}
 
 	service, err := a.libraries.Of(found)
@@ -236,7 +235,9 @@ func (a *app) preview(ctx context.Context, out io.Writer, folder, release string
 	if err != nil {
 		return err
 	}
-	printChange(out, found.Change)
+	if err := a.show(out, found.Change); err != nil {
+		return err
+	}
 	if found.Existing != "" {
 		fmt.Fprintf(out, "already in the library: %s\n", oneLine(found.Existing))
 	}
@@ -303,12 +304,12 @@ func (a *app) beets(out io.Writer, file string) error {
 }
 
 func (a *app) list(out io.Writer) error {
-	changes, err := a.changes.List(listLimit)
+	changes, err := a.changes.Latest(listLimit)
 	if err != nil {
 		return err
 	}
 	for _, c := range changes {
-		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s", c.ID, c.Created.Format("2006-01-02 15:04"), c.Kind, c.Told(), oneLine(c.Title))
+		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s", c.ID, c.When().Format("2006-01-02 15:04"), c.Kind, c.Told(), oneLine(c.Title))
 		if c.Library != model.MusicLibrary {
 			fmt.Fprintf(out, "\tlibrary %s", oneLine(c.Library))
 		}
@@ -357,6 +358,28 @@ func printChange(out io.Writer, c model.Change) {
 	if originals > 0 {
 		fmt.Fprintf(out, "  the originals go to the trash (%d files)\n", originals)
 	}
+}
+
+// coverSaid is what show says of the archive's answer to an album without a
+// cover.
+var coverSaid = map[model.ArchiveAnswer]string{
+	model.ArchiveFound:   "cover from the Cover Art Archive",
+	model.ArchiveNone:    "no cover: the Cover Art Archive has none",
+	model.ArchiveFailed:  "no cover: the Cover Art Archive gave no usable answer",
+	model.ArchiveBlocked: "no usable cover: a broken file of the album has the name",
+}
+
+// show prints a change and what its report says of the cover.
+func (a *app) show(out io.Writer, c model.Change) error {
+	report, err := a.changes.Report(c.ID)
+	if err != nil {
+		return err
+	}
+	printChange(out, c)
+	if report != nil && report.Archive != "" {
+		fmt.Fprintf(out, "  %s\n", coverSaid[report.Archive])
+	}
+	return nil
 }
 
 // printTag marks a new tag with "+", a removed one with "-" and a changed

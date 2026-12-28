@@ -629,6 +629,10 @@ inbox.pick: "Choose: %s"
 inbox.asked: "%s requests taken, %s skipped."
 inbox.stale: The preview is out of date; a new preview is needed.
 inbox.for: "Preview for: %s"
+inbox.cover.found: "Cover: Cover Art Archive"
+inbox.cover.none: "No cover: the Cover Art Archive has none for this release. After storing you can search or upload one on the album."
+inbox.cover.failed: "No cover: the Cover Art Archive gave no usable answer. After storing you can search or upload one on the album."
+inbox.cover.blocked: "No usable cover: the album already has a broken picture file of that name. After storing you can search or upload a cover on the album."
 inbox.computing: Preview is being worked out
 inbox.queued: Kontor is on it.
 inbox.oldpreview: "%s: The preview is out of date and would write into a misnamed file. Make a new preview."
@@ -881,6 +885,10 @@ history.why.later: "This later change has to go back first:"
 history.newer: "There is a newer change at this place, better take it back first:"
 history.why.open: "This change must come to an end first:"
 history.why.library: "Its library “%s” is no longer in kontor.yaml."
+history.first.later: "Undo first:"
+history.first.open: "Finishes first:"
+history.planned: "Previewed %s"
+history.preview.at: "Preview:"
 inbox.resting: "The database is a copy that was put back. Kontor no longer knows what you have taken back since, so it takes in nothing and fetches nothing new by itself; downloads that had begun are paused. Look at what lies in “auto”, move what should not go into the library, then allow it again."
 inbox.resting.end: Take in by itself again
 inbox.upload: Upload
@@ -1698,6 +1706,10 @@ deed.done.cover: "Cover of %s replaced"
 deed.wish.cover: "Replace the cover of %s"
 deed.done.artist: "Picture of %s replaced"
 deed.wish.artist: "Replace the picture of %s"
+deed.done.cover.new: "Added the cover of %s"
+deed.wish.cover.new: "Add the cover of %s"
+deed.done.artist.new: "Added the picture of %s"
+deed.wish.artist.new: "Add the picture of %s"
 pictures.deezer: "Search Deezer"
 pictures.changed: "The picture is not there like that any more. Search again."
 pictures.left: "Not kept, as at most 60 MB are held together: %s pictures."
@@ -2192,6 +2204,8 @@ origin.why.bootleg: "Bootleg: no release, its own tags stay."
 origin.why.own: Taken in with its own tags, without a release.
 origin.by.auto: "Imported automatically (preview of %s)."
 origin.by.owner: "Imported by you (preview of %s)."
+origin.on.auto: "Imported automatically on %s."
+origin.on.owner: "Imported by you on %s."
 origin.replaced: It replaced an album that was there.
 origin.joined: It only added missing tracks; this is about those.
 origin.change: See the change
@@ -2224,6 +2238,7 @@ origin.source.lyrics: lyric source
 origin.source.folder: file of the inbox folder
 origin.source.embedded: picture inside the tracks
 origin.source.there: already in the album
+origin.source.coverart: Cover Art Archive
 origin.tracks: "Tracks"
 origin.more: "and %s more"
 origin.technical: "technical fields: %s"

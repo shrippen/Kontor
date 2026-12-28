@@ -27,6 +27,9 @@ const (
 	DeedCover  Deed = "cover"  // pictures of an album are replaced
 	DeedArtist Deed = "artist" // or the picture of an artist
 	DeedRemove Deed = "remove" // an album that is there twice goes to the trash
+
+	DeedCoverNew  Deed = "cover.new"  // pictures where none gives way
+	DeedArtistNew Deed = "artist.new" // or that of an artist
 )
 
 // DeedOf says what a change does. For an undo ask about the change it undoes.
@@ -102,8 +105,17 @@ func pictured(c model.Change) Deed {
 		return step.To.Root == model.RootArtists || step.From.Root == model.RootArtists ||
 			model.IsArtistPicture(step.To.Rel) || model.IsArtistPicture(step.From.Rel)
 	}
-	if slices.ContainsFunc(c.Steps, artist) {
+	// What is replaced goes to the trash first, see plan.Swap.
+	aside := func(step model.Step) bool { return step.Kind == model.StepMove && step.To.Root == model.RootTrash }
+	added := !slices.ContainsFunc(c.Steps, aside)
+
+	switch of := slices.ContainsFunc(c.Steps, artist); {
+	case of && added:
+		return DeedArtistNew
+	case of:
 		return DeedArtist
+	case added:
+		return DeedCoverNew
 	}
 	return DeedCover
 }

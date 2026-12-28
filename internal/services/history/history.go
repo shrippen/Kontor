@@ -94,13 +94,17 @@ func New(libraries change.Libraries, log *repos.Changes, queue *jobs.Queue) *Ser
 	return s
 }
 
-// Of lists the changes of a folder of the music, newest first.
+// Of lists the changes of a folder of the music, latest end first.
 func (s *Service) Of(folder string) ([]Line, error) {
 	ids, err := s.log.OfFolder(folder)
 	if err != nil {
 		return nil, err
 	}
-	return s.alone(ids)
+	lines, err := s.alone(ids)
+	if err != nil {
+		return nil, err
+	}
+	return lines, s.causes(lines)
 }
 
 // NotOver tells of the changes that go back and are not back yet, are stuck or were

@@ -17,6 +17,9 @@ func (s *Service) Cover(folder string) ([]byte, error) {
 	return s.matches.Cover(folder)
 }
 
+// PlannedCover is the picture a preview writes as cover, nil if none.
+func (s *Service) PlannedCover(id int64) ([]byte, error) { return s.changes.Cover(id) }
+
 // A cover that could not be read is tried again after coverWait, doubling
 // up to coverWaitMost.
 const (
