@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"cmp"
@@ -11,6 +11,7 @@ import (
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 )
 
 // Is a folder one whole book? The tags of its files tell, which the run looks at
@@ -30,9 +31,9 @@ type part struct{ no, rest string }
 // partOf is a title in the form to compare, and its part: "fog", "2" for "Fog, Teil
 // 02", "Fog (Part II)" and "Fog, 2. Teil". no is "" without one.
 func partOf(title string) (name string, one part) {
-	name, no, rest := partMark.cut(title)
+	name, no, rest := books.CutPart(title)
 	no = strings.ToLower(no)
-	if i := slices.Index(romans, no); i > 0 {
+	if i := books.Roman(no); i > 0 {
 		return name, part{strconv.Itoa(i), rest}
 	}
 	return name, part{strings.TrimLeft(no, "0"), rest}
@@ -54,7 +55,7 @@ func partsOf(cards []model.BookEntry) (parts, again []bool) {
 	for i, book := range cards {
 		title, one := partOf(book.Title)
 		mine[i] = one
-		keys[i] = strings.Join([]string{path.Dir(book.Folder), writers(book.Authors), title}, "\n")
+		keys[i] = strings.Join([]string{path.Dir(book.Folder), books.Writers(book.Authors), title}, "\n")
 		if all[keys[i]] == nil {
 			all[keys[i]] = map[part]int{}
 		}
@@ -87,7 +88,7 @@ func parentsOf(cards []model.BookEntry) parents {
 	out := parents{holds: map[string]int{}, books: map[string]bool{}, forms: map[string]string{}}
 	for _, book := range cards {
 		out.books[book.Folder] = true
-		for _, up := range append(slices.Collect(above(book.Folder)), book.Folder) {
+		for _, up := range append(slices.Collect(books.Above(book.Folder)), book.Folder) {
 			out.holds[up]++
 			if form := model.FolderForm(up); out.forms[form] == "" {
 				out.forms[form] = up
@@ -122,10 +123,10 @@ func (f FolderFix) ofMany(up string) bool {
 	if slices.ContainsFunc(f.book.Authors, func(name string) bool { return isName(up, name) }) {
 		return true
 	}
-	if name, _, _ := discMark.cut(f.book.Title); isName(up, name) || isName(up, f.book.Title) {
+	if name, _, _ := books.CutDisc(f.book.Title); isName(up, name) || isName(up, f.book.Title) {
 		return false
 	}
-	return slices.Contains(slices.Collect(above(model.AnyCaseForm(f.Want))), model.AnyCaseForm(up)) ||
+	return slices.Contains(slices.Collect(books.Above(model.AnyCaseForm(f.Want))), model.AnyCaseForm(up)) ||
 		slices.ContainsFunc(f.book.Series, func(one model.BookSeries) bool { return isName(up, one.Name) })
 }
 
@@ -214,7 +215,7 @@ func (p parents) around(folder string) string {
 // cannot be read may lie what is its own.
 func (b besides) holds(fix FolderFix) FixSkip {
 	out := FixSkip{Folder: fix.Folder, Want: fix.Want}
-	for up := range above(fix.Folder) {
+	for up := range books.Above(fix.Folder) {
 		out.Files = append(out.Files, b.shut[up]...)
 	}
 	if out.Files != nil {
@@ -228,7 +229,7 @@ func (b besides) holds(fix FolderFix) FixSkip {
 // of are the files that hold a book back: all in the folders above it. The folder
 // of its author or series may keep its pictures.
 func (b besides) of(fix FolderFix) (out []Beside) {
-	for up := range above(fix.Folder) {
+	for up := range books.Above(fix.Folder) {
 		files := b.files[up].all
 		if fix.ofMany(up) {
 			files = b.files[up].others
@@ -247,7 +248,7 @@ func isPicture(name string) bool { return model.PictureExts[strings.ToLower(path
 func ofNoBook(name string) bool {
 	name = strings.ToLower(name)
 	base := path.Base(name)
-	return strings.HasPrefix(base, "._") || slices.Contains(systemFiles, base) || slices.Contains(strings.Split(name, "/"), systemFolder) ||
+	return strings.HasPrefix(base, "._") || books.SystemFile(base) || slices.Contains(strings.Split(name, "/"), systemFolder) ||
 		isPicture(base) && slices.Contains(peopleStems, strings.TrimSuffix(base, path.Ext(base)))
 }
 

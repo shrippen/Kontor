@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/paths"
+	"kontor/internal/services/books"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
@@ -38,14 +39,14 @@ func toldOf(hints []model.BookHint) string {
 }
 
 // ruled is an empty library with a path rule.
-func ruled(t *testing.T) (*Service, string) {
+func ruled(t *testing.T) (*books.Service, string) {
 	t.Helper()
 	s, lib := fresh(t)
 	rules, err := paths.NewBooks(settings.Paths{Rules: []settings.PathRule{{Path: "$author/$series/$title/$title", When: map[string]string{"inseries": "1"}}, {Path: "$author/$title/$title"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.shelves[novels].Paths = rules
+	s.Library(novels).Paths = rules
 	return s, lib
 }
 
@@ -97,7 +98,7 @@ func TestHintsAdvice(t *testing.T) {
 		if _, err := s.Scan(t.Context(), novels, atOnce); err != nil {
 			t.Fatal(err)
 		}
-		found, err := NewCare(s).Hints(novels)
+		found, err := New(s).Hints(novels)
 		found = slices.DeleteFunc(found, func(h model.BookHint) bool { return h.Kind == model.BookHintCover })
 		if got := toldOf(found); err != nil || got != c.want {
 			t.Errorf("%s: %v\n%s\nwant\n%s", name, err, got, c.want)
@@ -106,9 +107,9 @@ func TestHintsAdvice(t *testing.T) {
 }
 
 // unreadOf counts the books Gaps names as not read in full.
-func unreadOf(t *testing.T, s *Service) int {
+func unreadOf(t *testing.T, s *books.Service) int {
 	t.Helper()
-	gaps, err := NewCare(s).Gaps(novels)
+	gaps, err := New(s).Gaps(novels)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,13 +120,13 @@ func unreadOf(t *testing.T, s *Service) int {
 func TestHintsUnread(t *testing.T) {
 	s, lib := ruled(t)
 	testkit.Audio(t, filepath.Join(lib, "Ann/x/1.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "ASIN": {"B01"}})
-	scanned(t, s, Result{Books: 1, Read: 1})
+	scanned(t, s, books.Result{Books: 1, Read: 1})
 	entry := book(t, s, "Ann/x")
 	entry.Again = true
-	if err := s.shelves[novels].Books.Put(entry); err != nil {
+	if err := s.Library(novels).Books.Put(entry); err != nil {
 		t.Fatal(err)
 	}
-	if found, err := NewCare(s).Hints(novels); err != nil || len(found) != 0 || unreadOf(t, s) != 1 {
+	if found, err := New(s).Hints(novels); err != nil || len(found) != 0 || unreadOf(t, s) != 1 {
 		t.Errorf("%s, %d not read, %v", toldOf(found), unreadOf(t, s), err)
 	}
 }
@@ -156,9 +157,9 @@ func TestHints(t *testing.T) {
 	testkit.Audio(t, filepath.Join(lib, "Ann/Bare/a.m4b"), model.Tags{"ALBUM": {"Bare"}, "ARTIST": {"Ann"}, "ASIN": {"B09"}})
 	write(t, filepath.Join(lib, "Ann/Broken/a.m4b"), "no sound")
 	before := testkit.Tree(t, lib)
-	scanned(t, s, Result{Books: 11, Read: 11})
+	scanned(t, s, books.Result{Books: 11, Read: 11})
 
-	hints, err := NewCare(s).Hints(novels)
+	hints, err := New(s).Hints(novels)
 	want := `Ann/Bare: book.cover
 Ann/Copy: book.folder → Ann/Good taken
 Ann/Many: book.files
@@ -176,8 +177,8 @@ Lone: book.nopath`
 
 	// Saved in UTF-8, it is told no more.
 	write(t, filepath.Join(lib, "Ann/Old/desc.txt"), "Müller")
-	scanned(t, s, Result{Books: 11, Read: 2})
-	if hints, _ = NewCare(s).Hints(novels); strings.Contains(toldOf(hints), "book.desc") {
+	scanned(t, s, books.Result{Books: 11, Read: 2})
+	if hints, _ = New(s).Hints(novels); strings.Contains(toldOf(hints), "book.desc") {
 		t.Error("still not in UTF-8")
 	}
 }
@@ -191,8 +192,8 @@ func TestHintsGuessed(t *testing.T) {
 		testkit.Audio(t, filepath.Join(lib, folder, "a.m4b"), tags)
 		write(t, filepath.Join(lib, folder, "cover.jpg"), string(testkit.Cover(t)))
 	}
-	scanned(t, s, Result{Books: 3, Read: 3})
-	hints, err := NewCare(s).Hints(novels)
+	scanned(t, s, books.Result{Books: 3, Read: 3})
+	hints, err := New(s).Hints(novels)
 	if got := toldOf(hints); err != nil || got != "Ann/[Fog]: book.nopath\nAnn/[Sea]: book.nopath\nBob/Fog: book.folder → Ann/[Fog] taken" {
 		t.Errorf("%v\n%s", err, got)
 	}
@@ -204,8 +205,8 @@ func TestHintsSameWant(t *testing.T) {
 	for i := range 2 {
 		testkit.Audio(t, filepath.Join(lib, fmt.Sprintf("Ann/%d/a.m4b", i)), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "ASIN": {"B01"}})
 	}
-	scanned(t, s, Result{Books: 2, Read: 2})
-	hints, err := NewCare(s).Hints(novels)
+	scanned(t, s, books.Result{Books: 2, Read: 2})
+	hints, err := New(s).Hints(novels)
 	if got := strings.Count(toldOf(hints), "→ Ann/Fog taken"); err != nil || got != 2 {
 		t.Errorf("%v\n%s", err, toldOf(hints))
 	}
@@ -217,7 +218,7 @@ func TestHintsTakenIn(t *testing.T) {
 	w.fog(t)
 	w.pass(t)
 	w.stored(t, w.planned(t, fogFolder, fogBook))
-	scanned(t, w.Service, Result{Books: 1, Read: 1})
+	scanned(t, w.Service, books.Result{Books: 1, Read: 1})
 	if hints, err := w.Hints(novels); err != nil || len(hints) != 0 || unreadOf(t, w.Service) != 0 {
 		t.Errorf("a book Kontor took in needs %+v, %d not read, %v", hints, unreadOf(t, w.Service), err)
 	}
@@ -264,18 +265,18 @@ func TestHintsPartial(t *testing.T) {
 	if !s.Partial(novels) {
 		t.Error("whole before the first look")
 	}
-	scanned(t, s, Result{Books: 1, Read: 1})
+	scanned(t, s, books.Result{Books: 1, Read: 1})
 	testkit.Audio(t, filepath.Join(lib, "Ann/Loose/Sea/1.mp3"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Ann"}})
 	ctx, cancel := context.WithCancel(t.Context())
 	if _, err := s.Scan(ctx, novels, func(look func() error) error { defer cancel(); return look() }); err == nil {
 		t.Fatal("read to the end")
 	}
-	hints, err := NewCare(s).Hints(novels)
+	hints, err := New(s).Hints(novels)
 	if got := toldOf(hints); err != nil || !s.Partial(novels) || got != "Ann/Loose: book.asin, book.cover" {
 		t.Errorf("%v\n%s", err, got)
 	}
-	scanned(t, s, Result{Books: 2, Read: 1})
-	if hints, _ = NewCare(s).Hints(novels); s.Partial(novels) || !strings.Contains(toldOf(hints), "Ann/Loose: book.nested") {
+	scanned(t, s, books.Result{Books: 2, Read: 1})
+	if hints, _ = New(s).Hints(novels); s.Partial(novels) || !strings.Contains(toldOf(hints), "Ann/Loose: book.nested") {
 		t.Errorf("%s", toldOf(hints))
 	}
 }
@@ -283,7 +284,7 @@ func TestHintsPartial(t *testing.T) {
 // After a scan that failed nobody knows what lies in the folders.
 func TestPartialFailed(t *testing.T) {
 	s, _ := ruled(t)
-	scanned(t, s, Result{})
+	scanned(t, s, books.Result{})
 	if s.Partial(novels) {
 		t.Error("not whole after a scan")
 	}
@@ -303,12 +304,64 @@ func TestHintsLikeNames(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	scanned(t, s, Result{Books: 4, Read: 4})
-	hints, err := NewCare(s).Hints(novels)
+	scanned(t, s, books.Result{Books: 4, Read: 4})
+	hints, err := New(s).Hints(novels)
 	if told := toldOf(hints); err != nil || strings.Contains(told, string(model.BookHintNested)) || strings.Contains(told, string(model.BookHintHolds)) {
 		t.Errorf("%v\n%q", err, told)
 	}
 	if got := taken([]spot{{"Ann/x", "Ann/M\xfcller"}, {folder: "ANN/M\xf6ller"}, {"Bob/x", "Bob/M\xfcller"}, {folder: "BOB/M\xfcller"}}); got[0] || !got[2] {
 		t.Errorf("taken: %v", got)
 	}
+}
+
+// The hints of a book are those the upkeep page has for it.
+func TestHintsOf(t *testing.T) {
+	s, dir := ruled(t)
+	for _, folder := range []string{"Ann/Fog", "Bo/Sea"} {
+		write(t, dir+"/"+folder+"/a.mp3", "no sound")
+	}
+	if _, err := s.Scan(t.Context(), s.Names()[0], atOnce); err != nil {
+		t.Fatal(err)
+	}
+	all, err := New(s).Hints(s.Names()[0])
+	if err != nil || len(all) == 0 {
+		t.Fatalf("hints: %+v %v", all, err)
+	}
+	for _, folder := range []string{"Ann/Fog", "Bo/Sea", "No/Book"} {
+		var want []model.HintKind
+		for _, hint := range all {
+			if hint.Book.Folder == folder {
+				want = append(want, hint.Kind)
+			}
+		}
+		got, err := New(s).HintsOf(s.Names()[0], folder)
+		if err != nil || fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%s: %v %v, want %v", folder, got, err, want)
+		}
+	}
+}
+
+// A book that holds the inbox is one more to look after, also if nothing else is amiss.
+func TestFoundBlocks(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		w := newIntake(t)
+		// An m4b nobody may read: no hint, but it can be any book.
+		for _, name := range []string{"Rain", "Sea"} {
+			file := w.library() + "/Eve/" + name + "/x.m4b"
+			testkit.Audio(t, file, model.Tags{"ALBUM": {name}, "ARTIST": {"Eve"}})
+			must(t, os.Chmod(file, 0))
+		}
+		w.rescan(t)
+		w.fog(t)
+		w.pass(t)
+		if hints, err := w.Hints(novels); err != nil || len(hints) != 0 {
+			t.Errorf("%+v, %v", hints, err)
+		}
+		if found, err := w.Found(); err != nil || found[novels].All != 2 || found[plays].All != 0 {
+			t.Errorf("%v, %v", found, err)
+		}
+		if !strings.Contains(w.Unsure(), "Rain") {
+			t.Error("the menu keeps the old number")
+		}
+	})
 }

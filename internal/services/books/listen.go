@@ -176,7 +176,7 @@ func (h onDisk) heard() (tracks []model.Track, whole bool, err error) {
 		}
 		tracks = append(tracks, track)
 	}
-	inOrder(tracks)
+	InOrder(tracks)
 	return tracks, whole, nil
 }
 

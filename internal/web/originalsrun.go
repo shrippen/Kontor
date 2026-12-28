@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"kontor/internal/model"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 )
@@ -16,7 +17,7 @@ import (
 
 // runRefused are the reasons a run is refused for, by their texts
 // originals.refused.<why>.
-var runRefused = map[string]error{"running": books.ErrNotNow, "nonepicked": books.ErrNonePicked, "readonly": books.ErrReadOnly, "full": jobs.ErrFull, "noneback": books.ErrNoneBack}
+var runRefused = map[string]error{"running": books.ErrNotNow, "nonepicked": bookcare.ErrNonePicked, "readonly": books.ErrReadOnly, "full": jobs.ErrFull, "noneback": bookcare.ErrNoneBack}
 
 // originalRow is an original that is ready, with what its tick sends.
 type originalRow struct {
@@ -110,7 +111,7 @@ func (s *server) toRun(w http.ResponseWriter, r *http.Request, err error) {
 			query.Set(refusedField, why)
 		}
 	}
-	if errors.Is(err, books.ErrNonePicked) {
+	if errors.Is(err, bookcare.ErrNonePicked) {
 		query.Set(tickField, tickNone) // as the owner left them
 	}
 	if err != nil && !query.Has(refusedField) {
@@ -147,7 +148,7 @@ func (s *server) retireBack(w http.ResponseWriter, r *http.Request) {
 
 	stand, err := s.care.RetiredIn(run)
 	if err == nil && len(stand) == 0 {
-		err = books.ErrNoneBack
+		err = bookcare.ErrNoneBack
 	}
 	if err != nil {
 		s.toRun(w, r, err)
@@ -170,6 +171,6 @@ func askRetireBack(run int64, stand []model.Change) question {
 }
 
 // skippedSaid is why a run left one original.
-func skippedSaid(one books.FixSkip) books.Refusal {
+func skippedSaid(one bookcare.FixSkip) books.Refusal {
 	return books.Refusal{Name: one.Folder, Why: books.RefuseWhy(one.Why), Err: one.Err}
 }

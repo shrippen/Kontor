@@ -1,6 +1,7 @@
 package books
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -18,7 +19,7 @@ import (
 )
 
 // The owner moves one original to the trash, by the button of its row, or many
-// in a run, each the same way (originals_run.go):
+// in a run, each the same way (services/bookcare):
 //
 //	AskRetire ─► job: may it go, and is the disk as checked? ─► sums ─► Preview
 //	─► Apply ─► under the lock of the writer: mayRetire asks all again
@@ -49,8 +50,10 @@ const (
 	refusedChanged RefuseWhy = "changed"
 	refusedNotYet  RefuseWhy = "notready"
 	refusedBusy    RefuseWhy = "busy"
-	refusedGone    RefuseWhy = "gone"
-	refusedOther   RefuseWhy = "other"
+	// RefusedGone and RefusedOther are also told of an original that does not
+	// come back from the trash (services/bookcare).
+	RefusedGone  RefuseWhy = "gone"
+	RefusedOther RefuseWhy = "other"
 )
 
 // Refusal is an original that was not moved.
@@ -110,6 +113,111 @@ func (s *Service) AskRetire(name string, shown BookAt) error {
 	return jobs.AddData(s.in.Fixes, askRetire, name, keptRetire{Book: shown, Seen: match.Seen}, s.retireKept)
 }
 
+// OriginalPick is an original the owner picked, with what the page showed of
+// it: its files and the book it became.
+type OriginalPick struct {
+	Name string
+	Book BookAt
+	Seen string
+}
+
+// Retirables parts the picked originals into those that may go now as shown and
+// the others, going by the database. Each name counts once.
+func (s *Service) Retirables(picks []OriginalPick) (can []Match, left []Refusal, err error) {
+	if s.backup == nil {
+		return nil, nil, ErrNoBackup
+	}
+	matches, err := s.matched()
+	if err != nil {
+		return nil, nil, err
+	}
+	known := map[string]Match{}
+	for _, one := range matches {
+		known[one.Name] = one
+	}
+
+	for _, pick := range Once(picks) {
+		match, there := known[pick.Name]
+		if err := mayGoAs(match, there, pick); err != nil {
+			left = append(left, *refusalOf(pick.Name, err))
+			continue
+		}
+		can = append(can, match)
+	}
+	return can, left, nil
+}
+
+// Once is the picks by name, each name once.
+func Once(picks []OriginalPick) []OriginalPick {
+	out := slices.SortedStableFunc(slices.Values(picks), func(a, b OriginalPick) int { return strings.Compare(a.Name, b.Name) })
+	return slices.CompactFunc(out, func(a, b OriginalPick) bool { return a.Name == b.Name })
+}
+
+// mayGoAs says why an original is not to go as it was shown, or nil.
+func mayGoAs(match Match, there bool, pick OriginalPick) error {
+	switch {
+	case !there:
+		return ErrNoOriginal
+	case !match.MayGo() && (match.Why == WhyLibraries || match.Why == WhyBackup):
+		return errBusy // something is being read
+	case !match.MayGo():
+		return ErrNotReady
+	case match.Books[0] != pick.Book, match.Seen != pick.Seen:
+		return errDiffers
+	}
+	return nil
+}
+
+// RetireShown moves one original of a run, if it is still as the preview showed
+// it. It waits for what is being read, as the run goes on for long. A Refusal is
+// of this original alone; an EndsRun or an unwritable library fails for all.
+func (s *Service) RetireShown(ctx context.Context, pick OriginalPick, run int64) (*Refusal, error) {
+	for {
+		if _, err := s.awaitRead(ctx); err != nil {
+			return nil, cmp.Or(ctx.Err(), error(EndsRun{Err: err}))
+		}
+		// Stop waits for this one: it is not left half read.
+		err := s.mayGoNow(pick)
+		if err == nil {
+			err = s.retire(context.WithoutCancel(ctx), pick.Name, pick.Book, run)
+		}
+		// A scan began since: again once it is over.
+		if errors.Is(err, errBusy) && ctx.Err() == nil {
+			continue
+		}
+		return s.judged(pick, err)
+	}
+}
+
+// mayGoNow is mayGoAs of one picked original, by the database.
+func (s *Service) mayGoNow(pick OriginalPick) error {
+	matches, err := s.matched()
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(matches, func(m Match) bool { return m.Name == pick.Name })
+	if i < 0 {
+		return ErrNoOriginal
+	}
+	return mayGoAs(matches[i], true, pick)
+}
+
+// judged tells what ends the run from what is of one original alone: a disk
+// that is gone or full fails for all.
+func (s *Service) judged(pick OriginalPick, err error) (*Refusal, error) {
+	if _, ends := errors.AsType[EndsRun](err); err == nil || ends || change.Unwritable(err) {
+		return nil, err
+	}
+	gone := cmp.Or(mounted(s.backup.folders, model.RootBackup), mounted(s.shelves[pick.Book.Library].Folders, model.RootLibrary))
+	if gone != nil {
+		return nil, EndsRun{Err: gone}
+	}
+	if DiskFull(err) {
+		return nil, EndsRun{Err: err}
+	}
+	return refusalOf(pick.Name, err), nil
+}
+
 // retireWork moves one original.
 func (s *Service) retireWork(name string, shown BookAt) func(context.Context) error {
 	return func(ctx context.Context) error {
@@ -121,10 +229,18 @@ func (s *Service) retireWork(name string, shown BookAt) func(context.Context) er
 		if err != nil {
 			s.backup.refused.Store(refusalOf(name, err))
 		}
-		s.warm()
+		s.Warm()
 		return err
 	}
 }
+
+// Retired names the originals that are in the trash since the last scan of
+// backup, for a run that came back.
+func (s *Service) Retired() ([]string, error) { return s.backup.store.Retired() }
+
+// ClearRefused forgets the last original that was not moved, as something new is
+// asked.
+func (s *Service) ClearRefused() { s.backup.refused.Store(nil) }
 
 // retiredAlready is nil for a second press on an original that is gone by now.
 func (s *Service) retiredAlready(name string) error {
@@ -154,12 +270,12 @@ func (s *Service) movingAll() map[string]bool {
 }
 
 func refusalOf(name string, err error) *Refusal {
-	out := &Refusal{Name: name, Why: refusedOther, Err: err.Error()}
+	out := &Refusal{Name: name, Why: RefusedOther, Err: err.Error()}
 	whys := map[RefuseWhy][]error{
 		refusedChanged: {errDiffers, change.ErrChanged},
 		refusedNotYet:  {ErrNotReady},
 		refusedBusy:    {errBusy},
-		refusedGone:    {ErrNoOriginal},
+		RefusedGone:    {ErrNoOriginal},
 	}
 	for why, known := range whys {
 		if slices.ContainsFunc(known, func(one error) bool { return errors.Is(err, one) }) {
@@ -186,7 +302,7 @@ func (s *Service) retire(ctx context.Context, name string, shown BookAt, run int
 		return err
 	}
 	if err := s.backup.apart(); err != nil {
-		return halt{err}
+		return EndsRun{Err: err}
 	}
 
 	held, err := s.heldOf(ctx, found.originals[i])

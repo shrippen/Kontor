@@ -15,6 +15,7 @@ import (
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
@@ -129,7 +130,7 @@ func (s sides) move() {
 	s.file(s.shelf, "Lost/cover.jpg", string(testkit.Cover(s.t)))
 	musicRead(s)
 
-	var picks []books.Pick
+	var picks []bookcare.Pick
 	s.await(func() bool { // Kontor looks around the book first
 		list, err := careOf(s.t, s.novels).Folders("Novels")
 		if err != nil {

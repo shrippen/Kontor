@@ -73,8 +73,8 @@ func needs(book model.WaitingBook, rooms map[model.Root]files.Room) map[uint64]i
 	return taking
 }
 
-// diskFull says whether an error is about the room; ffmpeg only writes so.
-func diskFull(err error) bool {
+// DiskFull says whether an error is about the room; ffmpeg only writes so.
+func DiskFull(err error) bool {
 	said := strings.ToLower(err.Error())
 	return slices.ContainsFunc([]syscall.Errno{syscall.ENOSPC, syscall.EDQUOT}, func(full syscall.Errno) bool {
 		return errors.Is(err, full) || strings.Contains(said, full.Error())
@@ -102,11 +102,11 @@ func stopOf(waiting []model.WaitingBook) (out model.BookTry) {
 //	all else, maybe the book's own       all after a short pause, it after one that grows
 func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, error) {
 	slog.Warn("import an audiobook", "folder", book.Folder, "err", err)
-	if errors.Is(err, errHeld) || errors.Is(err, errMoving) || errors.Is(err, errChanged) || errors.Is(err, errEdited) || errors.Is(err, repos.ErrNoBook) {
+	if errors.Is(err, errHeld) || errors.Is(err, errMoving) || errors.Is(err, ErrChanged) || errors.Is(err, errEdited) || errors.Is(err, repos.ErrNoBook) {
 		return model.BookTry{}, s.note(book.Folder, func(auto *model.BookAuto) { auto.Try = noted(book).Try }) // it was none
 	}
 	now := s.in.now()
-	failure := model.BookTry{End: model.HeldRetry, Flaw: err.Error(), Files: shown(filesOf(book)), Fails: 1 + failsOf(book)}
+	failure := model.BookTry{End: model.HeldRetry, Flaw: err.Error(), Files: Shown(FilesOf(book)), Fails: 1 + failsOf(book)}
 	soon := now.Add(pauseAfter(1))
 	switch {
 	case errors.Is(err, change.ErrTaken):
@@ -117,7 +117,7 @@ func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, erro
 		failure.End = model.HeldFailed
 	case change.Unwritable(err), errors.Is(err, errNoRoom), errors.Is(err, errNoJoiner), errors.Is(err, errInbox):
 		failure.Again, failure.Stop = soon, soon
-	case diskFull(err):
+	case DiskFull(err):
 		failure.Stops = 1 + s.stopsSoFar(book)
 		failure.Stop = now.Add(pauseAfter(failure.Stops))
 		failure.Again = failure.Stop
@@ -132,7 +132,7 @@ func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, erro
 // count of full disks, which is nowhere else if no other book waits, and why it failed
 // before, for the pages.
 func (s *Service) trying(book model.WaitingBook) error {
-	failure := model.BookTry{End: model.HeldRetry, Files: shown(filesOf(book)), Fails: 1 + failsOf(book), Again: s.in.now(), Stops: noted(book).Try.Stops}
+	failure := model.BookTry{End: model.HeldRetry, Files: Shown(FilesOf(book)), Fails: 1 + failsOf(book), Again: s.in.now(), Stops: noted(book).Try.Stops}
 	if last := noted(book).Try; last.End == model.HeldRetry && failsOf(book) > 0 {
 		failure.Flaw = last.Flaw
 	}
@@ -154,7 +154,7 @@ func (s *Service) stopsSoFar(book model.WaitingBook) int {
 
 // failsOf is how often a book failed in a row with the files it has.
 func failsOf(book model.WaitingBook) int {
-	if last := noted(book).Try; last.Files == shown(filesOf(book)) {
+	if last := noted(book).Try; last.Files == Shown(FilesOf(book)) {
 		return last.Fails
 	}
 	return 0

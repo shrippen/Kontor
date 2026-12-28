@@ -23,8 +23,8 @@ import (
 	"kontor/internal/services/jobs"
 )
 
-// m4b is the format every book is taken in as.
-const m4b = ".m4b"
+// M4B is the format every book is taken in as.
+const M4B = ".m4b"
 
 // awayKept is how long all is kept of a book whose folder is gone: a disk may be back
 // only after days.
@@ -143,7 +143,7 @@ type unit struct {
 func (l *shelf) unit(ctx context.Context, folder string) unit {
 	list, aside, err := scan.Tree(ctx, l.Folders, model.Place{Root: model.RootInbox, Rel: folder})
 	for _, file := range list {
-		if hidden(file) {
+		if Hidden(file) {
 			aside = append(aside, file.Name)
 		}
 	}
@@ -297,7 +297,7 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 		before[book.Folder] = book
 		one, here := units[book.Folder]
 		// Other files lie there, as after a swap: those it had may be elsewhere by now.
-		if here && !scan.Same(filesOf(book), keptAll(one.files)) {
+		if here && !scan.Same(FilesOf(book), keptAll(one.files)) {
 			if err := s.barBegun(book); err != nil {
 				note(book.Folder, false, err)
 				units[book.Folder] = unit{err: fs.ErrNotExist} // not read, so the next pass bars it
@@ -378,7 +378,7 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 	}
 
 	preview := repos.DropPreview
-	if before.Library == one.lib.Name && scan.Same(filesOf(before), keptAll(one.files)) {
+	if before.Library == one.lib.Name && scan.Same(FilesOf(before), keptAll(one.files)) {
 		if slices.Equal(before.Hidden, one.hidden) && s.wasRead(before) {
 			return s.back(look, before)
 		}
@@ -397,7 +397,7 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 		if err != nil {
 			return s.flawed(look, folder, one, before, model.BookUnread, err.Error())
 		}
-		found.BookEntry, found.Problem = entry, problemOf(entry.Files[:entry.Audio], entry.Broken)
+		found.BookEntry, found.Problem = entry, ProblemOf(entry.Files[:entry.Audio], entry.Broken)
 	}
 	found.Hidden = one.hidden
 
@@ -427,7 +427,7 @@ func (s *Service) wasRead(book model.WaitingBook) bool {
 func (s *Service) flawed(look repos.Look, folder string, one unit, before model.WaitingBook, problem model.BookProblem, flaw string) (done bool, err error) {
 	files, aside := one.withUnseen(folder, before)
 	found, preview := before, repos.KeepPreview
-	if before.Library != one.lib.Name || !scan.Same(filesOf(before), files) {
+	if before.Library != one.lib.Name || !scan.Same(FilesOf(before), files) {
 		found = model.WaitingBook{Library: one.lib.Name, BookEntry: loose(folder, files)}
 		preview = repos.DropPreview
 	} else if before.Problem == problem && before.Flaw == flaw && slices.Equal(before.Hidden, aside) {
@@ -445,7 +445,7 @@ func (u unit) withUnseen(folder string, before model.WaitingBook) (files []model
 		there, err := scan.Exists(u.lib.Folders, model.Place{Root: model.RootInbox, Rel: path.Join(folder, name)})
 		return err == nil && !there || errors.Is(err, syscall.ENOTDIR) // a file took the place of its folder
 	}
-	for _, file := range filesOf(before) {
+	for _, file := range FilesOf(before) {
 		known := slices.ContainsFunc(files, func(f model.File) bool { return f.Name == file.Name })
 		if !known && !gone(file.Name) {
 			files = append(files, file)
@@ -467,7 +467,8 @@ func keptAll(files []model.File) []model.File {
 	return out
 }
 
-func filesOf(book model.WaitingBook) []model.File {
+// FilesOf are the files of a waiting book, as they are on disk.
+func FilesOf(book model.WaitingBook) []model.File {
 	out := make([]model.File, len(book.Files))
 	for i, file := range book.Files {
 		out[i] = file.File
@@ -485,22 +486,22 @@ func loose(folder string, files []model.File) model.BookEntry {
 		}
 		out.Files = append(out.Files, model.BookFile{File: file})
 	}
-	slices.SortStableFunc(out.Files, func(a, b model.BookFile) int { return rank(a) - rank(b) })
+	slices.SortStableFunc(out.Files, func(a, b model.BookFile) int { return Rank(a) - Rank(b) })
 	return out
 }
 
-// rank puts audio files first.
-func rank(file model.BookFile) int {
+// Rank puts audio files first.
+func Rank(file model.BookFile) int {
 	if scan.Music(file.Name) {
 		return 0
 	}
 	return 1
 }
 
-// problemOf says why a folder cannot become one book. An m4b is a book of its
+// ProblemOf says why a folder cannot become one book. An m4b is a book of its
 // own: beside others one of them would go to the trash unheard.
-func problemOf(audio []model.BookFile, broken int) model.BookProblem {
-	ready := slices.ContainsFunc(audio, func(f model.BookFile) bool { return isM4B(f.Name) })
+func ProblemOf(audio []model.BookFile, broken int) model.BookProblem {
+	ready := slices.ContainsFunc(audio, func(f model.BookFile) bool { return IsM4B(f.Name) })
 	switch {
 	case ready && len(audio) > 1:
 		return model.BookSeveral
@@ -510,7 +511,8 @@ func problemOf(audio []model.BookFile, broken int) model.BookProblem {
 	return ""
 }
 
-func isM4B(name string) bool { return strings.EqualFold(path.Ext(name), m4b) }
+// IsM4B says whether a file is one by its name.
+func IsM4B(name string) bool { return strings.EqualFold(path.Ext(name), M4B) }
 
 // tidy queues the removal of joined files nobody needs any more. In the queue
 // it never meets a build.

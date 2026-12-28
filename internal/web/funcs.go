@@ -15,7 +15,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
-	"kontor/internal/services/books"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/change"
 )
 
@@ -109,7 +109,7 @@ var funcs = template.FuncMap{
 	"folded":      func(steps []change.StepView) bool { return len(steps) > foldAfter },
 	"kindName":    kindName,
 	"fetchReason": fetchReason,
-	"leftovers":   books.LeftOvers,
+	"leftovers":   bookcare.LeftOvers,
 	"shelved":     libraryPlace,
 	"whyKept":     whyKept,
 	"refusedText": refusedText,

@@ -13,7 +13,7 @@ import (
 	"kontor/internal/wrkit"
 )
 
-// inOrder sorts the files of a book as they are heard: folder by folder, and
+// InOrder sorts the files of a book as they are heard: folder by folder, and
 // in each by the first that tells all its files apart:
 //
 //	the number their names begin with   01 Fog.mp3, 02 Sea.mp3
@@ -21,7 +21,7 @@ import (
 //	their names, "2" before "10"        CD1-01.mp3, CD1-02.mp3, CD2-01.mp3
 //
 // The number goes before the tags: so the owner can set any order by renaming.
-func inOrder(tracks []model.Track) {
+func InOrder(tracks []model.Track) {
 	slices.SortFunc(tracks, func(a, b model.Track) int {
 		return cmp.Or(byName(path.Dir(a.Place.Rel), path.Dir(b.Place.Rel)), byName(a.Place.Rel, b.Place.Rel))
 	})

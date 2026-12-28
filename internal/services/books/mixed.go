@@ -46,6 +46,15 @@ func markOf(words string) mark {
 	}
 }
 
+// CutDisc takes the mark of a disc off a title, see mark.cut.
+func CutDisc(title string) (name, no, rest string) { return discMark.cut(title) }
+
+// CutPart takes the mark of a disc or a part off a title, see mark.cut.
+func CutPart(title string) (name, no, rest string) { return partMark.cut(title) }
+
+// Roman is the number of a mark in letters, 2 for "ii", or below 1 if it is none.
+func Roman(no string) int { return slices.Index(romans, no) }
+
 // romans are the numbers a mark may have in letters, "Part II".
 var romans = []string{"", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"}
 
@@ -72,8 +81,8 @@ func (m mark) cut(title string) (name, no, rest string) {
 	return name, no, rest
 }
 
-// writers is a list of names in the form to compare.
-func writers(names []string) string {
+// Writers is a list of names in the form to compare.
+func Writers(names []string) string {
 	var out []string
 	for _, name := range names {
 		out = append(out, model.AnyCaseForm(name))
@@ -82,20 +91,20 @@ func writers(names []string) string {
 	return strings.Join(out, ";")
 }
 
-// saidBy is what a file names.
-func saidBy(track model.Track) model.BookSaid {
+// SaidBy is what a file names.
+func SaidBy(track model.Track) model.BookSaid {
 	book := plan.ReadBook(track.Tags)
 	return model.BookSaid{Title: book.Title, Authors: book.Authors, ASIN: book.Clean().ASIN}
 }
 
-// mixed says whether files name more than one album, and more than one author.
+// Mixed says whether files name more than one album, and more than one author.
 // The disc, case and Unicode form aside: "Fog (CD 1)" and "fog - Disc 2" are one.
 // A file that names none says nothing.
-func mixed(said []model.BookSaid) (titles, authors bool) {
+func Mixed(said []model.BookSaid) (titles, authors bool) {
 	names, rests, people := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, one := range said {
 		name, _, rest := discMark.cut(one.Title)
-		names[name], rests[rest], people[writers(one.Authors)] = true, true, true
+		names[name], rests[rest], people[Writers(one.Authors)] = true, true, true
 	}
 	for _, seen := range []map[string]bool{names, rests, people} {
 		delete(seen, "")
@@ -130,7 +139,7 @@ func mixOf(book model.WaitingBook) *Mix {
 		}
 		said = append(said, *file.Said)
 		name, _, rest := discMark.cut(file.Said.Title)
-		key := strings.Join([]string{name, rest, writers(file.Said.Authors)}, "\n")
+		key := strings.Join([]string{name, rest, Writers(file.Said.Authors)}, "\n")
 		if out.Beside {
 			key += "\n" + path.Dir(file.Name)
 		}
@@ -141,7 +150,7 @@ func mixOf(book model.WaitingBook) *Mix {
 		}
 		out.Groups[i].Files = append(out.Groups[i].Files, file.Name)
 	}
-	if out.Titles, out.Authors = mixed(said); !out.Titles && !out.Authors && !out.Beside {
+	if out.Titles, out.Authors = Mixed(said); !out.Titles && !out.Authors && !out.Beside {
 		return nil
 	}
 	return &out
@@ -169,7 +178,7 @@ func beside(parts []model.BookFile) bool {
 		if folder == "." || IsDisc(path.Base(folder)) {
 			continue
 		}
-		for up := range above(folder) {
+		for up := range Above(folder) {
 			if folders[up] {
 				return true
 			}

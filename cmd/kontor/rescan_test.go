@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
-	"kontor/internal/services/books"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
 )
@@ -49,7 +49,7 @@ func TestRescanAfterRun(t *testing.T) {
 	if err != nil || len(fixes) != 1 {
 		t.Fatal(fixes, err)
 	}
-	if err := a.care.AskTexts(booksName, []books.Pick{fixes[0].Pick}); err != nil {
+	if err := a.care.AskTexts(booksName, []bookcare.Pick{fixes[0].Pick}); err != nil {
 		t.Fatal(err)
 	}
 

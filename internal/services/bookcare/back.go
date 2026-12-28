@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"cmp"
@@ -12,6 +12,7 @@ import (
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 )
 
@@ -67,7 +68,7 @@ func (s *Care) NoBack(library string) error {
 		return err
 	}
 	if s.retiringAll() {
-		return ErrNotNow // see CanBack
+		return books.ErrNotNow // see CanBack
 	}
 	return cmp.Or(s.fixable(library), ErrNoneBack)
 }
@@ -78,7 +79,7 @@ func (s *Care) AskBack(library string, run int64) error {
 	if err != nil {
 		return err
 	}
-	defer s.books.holdTurn()()
+	defer s.books.HoldTurn()()
 	stand, err := s.Back(library, run)
 	if err != nil {
 		return err
@@ -216,7 +217,7 @@ func (l *tended) noWay(ctx context.Context, made model.Change) error {
 	old, err := l.lies(ctx, made.Replaces)
 	old = slices.DeleteFunc(old, func(name string) bool { return inside(made.Folder, name) })
 	if err != nil || len(old) == 0 {
-		return cmp.Or(err, errChanged) // put right meanwhile
+		return cmp.Or(err, books.ErrChanged) // put right meanwhile
 	}
 	return inWay(backFull, old, made.Folder, nil)
 }
@@ -278,10 +279,10 @@ func inWay(why FixWhy, names []string, home string, left map[string]string) FixS
 // for all else and what is hidden.
 func bookOf(name string) string {
 	folder := path.Dir(name)
-	if !scan.Music(name) || hidden(model.File{Name: name}) || strings.Contains("/"+folder, "/.") && folder != "." {
+	if !scan.Music(name) || books.Hidden(model.File{Name: name}) || strings.Contains("/"+folder, "/.") && folder != "." {
 		return ""
 	}
-	if up := path.Dir(folder); up != "." && IsDisc(path.Base(folder)) {
+	if up := path.Dir(folder); up != "." && books.IsDisc(path.Base(folder)) {
 		return up
 	}
 	return folder

@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"errors"
@@ -11,6 +11,7 @@ import (
 
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/testkit"
 )
 
@@ -192,7 +193,7 @@ func TestBackRunStop(t *testing.T) {
 	if stand, err := w.Back(novels, 1); err != nil || len(stand) != 0 {
 		t.Errorf("read-only: %v %v", stand, err)
 	}
-	if err := w.AskBack(novels, 1); !errors.Is(err, ErrReadOnly) {
+	if err := w.AskBack(novels, 1); !errors.Is(err, books.ErrReadOnly) {
 		t.Error(err)
 	}
 
@@ -203,7 +204,7 @@ func TestBackRunStop(t *testing.T) {
 	if stand, err := w.Back(novels, 1); err != nil || len(stand) != 0 {
 		t.Errorf("while it runs: %v %v", stand, err)
 	}
-	if err := w.AskBack(novels, 1); !errors.Is(err, ErrNotNow) {
+	if err := w.AskBack(novels, 1); !errors.Is(err, books.ErrNotNow) {
 		t.Errorf("pressed twice: %v", err)
 	}
 	w.StopFix(novels)
@@ -353,7 +354,7 @@ func TestBackSince(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = os.Chmod(w.annPath("A/in"), 0o755) })
 			if c.stale {
-				must(t, w.shelves[novels].Books.Move("Ann/A", "Ann/New"))
+				must(t, w.Library(novels).Books.Move("Ann/A", "Ann/New"))
 			}
 
 			w.back(t, 1)

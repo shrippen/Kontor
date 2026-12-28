@@ -39,7 +39,7 @@ func TestInOrder(t *testing.T) {
 		}
 		ordered := slices.Clone(tracks)
 		rand.Shuffle(len(tracks), func(i, j int) { tracks[i], tracks[j] = tracks[j], tracks[i] })
-		inOrder(tracks)
+		InOrder(tracks)
 		for i := range ordered {
 			if tracks[i].Place != ordered[i].Place {
 				t.Errorf("%s: %d is %s, want %s", name, i+1, tracks[i].Place.Rel, ordered[i].Place.Rel)

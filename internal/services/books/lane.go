@@ -89,7 +89,7 @@ func (s *Service) AskLane(folder, lane string) error {
 	if err != nil {
 		return err
 	}
-	kept := keptLane{To: []byte(to), Seen: shown(filesOf(found.WaitingBook))}
+	kept := keptLane{To: []byte(to), Seen: Shown(FilesOf(found.WaitingBook))}
 	return jobs.AddData(s.in.Queue, askLane, folder, kept, s.laneWork)
 }
 

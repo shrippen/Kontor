@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"errors"
@@ -126,7 +126,7 @@ func TestMoveBooksLeft(t *testing.T) {
 	}
 
 	// Before all is read nobody knows whose the places are.
-	w.shelves[novels].partial.Store(true)
+	w.tended[novels].partial = func() bool { return true }
 	if _, moves, stays := w.moves(t); moves != "" || strings.Count(stays, " coming, ") != 11 {
 		t.Errorf("%s|%s", moves, stays)
 	}

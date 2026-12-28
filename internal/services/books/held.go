@@ -120,7 +120,7 @@ func twinKeys(book model.Book) (out []string) {
 		out = append(out, "asin "+book.ASIN)
 	}
 	title, _, _ := partMark.cut(book.Title)
-	if authors := writers(book.Authors); title != "" && authors != "" {
+	if authors := Writers(book.Authors); title != "" && authors != "" {
 		out = append(out, "name "+title+"\n"+authors)
 	}
 	return out
@@ -250,7 +250,7 @@ func (r round) placed(book model.WaitingBook) bool {
 	if book.AuthorFrom != model.FromTags || book.TitleFrom != model.FromTags || complete(book.Wanted()) != nil {
 		return false
 	}
-	_, err := r.s.shelves[book.Library].place(book.Wanted())
+	_, err := r.s.shelves[book.Library].Place(book.Wanted())
 	return err == nil
 }
 

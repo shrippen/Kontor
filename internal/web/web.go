@@ -17,6 +17,7 @@ import (
 	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/auth"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/discover"
 	"kontor/internal/services/fetch"
@@ -49,7 +50,7 @@ const coverAge = "private, max-age=3600"
 type server struct {
 	library *library.Service
 	books   *books.Service
-	care    *books.Care // of the shelves of books
+	care    *bookcare.Care // of the shelves of books
 	inbox   *inbox.Service
 	history *history.Service
 	artists *watch.Service
@@ -67,7 +68,7 @@ type server struct {
 
 // Handler returns all routes. trusted are the proxies that may name the sender
 // of a request.
-func Handler(lib *library.Service, novels *books.Service, care *books.Care, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, words *lyrics.Service, signIn *auth.Service, counts *menu.Service, state *healthsrv.Service, finds *discover.Service, trusted []netip.Prefix, runs Runs) http.Handler {
+func Handler(lib *library.Service, novels *books.Service, care *bookcare.Care, in *inbox.Service, past *history.Service, artists *watch.Service, supply *fetch.Service, entries *waiting.Service, words *lyrics.Service, signIn *auth.Service, counts *menu.Service, state *healthsrv.Service, finds *discover.Service, trusted []netip.Prefix, runs Runs) http.Handler {
 	s := &server{library: lib, books: novels, care: care, inbox: in, history: past, artists: artists, fetch: supply, waiting: entries, lyrics: words, auth: signIn, counts: counts, health: state, finds: finds, trusted: trusted, runs: runs, pages: parse()}
 	lib.UseTasks(library.ForWords, s.wordsOf) // for runs a restart brings back
 	mux := http.NewServeMux()

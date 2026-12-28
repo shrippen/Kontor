@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"kontor/internal/model"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 )
@@ -37,36 +38,36 @@ const (
 
 // fixData is what the maintenance page has of putting right many books at once.
 type fixData struct {
-	Fix     books.Fixing
-	Texts   []textRow         // to pick from; none while nothing can be changed
-	Folders []books.FolderFix // the same for the books to move
-	Left    []books.FixSkip
-	Late    []books.FixSkip // see books.Fixing.Late
-	Picks   cut             // of Texts or Folders, which hold what the page shows
-	Waits   cut             // of Late and Left, which hold all
-	waits   []waiter        // what of them the page shows
-	Reload  string          // the query of this page, for after the look
-	SendTo  string          // where the book asked for waits, or ""
-	Looks   bool            // Kontor still looks around the books
-	Blind   string          // why it could not, or ""
-	Can     bool            // changes are allowed at all
-	None    bool            // no book is ticked, as the owner asked
-	Again   string          // againField for the links
+	Fix     bookcare.Fixing
+	Texts   []textRow            // to pick from; none while nothing can be changed
+	Folders []bookcare.FolderFix // the same for the books to move
+	Left    []bookcare.FixSkip
+	Late    []bookcare.FixSkip // see bookcare.Fixing.Late
+	Picks   cut                // of Texts or Folders, which hold what the page shows
+	Waits   cut                // of Late and Left, which hold all
+	waits   []waiter           // what of them the page shows
+	Reload  string             // the query of this page, for after the look
+	SendTo  string             // where the book asked for waits, or ""
+	Looks   bool               // Kontor still looks around the books
+	Blind   string             // why it could not, or ""
+	Can     bool               // changes are allowed at all
+	None    bool               // no book is ticked, as the owner asked
+	Again   string             // againField for the links
 	Back    backData
 	Refused string // why the last request was, a key of fixRefused, or ""
 }
 
 type textRow struct {
-	books.TextFix
+	bookcare.TextFix
 	Was, Will string // some of the text, as other programs show it and as it will be
 	Odd       int    // letters of the whole text that others show wrong
 }
 
 // fixRefused are the reasons a request is refused for that the page explains.
-var fixRefused = map[string]error{"laeuft": books.ErrNotNow, "keins": books.ErrNonePicked, "aus": books.ErrReadOnly, "voll": jobs.ErrFull, "zurueck": books.ErrNoneBack}
+var fixRefused = map[string]error{"laeuft": books.ErrNotNow, "keins": bookcare.ErrNonePicked, "aus": books.ErrReadOnly, "voll": jobs.ErrFull, "zurueck": bookcare.ErrNoneBack}
 
 // fixOf is what the page of a library shows of it, with kind listed.
-func (s *server) fixOf(r *http.Request, read books.Reading, library string, kind model.HintKind) (data fixData, err error) {
+func (s *server) fixOf(r *http.Request, read bookcare.Reading, library string, kind model.HintKind) (data fixData, err error) {
 	if why := r.URL.Query().Get(whyField); fixRefused[why] != nil {
 		data.Refused = why
 	}
@@ -80,16 +81,16 @@ func (s *server) fixOf(r *http.Request, read books.Reading, library string, kind
 	if r.URL.Query().Get(againField) != againOn {
 		data.Again = againOn
 	}
-	var texts []books.TextFix
+	var texts []bookcare.TextFix
 	switch kind {
 	case model.BookHintFolder:
 		err = data.folders(read.Folders())
 	case model.BookHintDesc:
-		var fixes []books.TextFix
+		var fixes []bookcare.TextFix
 		fixes, data.Left, data.Can, err = s.care.Texts(library)
 		if data.Can && data.idle() {
 			texts = fixes
-			data.Late = data.late(kind, picksOf(fixes, func(fix books.TextFix) books.Pick { return fix.Pick }))
+			data.Late = data.late(kind, picksOf(fixes, func(fix bookcare.TextFix) bookcare.Pick { return fix.Pick }))
 		}
 	}
 	data.Reload = afterLook(kind, r.URL.Query())
@@ -111,7 +112,7 @@ func (d fixData) Waiting() int {
 func (d *fixData) idle() bool { return !d.Fix.Running && !d.Fix.Stale }
 
 // folders takes over what can be moved, and what is known so far of the others.
-func (d *fixData) folders(list books.FolderList, err error) error {
+func (d *fixData) folders(list bookcare.FolderList, err error) error {
 	d.Left, d.Can = list.Left, list.Can
 	if err != nil || !d.idle() {
 		return err
@@ -122,27 +123,27 @@ func (d *fixData) folders(list books.FolderList, err error) error {
 	}
 	if d.Can {
 		d.Folders = list.Fixes
-		d.Late = d.late(model.BookHintFolder, picksOf(list.Fixes, func(fix books.FolderFix) books.Pick { return fix.Pick }))
+		d.Late = d.late(model.BookHintFolder, picksOf(list.Fixes, func(fix bookcare.FolderFix) bookcare.Pick { return fix.Pick }))
 	}
 	return nil
 }
 
 // late are the books of the list that the last run left out, if it was for kind.
-func (d *fixData) late(kind model.HintKind, offered []books.Pick) []books.FixSkip {
+func (d *fixData) late(kind model.HintKind, offered []bookcare.Pick) []bookcare.FixSkip {
 	if d.Fix.Kind != kind {
 		return nil
 	}
 	return d.Fix.Late(offered)
 }
 
-func picksOf[T any](fixes []T, pick func(T) books.Pick) (out []books.Pick) {
+func picksOf[T any](fixes []T, pick func(T) bookcare.Pick) (out []bookcare.Pick) {
 	for _, fix := range fixes {
 		out = append(out, pick(fix))
 	}
 	return out
 }
 
-func textRows(fixes []books.TextFix) (rows []textRow) {
+func textRows(fixes []bookcare.TextFix) (rows []textRow) {
 	for _, fix := range fixes {
 		before, cut, after := excerpt(fix.Text)
 		rows = append(rows, textRow{TextFix: fix, Was: before + garbled(cut) + after, Will: before + cut + after, Odd: odd(fix.Text)})
@@ -193,15 +194,15 @@ func garbled(text string) string {
 
 // askFixes queues putting right the picked books that have a finding. The page
 // says how far it is.
-func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []books.Pick) error) http.HandlerFunc {
+func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []bookcare.Pick) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !readForm(w, r, fixLimit) {
 			return
 		}
-		var picks []books.Pick
+		var picks []bookcare.Pick
 		for _, value := range r.PostForm[pickField] {
 			seen, folder, _ := strings.Cut(value, ":")
-			picks = append(picks, books.Pick{Folder: folder, Seen: seen})
+			picks = append(picks, bookcare.Pick{Folder: folder, Seen: seen})
 		}
 
 		library, page := r.PathValue("library"), pageAsked(r.URL.Query())
@@ -217,7 +218,7 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 		}
 		query := url.Values{"art": {string(kind)}}
 		err := ask(library, picks)
-		if errors.Is(err, books.ErrNonePicked) {
+		if errors.Is(err, bookcare.ErrNonePicked) {
 			query.Set(tickField, tickNone) // as the owner left them
 		}
 		if err != nil && page > 0 {
@@ -229,7 +230,7 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 
 // askPicked is the question before a run begins. The buttons of the list have
 // confirm; Return on a tick has not, and must not change all at once.
-func (s *server) askPicked(library string, kind model.HintKind, picks []books.Pick, page int) (question, error) {
+func (s *server) askPicked(library string, kind model.HintKind, picks []bookcare.Pick, page int) (question, error) {
 	ask := question{Title: many("care.ask."+string(kind), len(picks)), Text: libraryName(library),
 		Leave: carePath(library) + "?art=" + string(kind) + "&" + tickField + "=" + tickNone + onPage("&", page) + listAnchor, Yes: "care.yes." + string(kind), Safe: "confirm.undo"}
 	known := map[string]named{}

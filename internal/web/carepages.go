@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"kontor/internal/model"
-	"kontor/internal/services/books"
+	"kontor/internal/services/bookcare"
 )
 
 // The page of a finding has up to two long lists, each cut to pages of its own:
@@ -64,20 +64,20 @@ func findBook[T any](params url.Values, field, folder string, rows []T, isOf fun
 }
 
 // cutLists leaves of what can be put right, and of what waits, what the page shows.
-func (d *fixData) cutLists(asked url.Values, texts []books.TextFix) {
+func (d *fixData) cutLists(asked url.Values, texts []bookcare.TextFix) {
 	params, waiting := maps.Clone(asked), waitingOf(d.Late, d.Left)
 	params.Del(whyField)                                           // told once
 	if folder := params.Get(bookField); folder != "" && !d.Looks { // the look may put it elsewhere
 		params.Del(bookField)
-		picks := findBook(params, pageField, folder, texts, func(one books.TextFix, folder string) bool { return one.Folder == folder }) ||
-			findBook(params, pageField, folder, d.Folders, func(one books.FolderFix, folder string) bool { return one.Folder == folder })
+		picks := findBook(params, pageField, folder, texts, func(one bookcare.TextFix, folder string) bool { return one.Folder == folder }) ||
+			findBook(params, pageField, folder, d.Folders, func(one bookcare.FolderFix, folder string) bool { return one.Folder == folder })
 		if findBook(params, waitField, folder, waiting, waiter.isOf) && !picks {
 			d.SendTo = "?" + params.Encode() + waitAnchor
 		}
 	}
 
 	if len(texts) > 0 {
-		var shown []books.TextFix
+		var shown []bookcare.TextFix
 		shown, d.Picks = cutRows(params, pageField, listAnchor, texts)
 		d.Texts = textRows(shown)
 	} else {

@@ -23,8 +23,8 @@ import (
 )
 
 var (
-	// errChanged means the owner has seen other files than are there now.
-	errChanged = errors.New("the folder changed since it was read; it is read again once nobody writes to it")
+	// ErrChanged means the owner has seen other files than are there now.
+	ErrChanged = errors.New("the folder changed since it was read; it is read again once nobody writes to it")
 
 	errName = errors.New("the name of a file is not UTF-8, rename it")
 
@@ -124,7 +124,7 @@ func (b build) target() (string, error) {
 	if err := b.lib.check(b.lib.Changes.Writable()); err != nil {
 		return "", err
 	}
-	to, err := b.lib.place(b.book.Wanted())
+	to, err := b.lib.Place(b.book.Wanted())
 	if err != nil {
 		return "", err
 	}
@@ -175,8 +175,8 @@ func (b build) unchanged(ctx context.Context) error {
 	if i := slices.IndexFunc(now, func(f model.File) bool { return !utf8.ValidString(f.Name) }); i >= 0 {
 		return fmt.Errorf("%w: %q", errName, now[i].Name)
 	}
-	if !scan.Same(filesOf(b.book), now) {
-		return errChanged
+	if !scan.Same(FilesOf(b.book), now) {
+		return ErrChanged
 	}
 	return nil
 }
@@ -242,7 +242,7 @@ func (b build) m4b(ctx context.Context) (from plan.BookFiles, work string, err e
 
 // joins says whether an m4b must be made of the files of a book.
 func joins(book model.WaitingBook) bool {
-	return book.Audio != 1 || !isM4B(book.Files[0].Name)
+	return book.Audio != 1 || !IsM4B(book.Files[0].Name)
 }
 
 // join makes the m4b, unless one of the same parts is there. The list names

@@ -17,6 +17,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/library"
 	"kontor/internal/settings"
@@ -28,11 +29,11 @@ import (
 var bookFolders = map[*sql.DB]map[string]files.Folders{}
 
 // cares hold the one Care of each service a test has pages or runs for.
-var cares = map[*books.Service]*books.Care{}
+var cares = map[*books.Service]*bookcare.Care{}
 
-func careOf(t testing.TB, service *books.Service) *books.Care {
+func careOf(t testing.TB, service *books.Service) *bookcare.Care {
 	if cares[service] == nil {
-		keep(t, cares, service, books.NewCare(service))
+		keep(t, cares, service, bookcare.New(service))
 	}
 	return cares[service]
 }

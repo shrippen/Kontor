@@ -1,10 +1,11 @@
-package books
+package bookcare
 
 import (
 	"testing"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/books"
 	"kontor/internal/services/jobs"
 	"kontor/internal/testkit"
 )
@@ -59,8 +60,8 @@ func TestRetireRunLeavesUndone(t *testing.T) {
 	start := func() *jobs.Queue {
 		queue := jobs.New()
 		queue.Keep("fixes", journal)
-		w.s.UseInbox(Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
-		w.care = NewCare(w.s)
+		w.s.UseInbox(books.Inbox{Fixes: queue, Queue: jobs.New(), Looks: jobs.New()})
+		w.care = New(w.s)
 		return queue
 	}
 	queue := start()

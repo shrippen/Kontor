@@ -166,7 +166,7 @@ func TestLaneMoveRefused(t *testing.T) {
 	inbox = w.tree(t, novels, model.RootInbox)
 	must(t, w.AskLane("auto/Audiobooks/Sea", model.LanePreview))
 	w.idle(t)
-	if got := w.arrival(t, "auto/Audiobooks/Sea"); !errors.Is(got.Failed, errChanged) || !maps.Equal(w.tree(t, novels, model.RootInbox), inbox) {
+	if got := w.arrival(t, "auto/Audiobooks/Sea"); !errors.Is(got.Failed, ErrChanged) || !maps.Equal(w.tree(t, novels, model.RootInbox), inbox) {
 		t.Errorf("changed: %v", got.Failed)
 	}
 }

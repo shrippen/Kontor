@@ -37,8 +37,16 @@ var (
 	errEmpty = errors.New("no books in the library; is it mounted?")
 )
 
-// fixPause is how often AwaitFix and a run of checks look.
-const fixPause = 500 * time.Millisecond
+// EndsRun is a failure that is not of the one thing a run is at: it ends the run.
+type EndsRun struct{ Err error }
+
+func (e EndsRun) Error() string { return e.Err.Error() }
+
+// Unwrap returns the failure itself.
+func (e EndsRun) Unwrap() error { return e.Err }
+
+// FixPause is how often AwaitFix and a run of checks look.
+const FixPause = 500 * time.Millisecond
 
 // ChapterReader reads the chapters of an audio file (drivers/ffmpeg).
 type ChapterReader interface {
@@ -84,7 +92,7 @@ type Service struct {
 	in       *inbox     // nil: books are only read
 	turn     sync.Mutex // one request of the owner about a waiting book at a time
 	backup   *backup    // nil: kontor.yaml names no folder of originals
-	scanned  scanHook
+	scanned  ScanHook
 }
 
 // New returns the service for these libraries; it touches none of their folders.
@@ -111,14 +119,14 @@ func (s *Service) shelf(library string) (*shelf, error) {
 	return nil, ErrNoLibrary
 }
 
-// place is where the m4b of a book belongs in the library, by its path rules.
-func (l Library) place(book model.Book) (string, error) {
-	return l.Paths.Track(plan.BookTags(book), m4b)
+// Place is where the m4b of a book belongs in the library, by its path rules.
+func (l Library) Place(book model.Book) (string, error) {
+	return l.Paths.Track(plan.BookTags(book), M4B)
 }
 
-// shown stands for what a page showed of a book: files, and what is to become
+// Shown stands for what a page showed of a book: files, and what is to become
 // of them.
-func shown(files []model.File, will ...string) string {
+func Shown(files []model.File, will ...string) string {
 	sum := sha256.New()
 	for _, file := range files {
 		fmt.Fprintf(sum, "%q %d %d\n", file.Name, file.Size, file.Changed.UnixNano())
@@ -127,24 +135,34 @@ func shown(files []model.File, will ...string) string {
 	return hex.EncodeToString(sum.Sum(nil)[:8])
 }
 
-// library is the Library of a name that Names has, as the service uses it.
-func (s *Service) library(name string) *Library { return &s.shelves[name].Library }
+// Library is the Library of a name that Names has, as the service uses it.
+func (s *Service) Library(name string) *Library { return &s.shelves[name].Library }
 
-// onScan has hook told of the scans, see scanHook.
-func (s *Service) onScan(hook scanHook) { s.scanned = hook }
+// OnScan has hook told of the scans, see ScanHook.
+func (s *Service) OnScan(hook ScanHook) { s.scanned = hook }
 
-// queues are those of Inbox for what is put right and for the looks; nil while
+// Queues are those of Inbox for what is put right and for the looks; nil while
 // books are only read.
-func (s *Service) queues() (fixes, looks *jobs.Queue) {
+func (s *Service) Queues() (fixes, looks *jobs.Queue) {
 	if s.in == nil {
 		return nil, nil
 	}
 	return s.in.Fixes, s.in.Looks
 }
 
-// holdTurn lets one request of the owner through at a time, see turn; call what
+// HoldTurn lets one request of the owner through at a time, see turn; call what
 // it returns once done.
-func (s *Service) holdTurn() (release func()) {
+func (s *Service) HoldTurn() (release func()) {
 	s.turn.Lock()
 	return s.turn.Unlock
 }
+
+// Await notes that a job that came back waits for the libraries to be read, so
+// that no scan waits for its run meanwhile; call what it returns once done.
+func (s *Service) Await() (done func()) {
+	s.awaiting.Store(true)
+	return func() { s.awaiting.Store(false) }
+}
+
+// Awaiting says whether such a job waits, see Await.
+func (s *Service) Awaiting() bool { return s.awaiting.Load() }

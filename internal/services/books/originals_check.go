@@ -166,7 +166,7 @@ func (s *Service) checkOriginals(ctx context.Context) error {
 		}
 		s.backup.checked.step()
 	}
-	s.warm()
+	s.Warm()
 	if unchecked > 0 {
 		return fmt.Errorf("%d originals not checked, the first: %w", unchecked, first)
 	}
@@ -204,7 +204,7 @@ func (s *Service) awaitRead(ctx context.Context) (compared, error) {
 		select {
 		case <-ctx.Done():
 			return compared{}, ctx.Err()
-		case <-time.After(fixPause):
+		case <-time.After(FixPause):
 		}
 	}
 }
@@ -611,7 +611,7 @@ func (c *compared) match() {
 
 	for i := range c.matches {
 		c.checkOf(&c.matches[i], c.originals[i])
-		c.matches[i].Seen = shown(byFileName(c.originals[i]))
+		c.matches[i].Seen = Shown(byFileName(c.originals[i]))
 	}
 }
 

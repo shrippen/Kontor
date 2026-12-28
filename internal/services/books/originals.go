@@ -257,7 +257,7 @@ func filesOfOriginal(one model.Original) (out []model.File) {
 
 // isSound says whether a file of an original is one of its audio files; macOS
 // leaves "._1.mp3" beside "1.mp3".
-func isSound(file model.File) bool { return !hidden(file) && scan.Music(file.Name) }
+func isSound(file model.File) bool { return !Hidden(file) && scan.Music(file.Name) }
 
 // read opens the audio files of an original and puts them first, in the order
 // they are heard. What cannot be read says so in its Problem.
@@ -282,7 +282,7 @@ func (b *backup) read(one model.Original) (model.Original, error) {
 	if err != nil {
 		return one, err
 	}
-	inOrder(found.Tracks)
+	InOrder(found.Tracks)
 
 	listed := map[string]model.File{}
 	for _, file := range sound {
@@ -292,7 +292,7 @@ func (b *backup) read(one model.Original) (model.Original, error) {
 	for _, track := range found.Tracks {
 		file := model.OriginalFile{
 			File:   listed[below(found, track)],
-			Length: track.Length, Said: saidBy(track), Problem: track.Problem,
+			Length: track.Length, Said: SaidBy(track), Problem: track.Problem,
 		}
 		if readable(track) {
 			if file.Estimated, err = scan.Estimated(b.folders, track.Place); err != nil {

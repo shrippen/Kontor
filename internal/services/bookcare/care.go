@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"path"
@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 )
 
 // Hints says what the books of a library need (G-07), going by the last scan.
@@ -129,10 +130,10 @@ func (l *tended) rooms(cards []model.BookEntry, shut model.Shut) []room {
 	out := make([]room, len(cards))
 	for i, book := range cards {
 		spots[i].folder = book.Folder
-		if to, err := l.place(book.Tagged().Clean()); err == nil {
+		if to, err := l.Place(book.Tagged().Clean()); err == nil {
 			spots[i].want, out[i].name = path.Dir(to), path.Base(to)
 		}
-		for folder := range above(book.Folder) {
+		for folder := range books.Above(book.Folder) {
 			below[folder] = true
 		}
 	}
@@ -168,7 +169,7 @@ func taken(spots []spot) []bool {
 	for _, one := range spots {
 		for _, place := range one.places() {
 			at[place]++
-			for folder := range above(place) {
+			for folder := range books.Above(place) {
 				below[folder]++
 			}
 		}
@@ -181,7 +182,7 @@ func taken(spots []spot) []bool {
 		}
 		want := model.AnyCaseForm(one.want)
 		n := at[want] + below[want]
-		for folder := range above(want) {
+		for folder := range books.Above(want) {
 			n += at[folder]
 		}
 		for _, own := range one.places() {
@@ -214,7 +215,7 @@ func asBook(files []model.File) []model.BookFile {
 	for _, file := range files {
 		out = append(out, model.BookFile{File: file})
 	}
-	slices.SortStableFunc(out, func(a, b model.BookFile) int { return rank(a) - rank(b) })
+	slices.SortStableFunc(out, func(a, b model.BookFile) int { return books.Rank(a) - books.Rank(b) })
 	return out
 }
 
@@ -273,14 +274,14 @@ func folderHints(book model.BookEntry, at room) (out []model.BookHint) {
 // unless it refuses the folder: for a name it cannot use, for what problemOf
 // finds, or as the library has the folder already.
 func filesHint(book model.BookEntry, taken bool) model.HintKind {
-	if book.Audio == 1 && "."+book.Format == m4b {
+	if book.Audio == 1 && "."+book.Format == books.M4B {
 		return ""
 	}
-	if badName(book) {
+	if books.BadName(book) {
 		return model.BookHintName
 	}
 	audio := book.Files[:min(book.Audio, len(book.Files))]
-	switch problemOf(audio, book.Broken) {
+	switch books.ProblemOf(audio, book.Broken) {
 	case model.BookSeveral:
 		return model.BookHintSeveral
 	case model.BookBroken:

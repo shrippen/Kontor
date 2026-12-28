@@ -1,4 +1,4 @@
-package books
+package bookcare
 
 import (
 	"fmt"
@@ -43,13 +43,6 @@ func jungle(dice *rand.Rand) (books map[string]audio, others []string) {
 		others = append(others, path.Join(folder(5), any("cover.jpg", "desc.txt", "author.PNG", ".DS_Store", ".directory", "map.pdf", "x.jpg", ".note")))
 	}
 	return books, others
-}
-
-func upTo(n uint64) (out []uint64) {
-	for seed := range n {
-		out = append(out, seed)
-	}
-	return out
 }
 
 // strays works out anew, from names alone, which files keep a book: no book has

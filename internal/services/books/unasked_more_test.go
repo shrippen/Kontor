@@ -114,7 +114,7 @@ func (j *jumble) returns(t *testing.T) {
 	root := j.folders[novels][model.RootLibrary]
 	var all []string
 	must(t, fs.WalkDir(os.DirFS(root), ".", func(name string, d fs.DirEntry, err error) error {
-		if err == nil && isM4B(name) && name != furniture {
+		if err == nil && IsM4B(name) && name != furniture {
 			all = append(all, path.Dir(name))
 		}
 		return err

@@ -13,6 +13,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/paths"
+	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/settings"
 	"kontor/internal/testkit"
@@ -249,7 +250,7 @@ func (c advice) follow(o tidy, service *books.Service, list func(want ...string)
 	if got := folders(list()); !slices.Equal(got, c.moves) {
 		o.Errorf("%q can be moved, want %q", got, c.moves)
 	}
-	if now, err := careOf(o, service).Folders("Novels & Plays"); err != nil || (c.stays != "") != slices.ContainsFunc(now.Left, func(one books.FixSkip) bool { return string(one.Why) == c.stays }) {
+	if now, err := careOf(o, service).Folders("Novels & Plays"); err != nil || (c.stays != "") != slices.ContainsFunc(now.Left, func(one bookcare.FixSkip) bool { return string(one.Why) == c.stays }) {
 		o.Errorf("%+v %v, want %q", now.Left, err, c.stays)
 	}
 }

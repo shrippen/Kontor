@@ -172,7 +172,7 @@ func TestCheckWaits(t *testing.T) {
 			decoder.after = func(string) {
 				decoder.after = nil
 				over := busy(t, s, log)
-				time.AfterFunc(2*fixPause, func() {
+				time.AfterFunc(2*FixPause, func() {
 					defer close(ended)
 					over()
 				})
@@ -376,7 +376,7 @@ func TestCheckOfAnotherBook(t *testing.T) {
 func TestCheckStopWhileWaiting(t *testing.T) {
 	s, _, _, _, _ := twoChecked(t)
 	s.shelves[novels].progress.set(Progress{Running: true})
-	ctx, stop := context.WithTimeout(context.Background(), 2*fixPause)
+	ctx, stop := context.WithTimeout(context.Background(), 2*FixPause)
 	defer stop()
 	if err := s.checkOriginals(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("run: %v", err)
@@ -476,7 +476,7 @@ func TestCheckReasonsThatStay(t *testing.T) {
 			s, _, _, _, log := twoChecked(t)
 			readOriginals(t, s, 2)
 			spoil(t, s, log)
-			ctx, stop := context.WithTimeout(context.Background(), 8*fixPause)
+			ctx, stop := context.WithTimeout(context.Background(), 8*FixPause)
 			defer stop()
 			if _, err := s.awaitRead(ctx); !errors.Is(err, errUnsettled) {
 				t.Errorf("%v", err)
