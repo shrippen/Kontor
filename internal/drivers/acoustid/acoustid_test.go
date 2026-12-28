@@ -162,7 +162,7 @@ func TestIdentify(t *testing.T) {
 	}
 
 	want := []model.SoundHit{
-		{Score: 0.97, Recordings: []model.SoundRecording{{ID: first, Title: "Fog", Artists: []string{"Ann", "Bo"}, Length: 215 * time.Second,
+		{Score: 0.97, Recordings: []model.SoundRecording{{ID: first, Title: "Fog", Artists: []string{"Ann", "Bo"},
 			Groups: [][]string{{"Live"}, nil}}}},
 		{Score: 0.85, Recordings: []model.SoundRecording{{ID: second}}},
 	}

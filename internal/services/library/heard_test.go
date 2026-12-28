@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -35,7 +36,7 @@ func (h *hearing) Identify(_ context.Context, print string, _ time.Duration) ([]
 	if !h.other[print] {
 		return nil, nil
 	}
-	rec := model.SoundRecording{ID: "heard-" + print, Title: "Open Sea", Artists: []string{"Bo"}, Length: time.Minute}
+	rec := model.SoundRecording{ID: "heard-" + print, Title: "Open Sea", Artists: []string{"Bo"}}
 	return []model.SoundHit{{Score: 0.99, Recordings: []model.SoundRecording{rec}}}, nil
 }
 
@@ -167,4 +168,88 @@ func TestHideHeard(t *testing.T) {
 	if err := w.library.ShowHeard(); err != nil || len(w.heard(t)) != 1 {
 		t.Error("shown:", err)
 	}
+}
+
+// locked prints like fpcalc: a file that cannot be opened has no print, and,
+// if quiet, no error either.
+type locked struct{ quiet bool }
+
+func (l locked) Print(_ context.Context, file string) (string, time.Duration, error) {
+	opened, err := os.Open(file)
+	if err != nil && l.quiet {
+		return "", 0, nil
+	}
+	if err != nil {
+		return "", 0, err
+	}
+	opened.Close()
+	return filepath.Base(file), time.Minute, nil
+}
+
+func (w world) lock(t *testing.T, rel string, mode os.FileMode) {
+	t.Helper()
+	if err := os.Chmod(w.path(rel), mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Albums that cannot be checked do not hold up the others: they wait some
+// days and go to the end of the line.
+func TestCheckTagsUnreadable(t *testing.T) {
+	w := newWorld(t)
+	const share = 100
+	for i := range share + 1 {
+		w.song(t, fmt.Sprintf("Ann/%03d/1.flac", i), "Fog")
+	}
+	w.scan(t, library.Result{Albums: share + 1, Read: share + 1})
+	for i := range share {
+		w.lock(t, fmt.Sprintf("Ann/%03d/1.flac", i), 0)
+	}
+	finder := &hearing{}
+	w.library.UseSound(locked{}, finder)
+	now := time.Now()
+	w.check(t, now, 1)
+	w.check(t, now.Add(24*time.Hour), 0) // not yet again
+
+	for i := range share {
+		w.lock(t, fmt.Sprintf("Ann/%03d/1.flac", i), 0o644)
+	}
+	w.check(t, now.Add(5*24*time.Hour), share)
+}
+
+// A file without a print that cannot be read is not "nothing against it": it is
+// tried again after days.
+func TestCheckTagsNoPrint(t *testing.T) {
+	w := newWorld(t)
+	w.song(t, "Ann/Fog/1.flac", "Fog")
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	w.lock(t, "Ann/Fog/1.flac", 0)
+	finder := &hearing{}
+	w.library.UseSound(locked{quiet: true}, finder)
+	now := time.Now()
+	w.check(t, now, 0)
+
+	w.lock(t, "Ann/Fog/1.flac", 0o644)
+	w.check(t, now.Add(5*24*time.Hour), 1)
+	if len(finder.asked) != 1 {
+		t.Error("asked:", finder.asked)
+	}
+}
+
+// A night tries no more than three times its share of albums.
+func TestCheckTagsTries(t *testing.T) {
+	w := newWorld(t)
+	const share, tries = 100, 300
+	for i := range tries + 1 {
+		w.song(t, fmt.Sprintf("Ann/%03d/1.flac", i), "Fog")
+	}
+	w.scan(t, library.Result{Albums: tries + 1, Read: tries + 1})
+	for i := range tries {
+		w.lock(t, fmt.Sprintf("Ann/%03d/1.flac", i), 0)
+	}
+	w.library.UseSound(locked{}, &hearing{})
+	now := time.Now()
+	w.check(t, now, 0)
+	w.check(t, now.Add(time.Hour), 0) // also after a restart
+	w.check(t, now.Add(24*time.Hour), 1)
 }

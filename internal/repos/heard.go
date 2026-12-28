@@ -12,16 +12,24 @@ import (
 // sameHeard joins an answer with the file it was asked about.
 const sameHeard = "f.folder = h.folder AND f.name = h.name AND f.size = h.size AND f.changed = h.changed"
 
-// DueSound returns at most limit albums with a file that was never asked about
-// as it is now, or before the time: the longest waiting first. It forgets the
-// answers of files that are gone or changed (#290).
-func (r *Albums) DueSound(before time.Time, limit int) ([]string, error) {
+// dueHeard picks the files never asked about, answered before the first time
+// or failed before the second.
+const dueHeard = "(h.asked IS NULL OR h.asked < CASE h.failed WHEN 0 THEN ? ELSE ? END)"
+
+// Due are the times before which an answer and a failure are old.
+type Due struct{ Answered, Failed time.Time }
+
+// DueSound returns at most limit albums with a file that is due: those that did
+// not fail first, the longest waiting of them first. It forgets the answers of
+// files that are gone or changed (#290).
+func (r *Albums) DueSound(due Due, limit int) ([]string, error) {
 	if _, err := r.db.Exec("DELETE FROM heard AS h WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + sameHeard + ")"); err != nil {
 		return nil, err
 	}
 	rows, err := r.db.Query(`SELECT t.folder FROM tracks t LEFT JOIN heard h ON h.folder = t.folder AND h.name = t.name
-		WHERE t.problem = '' AND (h.asked IS NULL OR h.asked < ?)
-		GROUP BY t.folder ORDER BY MIN(ifnull(h.asked, 0)), t.folder LIMIT ?`, before.Unix(), limit)
+		WHERE t.problem = '' AND `+dueHeard+`
+		GROUP BY t.folder ORDER BY MIN(ifnull(h.failed, 0)), MIN(ifnull(h.asked, 0)), t.folder LIMIT ?`,
+		due.Answered.Unix(), due.Failed.Unix(), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -38,19 +46,21 @@ func (r *Albums) DueSound(before time.Time, limit int) ([]string, error) {
 	return out, rows.Err()
 }
 
-// SoundAsked counts the albums asked about since then.
-func (r *Albums) SoundAsked(since time.Time) (n int, err error) {
-	err = r.db.QueryRow("SELECT COUNT(DISTINCT folder) FROM heard WHERE asked >= ?", since.Unix()).Scan(&n)
-	return n, err
+// SoundAsked counts the albums with an answer since then, and all that were
+// tried.
+func (r *Albums) SoundAsked(since time.Time) (answered, tried int, err error) {
+	err = r.db.QueryRow("SELECT COUNT(DISTINCT CASE failed WHEN 0 THEN folder END), COUNT(DISTINCT folder) FROM heard WHERE asked >= ?",
+		since.Unix()).Scan(&answered, &tried)
+	return answered, tried, err
 }
 
 // UnheardTracks are the files of an album that are due, with what their tags say.
-func (r *Albums) UnheardTracks(folder string, before time.Time) ([]model.TaggedSound, error) {
-	rows, err := r.db.Query(`SELECT f.name, f.size, f.changed, t.artist, t.title, t.length_ms, g.tags FROM tracks t
+func (r *Albums) UnheardTracks(folder string, due Due) ([]model.TaggedSound, error) {
+	rows, err := r.db.Query(`SELECT f.name, f.size, f.changed, t.artist, t.title, g.tags FROM tracks t
 		JOIN files f ON f.folder = t.folder AND f.name = t.name JOIN track_tags g ON g.track_id = t.id
 		LEFT JOIN heard h ON h.folder = f.folder AND h.name = f.name AND h.size = f.size AND h.changed = f.changed
-		WHERE t.folder = ? AND t.problem = '' AND (h.asked IS NULL OR h.asked < ?) ORDER BY t.disc, t.track, t.name`,
-		folder, before.Unix())
+		WHERE t.folder = ? AND t.problem = '' AND `+dueHeard+` ORDER BY t.disc, t.track, t.name`,
+		folder, due.Answered.Unix(), due.Failed.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -59,9 +69,9 @@ func (r *Albums) UnheardTracks(folder string, before time.Time) ([]model.TaggedS
 	var out []model.TaggedSound
 	for rows.Next() {
 		one := model.TaggedSound{AlbumFile: model.AlbumFile{Folder: folder}}
-		var changed, ms int64
+		var changed int64
 		var raw []byte
-		if err := rows.Scan(&one.Name, &one.Size, &changed, &one.Artist, &one.Title, &ms, &raw); err != nil {
+		if err := rows.Scan(&one.Name, &one.Size, &changed, &one.Artist, &one.Title, &raw); err != nil {
 			return nil, err
 		}
 		var tags model.Tags
@@ -75,7 +85,7 @@ func (r *Albums) UnheardTracks(folder string, before time.Time) ([]model.TaggedS
 			one.Album = albums[0]
 		}
 		one.ReleaseType = tags[model.TagReleaseType]
-		one.Changed, one.Length = time.Unix(0, changed), time.Duration(ms)*time.Millisecond
+		one.Changed = time.Unix(0, changed)
 		out = append(out, one)
 	}
 	return out, rows.Err()
@@ -84,8 +94,15 @@ func (r *Albums) UnheardTracks(folder string, before time.Time) ([]model.TaggedS
 // SetHeard keeps the answer for a file; other is what speaks against its tags,
 // the zero value if nothing does.
 func (r *Albums) SetHeard(file model.AlbumFile, other model.SoundRecording, off model.SoundOff, asked time.Time) error {
-	_, err := r.db.Exec("INSERT OR REPLACE INTO heard (folder, name, size, changed, asked, recording, artist, title, off) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	_, err := r.db.Exec("INSERT OR REPLACE INTO heard (folder, name, size, changed, asked, failed, recording, artist, title, off) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?)",
 		file.Folder, file.Name, file.Size, file.Changed.UnixNano(), asked.Unix(), other.ID, strings.Join(other.Artists, ", "), other.Title, off)
+	return err
+}
+
+// SetUnheard notes that a file could not be asked about.
+func (r *Albums) SetUnheard(file model.AlbumFile, tried time.Time) error {
+	_, err := r.db.Exec("INSERT OR REPLACE INTO heard (folder, name, size, changed, asked, failed, recording, artist, title, off) VALUES (?, ?, ?, ?, ?, 1, '', '', '', '')",
+		file.Folder, file.Name, file.Size, file.Changed.UnixNano(), tried.Unix())
 	return err
 }
 

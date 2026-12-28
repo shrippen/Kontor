@@ -26,7 +26,7 @@ func (tide) Identify(_ context.Context, print string, _ time.Duration) ([]model.
 	if !strings.HasSuffix(print, "Bo/Sea/Tide.flac") {
 		return nil, nil
 	}
-	rec := model.SoundRecording{ID: "0b6a0000-0000-0000-0000-000000000001", Title: "Open Water", Artists: []string{"Di"}, Length: time.Minute}
+	rec := model.SoundRecording{ID: "0b6a0000-0000-0000-0000-000000000001", Title: "Open Water", Artists: []string{"Di"}}
 	return []model.SoundHit{{Score: 0.99, Recordings: []model.SoundRecording{rec}}}, nil
 }
 

@@ -161,10 +161,9 @@ type answer struct {
 	Results []struct {
 		Score      float64 `json:"score"`
 		Recordings []struct {
-			ID       string  `json:"id"`
-			Title    string  `json:"title"`
-			Duration float64 `json:"duration"` // seconds
-			Artists  []struct {
+			ID      string `json:"id"`
+			Title   string `json:"title"`
+			Artists []struct {
 				Name string `json:"name"`
 			} `json:"artists"`
 			ReleaseGroups []struct {
@@ -213,7 +212,7 @@ func hitsIn(got answer) []model.SoundHit {
 			if !idFormat.MatchString(r.ID) {
 				continue
 			}
-			one := model.SoundRecording{ID: r.ID, Title: r.Title, Length: time.Duration(r.Duration * float64(time.Second))}
+			one := model.SoundRecording{ID: r.ID, Title: r.Title}
 			for _, artist := range r.Artists {
 				one.Artists = append(one.Artists, artist.Name)
 			}

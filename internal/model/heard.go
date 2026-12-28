@@ -1,7 +1,5 @@
 package model
 
-import "time"
-
 // SoundHit is one result of AcoustID for a file: how alike the sounds are, 1 at
 // most, and the recordings it knows for it.
 type SoundHit struct {
@@ -15,7 +13,6 @@ type SoundRecording struct {
 	ID      string
 	Title   string
 	Artists []string
-	Length  time.Duration // 0: not told
 	// Groups has the secondary types of each release group it is on, e.g.
 	// {{"Live"}, {}}; none: AcoustID names no release group.
 	Groups [][]string
@@ -36,7 +33,6 @@ type TaggedSound struct {
 	Artist      string
 	Title       string
 	RecordingID string // "" if the tags name none
-	Length      time.Duration
 	Album       string
 	ReleaseType []string // of the album, e.g. {"album", "live"}
 }

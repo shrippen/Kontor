@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
+	"unicode"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
@@ -15,59 +15,78 @@ const (
 	// the tags. The same recording in another encoding scores above it; between
 	// the 0.8 that counts as known and it lie other masters and edits.
 	SureScore = 0.95
-	// lengthOff is how much the length of a file without a recording ID must
-	// differ from each heard recording to be another one: fade-outs and
-	// silence at the ends differ by less.
-	lengthOff = 15 * time.Second
+	// alikeSpelling is the share of letter pairs from which two titles are
+	// spellings of one: "Colour" and "Color" share two thirds.
+	alikeSpelling = 0.6
 )
 
-// remaster marks a title as another master of the same recording:
-// "Fog (2011 Remaster)", "Fog - Remastered".
-var remaster = regexp.MustCompile(`(?i)\s*([(\[][^()\[\]]*remaster[^()\[\]]*[)\]]| - [^-()]*remaster[^-()]*$)`)
+// liveWords name a live recording.
+const liveWords = `live|unplugged|in concert|en concert|en vivo|ao vivo|dal vivo|(im )?konzert`
 
-// saysLive finds a live recording named in a title or a type.
-var saysLive = regexp.MustCompile(`(?i)\b(live|unplugged|in concert)\b`)
+var (
+	// saysLive finds a live recording named in a title or a type.
+	saysLive = regexp.MustCompile(`(?i)\b(` + liveWords + `)\b`)
+	// version marks a title as a remaster or a live take of the same piece:
+	// "Fog (2011 Remaster)", "Fog - Live at the Hall".
+	version = regexp.MustCompile(`(?i)\s*([(\[][^()\[\]]*\b(remaster(ed)?|` + liveWords + `)\b[^()\[\]]*[)\]]` +
+		`| - [^-()]*\b(remaster(ed)?|` + liveWords + `)\b[^-()]*$)`)
+)
+
+// nameless are the words of a title that do not name it: articles and what
+// tells versions and parts apart.
+var nameless = wordSet("the a an der die das ein eine le la les l el los las il lo i gli un une uno una de het " +
+	"version mix remix mono stereo remaster remastered edit single album radio live acoustic instrumental " +
+	"demo take original extended part pt vol volume feat ft featuring bonus track")
+
+// scripts are those titles are told apart by.
+var scripts = []*unicode.RangeTable{unicode.Latin, unicode.Cyrillic, unicode.Greek, unicode.Han, unicode.Hiragana,
+	unicode.Katakana, unicode.Hangul, unicode.Arabic, unicode.Hebrew, unicode.Thai, unicode.Armenian, unicode.Georgian,
+	unicode.Devanagari}
 
 // OtherSound returns the recording a file is heard as where that surely is not
 // what its tags name, and how it differs; else false. hits are those AcoustID
 // knows well enough, the most alike first.
 //
-//	tags name a recording ID ─► not among the hits, and
-//	                             none has title and artist     ─► other
-//	                             one has, but live against not ─► live, studio
-//	tags name none           ─► title AND length differ from all ─► other
+//	tagged recording ID among the hits  ─► nothing
+//	no title of the hits could be meant ─► other
+//	same title and artist, but live against not ─► live, studio
 func OtherSound(tags model.TaggedSound, hits []model.SoundHit) (model.SoundRecording, model.SoundOff, bool) {
 	none := model.SoundRecording{}
 	if len(hits) == 0 || hits[0].Score < SureScore || nameKey(tags.Title) == "" {
 		return none, model.SoundOther, false
 	}
-	// One without a name says nothing that could be shown.
-	var heard model.SoundRecording
-	for _, r := range hits[0].Recordings {
-		if r.Title != "" {
-			heard = r
-			break
-		}
-	}
-	if heard.ID == "" {
+	heard, shown := firstNamed(hits[0])
+	if !shown {
 		return none, model.SoundOther, false
 	}
-	named := false
+	possible, same := false, false
 	for _, hit := range hits {
 		for _, r := range hit.Recordings {
 			if tags.RecordingID != "" && r.ID == tags.RecordingID {
 				return none, model.SoundOther, false
 			}
-			named = named || mayBe(tags, r)
+			possible = possible || mayMean(tags.Title, r.Title)
+			same = same || sameRecording(tags, r)
 		}
 	}
-	if !named {
+	if !possible {
 		return heard, model.SoundOther, true
 	}
-	if off := liveness(tags, hits); off != model.SoundOther {
+	if off := liveness(tags, hits); same && off != model.SoundOther {
 		return heard, off, true
 	}
 	return none, model.SoundOther, false
+}
+
+// firstNamed is the first recording of a hit with a name: one without says nothing
+// that could be shown.
+func firstNamed(hit model.SoundHit) (model.SoundRecording, bool) {
+	for _, r := range hit.Recordings {
+		if r.Title != "" {
+			return r, true
+		}
+	}
+	return model.SoundRecording{}, false
 }
 
 // sureGroups counts the release groups of the recordings of the sure hits:
@@ -116,23 +135,75 @@ func liveness(tags model.TaggedSound, hits []model.SoundHit) model.SoundOff {
 	return model.SoundOther
 }
 
-// mayBe says whether the tags may name this recording by its name. Recordings
-// merged at MusicBrainz keep their name under another ID.
-func mayBe(tags model.TaggedSound, r model.SoundRecording) bool {
-	title, heard := nameKey(tags.Title), nameKey(r.Title)
-	if tags.RecordingID != "" {
-		return title == heard && sameArtist(tags.Artist, r.Artists)
-	}
-	if heard == "" || strings.Contains(title, heard) || strings.Contains(heard, title) {
+// mayMean says whether a title could name a recording of this name, whatever
+// the version, spelling or script:
+//
+//	"Fog (mono)" ~ "Fog", "No. 5: Allegro" ~ "No. 5 in C: Allegro",
+//	"Colour" ~ "Color", "Gruppa krovi" ~ "Группа крови"; "Gull" !~ "Open Sea"
+func mayMean(title, heard string) bool {
+	ours, theirs := wrkit.FoldedKey(title), wrkit.FoldedKey(heard)
+	if theirs == "" || strings.Contains(ours, theirs) || strings.Contains(theirs, ours) {
 		return true
 	}
-	return r.Length == 0 || (r.Length-tags.Length).Abs() <= lengthOff
+	if otherScripts(title, heard) {
+		return true
+	}
+
+	// A title of numbers and versions alone names nothing to tell apart.
+	left, right := titleWords(title), titleWords(heard)
+	if len(left) == 0 || len(right) == 0 {
+		return true
+	}
+	shared := func(word string) bool { return slices.Contains(right, word) }
+	return slices.ContainsFunc(left, shared) || wrkit.LikePairs(ours, theirs) >= alikeSpelling
 }
 
-// nameKey is what titles of the same recording share: guests and remasters
-// aside.
+// titleWords are the folded words that name a title.
+func titleWords(title string) []string {
+	var out []string
+	for _, word := range nameWords(title) {
+		key := wrkit.FoldedKey(word)
+		if !nameless[key] && strings.IndexFunc(key, unicode.IsLetter) >= 0 {
+			out = append(out, key)
+		}
+	}
+	return out
+}
+
+// otherScripts says whether both titles have letters, but of no script they
+// share.
+func otherScripts(a, b string) bool {
+	written := func(text string, script *unicode.RangeTable) bool {
+		return strings.IndexFunc(text, func(r rune) bool { return unicode.Is(script, r) }) >= 0
+	}
+	inA, inB := false, false
+	for _, script := range scripts {
+		x, y := written(a, script), written(b, script)
+		if x && y {
+			return false
+		}
+		inA, inB = inA || x, inB || y
+	}
+	return inA && inB
+}
+
+func wordSet(words string) map[string]bool {
+	out := map[string]bool{}
+	for _, word := range strings.Fields(words) {
+		out[word] = true
+	}
+	return out
+}
+
+// sameRecording says whether the tags name this recording: title and artist.
+func sameRecording(tags model.TaggedSound, r model.SoundRecording) bool {
+	return nameKey(tags.Title) == nameKey(r.Title) && sameArtist(tags.Artist, r.Artists)
+}
+
+// nameKey is what titles of the same piece share: guests, remasters and live
+// takes aside.
 func nameKey(title string) string {
-	return wrkit.FoldedKey(remaster.ReplaceAllString(wrkit.BareTitle(title), ""))
+	return wrkit.FoldedKey(version.ReplaceAllString(wrkit.BareTitle(title), ""))
 }
 
 // sameArtist is lenient: one of the heard names in the tag, or the tag in one
