@@ -45,7 +45,16 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	secret, err := s.auth.NewToken(r.PostFormValue("name"), rightOf(r.PostFormValue(writesField)))
+	session, err := s.session(r)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if session == "" { // signed out since the request began
+		http.Redirect(w, r, signInPath, http.StatusSeeOther)
+		return
+	}
+	secret, err := s.auth.NewToken(r.PostFormValue("name"), rightOf(r.PostFormValue(writesField)), session)
 	if err != nil {
 		s.fail(w, err)
 		return

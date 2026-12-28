@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -171,9 +172,12 @@ func restrict(abi int, see, own []string) error {
 	return nil
 }
 
+// unlinked is filepath.EvalSymlinks; a test has it hang.
+var unlinked = filepath.EvalSymlinks
+
 // real is path without links, as far as it is there.
 func real(path string) string {
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+	if resolved, err := unlinked(path); err == nil {
 		return resolved
 	}
 	return filepath.Clean(path)
@@ -207,6 +211,22 @@ func CheckWalls(kept ...string) error {
 		return fmt.Errorf("the kernel has Landlock %d, below %d: a plugin can empty files", abi, abiEnough)
 	}
 
+	found := make(chan error, 1)
+	go func() { found <- apart(kept) }()
+	select {
+	case err := <-found:
+		return err
+	case <-time.After(keptWait):
+		return errors.New("a disk does not answer, so whether plugins may read it is not known")
+	}
+}
+
+// keptWait is how long the disks of the folders to keep may take to answer:
+// one that hangs must not hold up the start.
+const keptWait = 5 * time.Second
+
+// apart refuses folders below those every plugin may read.
+func apart(kept []string) error {
 	for _, path := range kept {
 		if dir := below(path, systemDirs()); dir != "" {
 			return fmt.Errorf("%s lies below %s, which every plugin may read", path, dir)

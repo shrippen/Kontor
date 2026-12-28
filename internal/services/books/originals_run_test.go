@@ -387,6 +387,17 @@ func TestRetireAllHalts(t *testing.T) {
 	}
 }
 
+// Where backup lies is wrong for all of them.
+func TestRetireAllApart(t *testing.T) {
+	w := many(t)
+	w.serve()
+	asked := 0
+	w.s.AskApart(func() error { asked++; return errors.New("backup lies in library") })
+	if got := w.run(t, w.picks(t, "Fog", "Sea")); got != "0 of 2, ended" || asked != 1 {
+		t.Error(got, asked, w.care.Retiring().Err)
+	}
+}
+
 func TestRetireAllReadOnly(t *testing.T) {
 	w := many(t)
 	picks := w.picks(t, "Fog", "Sea")

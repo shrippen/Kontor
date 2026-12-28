@@ -57,7 +57,8 @@ type Queue struct {
 	journal Journal // nil: nothing is kept; see Keep
 	name    string  // of the queue in the journal
 	makers  map[Kind]Maker
-	failing func() // nil: nobody asks; see OnFail
+	failing func()          // nil: nobody asks; see OnFail
+	after   <-chan struct{} // nil: nothing to wait for; see After
 	// writing guards the journal. It is taken before mu, never under it, so
 	// that Busy, Err and List do not wait for the disk.
 	writing sync.Mutex
@@ -77,6 +78,10 @@ func New() *Queue {
 
 // OnFail has fn called for each job that fails. Call it before Serve.
 func (q *Queue) OnFail(fn func()) { q.failing = fn }
+
+// After has the first job wait until ready is closed; what is asked for
+// meanwhile is taken. Call it before Serve.
+func (q *Queue) After(ready <-chan struct{}) { q.after = ready }
 
 // Add queues a job and forgets the last failure of its kind and key. It
 // waits for no job, only for the journal if it keeps this one.
@@ -216,6 +221,12 @@ func (q *Queue) Serve(ctx context.Context) {
 	q.changes.Add(1)
 	defer q.serving.Store(false)
 
+	if q.after != nil {
+		select {
+		case <-ctx.Done():
+		case <-q.after:
+		}
+	}
 	for ctx.Err() == nil {
 		if job := q.next(); job != nil {
 			q.run(ctx, job)

@@ -340,6 +340,9 @@ func TestRetireGuarded(t *testing.T) {
 		"a library is read": {func(_ *testing.T, s *Service, _, _ string) {
 			s.shelves[novels].progress.set(Progress{Running: true})
 		}, errBusy},
+		"backup may lie in a library": {func(_ *testing.T, s *Service, _, _ string) {
+			s.AskApart(func() error { return errDiffers })
+		}, errDiffers},
 		"no check": {func(t *testing.T, s *Service, _, _ string) {
 			if err := s.backup.store.PutCheck(model.OriginalCheck{Name: "Fog", Verdict: model.CheckOpen}); err != nil {
 				t.Fatal(err)
@@ -749,5 +752,25 @@ func TestBackupMarkNotListed(t *testing.T) {
 	found, err := s.Originals()
 	if err != nil || len(found) != 0 {
 		t.Errorf("%q, %v", toldMatches(found), err)
+	}
+}
+
+// Where backup lies is asked before anything is read or stored, and each time:
+// a disk that was only missing says nothing about the next time.
+func TestRetireApart(t *testing.T) {
+	s, _, backup, log, serve := retiring(t)
+	serve()
+	tree, wrong := testkit.Tree(t, backup), errors.New("backup lies in library")
+	s.AskApart(func() error { return wrong })
+	press(t, s, "Fog")
+	if got := changesOf(t, log); len(got) != 0 || !maps.Equal(testkit.Tree(t, backup), tree) {
+		t.Errorf("a change stays planned: %+v", got)
+	}
+
+	asked := 0
+	s.AskApart(func() error { asked++; return nil })
+	press(t, s, "Fog")
+	if got := changesOf(t, log); len(got) != 1 || got[0].State != model.StateApplied || asked != 2 {
+		t.Errorf("%+v, asked %d times", got, asked)
 	}
 }
