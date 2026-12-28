@@ -36,7 +36,8 @@ func (s *Service) settleRestored() error {
 		if err != nil {
 			return err
 		}
-		errs = append(errs, s.settle(change))
+		// It ended at some time since the copy, not now.
+		errs = append(errs, s.settle(change), s.changes.ForgetEnd(id))
 	}
 	return errors.Join(errs...)
 }

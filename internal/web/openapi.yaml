@@ -83,7 +83,7 @@ paths:
         "429": { $ref: "#/components/responses/Error" }
   /history:
     get:
-      summary: The changes, newest first, 50 a page; a run is one item
+      summary: The changes, latest end first, 50 a page; a run is one item
       parameters:
         - { $ref: "#/components/parameters/page" }
       responses:
@@ -496,7 +496,8 @@ components:
         state: { type: string }
         note: { type: string }
         undoes: { type: integer }
-        created: { type: string, format: date-time }
+        created: { type: string, format: date-time, description: When its preview was made }
+        ended: { type: string, format: date-time, description: 'When it was applied or failed, absent before; the list goes by it, else by created' }
         run: { $ref: "#/components/schemas/Run" }
     Run:
       type: object

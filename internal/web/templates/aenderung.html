@@ -5,7 +5,7 @@
 {{template "ask-yes" (list $l .Ask)}}
 {{else}}
 <div class="page-head"><div><h1 class="page-title">{{title $l .Row}}</h1>
-<p class="sub">{{dayName $l .Created}}, {{hour .Created}}{{with .By}} · {{.}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}} · <small>{{t $l "history.change" (str .ID)}}</small></p></div>
+<p class="sub">{{if .Ended.IsZero}}{{t $l "history.preview.at"}} {{end}}{{dayName $l .When}}, {{hour .When}}{{if not .Previewed.IsZero}} · {{t $l "history.planned" (when $l .Previewed)}}{{end}}{{with .By}} · {{.}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}} · <small>{{t $l "history.change" (str .ID)}}</small></p></div>
 {{template "change-action" (list $l .Row "btn btn-outline")}}</div>
 {{if .Note}}<p class="callout callout-warn">{{.Note}}</p>{{end}}
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed}}</p>{{end}}

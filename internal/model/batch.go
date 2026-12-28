@@ -17,7 +17,7 @@ type NotOver struct {
 // BatchSum is a Batch and how its changes stand.
 type BatchSum struct {
 	Batch
-	Newest int64      // its newest change
+	Newest int64      // its latest change, see Change.When
 	Kind   ChangeKind // of the changes of the run, also for Back
 	Total  int
 	Done   int // applied

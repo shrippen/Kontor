@@ -12,7 +12,8 @@ const samples = 20
 // newest change.
 type Line struct {
 	Entry
-	Run *Run // nil for a change on its own
+	Run   *Run   // nil for a change on its own
+	Cause *Entry // the change that holds up its undo, or nil
 }
 
 // Run is the changes one order of the owner made, or those that took them back.
@@ -25,7 +26,7 @@ type Run struct {
 // Rest is how many changes Some leaves out.
 func (r Run) Rest() int { return r.Total - len(r.Some) }
 
-// Page lists a page of the history, newest first, from page 1 on, and says
+// Page lists a page of the history, latest end first, from page 1 on, and says
 // whether older ones follow. A run is one line, at its newest change.
 func (s *Service) Page(page int) (lines []Line, more bool, err error) {
 	// One more than shown tells whether a next page is there.
@@ -57,7 +58,7 @@ func (s *Service) Page(page int) (lines []Line, more bool, err error) {
 			lines[i].Run = &Run{BatchSum: b, Deed: lines[i].Deed, Some: some[b.Batch]}
 		}
 	}
-	return lines, more, nil
+	return lines, more, s.causes(lines)
 }
 
 // PageOf is Page for the changes of one run, each a line.
@@ -69,8 +70,46 @@ func (s *Service) PageOf(of model.Batch, page int) (lines []Line, more bool, err
 	if more = len(ids) > pageSize; more {
 		ids = ids[:pageSize]
 	}
-	lines, err = s.alone(ids)
-	return lines, more, err
+	if lines, err = s.alone(ids); err != nil {
+		return nil, false, err
+	}
+	return lines, more, s.causes(lines)
+}
+
+// causes gives each line that another change holds up that change. Those not on
+// the page are read together, not line by line.
+func (s *Service) causes(lines []Line) error {
+	// A run has no button of its own, and one that waits needs no reason.
+	held := func(l Line) bool { return l.Run == nil && !l.Waiting && l.Other != 0 }
+	shown := map[int64]Entry{}
+	for _, l := range lines {
+		shown[l.ID] = l.Entry
+	}
+	var missing []int64
+	for _, l := range lines {
+		if _, ok := shown[l.Other]; held(l) && !ok {
+			missing = append(missing, l.Other)
+		}
+	}
+	read, err := s.log.Several(missing)
+	if err != nil {
+		return err
+	}
+
+	for i := range lines {
+		if !held(lines[i]) {
+			continue
+		}
+		cause, ok := shown[lines[i].Other]
+		if !ok {
+			cause = Entry{Change: read[lines[i].Other]}
+			if err := s.told(&cause); err != nil {
+				return err
+			}
+		}
+		lines[i].Cause = &cause
+	}
+	return nil
 }
 
 // alone makes a line of each change.
