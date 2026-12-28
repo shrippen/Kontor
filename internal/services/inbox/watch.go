@@ -288,9 +288,40 @@ func same(last, now model.Found) bool {
 	return last.Changed.Equal(now.Changed) && last.Files == now.Files && last.Bytes == now.Bytes
 }
 
+// reply is what a search of a folder brought.
+type reply struct {
+	out        outcome
+	candidates []model.Candidate
+	seen       prepare.Seen
+	problem    string // why the folder itself cannot be searched
+}
+
+// lookUp asks for the releases of a folder, at its first search and each one
+// after it. A failure of MusicBrainz (busy, gone, refusing) is only logged and
+// noted, so the next run tries again: out is missed, and nothing is to keep.
+func (s *Service) lookUp(ctx context.Context, unit model.Found, now time.Time, fresh prepare.Freshness) (reply, error) {
+	taken, err := s.takenFrom(unit.Folder)
+	if err != nil {
+		return reply{}, err
+	}
+	candidates, seen, err := s.look(ctx, unit.Folder, fresh)
+	got := reply{out: answered, candidates: candidates, seen: seen}
+	switch {
+	case ctx.Err() != nil:
+		return reply{}, ctx.Err()
+	case prepare.FolderFault(err): // e.g. no audio files, a file not readable
+		got.out, got.problem = notAsked, problemOf(err)
+	case err != nil:
+		slog.Warn("search inbox folder", "folder", unit.Folder, "err", err)
+		s.miss(unit, now, taken)
+		return reply{out: missed}, nil
+	}
+	s.unmiss(unit.Folder)
+	return got, nil
+}
+
 // store searches one folder and keeps what it found, or why the folder
-// cannot be searched, until the folder changes. A failure of MusicBrainz
-// (busy, gone, refusing) is only logged, so the next run tries again.
+// cannot be searched, until the folder changes.
 // before is the stored row: of the same files, see keepEarlier.
 func (s *Service) store(ctx context.Context, found, before model.Found, now time.Time, fresh prepare.Freshness) (outcome, error) {
 	found.Searched, found.Tries = now, 1
@@ -300,28 +331,19 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 		}
 		return notAsked, s.keepFound(ctx, found) // listed, never searched
 	}
-	taken, err := s.takenFrom(found.Folder)
-	if err != nil {
-		return notAsked, err
+	got, err := s.lookUp(ctx, found, now, fresh)
+	if err != nil || got.out == missed {
+		return got.out, err
 	}
-	candidates, seen, err := s.look(ctx, found.Folder, fresh)
-	out := answered
-	switch {
-	case ctx.Err() != nil:
-		return notAsked, ctx.Err()
-	case prepare.FolderFault(err):
-		found.Problem, out = problemOf(err), notAsked // e.g. no audio files, a file not readable
-	case err != nil:
-		slog.Warn("search inbox folder", "folder", found.Folder, "err", err)
-		s.miss(found, now, taken)
-		return missed, nil
+	if got.problem != "" {
+		found.Problem = got.problem
 	}
-	s.unmiss(found.Folder)
+	candidates := got.candidates
 	if unchanged(before, found) {
-		candidates = keepEarlier(&found, before, candidates, seen, s.rules.Sure)
+		candidates = keepEarlier(&found, before, candidates, got.seen, s.rules.Sure)
 	}
-	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, seen.Sound, seen.Albums, seen.Unheard
-	return out, s.keepFound(ctx, found)
+	found.Candidates, found.Sound, found.Albums, found.Unheard = candidates, got.seen.Sound, got.seen.Albums, got.seen.Unheard
+	return got.out, s.keepFound(ctx, found)
 }
 
 // keepFound checks the files of a searched folder, reports a sure hit and
