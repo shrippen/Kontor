@@ -459,11 +459,7 @@ func (s *Service) applyLocked(id int64) error {
 	if err := s.started(change); err != nil {
 		return err
 	}
-	err = s.run(change)
-	if Unwritable(err) {
-		s.Refuse(err) // the disk went while the change ran
-	}
-	return err
+	return s.run(change)
 }
 
 // allowed asks whether a planned change may still be carried out: the fields
