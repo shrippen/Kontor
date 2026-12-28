@@ -8,6 +8,7 @@ import (
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/plan"
 	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
@@ -60,7 +61,7 @@ func (s *Service) Ending(folder string) (Ending, error) {
 	if err != nil {
 		return Ending{}, err
 	}
-	out := Ending{Title: titleOf(entry.Album), Files: misnamed[folder]}
+	out := Ending{Title: entry.Album.HistoryName(), Files: misnamed[folder]}
 	out.Cue = slices.ContainsFunc(entry.Others, func(f model.File) bool { return strings.EqualFold(path.Ext(f.Name), cueExt) })
 	queue := s.edits.queue
 	if queue == nil {
@@ -86,7 +87,7 @@ func (s *Service) AskRename(folder string) error {
 	if err != nil {
 		return err
 	}
-	title := titleOf(entry.Album)
+	title := entry.Album.HistoryName()
 	return s.edits.queue.Add(jobs.Job{Kind: runRename, Key: folder, Run: func(ctx context.Context) error {
 		return s.previewRename(ctx, folder, title)
 	}})
@@ -145,7 +146,7 @@ func (s *Service) previewRename(ctx context.Context, folder, title string) error
 			return err
 		}
 		to := file.Format.Rename(file.File)
-		if len(to) > longestName {
+		if len(to) > paths.LongestName {
 			return &NameLong{Name: file.File}
 		}
 		if held[model.AnyCaseForm(to)] {

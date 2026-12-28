@@ -142,23 +142,6 @@ func (s *Service) startAlbums(p toWrite, run int64) error {
 	return s.startKept(kept)
 }
 
-// writeOne writes one album of the preview, if catalogue and files are still
-// as shown.
-func (s *Service) writeOne(one Planned, run int64) error {
-	entry, err := s.albums.Entry(one.Folder)
-	if errors.Is(err, ErrNoAlbum) {
-		return ErrStale
-	}
-	if err != nil {
-		return err
-	}
-	id, err := s.previewEdit(context.Background(), entry, one.stamp, one.tags, mark{from: byHand, run: run})
-	if err != nil {
-		return err
-	}
-	return s.written(id, s.edits.changes.Apply(id))
-}
-
 // CanBack says whether a run can be taken back now.
 func (s *Service) CanBack() bool { return s.canRun() && !s.many.queue.Busy(askRun, "") }
 
@@ -329,8 +312,7 @@ func (s *Service) StopRun() {
 func (s *Service) runAll(ctx context.Context, tasks []task) {
 	m := s.many
 	defer m.end()
-	s.wanting.atEnd.Store(false)
-	defer s.endRun() // before the run is told as done
+	defer s.runBegins()() // ends before the run is told as done
 	for _, one := range tasks {
 		if ctx.Err() != nil {
 			return

@@ -40,6 +40,7 @@ type Service struct {
 	config   string // the folder of kontor.yaml; "": its rules cannot be saved
 	progress progress
 	edits    edits
+	guards   guards
 	wanting  wanting
 	proposed proposed
 	loud     loud                            // recomputing loudness (Z-04)

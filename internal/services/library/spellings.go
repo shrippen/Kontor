@@ -1,14 +1,11 @@
 package library
 
 import (
-	"encoding/json"
-	"log/slog"
 	"slices"
 	"strings"
 
 	"kontor/internal/checks"
 	"kontor/internal/model"
-	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 )
 
@@ -39,17 +36,13 @@ func (g Groups) Of(kind model.NameKind) []Group {
 	return g.Artists
 }
 
-// UseAnswers lets the proposals take English names from the kept answers of
-// MusicBrainz; nothing is asked. Call it before use.
-func (s *Service) UseAnswers(answers *repos.Answers) { s.answers = answers }
-
 // Spellings returns the names written in several ways; ErrCounting while the
 // albums are still read.
 func (s *Service) Spellings() (Groups, error) {
 	if s.many == nil {
 		return s.readSpellings()
 	}
-	return s.many.spellings.get(s, askSpellings, "", s.readSpellings)
+	return s.many.spellings.Get(s.shown.queue, s.shown.beat, askSpellings, "", s.readSpellings)
 }
 
 func (s *Service) readSpellings() (Groups, error) {
@@ -114,21 +107,6 @@ func (s *Service) keptChoices() (map[string]model.ArtistChoice, error) {
 		}
 	})
 	return out, err
-}
-
-// keptReleases visits the releases of the kept answers of MusicBrainz.
-func (s *Service) keptReleases(visit func(model.Release)) error {
-	if s.answers == nil {
-		return nil
-	}
-	return s.answers.Each(model.AnswersRelease, func(answer string) {
-		var release model.Release
-		if err := json.Unmarshal([]byte(answer), &release); err != nil {
-			slog.Warn("read a kept answer", "err", err)
-			return
-		}
-		visit(release)
-	})
 }
 
 // group finds the group of exactly these names.

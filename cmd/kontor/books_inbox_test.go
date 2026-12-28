@@ -95,7 +95,8 @@ func previewed(t *testing.T, a *app, folder string) (id int64) {
 		if err != nil || found.Failed != nil {
 			t.Fatalf("%v, %v", err, found.Failed)
 		}
-		if found.Change != nil {
+		// The preview is stored a moment before its job ends.
+		if found.Change != nil && !found.Building {
 			id = found.Change.ID
 		}
 		return id != 0

@@ -155,7 +155,7 @@ func (s *Service) writing(album Planned, kept keptRun) func() error {
 }
 
 func (s *Service) writingAsShown(album Planned, run int64) func() error {
-	return func() error { return s.writeOne(album, run) }
+	return func() error { return s.writeShown(album.Folder, album.stamp, album.tags, run) }
 }
 
 // albumKept is a previewed album as the journal keeps it.

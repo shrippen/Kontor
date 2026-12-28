@@ -152,7 +152,7 @@ var errUnfit = errors.New("the tracks do not fit the release")
 // compareStamp changes with the album and the answer compared with.
 func compareStamp(entry model.Entry, compared model.Compared) string {
 	hash := sha256.New()
-	_ = json.NewEncoder(hash).Encode([]any{stampOf(entry), compared.Release.ID, compared.Asked.Unix()})
+	_ = json.NewEncoder(hash).Encode([]any{checks.Stamp(entry), compared.Release.ID, compared.Asked.Unix()})
 	return hex.EncodeToString(hash.Sum(nil))
 }
 
@@ -240,7 +240,7 @@ func (s *Service) AskTake(folder, stamp string, picked []Picked) error {
 	if len(tags) == 0 {
 		return ErrSame
 	}
-	album := stampOf(entry)
+	album := checks.Stamp(entry)
 	return s.edits.queue.Add(jobs.Job{Kind: runEdit, Key: folder, Run: func(ctx context.Context) error {
 		id, err := s.previewEdit(ctx, entry, album, tags, mark{from: byProposal})
 		if err != nil {

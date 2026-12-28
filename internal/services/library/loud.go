@@ -11,6 +11,7 @@ import (
 	"kontor/internal/checks"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
 )
 
@@ -104,6 +105,7 @@ type loud struct {
 // served, after UseChanges; queue serves the measuring.
 func (s *Service) UseMeter(meter Meter, target float64, rules plan.TagRules, queue *jobs.Queue) {
 	s.loud.meter, s.loud.target, s.loud.rules, s.loud.queue = meter, target, rules, queue
+	s.proposed.loudness = true
 	jobs.ResumeData(queue, runMeasure, s.measureWork)
 }
 
@@ -177,7 +179,7 @@ func (s *Service) planLoud(folders []string) (LoudRun, []checks.Parts, error) {
 	wanted := make(map[string]bool, len(folders))
 	for _, folder := range folders {
 		if _, ok := albums[folder]; !ok {
-			return LoudRun{}, nil, ErrNoAlbum
+			return LoudRun{}, nil, repos.ErrNoAlbum
 		}
 		wanted[folder] = true
 	}
@@ -190,7 +192,7 @@ func (s *Service) planLoud(folders []string) (LoudRun, []checks.Parts, error) {
 		groups = append(groups, group)
 		for _, folder := range group.Folders {
 			run.Total += albums[folder].Tracks
-			run.Albums = append(run.Albums, LoudAlbum{Folder: folder, Title: titleOf(albums[folder]), State: LoudWaiting})
+			run.Albums = append(run.Albums, LoudAlbum{Folder: folder, Title: albums[folder].HistoryName(), State: LoudWaiting})
 		}
 	}
 	run.left, run.unheard = groups, run.Total

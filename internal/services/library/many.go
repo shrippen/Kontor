@@ -130,7 +130,7 @@ type many struct {
 	mu    sync.Mutex
 	now   Many
 	plans int64
-	form  once[ManyForm]
+	form  jobs.Once[ManyForm]
 	// broken is the run whose taking back was broken off last, or 0.
 	broken int64
 	// left are, by folder of the run, its tasks that are not done yet.
@@ -140,7 +140,7 @@ type many struct {
 	// do: its discs are not counted as one.
 	apart bool
 
-	spellings once[Groups]
+	spellings jobs.Once[Groups]
 }
 
 // UseRuns lets the owner change many albums at once. queue must be one of its
@@ -148,6 +148,9 @@ type many struct {
 func (s *Service) UseRuns(log *repos.Changes, queue *jobs.Queue) {
 	// Numbers of previews start anew with each program: an old page fits none.
 	s.many = &many{log: log, queue: queue, plans: time.Now().UnixNano()}
+	s.wanting.goesOn = func() bool { return queue.Busy(askRun, "") }
+	// Discs are written all or none (Z-04).
+	s.guards = guards{apply: s.mayWrite, page: s.mayFromPage}
 	jobs.ResumeData(queue, askRun, s.comeBack)
 }
 
@@ -170,7 +173,7 @@ func (s *Service) ManyForm() (ManyForm, error) {
 	if s.many == nil {
 		return ManyForm{}, ErrReadOnly
 	}
-	return s.many.form.get(s, askForm, "", s.readForm)
+	return s.many.form.Get(s.shown.queue, s.shown.beat, askForm, "", s.readForm)
 }
 
 func (s *Service) readForm() (ManyForm, error) {
@@ -179,31 +182,7 @@ func (s *Service) readForm() (ManyForm, error) {
 		return ManyForm{}, cmp.Or(err, error(ErrNonePicked))
 	}
 
-	fields := make([]Field, len(albumTags))
-	first := true
-	others := map[string]bool{} // the names of all tags
-	err = s.albums.Tagged(folders, func(_ string, track model.TrackRow) {
-		if track.Problem != "" {
-			return
-		}
-		row := shown(track.Tags)
-		for name := range row {
-			others[name] = true
-		}
-		for i, name := range albumTags {
-			switch {
-			case first:
-				fields[i] = Field{Name: name, Value: row[name]}
-			case !fields[i].Mixed && row[name] != fields[i].Value:
-				fields[i] = Field{Name: name, Mixed: true}
-			}
-		}
-		first = false
-	})
-	names := otherTags(others)
-	for i := range fields {
-		fields[i] = hinted(fields[i], names)
-	}
+	fields, err := s.sharedFields(folders)
 	return ManyForm{Fields: fields, Albums: len(folders)}, err
 }
 
@@ -423,9 +402,10 @@ func (s *Service) eachAlbum(folders []string, cards map[string]model.Card, visit
 
 // planOne is what a wish changes of one album.
 func (s *Service) planOne(entry model.Entry, tags map[string]model.Tags, among *mover) (Planned, error) {
-	out := Planned{Folder: entry.Album.Folder, Title: titleOf(entry.Album), stamp: stampOf(entry), tags: map[string]model.Tags{}}
+	out := Planned{Folder: entry.Album.Folder, Title: entry.Album.HistoryName(), stamp: checks.Stamp(entry), tags: map[string]model.Tags{}}
 	seen := map[Edited]bool{}
-	var before, after first
+	var name string // the first file that can be read; it names the folder
+	var was, will model.Tags
 	for _, track := range entry.Tracks {
 		if track.Problem != "" {
 			continue
@@ -442,10 +422,8 @@ func (s *Service) planOne(entry model.Entry, tags map[string]model.Tags, among *
 				out.Rows = append(out.Rows, row)
 			}
 		}
-		if before.folder == "" {
-			before = first{folder: out.Folder, name: track.Name, tags: track.Tags}
-			after = before
-			after.tags = merged(track.Tags, tags[track.Name])
+		if name == "" {
+			name, was, will = track.Name, track.Tags, merged(track.Tags, tags[track.Name])
 		}
 		if len(changed) > 0 {
 			out.tags[track.Name] = changed
@@ -458,8 +436,7 @@ func (s *Service) planOne(entry model.Entry, tags map[string]model.Tags, among *
 
 	var err error
 	out.root = among.rootOf(out.Folder)
-	before.folder, after.folder = out.root, out.root
-	out.Dir, err = s.movedBy(before, after, among.among)
+	out.Dir, err = s.movedBy(out.root, path.Ext(name), was, will, among.among)
 	return out, err
 }
 
@@ -480,17 +457,33 @@ func merged(now, wish model.Tags) model.Tags {
 // than for the old ones; "" else. A disc folder is part of the album's folder:
 //
 //	"Ann/Fog/CD1" ─► Ann/Fog
-func (s *Service) movedBy(before, after first, among *paths.Catalogue) (string, error) {
-	was, err := place(s.rules, before, among)
+func (s *Service) movedBy(folder, ext string, was, will model.Tags, among *paths.Catalogue) (string, error) {
+	old, err := s.dirFor(folder, ext, was, among)
 	if err != nil {
 		return "", err
 	}
-	will, err := place(s.rules, after, among)
-	was.dir, will.dir = albumDir(was.dir), albumDir(will.dir)
-	if err != nil || will.dir == "" || model.SameFolder(was.dir, will.dir) || model.SameFolder(will.dir, path.Clean(after.folder)) {
+	dir, err := s.dirFor(folder, ext, will, among)
+	if err != nil || dir == "" || model.SameFolder(old, dir) || model.SameFolder(dir, path.Clean(folder)) {
 		return "", err
 	}
-	return will.dir, nil
+	return dir, nil
+}
+
+// dirFor is the folder the rules want for an album in folder, told by these
+// tags of a track; "" when they give no path.
+func (s *Service) dirFor(folder, ext string, tags model.Tags, among *paths.Catalogue) (string, error) {
+	track, err := s.rules.TrackAmong(tags, ext, among, folder)
+	if errors.Is(err, paths.ErrTags) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	dir := path.Dir(track)
+	if model.SameFolder(dir, folder) {
+		dir = folder
+	}
+	return albumDir(dir), nil
 }
 
 // albumDir is dir without a disc folder of the rules.
