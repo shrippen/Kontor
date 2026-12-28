@@ -6,7 +6,7 @@ import "kontor/internal/model"
 // first, MusicBrainz last, as that is what one expects (#291).
 var shownSources = []model.FieldSource{
 	model.SrcOwner, model.SrcRule, model.SrcLastFM, model.SrcMeasured, model.SrcFile, model.SrcBootleg,
-	model.SrcLyrics, model.SrcFolder, model.SrcEmbedded, model.SrcThere, model.SrcMusicBrainz,
+	model.SrcLyrics, model.SrcFolder, model.SrcEmbedded, model.SrcArchive, model.SrcThere, model.SrcMusicBrainz,
 }
 
 // sourceRow is what one source gave an import.

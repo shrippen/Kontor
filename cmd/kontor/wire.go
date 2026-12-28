@@ -192,7 +192,7 @@ func open() (*app, error) {
 	mb.PerSecond(int(set.MusicBrainz.PerSecond))
 	changes, libraries, refresh, changeLog := wireChanges(d, dir, set, folders, queue)
 	client, fm, ac := newLyrics(d, set, nil), newLastfm(), newAcoustID()
-	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client, fm, ac)
+	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client, fm, ac, covers)
 	words, sweeps := jobs.New(), jobs.New()
 	supply, artists := wireArtists(d, dir, set, rules.Paths.Name, mb, changes, in)
 	entries := wireEntries(d, folders, mb, queue)
@@ -255,7 +255,7 @@ func open() (*app, error) {
 var judge = prepare.Judge{Measurable: checks.MayBeFaked, Shortfalls: checks.Shortfalls}
 
 // wireInbox wires what takes in albums, with what the settings ask of it.
-func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue, client *lyrics.Client, fm *lastfm.Client, ac *acoustid.Client) (*prepare.Planner, *inbox.Service) {
+func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue, client *lyrics.Client, fm *lastfm.Client, ac *acoustid.Client, covers *coverart.Client) (*prepare.Planner, *inbox.Service) {
 	var words prepare.Lyrics
 	if set.Lyrics {
 		words = songsOf(client, set)
@@ -263,6 +263,7 @@ func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules pr
 	albums := repos.NewAlbums(d)
 	prep := prepare.New(folders, mb, words, changes, albums, rules)
 	useGenres(prep, set, fm)
+	prep.UseArchive(covers)
 	prep.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(prep, set)
 	useFingerprint(prep, set, ac)

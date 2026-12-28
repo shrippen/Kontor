@@ -157,6 +157,23 @@ func (s *Service) Preview(change model.Change, origin model.ChangeOrigin) (model
 // Get returns one change of any library with its steps, without their Content.
 func (s *Service) Get(id int64) (model.Change, error) { return s.changes.Get(id) }
 
+// Report is what a previewed import was decided by, nil if nothing was kept.
+func (s *Service) Report(id int64) (*model.ImportReport, error) { return s.changes.Report(id) }
+
+// Cover is the picture a change writes as a cover, nil if it writes none.
+func (s *Service) Cover(id int64) ([]byte, error) {
+	change, err := s.changes.Full(id)
+	if err != nil {
+		return nil, err
+	}
+	for _, step := range change.Steps {
+		if step.Kind == model.StepWrite && model.IsCover(step.To.Rel) {
+			return []byte(step.Content), nil
+		}
+	}
+	return nil, nil
+}
+
 // once refuses an import of inbox files another import took already and
 // whose album is still in the library: an old preview must not bring the
 // album in a second time. Once the owner removed that album by hand, it

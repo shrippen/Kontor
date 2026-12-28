@@ -64,8 +64,9 @@ type Planner struct {
 	spectrum Spectrum        // nil: replacements are not measured
 	judge    Judge           // of replacements
 	genres   Genres          // nil: no genres are asked for
+	archive  Archive         // nil: no cover is asked for
 	prints   *prints         // nil: no fingerprints are taken
-	memory   memory          // what mb, lyrics, genres and fingerprints answered (Remember)
+	memory   memory          // what mb, lyrics, genres, the archive and fingerprints answered (Remember)
 	changes  *change.Service // only to keep the preview
 	albums   *repos.Albums   // the catalogue: what the library holds already (E-10)
 	rules    Rules
@@ -168,12 +169,12 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 		return Preview{}, err
 	}
 
-	written, images, lyrics, err := p.newFiles(ctx, wishes, come, tidy, fresh, album)
+	made, err := p.newFiles(ctx, wishes, come, by, album)
 	if err != nil {
 		return Preview{}, err
 	}
 
-	planned, err := plan.Import(filepath.Base(folder), wishes, sides, written, images)
+	planned, err := plan.Import(filepath.Base(folder), wishes, sides, made.written, made.images)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -189,7 +190,7 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 	planned = plan.Clear(planned, filepath.ToSlash(folder), time.Now())
 	planned.Proposed, planned.Spared = kept.applies, kept.tags
 	planned.Report = p.reportOf(decided{searched: searched, release: releaseIDOf(releaseID), origin: origin, proposed: proposed,
-		wishes: wishes, terms: by, sides: sides, written: written, lyrics: lyrics, album: album})
+		wishes: wishes, terms: by, sides: sides, made: made, album: album})
 	left = append(left, got.excluded...)
 	return p.keep(planned, origin, wishes, append(left, album.staying(folder)...))
 }
@@ -206,23 +207,37 @@ func (p *Planner) album(folder string) (model.Folder, error) {
 	return found, err
 }
 
-// newFiles is the files an import writes itself (the cover taken out of
-// the tracks, lyrics, and where those come from), and what its copies do with
-// embedded pictures.
+// newFiles are those an import writes itself, and what it does with the
+// embedded pictures of its copies.
+type newFiles struct {
+	written []plan.Written
+	images  model.ImageAction
+	lyrics  map[string]model.LyricSource // by path, of the texts fetched
+	cover   model.ArchiveAnswer          // of the archive, "" if not asked
+}
+
+// newFiles is the cover taken out of the tracks or else fetched, and lyrics.
 // album is the one the import joins, else nil: none takes the place of a
 // file there.
-func (p *Planner) newFiles(ctx context.Context, wishes []plan.Wish, come []sideFile, tidy bool, fresh Freshness, album *joined) ([]plan.Written, model.ImageAction, map[string]model.LyricSource, error) {
-	cover, images, err := p.coverOf(wishes, come, tidy, album)
+func (p *Planner) newFiles(ctx context.Context, wishes []plan.Wish, come []sideFile, by terms, album *joined) (newFiles, error) {
+	var out newFiles
+	cover, images, err := p.coverOf(wishes, come, by.tidy, album)
 	if err != nil {
-		return nil, images, nil, err
+		return out, err
+	}
+	if len(cover) == 0 {
+		if cover, out.cover, err = p.archived(ctx, wishes, come, by, album); err != nil {
+			return out, err
+		}
 	}
 	lyrics, from, err := p.lyricsFor(ctx, wishes, come)
 	// The only picture stays in the tracks when a broken file has its name.
 	if len(cover) > 0 && !album.takes(cover[0].Path) {
 		images = model.ImagesKeep
 	}
-	written := slices.DeleteFunc(append(cover, lyrics...), func(file plan.Written) bool { return !album.takes(file.Path) })
-	return written, images, from, err
+	out.images, out.lyrics = images, from
+	out.written = slices.DeleteFunc(append(cover, lyrics...), func(file plan.Written) bool { return !album.takes(file.Path) })
+	return out, err
 }
 
 // terms say how an import turns proposals into wishes.

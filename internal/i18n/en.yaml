@@ -617,6 +617,9 @@ inbox.pick: "Choose: %s"
 inbox.asked: "%s requests taken, %s skipped."
 inbox.stale: The preview is out of date; a new preview is needed.
 inbox.for: "Preview for: %s"
+inbox.cover.found: "Cover: Cover Art Archive"
+inbox.cover.none: "No cover: the Cover Art Archive has none for this release. After storing you can search or upload one on the album."
+inbox.cover.failed: "No cover: the Cover Art Archive gave no usable answer. After storing you can search or upload one on the album."
 inbox.computing: Preview is being worked out
 inbox.queued: Kontor is on it.
 inbox.oldpreview: "%s: The preview is out of date and would write into a misnamed file. Make a new preview."
@@ -2212,6 +2215,7 @@ origin.source.lyrics: lyric source
 origin.source.folder: file of the inbox folder
 origin.source.embedded: picture inside the tracks
 origin.source.there: already in the album
+origin.source.coverart: Cover Art Archive
 origin.tracks: "Tracks"
 origin.more: "and %s more"
 origin.technical: "technical fields: %s"

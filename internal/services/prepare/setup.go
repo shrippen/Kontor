@@ -10,6 +10,10 @@ import (
 // (E-17). Call it before the first preview.
 func (p *Planner) UseGenres(genres Genres) { p.genres = genres }
 
+// UseArchive has an import without a cover ask the archive for one (#265).
+// Call it before the first preview.
+func (p *Planner) UseArchive(archive Archive) { p.archive = archive }
+
 // UseMeter has every import measure its tracks (E-17). Call it before
 // the first preview.
 func (p *Planner) UseMeter(meter Meter) { p.meter = meter }
@@ -27,7 +31,8 @@ func (p *Planner) UseFingerprint(printer Printer, finder Finder) {
 	p.prints = &prints{printer: printer, finder: finder, slots: make(chan struct{}, printedAtOnce)}
 }
 
-// Remember keeps what MusicBrainz, LRCLIB, Last.fm and AcoustID answer in store
+// Remember keeps what MusicBrainz, LRCLIB, Last.fm, AcoustID and the Cover Art
+// Archive (only "nothing there") answer in store
 // (A-14): an answer for found, "nothing there" for missed. Call it before use.
 func (p *Planner) Remember(store *repos.Answers, found, missed time.Duration) {
 	p.memory = memory{store: store, found: found, missed: missed}

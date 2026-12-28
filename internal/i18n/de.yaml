@@ -617,6 +617,9 @@ inbox.pick: "Auswählen: %s"
 inbox.asked: "%s Aufträge angenommen, %s übersprungen."
 inbox.stale: Die Vorschau ist veraltet; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
+inbox.cover.found: "Cover: Cover Art Archive"
+inbox.cover.none: "Kein Cover: Das Cover Art Archive hat für diese Ausgabe keines. Nach dem Einlagern kannst du am Album eines suchen oder hochladen."
+inbox.cover.failed: "Kein Cover: Das Cover Art Archive hat nicht brauchbar geantwortet. Nach dem Einlagern kannst du am Album eines suchen oder hochladen."
 inbox.computing: Vorschau wird berechnet
 inbox.queued: Kontor ist dran.
 inbox.oldpreview: "%s: Die Vorschau ist veraltet und würde in eine falsch benannte Datei schreiben. Mach eine neue Vorschau."
@@ -2212,6 +2215,7 @@ origin.source.lyrics: Liedtextquelle
 origin.source.folder: Datei aus dem Eingangsordner
 origin.source.embedded: Bild aus den Titeln
 origin.source.there: schon im Album
+origin.source.coverart: Cover Art Archive
 origin.tracks: "Titel"
 origin.more: "und %s weitere"
 origin.technical: "%s technische Felder"
