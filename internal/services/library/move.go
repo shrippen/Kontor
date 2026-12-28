@@ -31,9 +31,6 @@ import (
 // keeps its own. No file stays behind; empty folders do, and are named.
 
 const (
-	// longestName and longestPath are what Linux takes, in bytes.
-	longestName = 255
-	longestPath = 4095
 	// artistStem names the picture of an artist in his folder: "artist.jpg".
 	artistStem = "artist"
 )
@@ -120,16 +117,16 @@ func (s *Service) newMover() (*mover, error) {
 	m := &mover{s: s, folders: folders, among: paths.NewCatalogue()}
 
 	// The discs of one album are one for %aunique too.
-	firsts, _, err := s.firstTracks()
+	seen := map[string]bool{}
+	err = s.albums.FirstTracks(func(folder, _ string, tags model.Tags) error {
+		if root := m.rootOf(folder); !seen[root] {
+			seen[root] = true
+			m.among.Add(root, tags)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
-	}
-	seen := map[string]bool{}
-	for _, f := range firsts {
-		if root := m.rootOf(f.folder); !seen[root] {
-			seen[root] = true
-			m.among.Add(root, f.tags)
-		}
 	}
 	return m, nil
 }
@@ -227,7 +224,7 @@ func (m *mover) read(out *AlbumMove) ([]model.Entry, []heard, error) {
 			return nil, nil, err
 		}
 		entries = append(entries, entry)
-		out.Title = cmp.Or(out.Title, titleOf(entry.Album))
+		out.Title = cmp.Or(out.Title, entry.Album.HistoryName())
 
 		for _, track := range entry.Tracks {
 			if track.Problem != "" {
@@ -478,8 +475,8 @@ func (m *mover) fits(move AlbumMove) error {
 		if err != nil {
 			return err
 		}
-		long := func(name string) bool { return len(name) > longestName }
-		if len(abs) > longestPath || slices.ContainsFunc(strings.Split(rel, "/"), long) {
+		long := func(name string) bool { return len(name) > paths.LongestName }
+		if len(abs) > paths.LongestPath || slices.ContainsFunc(strings.Split(rel, "/"), long) {
 			return &leftOut{why: skipLong, other: rel}
 		}
 	}

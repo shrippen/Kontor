@@ -2,13 +2,16 @@ package library
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"reflect"
 	"slices"
 
 	"kontor/internal/checks"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/settings"
 )
 
@@ -83,4 +86,23 @@ func (s *Service) TryArtists(text string) ([]ArtistEffect, error) {
 	return slices.SortedFunc(maps.Values(found), func(a, b ArtistEffect) int {
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Country, b.Country))
 	}), err
+}
+
+// UseAnswers lets the proposals take English names from the kept answers of
+// MusicBrainz; nothing is asked. Call it before use.
+func (s *Service) UseAnswers(answers *repos.Answers) { s.answers = answers }
+
+// keptReleases visits the releases of the kept answers of MusicBrainz.
+func (s *Service) keptReleases(visit func(model.Release)) error {
+	if s.answers == nil {
+		return nil
+	}
+	return s.answers.Each(model.AnswersRelease, func(answer string) {
+		var release model.Release
+		if err := json.Unmarshal([]byte(answer), &release); err != nil {
+			slog.Warn("read a kept answer", "err", err)
+			return
+		}
+		visit(release)
+	})
 }

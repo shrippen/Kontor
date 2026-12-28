@@ -95,6 +95,10 @@ type span struct {
 
 const statusBootleg = "bootleg"
 
+// UseRatings lets the search for double albums see the ratings players keep
+// in MP3 files, which are no tags. Call it before the pages are served.
+func (s *Service) UseRatings(rated func(path string) (bool, error)) { s.rated = rated }
+
 // AskTwice queues looking for albums that are there twice.
 func (s *Service) AskTwice() error {
 	return s.ask(ForTwice, s.planTwice)
@@ -477,7 +481,7 @@ func (s *Service) barred(parts checks.Parts, one twin, discs checks.Discs) (chec
 // if they are not as the catalogue has them.
 func (s *Service) sideOf(ctx context.Context, one twin) (Side, error) {
 	first := one.albums[0]
-	out := Side{Folders: one.folders, Title: titleOf(first), Artist: first.Artist, Year: first.Year, Tracks: len(one.songs),
+	out := Side{Folders: one.folders, Title: first.HistoryName(), Artist: first.Artist, Year: first.Year, Tracks: len(one.songs),
 		Compilation: one.release.Compilation, Doubted: one.release.Doubted, Goes: one.span.goes, Beside: one.span.beside}
 	for _, album := range one.albums {
 		out.Cover = out.Cover || album.Cover != model.CoverNone

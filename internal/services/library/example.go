@@ -1,20 +1,13 @@
 package library
 
 import (
-	"errors"
-	"time"
-
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/services/jobs"
 )
 
-// exampleWait is how long a page waits for its example, which takes a look
-// at every album.
-const exampleWait = 150 * time.Millisecond
-
 // ErrCounting means the example is still worked out.
-var ErrCounting = errors.New("the example is still worked out")
+var ErrCounting = jobs.ErrCounting
 
 // Example is an album of one kind under some path rules.
 type Example struct {
@@ -46,11 +39,11 @@ type Shown struct {
 const askExample jobs.Kind = "example"
 
 // remembered is the example last asked for; it holds until something is
-// written. The queue and beat work out whatever else is kept that way, see once.
+// written. The queue and beat work out whatever else is kept that way, see jobs.Once.
 type remembered struct {
 	queue    *jobs.Queue // nil: nothing is kept, and every page works it out
 	beat     func() (int64, error)
-	examples once[Shown]
+	examples jobs.Once[Shown]
 }
 
 // UseJobs lets queue work the example out, and keep it until something is
@@ -66,7 +59,7 @@ func (s *Service) Shown(text string) (Shown, error) {
 	if _, err := rulesOf(text); err != nil {
 		return Shown{}, err
 	}
-	return s.shown.examples.get(s, askExample, text, func() (Shown, error) {
+	return s.shown.examples.Get(s.shown.queue, s.shown.beat, askExample, text, func() (Shown, error) {
 		trial, err := s.Try(text)
 		return trial.Shown, err
 	})

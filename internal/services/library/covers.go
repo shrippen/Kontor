@@ -152,7 +152,7 @@ func (s *Service) previewCover(ctx context.Context, entry model.Entry, wish Wish
 	if err != nil {
 		return err
 	}
-	pictures := plan.Pictures{Title: titleOf(entry.Album), Folder: folder}
+	pictures := plan.Pictures{Title: entry.Album.HistoryName(), Folder: folder}
 
 	// put names the new file of a picture and notes what it takes the place of.
 	put := func(sum, stem string, replaced func(name string) bool) error {

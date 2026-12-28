@@ -12,6 +12,8 @@ import (
 // maintenance and the number beside it in the menu ask for the same ones.
 type proposed struct {
 	beat func() (int64, error) // nil: nothing is kept
+	// loudness says that it can be measured, so albums without are proposed.
+	loudness bool
 
 	mu    sync.Mutex
 	known bool
@@ -112,7 +114,7 @@ func (s *Service) hints() ([]model.Hint, error) {
 	}
 	out = append(out, checks.PlainHints(plains, cards)...)
 
-	if s.loud.meter != nil {
+	if s.proposed.loudness {
 		loudless, err := s.loudless()
 		if err != nil {
 			return nil, err
@@ -160,4 +162,55 @@ func (s *Service) Found() (model.Count, error) {
 		kinds[h.Card.Folder] = append(kinds[h.Card.Folder], h.Kind)
 	}
 	return model.CountHints(kinds), nil
+}
+
+// loudless are the folders of the albums that lack values they can get.
+func (s *Service) loudless() ([]string, error) {
+	folders, err := s.albums.Loudless()
+	if err != nil {
+		return nil, err
+	}
+	none, err := s.albums.NoLoudness()
+	if err != nil || len(none) == 0 {
+		return folders, err
+	}
+	all, err := s.albums.Folders()
+	if err != nil {
+		return nil, err
+	}
+
+	// Only the albums with such a file are judged again, from their tags.
+	want := map[string]checks.Values{}
+	for _, group := range checks.Together(all) {
+		if !slices.ContainsFunc(group.Folders, func(f string) bool { return none[f] != nil }) {
+			continue
+		}
+		values := checks.WithAlbum
+		for _, folder := range group.Folders {
+			for _, why := range none[folder] {
+				if why == model.ValueUnread {
+					values = checks.TrackOnly
+				}
+			}
+		}
+		for _, folder := range group.Folders {
+			want[folder] = values
+		}
+	}
+
+	out := make([]string, 0, len(folders))
+	for _, folder := range folders {
+		values, again := want[folder]
+		if again {
+			entry, err := s.albums.Entry(folder)
+			if err != nil {
+				return nil, err
+			}
+			if !checks.Lacks(entry.Tracks, none[folder], values) {
+				continue
+			}
+		}
+		out = append(out, folder)
+	}
+	return out, nil
 }

@@ -185,7 +185,7 @@ func TestExampleKept(t *testing.T) {
 	}
 
 	// Work that goes on is not waited for.
-	s.shown.examples.last = &onceJob[Shown]{ask: sameRules, beat: beat, done: make(chan struct{})}
+	s.UseJobs(jobs.New(), func() (int64, error) { return beat, nil }) // never served
 	if _, err := s.Shown(sameRules); !errors.Is(err, ErrCounting) {
 		t.Error("the page waits:", err)
 	}

@@ -611,6 +611,15 @@ type Album struct {
 	Problems     int // tracks that cannot be read
 }
 
+// HistoryName is how the history names an album, as change.Album does from the
+// tags of a change: "Fog – Ann", without an artist "Fog".
+func (a Album) HistoryName() string {
+	if a.Artist == "" {
+		return a.Title
+	}
+	return a.Title + " – " + a.Artist
+}
+
 // HintKind names a piece of maintenance an album may need (L-09).
 type HintKind string
 

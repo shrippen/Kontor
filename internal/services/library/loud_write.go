@@ -160,7 +160,7 @@ func (s *Service) showLoud(discs []keptDisc) {
 		}
 		title := folder
 		if entry, err := s.albums.Entry(folder); err == nil {
-			title = titleOf(entry.Album)
+			title = entry.Album.HistoryName()
 		}
 		run.Albums = append(run.Albums, LoudAlbum{Folder: folder, Title: title, State: LoudReady, Change: disc.Planned, whole: wholes[disc.Whole]})
 	}
@@ -178,6 +178,15 @@ func (s *Service) sharesValue(planned int64) bool {
 	return slices.ContainsFunc(albums, func(a LoudAlbum) bool {
 		return a.Change != planned && a.State == LoudReady && a.whole == albums[i].whole
 	})
+}
+
+// mayFromPage is mayWrite for the page of an edit, which the last run tells
+// more.
+func (s *Service) mayFromPage(planned model.Change) error {
+	if s.sharesValue(planned.ID) {
+		return ErrSharedValue
+	}
+	return s.mayWrite(planned)
 }
 
 // mayWrite refuses a preview that gives one disc the value of its album,

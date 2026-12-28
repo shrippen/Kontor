@@ -2,9 +2,6 @@ package library
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -71,10 +68,26 @@ type edits struct {
 	queue   *jobs.Queue
 }
 
+// guards refuse a preview that may not be carried out. The runs over many
+// albums register them (UseRuns), as only they make such previews.
+type guards struct {
+	apply func(planned model.Change) error // whoever carries it out; nil: all
+	page  func(planned model.Change) error // the page of an edit, too; nil: all
+}
+
+// guardSays asks a guard; none allows all.
+func guardSays(guard func(model.Change) error, planned model.Change) error {
+	if guard == nil {
+		return nil
+	}
+	return guard(planned)
+}
+
 // UseChanges lets the owner edit tags. Call it before the pages are served.
 func (s *Service) UseChanges(changes *change.Service, queue *jobs.Queue) {
 	s.edits = edits{changes: changes, queue: queue}
-	changes.Guard(s.mayWrite)
+	// Asked when a change is carried out, so UseRuns may come later.
+	changes.Guard(func(planned model.Change) error { return guardSays(s.guards.apply, planned) })
 	s.resumes()
 }
 
@@ -148,7 +161,7 @@ func (s *Service) Form(folder string) (Form, error) {
 // formOf leaves out tracks that cannot be read, and lyrics: they are a file
 // of their own (Y-03).
 func formOf(entry model.Entry) Form {
-	form := Form{Stamp: stampOf(entry)}
+	form := Form{Stamp: checks.Stamp(entry)}
 	rows := make([]map[string]string, len(entry.Tracks))
 	names := map[string]bool{}
 	for i, track := range entry.Tracks {
@@ -183,6 +196,37 @@ func formOf(entry model.Entry) Form {
 		form.Tracks = append(form.Tracks, row)
 	}
 	return form
+}
+
+// sharedFields are the fields of an album over these albums, Mixed where their
+// tracks differ.
+func (s *Service) sharedFields(folders []string) ([]Field, error) {
+	fields := make([]Field, len(albumTags))
+	first := true
+	others := map[string]bool{} // the names of all tags
+	err := s.albums.Tagged(folders, func(_ string, track model.TrackRow) {
+		if track.Problem != "" {
+			return
+		}
+		row := shown(track.Tags)
+		for name := range row {
+			others[name] = true
+		}
+		for i, name := range albumTags {
+			switch {
+			case first:
+				fields[i] = Field{Name: name, Value: row[name]}
+			case !fields[i].Mixed && row[name] != fields[i].Value:
+				fields[i] = Field{Name: name, Mixed: true}
+			}
+		}
+		first = false
+	})
+	names := otherTags(others)
+	for i := range fields {
+		fields[i] = hinted(fields[i], names)
+	}
+	return fields, err
 }
 
 // otherTags are the names among these that no field of its own has.
@@ -235,22 +279,6 @@ func shown(tags model.Tags) map[string]string {
 		out[name] = strings.NewReplacer("\r", "", "\n", "").Replace(strings.Join(values, between))
 	}
 	return out
-}
-
-// stampOf changes with every file and tag of the album, not with the order of
-// its tracks: the catalogue has them by number ("2", "10"), the folder by name
-// ("10.flac", "2.flac").
-func stampOf(entry model.Entry) string {
-	tracks := slices.SortedFunc(slices.Values(entry.Tracks), func(a, b model.TrackRow) int { return strings.Compare(a.Name, b.Name) })
-	hash := sha256.New()
-	for _, track := range tracks {
-		names := slices.Sorted(maps.Keys(track.Tags))
-		_ = json.NewEncoder(hash).Encode([]any{track.Name, track.Problem, len(names)})
-		for _, name := range names {
-			_ = json.NewEncoder(hash).Encode([]any{name, track.Tags[name]})
-		}
-	}
-	return hex.EncodeToString(hash.Sum(nil))
 }
 
 // tagsFor is what a form asks of each track, by its file: only the fields
@@ -358,7 +386,7 @@ func (s *Service) AskEdit(folder string, want Wanted) error {
 	if err != nil {
 		return err
 	}
-	if stampOf(entry) != want.Stamp {
+	if checks.Stamp(entry) != want.Stamp {
 		return ErrStale
 	}
 	tags, err := want.tagsFor(entry)
@@ -383,10 +411,7 @@ func (s *Service) AskWrite(folder string, id int64) error {
 	if id == 0 || planned.ID != id {
 		return ErrNoEdit
 	}
-	if s.sharesValue(id) {
-		return ErrSharedValue
-	}
-	if err := s.mayWrite(planned); err != nil {
+	if err := guardSays(s.guards.page, planned); err != nil {
 		return err
 	}
 	if err := s.edits.changes.Spares(planned); err != nil {
@@ -413,6 +438,23 @@ func (s *Service) editRun(folder string, id int64) func(context.Context) error {
 		}
 		return s.took(folder, id)
 	}
+}
+
+// writeShown writes tags, by file, as a change of a run, if catalogue and files
+// are still as the stamp tells.
+func (s *Service) writeShown(folder, stamp string, tags map[string]model.Tags, run int64) error {
+	entry, err := s.albums.Entry(folder)
+	if errors.Is(err, ErrNoAlbum) {
+		return ErrStale
+	}
+	if err != nil {
+		return err
+	}
+	id, err := s.previewEdit(context.Background(), entry, stamp, tags, mark{from: byHand, run: run})
+	if err != nil {
+		return err
+	}
+	return s.written(id, s.edits.changes.Apply(id))
 }
 
 // written tells an error after which the change is done from one that stopped it.
@@ -444,7 +486,7 @@ func (s *Service) previewEdit(ctx context.Context, entry model.Entry, stamp stri
 		return 0, err
 	}
 	now := checks.Entry(found)
-	if stampOf(now) != stamp {
+	if checks.Stamp(now) != stamp {
 		return 0, ErrStale
 	}
 
@@ -463,19 +505,11 @@ func (s *Service) previewEdit(ctx context.Context, entry model.Entry, stamp stri
 		}
 		wishes = append(wishes, plan.Wish{Track: track.Track, Sum: sum, Tags: want})
 	}
-	planned, err := plan.Edit(titleOf(entry.Album), folder, wishes, time.Now())
+	planned, err := plan.Edit(entry.Album.HistoryName(), folder, wishes, time.Now())
 	if err != nil {
 		return 0, err
 	}
 	planned.Proposed, planned.Run = by.from == byProposal, by.run
 	preview, err := s.edits.changes.Preview(planned, model.OriginOwner)
 	return preview.ID, err
-}
-
-// titleOf is how the history names an album, as change.Album does.
-func titleOf(album model.Album) string {
-	if album.Artist == "" {
-		return album.Title
-	}
-	return album.Title + " – " + album.Artist
 }
