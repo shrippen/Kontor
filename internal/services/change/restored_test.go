@@ -69,6 +69,10 @@ func TestRestoredChange(t *testing.T) {
 			if got := w.state(t, planned.ID); got != c.want {
 				t.Errorf("%s, want %s", got, c.want)
 			}
+			// Nobody knows when: the day of the repair would be wrong.
+			if got, err := w.good().Get(planned.ID); err != nil || !got.Ended.IsZero() {
+				t.Errorf("ended %v, %v", got.Ended, err)
+			}
 		})
 	}
 }

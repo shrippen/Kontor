@@ -114,7 +114,7 @@ func (r *Changes) EditedSince(folder string, id int64) (is bool, err error) {
 }
 
 // OfFolder returns the numbers of the changes that write or replace a
-// library folder, newest first; a shelve's folder is one of the inbox. A
+// library folder, that which ended last first; a shelve's folder is one of the inbox. A
 // preview is left out: it changed nothing. An album a move brought there
 // keeps the changes made where it was before.
 func (r *Changes) OfFolder(folder string) ([]int64, error) {
@@ -122,9 +122,11 @@ func (r *Changes) OfFolder(folder string) ([]int64, error) {
 	if err := r.ofFolder(folder, math.MaxInt64, found, seen); err != nil {
 		return nil, err
 	}
-	out := slices.Sorted(maps.Keys(found))
-	slices.Reverse(out)
-	return out, nil
+	list, err := json.Marshal(slices.Collect(maps.Keys(found)))
+	if err != nil {
+		return nil, err
+	}
+	return r.ids("SELECT id FROM changes c WHERE id IN (SELECT value FROM json_each(?)) ORDER BY "+byEnd+" DESC, id DESC", string(list))
 }
 
 // ofFolder adds the changes of a folder made up to the change until, then

@@ -41,7 +41,7 @@ type changeData struct {
 	Cause  *historyRow // the change its Why speaks of, or nil
 }
 
-// historyPage lists the changes, newest first (A-02), or those of one run.
+// historyPage lists the changes, latest first (A-02), or those of one run.
 func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	page, err := strconv.Atoi(query.Get(pageField))

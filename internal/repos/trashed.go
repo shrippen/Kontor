@@ -39,11 +39,11 @@ func (r *Changes) Trashed() ([]model.Trashed, error) {
 	return out, nil
 }
 
-// TrashHeads returns all changes that may have files in a trash, newest first,
+// TrashHeads returns all changes that may have files in a trash, that which ended last first,
 // without reading their steps: a page asks TrashPuts for those it needs.
 func (r *Changes) TrashHeads() ([]model.Trashed, error) {
-	return collect(r.db, `SELECT id, library, kind, state, replaces <> '', coalesce(undoes, 0) FROM changes
-		WHERE state `+trashStates+` ORDER BY id DESC`, nil, func(row scanner) (model.Trashed, error) {
+	return collect(r.db, `SELECT id, library, kind, state, replaces <> '', coalesce(undoes, 0) FROM changes c
+		WHERE state `+trashStates+` ORDER BY `+byEnd+` DESC, id DESC`, nil, func(row scanner) (model.Trashed, error) {
 		var one model.Trashed
 		err := row.Scan(&one.ID, &one.Library, &one.Kind, &one.State, &one.Replaced, &one.Undoes)
 		return one, err

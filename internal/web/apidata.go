@@ -97,6 +97,7 @@ type apiChange struct {
 	Note    string    `json:"note"`
 	Undoes  int64     `json:"undoes"`
 	Created time.Time `json:"created"`
+	Ended   time.Time `json:"ended,omitzero"`
 	Run     *apiRun   `json:"run,omitempty"`
 }
 
@@ -247,7 +248,7 @@ func (s *server) apiHistory(w http.ResponseWriter, r *http.Request) {
 func changeOf(line history.Line) apiChange {
 	c := line.Change
 	out := apiChange{ID: c.ID, Library: c.Library, Kind: string(c.Kind), Title: c.Title, Folder: c.Folder, State: string(c.Told()),
-		Note: c.Note, Undoes: c.Undoes, Created: c.Created}
+		Note: c.Note, Undoes: c.Undoes, Created: c.Created, Ended: c.Ended}
 	if run := line.Run; run != nil {
 		out.Run = &apiRun{Total: run.Total, Done: run.Done, Undone: run.Undone, Failed: run.Failed}
 	}

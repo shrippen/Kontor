@@ -81,11 +81,12 @@ type Change struct {
 	// them too.
 	Joins   []string
 	State   ChangeState
-	Note    string // why it failed
-	Cut     bool   // it is running, but was interrupted: nobody is at it
-	Undoes  int64  // the change this one takes back, or 0
-	Created time.Time
-	Run     int64 // the run of many it was made in, as its library counts them, or 0
+	Note    string    // why it failed
+	Cut     bool      // it is running, but was interrupted: nobody is at it
+	Undoes  int64     // the change this one takes back, or 0
+	Created time.Time // of its preview
+	Ended   time.Time // when it was applied or failed; zero: not yet, or not kept
+	Run     int64     // the run of many it was made in, as its library counts them, or 0
 	// Proposed marks a change that writes what MusicBrainz proposes for an
 	// album that is there: an edit from a comparison, a replacement or
 	// completion. Spared are the protected fields (T-03) it was planned around.
@@ -98,6 +99,15 @@ type Change struct {
 	// with the change and read on its own, never with it.
 	Report *ImportReport
 	Steps  []Step
+}
+
+// When is the time the history tells of a change: its end, else that of its
+// preview.
+func (c Change) When() time.Time {
+	if c.Ended.IsZero() {
+		return c.Created
+	}
+	return c.Ended
 }
 
 // AlbumCopy is one copy of an album, as a replacement compares it.
