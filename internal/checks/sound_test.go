@@ -80,6 +80,7 @@ func TestOtherSoundLive(t *testing.T) {
 		"another recording not":  {tagged(nil), []model.SoundHit{hit(0.99, rec("b", live), rec("c", comp))}, ""},
 		"a second sure hit not":  {tagged(nil), []model.SoundHit{hit(0.99, rec("b", live)), hit(0.96, rec("c", studio))}, ""},
 		"a weak hit does not":    {tagged(nil), []model.SoundHit{hit(0.99, rec("b", live)), hit(0.85, rec("c", studio))}, model.SoundLive},
+		"shown is a sure one":    {tagged(nil), []model.SoundHit{hit(0.99, model.SoundRecording{ID: "b", Title: "Open Sea", Groups: [][]string{live}}), hit(0.82, rec("c", studio))}, ""},
 		"no group known":         {tagged(nil), []model.SoundHit{hit(0.99, rec("b"))}, ""},
 		"typed live":             {typed, heardLive, ""},
 		"album says live":        {tagged(func(s *model.TaggedSound) { s.Album = "Live at the Hall" }), heardLive, ""},

@@ -79,13 +79,13 @@ func OtherSound(tags model.TaggedSound, hits []model.SoundHit) (model.SoundRecor
 
 // weigh says what the recordings of the hits have to do with the tags: whether
 // the tagged ID is among them, whether any title could be meant, and the first
-// of the same title and artist.
+// of the same title and artist in a sure hit, as liveness counts only those.
 func weigh(tags model.TaggedSound, hits []model.SoundHit) (tagged, possible bool, twin model.SoundRecording) {
 	for _, hit := range hits {
 		for _, r := range hit.Recordings {
 			tagged = tagged || tags.RecordingID != "" && r.ID == tags.RecordingID
 			possible = possible || mayMean(tags.Title, realTitle(r.Title))
-			if twin.ID == "" && sameRecording(tags, r) {
+			if twin.ID == "" && hit.Score >= SureScore && sameRecording(tags, r) {
 				twin = r
 			}
 		}

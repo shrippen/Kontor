@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -300,6 +301,29 @@ func TestCheckTagsOneFails(t *testing.T) {
 	if finder.calls != 1 {
 		t.Error("calls:", finder.calls)
 	}
+}
+
+// An album the service fails for in every file does not keep the next one waiting.
+func TestCheckTagsAlbumFails(t *testing.T) {
+	const tracks = 15 // more than fail before the first are due again
+	w := newWorld(t)
+	finder := &hearing{bad: map[string]bool{}}
+	for i := range tracks {
+		name := fmt.Sprintf("%02d.flac", i)
+		finder.bad[name] = true
+		w.audio(t, "Ann/A/"+name, model.Tags{"ALBUM": {"A"}, "ARTIST": {"Ann"}, "TITLE": {"Song"}, "TRACKNUMBER": {strconv.Itoa(i + 1)}})
+	}
+	w.audio(t, "Ann/B/good.flac", model.Tags{"ALBUM": {"B"}, "ARTIST": {"Ann"}, "TITLE": {"Song"}})
+	w.scan(t, library.Result{Albums: 2, Read: 2})
+	w.library.UseSound(baseName{}, finder)
+
+	now := time.Now()
+	for night := range tracks {
+		if n, _ := w.library.CheckTags(context.Background(), now.Add(time.Duration(night)*24*time.Hour)); n == 1 {
+			return
+		}
+	}
+	t.Errorf("the other album is not asked about in %d nights", tracks)
 }
 
 // An outage ends the night after a few files; only those are noted.

@@ -54,12 +54,13 @@ func (r *Albums) SoundAsked(since time.Time) (answered, tried int, err error) {
 	return answered, tried, err
 }
 
-// UnheardTracks are the files of an album that are due, with what their tags say.
+// UnheardTracks are the files of an album that are due, with what their tags
+// say; those that failed last, or they would keep the others waiting.
 func (r *Albums) UnheardTracks(folder string, due Due) ([]model.TaggedSound, error) {
 	rows, err := r.db.Query(`SELECT f.name, f.size, f.changed, t.artist, t.title, g.tags FROM tracks t
 		JOIN files f ON f.folder = t.folder AND f.name = t.name JOIN track_tags g ON g.track_id = t.id
 		LEFT JOIN heard h ON h.folder = f.folder AND h.name = f.name AND h.size = f.size AND h.changed = f.changed
-		WHERE t.folder = ? AND t.problem = '' AND `+dueHeard+` ORDER BY t.disc, t.track, t.name`,
+		WHERE t.folder = ? AND t.problem = '' AND `+dueHeard+` ORDER BY ifnull(h.failed, 0), ifnull(h.asked, 0), t.disc, t.track, t.name`,
 		folder, due.Answered.Unix(), due.Failed.Unix())
 	if err != nil {
 		return nil, err
