@@ -2,11 +2,15 @@ package library
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"path"
 	"slices"
 	"sync"
 	"sync/atomic"
 
+	"kontor/internal/model"
+	"kontor/internal/paths"
 	"kontor/internal/services/jobs"
 )
 
@@ -110,4 +114,84 @@ func (s *Service) wantAt(ended int64) error {
 	}
 	s.wanting.ended = ended
 	return nil
+}
+
+// want works out, for every album, the folder the path rules want, and
+// keeps those that differ for the maintenance page. All albums each time,
+// as the rules may have changed since the last scan.
+func (s *Service) want() error {
+	folders, err := s.albums.Folders()
+	if err != nil {
+		return err
+	}
+	firsts, among, err := s.firstTracks()
+	if err != nil {
+		return err
+	}
+	wanted := map[string]model.Wanted{}
+	users := usersOf(folders)
+	for _, f := range firsts {
+		to, err := place(s.rules, f, among)
+		if err != nil {
+			return err
+		}
+		if to.dir == "" {
+			wanted[f.folder] = model.Wanted{NoPath: true}
+			continue
+		}
+		if to.dir == f.folder {
+			continue
+		}
+		users.want(f.folder, to.dir)
+
+		when, err := s.escaped(f, among)
+		if err != nil {
+			return err
+		}
+		wanted[f.folder] = model.Wanted{Path: to.dir, Rule: when}
+	}
+
+	// A folder another album is in, or several want, is no proposal: two
+	// albums %aunique cannot tell apart would end up in one.
+	for folder, w := range wanted {
+		if users.clash(folder, w.Path) {
+			delete(wanted, folder)
+		}
+	}
+	return s.albums.SetWanted(wanted)
+}
+
+// escaped is the condition of the special rule an album did not follow,
+// perhaps on purpose, e.g. a soundtrack beside its artist: when the
+// general rule wants it where it is. "" otherwise, also when the general
+// rule gives no name; then it is a plain mistake. "ann/Fog" for
+// "Ann/Fog" still escaped only the special rule.
+func (s *Service) escaped(f first, among *paths.Catalogue) (string, error) {
+	when, general, err := s.rules.Special(f.tags, path.Ext(f.name), among, f.folder)
+	if errors.Is(err, paths.ErrTags) {
+		return "", nil
+	}
+	if err != nil || !model.SameAnyCase(path.Dir(general), f.folder) {
+		return "", err
+	}
+	return when, nil
+}
+
+// first is the first readable track of an album.
+type first struct {
+	folder, name string
+	tags         model.Tags
+}
+
+// firstTracks reads the first track of every album, and puts them all in
+// a catalogue for %aunique: an album's path depends on the others.
+func (s *Service) firstTracks() ([]first, *paths.Catalogue, error) {
+	var out []first
+	among := paths.NewCatalogue()
+	err := s.albums.FirstTracks(func(folder, name string, tags model.Tags) error {
+		out = append(out, first{folder: folder, name: name, tags: tags})
+		among.Add(folder, tags)
+		return nil
+	})
+	return out, among, err
 }
