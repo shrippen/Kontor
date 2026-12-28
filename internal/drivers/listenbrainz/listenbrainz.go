@@ -8,14 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
 	"time"
 
-	"golang.org/x/time/rate"
-
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 )
 
@@ -38,18 +36,13 @@ var ErrBusy = errors.New("too many requests")
 
 // Client asks ListenBrainz.
 type Client struct {
-	client  *http.Client
-	agent   string
-	limiter *rate.Limiter
+	service *outside.Client
 }
 
 // New returns a client; version goes into the User-Agent. A nil http is a
 // plain one with a timeout.
 func New(client *http.Client, version string) *Client {
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
-	}
-	return &Client{client: client, agent: "kontor/" + version, limiter: rate.NewLimiter(perSecond, 1)}
+	return &Client{service: outside.New(client, outside.Rules{Agent: "kontor/" + version, PerSecond: perSecond, Timeout: timeout, Most: maxAnswer})}
 }
 
 // Similar returns the artists closest to the one with this MusicBrainz ID,
@@ -67,32 +60,14 @@ func (c *Client) Similar(ctx context.Context, artist model.Artist) ([]model.Arti
 }
 
 func (c *Client) get(ctx context.Context, at string) ([]byte, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, at, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", c.agent)
-	res, err := c.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-
+	data, status, err := c.service.Get(ctx, at, nil)
 	switch {
-	case res.StatusCode == http.StatusTooManyRequests:
-		return nil, ErrBusy
-	case res.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("status %d", res.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(res.Body, maxAnswer+1))
-	if err != nil {
+	case err != nil:
 		return nil, err
-	}
-	if len(data) > maxAnswer {
-		return nil, fmt.Errorf("answer over %d bytes", maxAnswer)
+	case status == http.StatusTooManyRequests:
+		return nil, ErrBusy
+	case status != http.StatusOK:
+		return nil, fmt.Errorf("status %d", status)
 	}
 	return data, nil
 }

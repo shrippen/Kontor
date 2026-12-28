@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 
 	"kontor/internal/model"
@@ -28,7 +27,7 @@ type upkeepData struct {
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []*model.Hint
-	More     string // link to the next rows, or ""
+	Listed   cut // which of them these are
 	Music    model.Gaps
 	Held     []reason // see holdups
 	Halts    []books.Halt
@@ -149,7 +148,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		return strings.Compare(a.Card.Folder, b.Card.Folder)
 	})
 	data.Kind = kind
-	data.Rows, data.More = upkeepPage(r, "/wartung", kind, rows)
+	data.Rows, data.Listed = upkeepPage(r, "/wartung", kind, rows)
 	s.render(w, r, "wartung", "nav.upkeep", data)
 }
 
@@ -300,13 +299,8 @@ func findings[H any](kinds []model.HintKind, byKind map[model.HintKind][]H) []fi
 	return out
 }
 
-// upkeepPage cuts the rows ?ab= asks for out of all, and links the next.
-func upkeepPage[H any](r *http.Request, path string, kind model.HintKind, rows []H) (shown []H, more string) {
-	start, _ := strconv.Atoi(r.URL.Query().Get("ab"))
-	start = min(max(start, 0), len(rows))
-	end := min(start+upkeepRows, len(rows))
-	if end < len(rows) {
-		more = path + "?art=" + string(kind) + "&ab=" + strconv.Itoa(end) + "#liste"
-	}
-	return rows[start:end], more
+// upkeepPage cuts the rows ?ab= asks for out of all, of a finding's list.
+func upkeepPage[H any](r *http.Request, path string, kind model.HintKind, rows []H) ([]H, cut) {
+	at := rowAddress(r.URL.Query(), path+"?art="+string(kind)+"&", "#liste")
+	return cutList(rows, upkeepRows, at)
 }

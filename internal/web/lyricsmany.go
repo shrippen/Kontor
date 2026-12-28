@@ -58,9 +58,8 @@ func (s *server) manyWordsPage(w http.ResponseWriter, r *http.Request) {
 	for _, found := range data.Found {
 		data.Sure += found.Sure
 	}
-	page, back, more := turn(r.URL.Query(), pageField, (len(data.Found)+manyRows-1)/manyRows)
-	data.Before, data.After = back, more
-	data.Page = data.Found[min(page*manyRows, len(data.Found)):min((page+1)*manyRows, len(data.Found))]
+	rows, part := cutList(data.Found, manyRows, pageAddress(r.URL.Query(), pageField, ""))
+	data.Page, data.Before, data.After = rows, part.Back, part.More
 	s.render(w, r, "auswahltexte", "lyrics.search", data)
 }
 

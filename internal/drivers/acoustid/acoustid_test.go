@@ -189,3 +189,23 @@ func TestIdentifyFail(t *testing.T) {
 		}
 	}
 }
+
+// recording answers with a redirect once and notes whom it was asked.
+type recording struct{ hosts []string }
+
+func (r *recording) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.hosts = append(r.hosts, req.URL.Host)
+	if len(r.hosts) > 1 {
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Header: http.Header{}}, nil
+	}
+	return &http.Response{StatusCode: http.StatusTemporaryRedirect, Body: http.NoBody, Header: http.Header{"Location": {"https://elsewhere.example/"}}}, nil
+}
+
+// A 307 sends the body again, and that holds both keys.
+func TestNoForeignRedirect(t *testing.T) {
+	asked := &recording{}
+	_, err := lookup(New(&http.Client{Transport: asked}, secret, userSecret))
+	if err == nil || len(asked.hosts) != 1 {
+		t.Errorf("asked %q: %v", asked.hosts, err)
+	}
+}

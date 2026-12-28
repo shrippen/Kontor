@@ -36,6 +36,7 @@
 {{if .Trashes}}<h3 class="h-label">{{t $l "health.trash"}}</h3>
 <div class="cols">{{range .Trashes}}<div class="health-disk">
   <div class="kpi"><b>{{if .Counted}}{{size $l .Bytes}}{{else}}–{{end}}</b><span>{{t $l "health.trash.size"}}</span></div>
+  {{with .Shut}}<p><a href="/papierkorb">{{many $l "health.trash.shut" .}}</a></p>{{end}}
   <p class="sub reasons">{{range $i, $p := .Places}}{{if $i}}, {{end}}<span title="{{$p.Path}}">{{template "health-place" (list $l $p)}}</span>{{end}}</p>
   {{template "health-trend" (list $l "health.trash.history" .Trend)}}
 </div>{{end}}</div>{{end}}</section>

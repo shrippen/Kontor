@@ -78,7 +78,7 @@
       {{if $folder}}<td data-label="{{t $l "upkeep.want"}}">{{template "path" .Want}}{{if .Taken}} <span class="pill" data-state="warn">{{t $l "care.taken"}}</span>{{end}}</td>{{end}}
       {{if $files}}<td data-label="{{t $l "upkeep.format"}}">{{format $l .Book.Format}}</td><td data-label="{{t $l "care.audio"}}">{{num $l .Book.Audio}}</td>{{end}}</tr>{{end}}</tbody>
   </table></div>
-  {{if .More}}<nav class="btn-row"><a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "upkeep.more"}}</a></nav>{{end}}{{end}}
+  {{template "more-rows" (list $l .Listed)}}{{end}}
   {{if or .Late .Left}}<h2 id="wartet">{{many $l "care.waiting" .Waiting}}</h2>{{if gt .Waits.Parts 1}}<p class="sub">{{t $l "care.page" (num $l .Waits.Number) (num $l .Waits.Parts)}}</p>{{end}}
   <div class="callout callout-warn"><p>{{t $l "care.safe"}}</p>{{template "know" (list $l (t $l "care.safe.know") (t $l "care.safe.more"))}}</div>
   {{with .Beside}}{{template "beside" (list $l $lib .)}}{{end}}

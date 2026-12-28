@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"net/http"
 	"net/url"
-	"strconv"
 
 	"kontor/internal/model"
 	"kontor/internal/services/library"
@@ -35,20 +34,21 @@ func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Has(hiddenQuery) {
 		list, base = model.HiddenDoubles, doublesPath+"?"+hiddenQuery+"=1&"
 	}
-	start, _ := strconv.Atoi(r.URL.Query().Get("ab"))
-	start = max(start, 0)
-	found, err := s.library.Doubles(list, start, doublesShown)
+	// The service cuts the list; behind its end it is asked again for the last page.
+	at := rowAddress(r.URL.Query(), base, "")
+	found, err := s.library.Doubles(list, at.value(), doublesShown)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.library.CanBack()}
-	if start > 0 {
-		data.Back = base + "ab=" + strconv.Itoa(max(start-doublesShown, 0))
+	part := window(found.Total, doublesShown, at)
+	if found.Total > 0 && at.value() >= found.Total {
+		if found, err = s.library.Doubles(list, part.From-1, doublesShown); err != nil {
+			s.fail(w, err)
+			return
+		}
 	}
-	if start+doublesShown < found.Total {
-		data.More = base + "ab=" + strconv.Itoa(start+doublesShown)
-	}
+	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.library.CanBack(), Back: part.Back, More: part.More}
 	for _, group := range found.Groups {
 		data.Heard = append(data.Heard, versionsOf(group))
 	}
