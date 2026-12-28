@@ -22,8 +22,8 @@
     <button class="btn btn-accent btn-sm">{{t $l "lyrics.save"}}</button></form>{{end}}
 </section>{{end}}
 
-<form class="stack" method="post" action="/liedtext/{{path $a.Folder}}" data-draft="{{$a.Folder}}/{{.Track.Name}}" data-stamp="{{.Input.Stamp}}"{{if .Checked}} data-previewed{{end}}{{if and .Checked (not .Checked.Same)}} data-unsaved{{end}}>
-  <input type="hidden" name="datei" value="{{.Track.Name}}"><input type="hidden" name="stand" value="{{.Input.Stamp}}">
+<form class="stack" method="post" action="{{textURL $a.Folder .Track.Name}}" data-draft="{{$a.Folder}}/{{.Track.Name}}" data-stamp="{{.Input.Stamp}}"{{with .Sent}} data-sent="{{.}}"{{end}}{{if and .Checked (not .Checked.Same)}} data-unsaved{{end}}>
+  <input type="hidden" name="datei" value="{{.Track.Name}}"><input type="hidden" name="stand" value="{{.Input.Stamp}}"><input type="hidden" name="entwurf">
   <p class="callout" data-restored role="status" hidden>{{t $l "lyrics.restored"}} <button type="button" class="btn btn-outline btn-sm" data-discard>{{t $l "lyrics.discard"}}</button></p>
   <p class="callout callout-warn" data-stale role="status" hidden>{{t $l "lyrics.draft.stale"}} <button type="button" class="btn btn-outline btn-sm" data-take>{{t $l "lyrics.take"}}</button> <button type="button" class="btn btn-quiet btn-sm" data-drop>{{t $l "lyrics.discard"}}</button></p>
   {{if ge .At 0}}<div class="btn-row" data-stamping="{{.Source}}" hidden><button type="button" class="btn btn-outline btn-sm" data-settime aria-keyshortcuts="Control+Enter">{{t $l "lyrics.settime"}}</button><span class="sub" data-hint role="status" data-first="{{t $l "lyrics.settime.first"}}">{{t $l "lyrics.settime.hint"}}</span></div>{{end}}

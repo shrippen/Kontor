@@ -76,26 +76,49 @@ func TestShiftedBackInBrowser(t *testing.T) {
 	b.noErrors()
 }
 
-// What was typed after a preview stays when its page is loaded anew, which sends
-// the same form again.
+// What was typed after a preview stays: when its page is loaded anew, when the
+// browser goes back, and when a second preview is asked for before the first
+// is there.
 func TestTypedAfterPreviewInBrowser(t *testing.T) {
-	server := lyricSite(t, "[00:00.00]one\n")
-	b := signedIn(t, server, lyricEditor)
-	b.wait(ready)
-	preview := func() {
-		b.t.Helper()
-		b.eval(`document.querySelector("main").dataset.old = "1"`)
-		b.eval(`document.querySelector("form[data-draft] .btn-row:last-child button").click()`)
-		b.wait(`!document.querySelector("[data-old]") && document.querySelector("[data-previewed]") && ` + ready)
+	const press = `document.querySelector("form[data-draft] .btn-row:last-child button").click()`
+	const unload = `document.querySelector("main").dataset.old = "1"; `
+	const loaded = `!document.querySelector("[data-old]") && ` + ready
+	restored := func(text string) string {
+		return loaded + ` && ` + words + `.startsWith("` + text + `") && !document.querySelector("[data-restored]").hidden`
 	}
-	b.write("[00:00.00]first")
-	preview()
-	b.write("[00:00.00]second")
-	// As a reload does, the first text is sent without an event of the form.
-	b.eval(`(() => { document.querySelector("main").dataset.old = "1"; const t = document.querySelector("form[data-draft] textarea[name=text]"); t.value = "[00:00.00]first"; t.form.submit() })()`)
-	b.wait(`!document.querySelector("[data-old]") && ` + ready)
-	b.wait(words + `.startsWith("[00:00.00]second") && !document.querySelector("[data-restored]").hidden`)
-	b.noErrors()
+	open := func(t *testing.T) *chromeTab {
+		b := signedIn(t, lyricSite(t, "[00:00.00]one\n"), lyricEditor)
+		b.wait(ready)
+		b.write("[00:00.00]first")
+		return b
+	}
+
+	for name, leave := range map[string]string{"loaded anew": unload + `location.reload()`, "back": unload + `history.back()`} {
+		t.Run(name, func(t *testing.T) {
+			b := open(t)
+			b.eval(unload + press)
+			b.wait(loaded + ` && document.querySelector("form[data-unsaved]")`)
+			b.write("[00:00.00]second")
+			b.eval(leave)
+			b.wait(restored("[00:00.00]second"))
+			b.noErrors()
+		})
+	}
+
+	t.Run("second preview", func(t *testing.T) {
+		b := open(t)
+		b.press("[data-play='0']") // with the bar open the page is swapped
+		b.plays()
+		b.eval(`{ const f = window.fetch; window.fetch = async (url, how) => { if (how?.method === "POST") await new Promise((r) => setTimeout(r, 1000)); return f(url, how) } }`)
+		b.eval(unload + press)
+		b.write("[00:00.00]second")
+		b.eval(press)
+		b.wait(restored("[00:00.00]second"))
+		// Dropped, what the preview shows is still not saved.
+		b.press("[data-discard]")
+		b.wait(words + `.startsWith("[00:00.00]first") && sessionStorage.getItem("` + draftKey + `")?.includes("first")`)
+		b.noErrors()
+	})
 }
 
 // A draft of a file that has changed since is kept until the owner takes or

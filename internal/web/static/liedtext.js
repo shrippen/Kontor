@@ -34,10 +34,10 @@ function drafting(form, text) {
   };
 
   // After a preview the text of the server counts: it has the times shifted,
-  // maybe back to what the file has. Not over what was written since: a page
-  // loaded anew sends the same form again.
+  // maybe back to what the file has. But only over the draft it was made of, not
+  // over what was written since.
   const kept = JSON.parse(sessionStorage.getItem(key) ?? "null");
-  if (!kept || kept.text === given || (kept.sent && form.hasAttribute("data-previewed"))) keep();
+  if (!kept || kept.text === given || (kept.id && kept.id === form.dataset.sent)) keep();
   else if (kept.stamp !== form.dataset.stamp) hold(true);
   else {
     text.value = kept.text;
@@ -47,7 +47,7 @@ function drafting(form, text) {
   form.querySelector("[data-discard]").addEventListener("click", () => {
     text.value = given;
     note.hidden = true;
-    sessionStorage.removeItem(key);
+    keep();
     text.focus(); // the button is gone
   });
   form.querySelector("[data-take]").addEventListener("click", () => {
@@ -62,10 +62,17 @@ function drafting(form, text) {
     text.focus();
   });
   text.addEventListener("input", keep);
+  // The draft gets a name as it is sent, which the preview returns. Sent twice it
+  // keeps it; what is written later has none (keep).
   form.addEventListener("submit", () => {
     const draft = JSON.parse(sessionStorage.getItem(key) ?? "null");
-    if (draft) sessionStorage.setItem(key, JSON.stringify({ ...draft, sent: true }));
+    if (!draft) return;
+    draft.id ??= `${Date.now()}-${Math.random()}`;
+    form.elements.entwurf.value = draft.id;
+    sessionStorage.setItem(key, JSON.stringify(draft));
   });
+  // Back from the preview, the browser may show the page as it was left.
+  addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); }, { signal: window.pageSignal });
 
   return { keep, held: () => held };
 }

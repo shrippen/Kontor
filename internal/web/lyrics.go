@@ -23,8 +23,9 @@ const (
 	noneKey    = "nichts" // the yes came without a tick
 
 	fileField  = "datei" // a track's file name
-	yesField   = "ja"    // what is ticked
-	stampsUnd  = "s."    // the stamp of what was ticked, by its name
+	draftField = "entwurf"
+	yesField   = "ja" // what is ticked
+	stampsUnd  = "s." // the stamp of what was ticked, by its name
 	markField  = "instrumental"
 	markOn     = "1"
 	textLimit  = 2 << 20
@@ -138,6 +139,7 @@ type textData struct {
 	lyrics.Draft
 	Input   lyrics.Input
 	Checked *lyrics.Checked
+	Sent    string // names the draft in the tab the preview was made of (liedtext.js)
 	Queue   sounds // the tracks of the album
 	At      int    // the track edited in Queue; -1: it cannot be played
 }
@@ -197,7 +199,7 @@ func (s *server) checkText(w http.ResponseWriter, r *http.Request) {
 	if !checked.Wrong {
 		in.Text, in.Shift, in.From, in.To = checked.Result, "", "", ""
 	}
-	s.showText(w, r, textData{Draft: checked.Draft, Input: in, Checked: &checked})
+	s.showText(w, r, textData{Draft: checked.Draft, Input: in, Checked: &checked, Sent: r.PostForm.Get(draftField)})
 }
 
 func (s *server) saveText(w http.ResponseWriter, r *http.Request) {
