@@ -112,7 +112,7 @@ func TestAsks(t *testing.T) {
 		asked, agents = append(asked, r.URL.Path+"?"+r.URL.Query().Encode()), append(agents, r.UserAgent())
 		w.Write([]byte(`{}`))
 	})
-	c.limiter.SetLimit(rate.Inf)
+	c.ask.Pace(rate.NewLimiter(rate.Inf, 1))
 	if _, err := c.Album(context.Background(), "Some Artist", "Some Album"); err != nil {
 		t.Fatal(err)
 	}
@@ -134,13 +134,14 @@ func TestErrorHidesKey(t *testing.T) {
 	hang := make(chan struct{})
 	slow, _ := server(t, func(http.ResponseWriter, *http.Request) { <-hang })
 	t.Cleanup(func() { close(hang) }) // before the server closes
-	slow.client.Timeout = 50 * time.Millisecond
 
 	gone, srv := server(t, func(http.ResponseWriter, *http.Request) {})
 	srv.Close()
 
 	for name, c := range map[string]*Client{"timeout": slow, "no connection": gone} {
-		_, err := c.Album(context.Background(), "a", "b")
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+		_, err := c.Album(ctx, "a", "b")
 		if err == nil || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "api_key") {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -158,12 +159,8 @@ func TestCancelled(t *testing.T) {
 
 // At most one request per second, and an end to each.
 func TestNewLimits(t *testing.T) {
-	c := New(nil, secret)
-	if got := c.limiter.Limit(); got != rate.Every(time.Second) {
-		t.Errorf("limit %v, want one per second", got)
-	}
-	if got := c.client.Timeout; got != 10*time.Second {
-		t.Errorf("timeout %v, want 10s", got)
+	if pace, end := New(nil, secret).ask.Limits(); pace != rate.Every(time.Second) || end != 10*time.Second {
+		t.Errorf("pace %v, timeout %v", pace, end)
 	}
 }
 
