@@ -20,7 +20,7 @@ const (
 )
 
 // ErrSharedValue keeps one disc from being written without the others.
-var ErrSharedValue = model.Unavailable("the discs of this album are written together: use the loudness page")
+var ErrSharedValue = model.Unavailable("the discs of this album are written together: use the loudness page, and compute it anew if it is not there")
 
 // ErrOtherDisc keeps a disc from counting as written in the run.
 var ErrOtherDisc = model.Unavailable("another disc of the album could not be written")
@@ -186,10 +186,26 @@ func (s *Service) mayWrite(planned model.Change) error {
 	}
 	for _, group := range checks.Together(folders) {
 		if len(group.Folders) > 1 && slices.Contains(group.Folders, planned.Folder) {
-			return ErrSharedValue
+			return s.mayAlone(group)
 		}
 	}
 	return nil
+}
+
+// mayAlone refuses a value for one of these folders, unless it is not sure that
+// they are one album: then the run gives them no value of the album either.
+func (s *Service) mayAlone(group checks.Parts) error {
+	entries := make([]model.Entry, len(group.Folders))
+	for i, folder := range group.Folders {
+		var err error
+		if entries[i], err = s.albums.Entry(folder); err != nil {
+			return err
+		}
+	}
+	if group.Unclear(entries) || checks.Whole(entries) == checks.DoubtUnclear {
+		return nil
+	}
+	return ErrSharedValue
 }
 
 // writeLoud writes a preview with all that go with it, when its first task
