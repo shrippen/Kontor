@@ -364,8 +364,8 @@ hint.book.folder: Ordner passt nicht zu den Regeln
 hint.book.folder.text: "Aus den Tags und den Pfadregeln der Bibliothek in kontor.yaml folgt ein anderer Ordner. Prüfe zuerst die Tags: Sind sie falsch oder unvollständig, ist es auch der Soll-Ordner. Danach kannst du hier Bücher auswählen, die Kontor verschiebt, oder die Regel ändern, die für alle Bücher gilt. „Belegt“ heißt: Dort, darin oder darüber liegt ein anderes Buch oder gehört eines hin. Solche Bücher verschiebt Kontor nicht. Was du tun kannst, steht unten bei jedem Grund."
 hint.book.nopath: Tags reichen nicht für den Ordner
 hint.book.nopath.text: "Den Pfadregeln fehlt ein Tag, etwa der Autor. Du kannst ihn in allen Audiodateien des Buchs ergänzen."
-hint.book.asin: Ohne ASIN
-hint.book.asin.text: "Ohne ASIN lässt sich das Buch bei Audible nicht eindeutig zuordnen. Du kannst sie als Tag ASIN in alle Audiodateien des Buchs schreiben. Nimm die ASIN genau dieser Ausgabe: Andere Sprecher haben eine andere."
+hint.book.asin: "Ohne Audible-Nummer"
+hint.book.asin.text: "Die ASIN ist die Nummer des Hörbuchs bei Audible. Ohne sie lässt sich das Buch bei Audible nicht eindeutig zuordnen. Du kannst sie als Tag ASIN in alle Audiodateien des Buchs schreiben. Nimm die ASIN genau dieser Ausgabe: Andere Sprecher haben eine andere."
 hint.book.cover: Kein Cover
 hint.book.cover.text: "Kontor findet im Ordner und in den Audiodateien kein Bild, das es zeigen kann. Du kannst ein JPEG mit höchstens 64 Megapixeln als cover.jpg in den Ordner legen. Liegt dort schon ein cover.jpg, kann Kontor es nicht lesen: Hebe es auf, bevor du es ersetzt."
 hint.book.desc: desc.txt nicht in UTF-8
@@ -520,8 +520,8 @@ inbox.label.loses: "verliert etwas"
 inbox.label.unproven: "nicht nachweislich besser"
 inbox.label.hung: "hängt: du musst eingreifen"
 inbox.chosen: "%s gewählt"
-inbox.empty.music: "Keine Musik wartet. Lege einen Ordner nach auto, preview, prepare oder bootleg, oder lade ihn hoch."
-inbox.empty.books: "Kein Hörbuch wartet. Lege jedes Buch als eigenen Ordner nach auto, in den Ordner, der wie seine Bibliothek heißt, etwa auto/Audiobooks."
+inbox.empty.music: "Keine Musik wartet. Lege einen Ordner in den Eingang, etwa nach „Mit Vorschau“ (preview) oder „Von selbst“ (auto), oder lade ihn hoch. Daneben gibt es „Nochmal suchen“ (prepare) und „Bootlegs“ (bootleg)."
+inbox.empty.books: "Kein Hörbuch wartet. Lege jedes Buch als eigenen Ordner nach „Von selbst“ (auto), in den Ordner, der wie seine Bibliothek heißt, etwa auto/Audiobooks."
 inbox.label.unchecked: "nicht geprüft"
 inbox.label.lacking: "Titel fehlen"
 inbox.label.taken: "Ziel belegt"
@@ -544,18 +544,20 @@ inbox.label.bootleg: Bootleg
 inbox.label.searching: wird gesucht
 inbox.label.next: kommt als Nächstes
 inbox.book: Hörbuch
-inbox.sum: "%s Ordner in auto, preview, prepare und bootleg; in bootleg wird nicht gesucht."
+inbox.sum: "%s Ordner im Eingang; in „Bootlegs“ (bootleg) wird nicht gesucht."
 inbox.stored: "Noch im Eingang, aber schon eingelagert: %s"
-inbox.none: In auto, preview, prepare und bootleg liegt noch kein Ordner, der schon ruht.
-inbox.readonly: "Die Suche läuft im Hintergrund, sobald eine Weile nichts mehr in einen Ordner geschrieben wurde (quiet_for in kontor.yaml, sonst 30 s); ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gespeichert hat; ein Ordner, der noch nicht ruht oder den MusicBrainz noch nicht beantwortet hat, fehlt hier. Ordner in bootleg erscheinen ungesucht, innerhalb von 10 Minuten, nachdem sie ruhen. Ordner in prepare sucht Kontor immer wieder, höchstens zehn je Durchgang (alle 10 Minuten und nach jedem Schreiben in auto oder preview); viele neue erscheinen also nach und nach (Abstände: search_again in kontor.yaml, sonst nach 1, 3 und 7 Tagen, dann wöchentlich). Ein sicheres Album in auto importiert Kontor selbst, einmal. Beim Einlagern kommen die Originale in den Papierkorb; was nicht eingelagert wird, bleibt im Eingang. Jedes andere Album lagerst du in zwei Schritten ein: „Vorschau“ rechnet im Hintergrund aus, was Kontor ändern würde (Treffer wählen oder eine MusicBrainz-ID oder -Adresse eintragen), dann steht die Liste der Änderungen hinter „Ansehen“ oder „Vergleichen“, und „Einlagern“ führt genau diese Liste aus. Aufträge warten in einer Schlange, auch über einen Neustart hinweg. Der Zustand erscheint, sobald der Import begonnen hat. Ist der Schalter „nur lesen“ an, wird nichts eingelagert und es gibt keine Knöpfe."
-inbox.others: Weitere
+inbox.none: "Im Eingang liegt noch kein Ordner, der schon ruht."
+inbox.readonly: "Die Suche läuft im Hintergrund, sobald eine Weile nichts mehr in einen Ordner geschrieben wurde (quiet_for in kontor.yaml, sonst 30 s); ist MusicBrainz nicht erreichbar, versucht sie es später wieder. Diese Seite zeigt nur, was sie gespeichert hat; ein Ordner, der noch nicht ruht oder den MusicBrainz noch nicht beantwortet hat, fehlt hier. Ordner in „Bootlegs“ (bootleg) erscheinen ungesucht, innerhalb von 10 Minuten, nachdem sie ruhen. Ordner in „Nochmal suchen“ (prepare) sucht Kontor immer wieder, höchstens zehn je Durchgang (alle 10 Minuten und nach jedem Schreiben in „Von selbst“ (auto) oder „Mit Vorschau“ (preview)); viele neue erscheinen also nach und nach (Abstände: search_again in kontor.yaml, sonst nach 1, 3 und 7 Tagen, dann wöchentlich). Ein sicheres Album in „Von selbst“ importiert Kontor selbst, einmal. Beim Einlagern kommen die eingelagerten Dateien aus dem Eingang in Kontors Papierkorb; was nicht eingelagert wird, bleibt im Eingang. Jedes andere Album lagerst du in zwei Schritten ein: „Vorschau erstellen“ rechnet im Hintergrund aus, was Kontor ändern würde (Treffer wählen oder eine MusicBrainz-Adresse oder -Nummer eintragen), dann steht die Liste der Änderungen hinter „Ansehen“ oder „Vergleichen“, und „Einlagern“ führt genau diese Liste aus. Aufträge warten in einer Schlange, auch über einen Neustart hinweg. Der Zustand erscheint, sobald der Import begonnen hat. Ist der Schalter „nur lesen“ an, wird nichts eingelagert und es gibt keine Knöpfe."
+inbox.others: "%s andere Ausgaben stehen zur Wahl."
+inbox.others.one: "1 andere Ausgabe steht zur Wahl."
+inbox.goes: "Kommt nach:"
 inbox.searchmany: Jetzt suchen
 inbox.searching: "Wird gleich neu gesucht."
 inbox.next: "Nächste Suche: %s"
 inbox.failed: "Suche gescheitert; Kontor versucht es weiter."
 inbox.failed.next: "Suche gescheitert; nächste Suche: %s"
 inbox.unlisted: "Ordner, deren Suche scheitert: %s"
-inbox.hits: "Im Warteplatz (prepare) gefunden, bereit für die Vorschau:"
+inbox.hits: "Unter „Nochmal suchen“ (prepare) gefunden, bereit für die Vorschau:"
 inbox.source: Quelle
 inbox.source.url: "Adresse der Seite, von der das Album stammt"
 inbox.source.keep: Merken und suchen
@@ -569,7 +571,7 @@ inbox.problem: Problem
 inbox.shut: "Kontor darf in %s nicht hineinsehen. Gib ihm das Recht, den Ordner zu lesen und zu betreten; dann sucht es von selbst."
 inbox.odd: "%s ist keine gewöhnliche Datei (Pipe, Socket oder Gerät). Kontor liest diesen Ordner nicht; nimm das heraus."
 inbox.nothing: Nichts gefunden
-inbox.nothing.do: Nenne ein Release oder trage das Album selbst ein.
+inbox.nothing.do: "Nenne die Ausgabe bei MusicBrainz oder trage das Album selbst ein."
 inbox.hung: "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran, behebe die Ursache und starte Kontor neu; beim Start wird es nachgeholt."
 inbox.blocked.held: "Nicht einzulagern, solange der Hinweis zur Bibliothek gilt."
 inbox.blocked.unchecked: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann; lade die Seite neu. Während Kontor einliest, geht das erst danach."
@@ -592,19 +594,30 @@ inbox.blocked.refused: "Nicht von selbst: Kontor kann die Bibliothek nicht besch
 inbox.newlibrary: "Die Bibliothek ist leer und noch nicht bestätigt: Kontor lagert nichts ein. Ist der leere Ordner richtig, führe einmal aus:"
 inbox.refused: "Kontor kann nichts einlagern:"
 inbox.action: Aktion
-inbox.preview: Vorschau
-inbox.other: oder ID / Adresse
-inbox.plan: "Vorschau: %s Dateien"
+inbox.preview: "Vorschau erstellen"
+inbox.preview.again: "Vorschau neu erstellen"
+inbox.preview.then: "Danach siehst du, was sich ändert, und kannst einlagern."
+inbox.other: "MusicBrainz-Adresse oder -Nummer"
+inbox.plan: "%s Titel, Tags und Dateinamen ansehen"
+inbox.plan.one: "1 Titel, Tags und Dateinamen ansehen"
+inbox.plan.none: "Tags und Dateinamen ansehen"
 inbox.previewmany: Vorschau für gewählte
 inbox.previewmany.hint: Ordner mit einer aktuellen Vorschau werden übersprungen.
 inbox.lane: Zielspur
+lane.auto: "Von selbst (auto)"
+lane.preview: "Mit Vorschau (preview)"
+lane.prepare: "Nochmal suchen (prepare)"
+lane.bootleg: "Bootlegs (bootleg)"
+inbox.since.today: "seit heute %s"
+inbox.since.yesterday: "seit gestern %s"
+inbox.since.days: "seit %s Tagen"
 inbox.movemany: Verschieben
 inbox.trashmany: In den Papierkorb
 inbox.shelvehint: "Verschieben und Löschen überspringt Ordner mit laufender Vorschau; ein eingelagerter Ordner geht nur in den Papierkorb. Vor dem Ausführen kommt eine Bestätigung."
 confirm.move: "%s Ordner verschieben?"
 confirm.trash: "%s Ordner in den Papierkorb legen?"
 confirm.undo: Jede Änderung lässt sich unter „Verlauf“ zurücknehmen; nichts wird endgültig gelöscht.
-confirm.lane.auto: "In auto lagert Kontor ein sicheres Buch selbst ein."
+confirm.lane.auto: "Unter „Von selbst“ (auto) lagert Kontor ein sicheres Buch ohne Rückfrage ein."
 confirm.yesmove: Ja, verschieben
 confirm.yestrash: Ja, in den Papierkorb
 inbox.split: Teilen
@@ -637,21 +650,21 @@ inbox.computing: Vorschau wird berechnet
 inbox.queued: Kontor ist dran.
 inbox.oldpreview: "%s: Die Vorschau ist veraltet und würde in eine falsch benannte Datei schreiben. Mach eine neue Vorschau."
 inbox.ending: "Falsche Dateiendung: %s"
-inbox.ending.hint: "auto lagert diesen Ordner nicht ein. Beim Einlagern bekommen die Dateien die richtige Endung; im Eingang behalten sie ihren Namen. Geht das bei einer Datei nicht, lässt sich der Ordner nicht einlagern."
+inbox.ending.hint: "„Von selbst“ (auto) lagert diesen Ordner nicht ein. Beim Einlagern bekommen die Dateien die richtige Endung; im Eingang behalten sie ihren Namen. Geht das bei einer Datei nicht, lässt sich der Ordner nicht einlagern."
 inbox.damaged: "Beschädigte Dateien: %s"
-inbox.damaged.hint: "auto lagert diesen Ordner nicht ein. Lade die Dateien am besten neu; von Hand kannst du ihn trotzdem einlagern."
+inbox.damaged.hint: "„Von selbst“ (auto) lagert diesen Ordner nicht ein. Lade die Dateien am besten neu; von Hand kannst du ihn trotzdem einlagern."
 inbox.damaged.cut: "das Ende fehlt (bei MP3 kann es auch nur der letzte Bruchteil einer Sekunde sein)"
 inbox.damaged.holed: "in der Mitte fehlt etwas oder ist verändert"
 inbox.damaged.alien: "ist nicht das Format, das der Name nennt"
 inbox.damaged.unread: "lässt sich nicht lesen; Kontor versucht es jede Nacht wieder"
-inbox.mixed: "Mehrere Alben in einem Ordner, auto lagert ihn nicht ein:"
+inbox.mixed: "Mehrere Alben in einem Ordner, „Von selbst“ (auto) lagert ihn nicht ein:"
 inbox.mixed.group: "%s (%s Titel)"
 inbox.there: "Schon in der Bibliothek: %s"
 inbox.replace: "Ersetzen (Vorschau)"
 inbox.replaces: "%s kommt in den Papierkorb, das neue Album an seine Stelle; „Rückgängig“ holt es zurück."
 inbox.join: "Fehlende ergänzen (Vorschau)"
-inbox.originals.one: "Die Originale kommen in den Papierkorb (1 Datei)."
-inbox.originals: Die Originale kommen in den Papierkorb (%s Dateien).
+inbox.originals.one: "1 Datei aus dem Eingang auf dem Server kommt in Kontors Papierkorb. Auf deinem Gerät bleibt alles, wie es ist."
+inbox.originals: "%s Dateien aus dem Eingang auf dem Server kommen in Kontors Papierkorb. Auf deinem Gerät bleibt alles, wie es ist."
 inbox.joins: "Die fehlenden Titel kommen in den Ordner %s. Was dort liegt, bleibt."
 inbox.trashed: "in den Papierkorb:"
 inbox.there.twice: Einlagern legt das Album ein zweites Mal an.
@@ -672,7 +685,7 @@ inbox.tag.changed: geändert
 inbox.store: Einlagern
 inbox.release: Treffer wählen
 inbox.missing: "fehlende Titel: %s"
-inbox.bootleg: "Bootleg: behält seine Tags und bekommt RELEASESTATUS=bootleg. Erst „Vorschau“, dann „Einlagern“ nach deiner Bestätigung."
+inbox.bootleg: "Bootleg: behält seine Tags und bekommt RELEASESTATUS=bootleg. Erst „Vorschau erstellen“, dann „Einlagern“ nach deiner Bestätigung."
 inbox.import.applied: eingelagert
 inbox.import.undone: zurückgenommen
 inbox.import.running: in Arbeit
@@ -889,17 +902,21 @@ history.first.later: "Erst zurück:"
 history.first.open: "Erst zu Ende:"
 history.planned: "Vorschau vom %s"
 history.preview.at: "Vorschau:"
-inbox.resting: "Die Datenbank ist eine zurückgespielte Kopie. Was du seither zurückgenommen hast, weiß Kontor nicht mehr; deshalb lagert es nichts von selbst ein und holt nichts Neues; angefangene Downloads sind angehalten. Sieh nach, was in „auto“ liegt, verschiebe, was nicht in die Bibliothek soll, und gib es dann frei."
+inbox.resting: "Die Datenbank ist eine zurückgespielte Kopie. Was du seither zurückgenommen hast, weiß Kontor nicht mehr; deshalb lagert es nichts von selbst ein und holt nichts Neues; angefangene Downloads sind angehalten. Sieh nach, was unter „Von selbst“ (auto) liegt, verschiebe, was nicht in die Bibliothek soll, und gib es dann frei."
 inbox.resting.end: Wieder von selbst einlagern
 inbox.upload: Hochladen
-inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, einzelne Dateien oder ein ZIP; das packt Kontor aus. Er erscheint im Eingang erst, wenn alles übertragen ist, und in der Liste nach der Wartezeit (quiet_for). Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Musik darunter, die Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
+inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, einzelne Dateien oder ein ZIP; das packt Kontor aus. Er erscheint im Eingang erst, wenn alles übertragen ist, in der Liste kurz danach. Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Musik darunter, die Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
+inbox.upload.lane.preview: "Die Vorgabe passt meist: Kontor sucht das Album und lagert erst ein, wenn du die Vorschau bestätigst."
+inbox.upload.lane.auto: "Ist Kontor sicher, lagert es ohne Rückfrage ein."
+inbox.upload.lane.prepare: "Für Alben, die MusicBrainz noch nicht kennt: Kontor sucht immer wieder."
+inbox.upload.lane.bootleg: "Für Mitschnitte ohne Eintrag: Kontor sucht nicht, die Tags bleiben."
 inbox.upload.lane: Fach
 inbox.upload.name: "Ordnername (leer: wie der gewählte Ordner oder das ZIP)"
 inbox.upload.folder: Ordner
 inbox.upload.files: Oder Dateien, auch ein ZIP
 inbox.upload.send: Hochladen
 inbox.upload.landing: "Übertragen, wird abgelegt …"
-inbox.upload.done: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist; in bootleg kann es 10 Minuten dauern, in prepare länger, wenn dort viele warten."
+inbox.upload.done: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist; bei „Bootlegs“ (bootleg) kann es 10 Minuten dauern, bei „Nochmal suchen“ (prepare) länger, wenn dort viele warten."
 inbox.upload.lost: "Kontor antwortet nicht mehr. Der Ordner liegt entweder ganz im Eingang oder gar nicht; lade die Seite nach der Wartezeit neu."
 inbox.upload.broken: "Das Hochladen ist abgebrochen; im Eingang ist nichts davon. Der Grund steht im Log, wenn Kontor ihn kennt."
 inbox.upload.readonly: "Nicht hochgeladen: Kontor schreibt gerade nicht („nur lesen“)."
@@ -925,6 +942,7 @@ edit.mixed: "je Titel verschieden"
 edit.clear: "bei allen Titeln leeren"
 edit.ask: "Vorschau zeigen"
 edit.preview: "Noch ist nichts geschrieben. Das würde sich ändern:"
+edit.originals: "Die Originale kommen in den Papierkorb (%s Dateien)."
 edit.undo: "Rückgängig im Verlauf holt sie zurück."
 edit.write: "In die Dateien schreiben"
 edit.again: "Andere Werte eingeben"
@@ -956,7 +974,42 @@ edit.tag.DISCNUMBER: "Disc"
 edit.tag.TRACKNUMBER: "Nr."
 edit.tag.TITLE: "Titel"
 edit.tag.ARTIST: "Künstler"
-history.ask.undo: "Wurde eine der Dateien seitdem geändert, passiert nichts."
+edit.tag.ALBUMARTISTS: "Albumkünstler einzeln"
+edit.tag.ARTISTS: "Künstler einzeln"
+edit.tag.ALBUMARTIST_CREDIT: "Albumkünstler wie genannt"
+edit.tag.ALBUMARTISTS_CREDIT: "Albumkünstler einzeln, wie genannt"
+edit.tag.ARTIST_CREDIT: "Künstler wie genannt"
+edit.tag.ARTISTS_CREDIT: "Künstler einzeln, wie genannt"
+edit.tag.BARCODE: "Strichcode"
+edit.tag.ISRC: "Aufnahmenummer"
+edit.tag.COMPILATION: "Sampler"
+edit.tag.TRACKTOTAL: "Titelzahl"
+edit.tag.DISCTOTAL: "Discs"
+edit.tag.DISCSUBTITLE: "Name der Disc"
+edit.tag.GENRES: "Genres einzeln"
+edit.tag.COMPOSER: "Komposition"
+edit.tag.LYRICIST: "Text"
+edit.tag.CONDUCTOR: "Dirigat"
+edit.tag.PERFORMER: "Mitwirkende"
+edit.tag.PRODUCER: "Produktion"
+edit.tag.ENGINEER: "Tontechnik"
+edit.tag.REMIXER: "Remix"
+edit.tag.BPM: "Tempo"
+edit.tag.INITIALKEY: "Tonart"
+edit.tag.REPLAYGAIN_TRACK_GAIN: "Lautheit des Titels"
+edit.tag.REPLAYGAIN_TRACK_PEAK: "Spitzenpegel des Titels"
+edit.tag.REPLAYGAIN_ALBUM_GAIN: "Lautheit des Albums"
+edit.tag.REPLAYGAIN_ALBUM_PEAK: "Spitzenpegel des Albums"
+edit.tag.R128_TRACK_GAIN: "Lautheit des Titels"
+edit.tag.R128_ALBUM_GAIN: "Lautheit des Albums"
+edit.tag.MUSICBRAINZ_ALBUMID: "MusicBrainz-Nummer der Ausgabe"
+edit.tag.MUSICBRAINZ_RELEASEGROUPID: "MusicBrainz-Nummer des Albums"
+edit.tag.MUSICBRAINZ_ARTISTID: "MusicBrainz-Nummer des Künstlers"
+edit.tag.MUSICBRAINZ_ALBUMARTISTID: "MusicBrainz-Nummer des Albumkünstlers"
+edit.tag.MUSICBRAINZ_TRACKID: "MusicBrainz-Nummer der Aufnahme"
+edit.tag.MUSICBRAINZ_RELEASETRACKID: "MusicBrainz-Nummer des Titels"
+edit.tag.MUSICBRAINZ_ALBUMCOMMENT: "Zusatz zur Ausgabe"
+history.ask.undo: "Hast du die Dateien seitdem geändert, lehnt Kontor ab und lässt alles, wie es ist."
 history.ask.retry: "Die Änderung blieb hängen. Was sie schon getan hat, geht zurück; zu Ende geführt wird sie nicht. Räume vorher weg, was im Weg ist."
 history.safe: "Nichts wird endgültig gelöscht. Das Zurücknehmen selbst lässt sich nicht umkehren."
 history.note: "Grund: %s"
@@ -1265,7 +1318,7 @@ arrival.ready: Vorschau bereit
 arrival.building: Vorschau wird vorbereitet
 arrival.storing: Wird eingelagert
 arrival.moving: Wird verschoben
-arrival.preview.lane: "In preview lagert Kontor nichts selbst ein."
+arrival.preview.lane: "Unter „Mit Vorschau“ (preview) lagert Kontor nichts selbst ein."
 arrival.lane.move: "Nach %s verschieben"
 arrival.busy: in Arbeit
 arrival.failed: hat nicht geklappt
@@ -1280,8 +1333,8 @@ arrival.held.owner: von dir begonnen
 arrival.held.unread: nicht alles gelesen
 arrival.held.tried: schon versucht
 arrival.held.folders: Ordner prüfen
-arrival.held.asin: ASIN fehlt
-arrival.held.asins: ASIN passt nicht
+arrival.held.asin: "Audible-Nummer (ASIN) fehlt"
+arrival.held.asins: "Audible-Nummer (ASIN) passt nicht"
 arrival.held.tags: Tags reichen nicht
 arrival.held.twin: vielleicht doppelt
 arrival.held.library: Bibliothek gesperrt
@@ -1389,7 +1442,7 @@ arrival.data.field.authors: Autoren
 arrival.data.field.narrators: Sprecher
 arrival.data.field.series: Reihe und Teil
 arrival.data.field.year: Jahr
-arrival.data.field.asin: ASIN
+arrival.data.field.asin: "Nummer bei Audible (ASIN)"
 arrival.data.field.language: Sprache
 arrival.data.field.about: Beschreibung
 arrival.data.release: Bei MusicBrainz suchen
@@ -1483,7 +1536,7 @@ compare.hint: "Kontor holt den Eintrag und zeigt Feld für Feld, was abweicht. G
 compare.ask: "Abgleichen"
 compare.ask.other: "Diesen Eintrag holen"
 compare.other: "Anderes Release"
-compare.release: "Adresse oder ID bei MusicBrainz"
+compare.release: "Adresse oder Nummer bei MusicBrainz"
 compare.noid: "Dieses Album nennt keinen Eintrag bei MusicBrainz."
 compare.waiting: "Kontor fragt MusicBrainz."
 compare.entry: "Eintrag bei MusicBrainz"
@@ -1752,7 +1805,7 @@ history.run.done.lyrics: "Liedtexte von %s Alben geschrieben"
 hint.loudness: Lautheit fehlt
 hint.loudness.text: "Einigen oder allen Titeln fehlt ein Lautheitswert (ReplayGain, bei Opus R128). Vorschlag: nachberechnen, ansehen, schreiben."
 loud.title: Lautheit
-loud.album: Lautheit berechnen
+loud.album: "Lautheit berechnen (gleich laut)"
 loud.all: Für alle berechnen
 loud.write: "%s Alben schreiben"
 loud.measuring: "%s von %s Titeln gemessen"
@@ -1779,7 +1832,7 @@ loud.other.left: "Geschrieben, obwohl eine andere CD des Albums scheiterte. Nimm
 loud.none: "Hier erscheint, was beim Berechnen der Lautheit herauskommt."
 loud.off: "Zurzeit nicht möglich: „nur lesen“ oder ffmpeg fehlt."
 loud.about: Messen und Schreiben
-loud.sub: "Das Messen liest nur. Geschrieben werden allein die Lautheits-Angaben, der Klang bleibt."
+loud.sub: "Mit diesen Werten spielt der Player alle Titel gleich laut. Das Messen liest nur. Geschrieben werden allein die Lautheits-Angaben, der Klang bleibt."
 loud.undo: "Zurücknehmen im Verlauf."
 doubles.title: Doppelte Titel
 doubles.count: "Gruppen: %s"

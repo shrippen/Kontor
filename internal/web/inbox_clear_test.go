@@ -1,0 +1,266 @@
+package web_test
+
+import (
+	"fmt"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"kontor/internal/i18n"
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/inbox"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+// wordy is a preview of one folder whose files get many tags, as one from
+// MusicBrainz does.
+func wordy(t *testing.T) *httptest.Server {
+	t.Helper()
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	testkit.Album(t, folders, "bootleg/Live", ".flac", 4)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	if err := in.Pass(t.Context(), time.Now().Add(2*neverQuiet), inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	searchedNow(t, d)
+	watching(t, in)
+
+	tags := model.Tags{model.TagTrackPeak: {"0.9"}, model.TagTrackGain: {"-7 dB"}, model.TagAlbumGain: {"-7 dB"}, model.TagAlbumPeak: {"0.9"},
+		model.TagReleaseID: {"11111111"}, model.TagTitle: {"New"}, model.TagAlbum: {"Live"}, model.TagAlbumArtist: {"Bo"},
+		model.TagArtist: {"Bo"}, model.TagDate: {"2001"}, model.TagLabel: {"Sea"}, model.TagReleaseCountry: {"JP"},
+		"CATALOGNUMBER": {"S-1"}, "BARCODE": {"4"}, model.TagMedia: {"CD"}}
+	var steps []model.Step
+	for i := 1; i <= 4; i++ {
+		steps = append(steps, model.Step{Kind: model.StepCopy, After: tags,
+			From: model.Place{Root: model.RootInbox, Rel: fmt.Sprintf("bootleg/Live/track %d.flac", i)},
+			To:   model.Place{Root: model.RootLibrary, Rel: fmt.Sprintf("Bo/Live/%02d.flac", i)}})
+	}
+	for _, copied := range steps {
+		steps = append(steps, model.Step{Kind: model.StepMove, From: copied.From, To: model.Place{Root: model.RootTrash, Rel: copied.From.Rel}})
+	}
+	_, err := repos.NewChanges(d).Add(model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, Title: "Live",
+		Folder: "Bo/Live", State: model.StatePlanned, Steps: steps, Created: time.Now().Add(time.Second)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return server
+}
+
+// The button that stores, and what speaks against it, stand above the files
+// and tags, which are folded (Q1-02).
+func TestInboxStoreInSight(t *testing.T) {
+	demand(t)
+	b := signedIn(t, wordy(t), "/eingang")
+	const row = `document.querySelector('[data-row="bootleg/Live"]')`
+	const store = row + `?.querySelector('form[action="/eingang/einlagern"] button')`
+
+	for _, size := range [][2]int{{1280, 800}, {390, 844}} {
+		b.window(size[0], size[1])
+		b.wait(store)
+		b.eval(row + `.querySelector("details.actions").open = true`)
+		if below, _ := b.eval(store + `.getBoundingClientRect().bottom - ` + row + `.getBoundingClientRect().top`).(float64); below <= 0 || below > float64(size[1]) {
+			t.Errorf("%d×%d: the button ends %v px below the head of the row", size[0], size[1], below)
+		}
+		if n := b.eval(row + `.querySelectorAll(".btn-accent").length`); n != 1.0 {
+			t.Errorf("%d×%d: %v main buttons", size[0], size[1], n)
+		}
+		if open := b.eval(row + `.querySelector("details[data-plan]").open`); open != false {
+			t.Errorf("%d×%d: the files are unfolded", size[0], size[1])
+		}
+	}
+	b.noErrors()
+}
+
+// The tags of a preview are named for people, the name of the file format
+// behind (Q1-06), and the fold says what is in it.
+func TestInboxPlanWords(t *testing.T) {
+	server := wordy(t)
+	for lang, want := range map[string][]string{
+		"de": {"4 Titel, Tags und Dateinamen ansehen", "Spitzenpegel des Titels <code>REPLAYGAIN_TRACK_PEAK</code>", "Kontors Papierkorb", "Auf deinem Gerät bleibt alles", "Kommt nach: <code>Bo/Live</code>"},
+		"en": {"Show 4 tracks, their tags and file names", "Peak of the track <code>REPLAYGAIN_TRACK_PEAK</code>", "Kontor’s trash", "Nothing changes on your device", "Goes to: <code>Bo/Live</code>"},
+	} {
+		_, page := get(t, server, "/eingang", lang)
+		for _, text := range want {
+			if !strings.Contains(page, text) {
+				t.Errorf("%s: %q missing:\n%s", lang, text, page)
+			}
+		}
+	}
+}
+
+// Without a preview, making one is the main step; which release comes first
+// only where that is open (Q1-04).
+func TestInboxPreviewFirst(t *testing.T) {
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	matches := repos.NewMatches(d)
+	for folder, match := range map[string]float64{"preview/Sure": 99, "preview/Open": 60} {
+		testkit.Album(t, folders, folder, ".flac", 1)
+		found := model.Found{Folder: folder, Candidates: []model.Candidate{{ReleaseID: "r", Title: "Sea", Artist: "Bo", Match: match}, {ReleaseID: "s", Title: "Sea", Artist: "Bo", Match: 50}}}
+		if err := matches.Set(found); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	watching(t, in)
+
+	_, page := get(t, server, "/eingang", "de")
+	const button = `<button class="btn btn-accent btn-sm" data-preview>Vorschau erstellen</button>`
+	const after = "Danach siehst du, was sich ändert, und kannst einlagern."
+	for folder, first := range map[string]bool{"preview/Sure": true, "preview/Open": false} {
+		row := rowOf(t, page, folder)
+		at, choice := strings.Index(row, button), strings.Index(row, `name="release"`)
+		if at < 0 || !strings.Contains(row, after) || (at < choice) != first {
+			t.Errorf("%s: button at %d, choice at %d:\n%s", folder, at, choice, row)
+		}
+	}
+}
+
+// rowOf is the row of a folder of the music.
+func rowOf(t *testing.T, page, folder string) string {
+	t.Helper()
+	_, row, found := strings.Cut(page, `data-row="`+folder+`"`)
+	if !found {
+		t.Fatalf("no row of %s:\n%s", folder, page)
+	}
+	row, _, _ = strings.Cut(row, `data-row="`)
+	return row
+}
+
+// The lanes are named for people, with their folder (Q1-06).
+func TestInboxWords(t *testing.T) {
+	server, in := inboxWith(t)
+	watching(t, in)
+
+	for lang, want := range map[string][]string{
+		"de": {`<option value="preview">Mit Vorschau (preview)</option>`, `<option value="auto">Von selbst (auto)</option>`, `<option value="prepare">Nochmal suchen (prepare)</option>`, `<option value="bootleg">Bootlegs (bootleg)</option>`, "Die Vorgabe passt meist"},
+		"en": {`<option value="preview">With preview (preview)</option>`, `<option value="auto">By itself (auto)</option>`, "The default usually fits"},
+	} {
+		_, page := get(t, server, "/eingang", lang)
+		for _, text := range want {
+			if !strings.Contains(page, text) {
+				t.Errorf("%s: %q missing:\n%s", lang, text, page)
+			}
+		}
+		_, upload, _ := strings.Cut(page, "data-upload ")
+		upload, _, _ = strings.Cut(upload, "</form>")
+		if strings.Contains(upload, "quiet_for") {
+			t.Errorf("%s: a setting in the upload form:\n%s", lang, upload)
+		}
+	}
+}
+
+// A row says since when its folder waits, and the newest come first; the parts
+// of a box stay together, in their order (Q1-09).
+func TestInboxNewestFirst(t *testing.T) {
+	a := newArrivals(t)
+	matches := repos.NewMatches(a.db)
+	now := time.Now()
+	for folder, age := range map[string]int{"preview/Old": 9, "preview/Box CD1": 8, "preview/Mid": 3, "preview/Box CD2": 1, "preview/New": 0} {
+		testkit.Album(t, a.music, folder, ".flac", 1)
+		if err := matches.Set(model.Found{Folder: folder, Changed: now.AddDate(0, 0, -age)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.serve(t)
+
+	_, page := get(t, a.server, "/eingang?art=musik", "de")
+	var order []string
+	for _, row := range regexp.MustCompile(`data-row="preview/([^"]*)"`).FindAllStringSubmatch(page, -1) {
+		order = append(order, row[1])
+	}
+	if got, want := strings.Join(order, ", "), "New, Box CD1, Box CD2, Mid, Old"; got != want {
+		t.Errorf("order %q, want %q", got, want)
+	}
+	for _, want := range []string{"seit heute " + now.Format("15:04") + "</time>", "seit 3 Tagen</time>", `<time datetime="` + now.Format(time.RFC3339) + `"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("%q missing:\n%s", want, page)
+		}
+	}
+	// A book waits since its files came, its audio files too.
+	book, err := a.books.Arrival(fogArrival)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range book.Files {
+		if f.Touched.IsZero() {
+			t.Errorf("%s of the book has no time", f.Name)
+		}
+	}
+}
+
+// Taking back says what happens to files changed since (Q1-10).
+func TestUndoAskWords(t *testing.T) {
+	for lang, want := range map[string]string{
+		"de": "Hast du die Dateien seitdem geändert, lehnt Kontor ab und lässt alles, wie es ist.",
+		"en": "If you changed the files since, Kontor refuses and leaves everything as it is.",
+	} {
+		if got := i18n.T(i18n.Lang(lang), "history.ask.undo"); got != want {
+			t.Errorf("%s: %q", lang, got)
+		}
+	}
+}
+
+// openWorld serves one sure album and one with three releases, none sure.
+func openWorld(t *testing.T) *httptest.Server {
+	t.Helper()
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	matches := repos.NewMatches(d)
+	other := model.Candidate{ReleaseID: "s", Title: "Sea", Artist: "Bo", Match: 50}
+	for folder, list := range map[string][]model.Candidate{
+		"preview/Sure": {{ReleaseID: "r", Title: "Sea", Artist: "Bo", Match: 99}, other},
+		"preview/Open": {{ReleaseID: "r", Title: "Sea", Artist: "Bo", Match: 60}, other, other},
+	} {
+		testkit.Album(t, folders, folder, ".flac", 1)
+		if err := matches.Set(model.Found{Folder: folder, Candidates: list}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	watching(t, in)
+	return server
+}
+
+// The number of other releases says what it counts.
+func TestInboxOtherReleases(t *testing.T) {
+	server := openWorld(t)
+	for lang, want := range map[string][]string{
+		"de": {"1 andere Ausgabe steht zur Wahl.", "2 andere Ausgaben stehen zur Wahl."},
+		"en": {"1 other release to choose from.", "2 other releases to choose from."},
+	} {
+		_, page := get(t, server, "/eingang", lang)
+		for _, text := range want {
+			if !strings.Contains(page, text) {
+				t.Errorf("%s: %q missing:\n%s", lang, text, page)
+			}
+		}
+	}
+}
+
+// The further actions of a folder share a row that wraps, from the left edge of
+// the rest.
+func TestInboxActionsRow(t *testing.T) {
+	demand(t)
+	b := signedIn(t, openWorld(t), "/eingang")
+	const row = `document.querySelector('[data-row="preview/Sure"]')`
+	const acts = `[...` + row + `.querySelectorAll('[formaction="/eingang/zuordnen"], [data-load], form[action="/eingang/eintragen"] button')]`
+	b.wait(acts + `.length === 3`)
+	b.eval(row + `.querySelector("details.actions").open = true`)
+	b.wait(acts + `.every((a) => !a.hidden)`)
+	edge := row + `.querySelector("[data-preview]").getBoundingClientRect().left`
+
+	for _, size := range [][2]int{{1280, 800}, {390, 844}} {
+		b.window(size[0], size[1])
+		tops, _ := b.eval(`new Set(` + acts + `.map((a) => Math.round(a.getBoundingClientRect().top))).size`).(float64)
+		if most := map[int]float64{1280: 1, 390: 2}[size[0]]; tops > most {
+			t.Errorf("%d px: %v lines of actions", size[0], tops)
+		}
+		if off, _ := b.eval(acts + `[0].getBoundingClientRect().left - ` + edge).(float64); off != 0 {
+			t.Errorf("%d px: the actions start %v px off", size[0], off)
+		}
+	}
+	b.noErrors()
+}

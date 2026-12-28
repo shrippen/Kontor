@@ -90,7 +90,7 @@ func TestInboxRowNames(t *testing.T) {
 		`<code>preview</code> X`:         1,
 		`<code>auto</code> X`:            1,
 		`<span class="meta">X – Bo`:      1, // Sea has its title to itself
-		`Weitere:`:                       0,
+		`zur Wahl.`:                      0,
 	} {
 		if got := strings.Count(page, want); got != n {
 			t.Errorf("%q %d times, want %d:\n%s", want, got, n, page)

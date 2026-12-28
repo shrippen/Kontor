@@ -13,7 +13,6 @@ asked:
     - SAYS inbox.hits
     - SAYS inbox.mixed
     - SAYS inbox.nothing.do
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint
@@ -81,7 +80,6 @@ gone:
     - SAYS inbox.hits
     - SAYS inbox.mixed
     - SAYS inbox.nothing.do
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint
@@ -148,7 +146,6 @@ held care:
     - SAYS inbox.hits
     - SAYS inbox.mixed
     - SAYS inbox.nothing.do
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint
@@ -215,7 +212,6 @@ held carename:
     - SAYS inbox.hits
     - SAYS inbox.mixed
     - SAYS inbox.nothing.do
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint
@@ -282,7 +278,6 @@ held length:
     - SAYS inbox.hits
     - SAYS inbox.mixed
     - SAYS inbox.nothing.do
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint
@@ -349,7 +344,6 @@ held tags:
     - SAYS inbox.hits
     - SAYS inbox.mixed
     - SAYS inbox.nothing.do
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint
@@ -430,7 +424,6 @@ writing:
     - SAYS inbox.hits
     - SAYS inbox.mixed
     - SAYS inbox.nothing.do
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint

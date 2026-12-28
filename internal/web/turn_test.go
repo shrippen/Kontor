@@ -86,7 +86,7 @@ func turns() []turn {
 	}
 	damaged := func(f *model.Found) { f.Damaged = []model.Damaged{{File: "1.flac", What: "short"}} }
 
-	const hint, hung = "Nenne ein Release oder trage das Album selbst ein.", "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran,"
+	const hint, hung = "Nenne die Ausgabe bei MusicBrainz oder trage das Album selbst ein.", "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran,"
 	return []turn{
 		{name: "preview, first search to come", row: found("preview/x", tries(0)), says: saysWorking},
 		{name: "preview, nothing found", row: found("preview/x"), says: saysOpen, has: []string{"Nichts gefunden", hint}},

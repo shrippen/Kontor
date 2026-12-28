@@ -397,6 +397,7 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 		if err != nil {
 			return s.flawed(look, folder, one, before, model.BookUnread, err.Error())
 		}
+		stamp(entry.Files, one.files)
 		found.BookEntry, found.Problem = entry, ProblemOf(entry.Files[:entry.Audio], entry.Broken)
 	}
 	found.Hidden = one.hidden
@@ -406,6 +407,18 @@ func (s *Service) wait(ctx context.Context, look repos.Look, folder string, one 
 		return true, err // it moved while it was read
 	}
 	return s.in.Waiting.Put(look, found, preview)
+}
+
+// stamp says of each file of a book when it arrived; reading its tags loses
+// that.
+func stamp(files []model.BookFile, listed []model.File) {
+	touched := map[string]time.Time{}
+	for _, f := range listed {
+		touched[f.Name] = f.Touched
+	}
+	for i := range files {
+		files[i].Touched = touched[files[i].Name]
+	}
 }
 
 // back puts a book that is as it was on the list again, if it was gone.

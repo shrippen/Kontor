@@ -131,7 +131,7 @@ func kinds() map[string]struct {
 	}{
 		"album":  {change: imported(), done: "Fog eingelagert", wish: "Fog einlagern"},
 		"tracks": {change: joins, done: "Fog ergänzt", wish: "Fog ergänzen"},
-		"lane":   {change: shelve(at(model.RootInbox, "preview/Fog")), done: "Fog nach „preview“ verschoben", wish: "Fog nach „preview“ verschieben"},
+		"lane":   {change: shelve(at(model.RootInbox, "preview/Fog")), done: "Fog nach „Mit Vorschau (preview)“ verschoben", wish: "Fog nach „Mit Vorschau (preview)“ verschieben"},
 		"trash":  {change: shelve(at(model.RootTrash, "1/auto/Fog")), done: "Fog in den Papierkorb gelegt", wish: "Fog in den Papierkorb legen"},
 		"split":  {change: shelve(at(model.RootInbox, "auto/Fog - A"), at(model.RootInbox, "auto/Fog - B")), done: "Fog geteilt", wish: "Fog teilen"},
 		"tags":   {change: edit("GENRE"), done: "Tags von Fog geändert", wish: "Tags von Fog ändern"},

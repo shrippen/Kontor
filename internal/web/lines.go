@@ -91,7 +91,7 @@ func (r historyRow) wish(lang i18n.Lang) string { return r.told(lang, "deed.wish
 
 func (r historyRow) told(lang i18n.Lang, how string) string {
 	if r.Deed == change.DeedLane {
-		return i18n.T(lang, how+string(r.Deed), r.Called(), r.Lane)
+		return i18n.T(lang, how+string(r.Deed), r.Called(), laneName(lang, r.Lane))
 	}
 	return i18n.T(lang, how+string(r.Deed), r.Called())
 }

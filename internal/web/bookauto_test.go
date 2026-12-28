@@ -27,7 +27,7 @@ func TestArrivalHeld(t *testing.T) {
 		}
 	}
 	for why, label := range map[model.BookHeld]string{
-		model.HeldTried: "schon versucht", model.HeldFolders: "Ordner prüfen", model.HeldASIN: "ASIN fehlt", model.HeldASINs: "ASIN passt nicht", model.HeldTags: "Tags reichen nicht",
+		model.HeldTried: "schon versucht", model.HeldFolders: "Ordner prüfen", model.HeldASIN: "Audible-Nummer (ASIN) fehlt", model.HeldASINs: "Audible-Nummer (ASIN) passt nicht", model.HeldTags: "Tags reichen nicht",
 		model.HeldTwin: "vielleicht doppelt", model.HeldOwner: "von dir begonnen", model.HeldUnread: "nicht alles gelesen", model.HeldLibrary: "Bibliothek gesperrt", model.HeldScan: "wartet auf Einlesen", model.HeldCare: "siehe Wartung", model.HeldName: "siehe Wartung", model.HeldAuthor: "siehe Wartung", model.HeldAsk: "Länge wird geprüft",
 		model.HeldAway: "Audible antwortet nicht", model.HeldUnknown: "Länge unbekannt", model.HeldLength: "Länge weicht ab",
 		model.HeldBusy: "Audible ausgelastet", model.HeldAnswer: "Antwort passt nicht",

@@ -3,7 +3,7 @@
 <p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · {{t $l "arrival.for" .Library}}{{if .Length}} · {{clock .Length}}{{end}} · <code>{{.Folder}}</code></p>
 {{if eq .Lane "preview"}}<p class="sub">{{t $l "arrival.preview.lane"}}</p>{{end}}</div>{{if and .Writes (not .Building) (not .Storing) (not .Moving) (not .Open) (ne .Problem "loose") (ne .Problem "name") (ne .Problem "unread")}}
 <form method="post" action="/eingang/hoerbuch/verschieben"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="lane" value="{{.OtherLane}}">
-  <button class="btn btn-outline btn-sm">{{t $l "arrival.lane.move" .OtherLane}}</button></form>{{end}}</div>
+  <button class="btn btn-outline btn-sm">{{t $l "arrival.lane.move" (laneName $l .OtherLane)}}</button></form>{{end}}</div>
 <div class="stack">
 {{if not .Problem}}{{/* The first button of a form is the one Enter presses: it must not take the book in. */}}<button form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate hidden></button>{{end}}
 {{if .Refused}}<p class="callout callout-warn" role="alert">{{t $l (print "arrival.refused." .Refused)}}</p>{{end}}
@@ -79,7 +79,7 @@
   <details class="fold"{{if $v.Odd}} open{{end}}><summary>{{t $l "arrival.rare"}}</summary><div class="panel-grid">
     <label class="field"><span class="field-label">{{t $l "books.sort.series"}}</span><input class="input" name="reihe"{{if $locked}} disabled{{end}} value="{{.series}}" maxlength="500" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "arrival.part"}}</span><input class="input" name="teil"{{if $locked}} disabled{{end}} value="{{.part}}" maxlength="20" autocomplete="off"></label>
-    <label class="field"><span class="field-label">ASIN</span><input class="input" name="asin"{{if $locked}} disabled{{end}} value="{{.asin}}" pattern="[A-Za-z0-9]{10}" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.data.field.asin"}}</span><input class="input" name="asin"{{if $locked}} disabled{{end}} value="{{.asin}}" pattern="[A-Za-z0-9]{10}" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "arrival.language"}}</span><input class="input" name="sprache"{{if $locked}} disabled{{end}} value="{{.language}}" maxlength="50" autocomplete="off"></label>
   </div></details>
   <details class="fold"><summary>{{t $l "book.about"}}{{if not .about}} <span class="sub">{{t $l "arrival.empty"}}</span>{{end}}</summary><label class="field"><span class="sr-only">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if $locked}} disabled{{end}} rows="8">
@@ -126,6 +126,7 @@
   <p class="sub">{{many $l "inbox.originals" .Originals}}</p>
   <details class="fold"><summary>{{t $l "arrival.steps" (num $l (len .Steps))}}</summary><div class="stack reasons">{{template "steps" (list $l .Steps)}}</div></details>{{end}}
   {{if and .Writes (not .Open)}}<div class="btn-row"><button class="btn{{if .Steps}} btn-outline btn-sm{{else}} btn-accent{{end}}" form="buch">{{if .Steps}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>
+  {{if not .Steps}}<p class="sub">{{t $l "inbox.preview.then"}}</p>{{end}}
   {{else if not .Writes}}<p class="sub">{{t $l "arrival.readonly"}}</p>{{end}}{{end}}
 </aside>{{end}}{{end}}
 

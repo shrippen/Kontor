@@ -173,8 +173,8 @@ func grouped(t *testing.T, section string) {
 		t.Errorf("MusicBrainz is not last:\n%s", section)
 	}
 	shown, folded, _ := strings.Cut(brainzRow, "<details>")
-	if !strings.Contains(fileRow, "Kommentar") || !strings.Contains(shown, "Titel") || strings.Contains(shown, "MUSICBRAINZ_ALBUMID") ||
-		!strings.Contains(folded, "<summary>und ") || !strings.Contains(folded, "<code>MUSICBRAINZ_ALBUMID</code>") {
+	if !strings.Contains(fileRow, "Kommentar") || !strings.Contains(shown, "Titel") || strings.Contains(shown, "MusicBrainz-Nummer") ||
+		!strings.Contains(folded, "<summary>und ") || !strings.Contains(folded, "MusicBrainz-Nummer des Albums") {
 		t.Errorf("rows:\n%s\n%s", fileRow, brainzRow)
 	}
 }

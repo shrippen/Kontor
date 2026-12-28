@@ -1,7 +1,6 @@
 mixed:
     - SAYS inbox.mixed
     - SAYS inbox.nothing.do
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint
@@ -29,7 +28,6 @@ mixed:
     - TICK /eingang/vorschau-alle pick=_:preview/Mix
     - TICK /eingang/vorschau-alle pick=_:preview/One
 planned:
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.replaces
@@ -60,7 +58,6 @@ planned:
     - TICK /eingang/vorschau-alle pick=_:preview/Fresh
     - TICK /eingang/vorschau-alle pick=_:preview/Sea
 there:
-    - SAYS inbox.other
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint

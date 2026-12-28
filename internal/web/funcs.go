@@ -107,7 +107,8 @@ var funcs = template.FuncMap{
 	"when":        when,
 	"day":         day,
 	"span":        span,
-	"folded":      func(steps []change.StepView) bool { return len(steps) > foldAfter },
+	"since":       func(lang i18n.Lang, t time.Time) template.HTML { return sinceTag(lang, time.Now(), t) },
+	"laneName":    laneName,
 	"kindName":    kindName,
 	"fetchReason": fetchReason,
 	"leftovers":   bookcare.LeftOvers,
@@ -124,8 +125,8 @@ var funcs = template.FuncMap{
 // folds, and how many of the books.
 const namesShown = 5
 
-// foldAfter is how many files of a preview show before the list folds.
-const foldAfter = 4
+// laneName is a folder of the inbox for people, with its name.
+func laneName(lang i18n.Lang, lane string) string { return i18n.T(lang, "lane."+lane) }
 
 // libraryPlace is a folder of the library as model.Place writes it.
 func libraryPlace(folder string) string { return string(model.RootLibrary) + ":" + folder }

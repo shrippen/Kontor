@@ -8,6 +8,11 @@
   const text = box.querySelector("[data-upload-text]");
   const button = form.querySelector("button");
 
+  // The sentence about the chosen lane shows, the others not.
+  form.querySelector("[data-lane]").addEventListener("change", (event) => {
+    for (const hint of form.querySelectorAll("[data-lane-hint]")) hint.hidden = hint.dataset.laneHint !== event.target.value;
+  });
+
   function stop(why) {
     text.textContent = why;
     bar.dataset.tier = "red";
