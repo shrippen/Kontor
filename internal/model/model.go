@@ -624,6 +624,7 @@ const (
 	HintYear       HintKind = "year"       // no year, or one before 1900
 	HintMixed      HintKind = "mixed"      // tracks in different formats
 	HintNoID       HintKind = "noid"       // no MusicBrainz ID, so tags cannot be checked
+	HintSound      HintKind = "sound"      // the tags name another recording than AcoustID hears (#290)
 	HintLoudness   HintKind = "loudness"   // loudness tags lack on some or all tracks (Z-04)
 	HintTwin       HintKind = "twin"       // the same MusicBrainz release in another folder too
 	HintClash      HintKind = "clash"      // its release ID on another folder with other tracks
@@ -634,7 +635,7 @@ const (
 )
 
 // HintKinds are all kinds, in the order the maintenance page shows them.
-var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintEnding, HintFake, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
+var HintKinds = []HintKind{HintCase, HintFolder, HintRule, HintNoPath, HintTracks, HintUnreadable, HintDamaged, HintEnding, HintFake, HintSound, HintCover, HintYear, HintMixed, HintNoID, HintLoudness, HintTwin, HintClash, HintBare, HintLyrics, HintPlain, HintNoLyrics}
 
 // CodecSum is the tracks of an album in one codec.
 type CodecSum struct {
@@ -727,7 +728,8 @@ type Hint struct {
 	Damaged []Damaged // the files, for HintDamaged
 	// Misnamed are the files, for HintEnding.
 	Misnamed []Misnamed
-	Fake     Fake // for HintFake
+	Fake     Fake       // for HintFake
+	Heard    []Misheard // for HintSound
 }
 
 // NoValue is why a file that was measured gets no loudness of its own.

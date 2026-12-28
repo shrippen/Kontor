@@ -14,6 +14,7 @@ Treffer in `auto` lagert Kontor von selbst ein.
 - Bibliothek: Tags einzeln und für viele Alben ändern, Cover, Künstlerbilder, Liedtexte, Lautheit, Umzug nach eigenen Pfadregeln.
 - Hörbücher: mehrere Dateien zu einer m4b mit Kapiteln zusammenfügen, Daten von Audible oder MusicBrainz.
 - Neues: Künstler, Labels und Reihen beobachten, über Plugins holen.
+- Auf Wunsch (`check_sound`) prüft Kontor nachts über AcoustID, ob die Tags zum Klang passen.
 - Bessere Qualität: verlustbehaftete Alben auflisten, eine verlustfreie Fassung holen; beim Ersetzen warnt die Vorschau, was verloren ginge.
 - Entdecken: ähnliche Künstler und Studioalben, die der Sammlung fehlen.
 - Suche auf jeder Seite (`Strg`+`K`) nach Seiten, Alben, Künstlern, Büchern und Aktionen.

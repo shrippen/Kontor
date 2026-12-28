@@ -1,0 +1,171 @@
+package repos
+
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"time"
+
+	"kontor/internal/model"
+)
+
+// sameHeard joins an answer with the file it was asked about.
+const sameHeard = "f.folder = h.folder AND f.name = h.name AND f.size = h.size AND f.changed = h.changed"
+
+// DueSound returns at most limit albums with a file that was never asked about
+// as it is now, or before the time: the longest waiting first. It forgets the
+// answers of files that are gone or changed (#290).
+func (r *Albums) DueSound(before time.Time, limit int) ([]string, error) {
+	if _, err := r.db.Exec("DELETE FROM heard AS h WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + sameHeard + ")"); err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Query(`SELECT t.folder FROM tracks t LEFT JOIN heard h ON h.folder = t.folder AND h.name = t.name
+		WHERE t.problem = '' AND (h.asked IS NULL OR h.asked < ?)
+		GROUP BY t.folder ORDER BY MIN(ifnull(h.asked, 0)), t.folder LIMIT ?`, before.Unix(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []string
+	for rows.Next() {
+		var folder string
+		if err := rows.Scan(&folder); err != nil {
+			return nil, err
+		}
+		out = append(out, folder)
+	}
+	return out, rows.Err()
+}
+
+// SoundAsked counts the albums asked about since then.
+func (r *Albums) SoundAsked(since time.Time) (n int, err error) {
+	err = r.db.QueryRow("SELECT COUNT(DISTINCT folder) FROM heard WHERE asked >= ?", since.Unix()).Scan(&n)
+	return n, err
+}
+
+// UnheardTracks are the files of an album that are due, with what their tags say.
+func (r *Albums) UnheardTracks(folder string, before time.Time) ([]model.TaggedSound, error) {
+	rows, err := r.db.Query(`SELECT f.name, f.size, f.changed, t.artist, t.title, t.length_ms, g.tags FROM tracks t
+		JOIN files f ON f.folder = t.folder AND f.name = t.name JOIN track_tags g ON g.track_id = t.id
+		LEFT JOIN heard h ON h.folder = f.folder AND h.name = f.name AND h.size = f.size AND h.changed = f.changed
+		WHERE t.folder = ? AND t.problem = '' AND (h.asked IS NULL OR h.asked < ?) ORDER BY t.disc, t.track, t.name`,
+		folder, before.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []model.TaggedSound
+	for rows.Next() {
+		one := model.TaggedSound{AlbumFile: model.AlbumFile{Folder: folder}}
+		var changed, ms int64
+		var raw []byte
+		if err := rows.Scan(&one.Name, &one.Size, &changed, &one.Artist, &one.Title, &ms, &raw); err != nil {
+			return nil, err
+		}
+		var tags model.Tags
+		if err := json.Unmarshal(raw, &tags); err != nil {
+			return nil, err
+		}
+		if ids := tags[model.TagRecordingID]; len(ids) > 0 {
+			one.RecordingID = ids[0]
+		}
+		one.Changed, one.Length = time.Unix(0, changed), time.Duration(ms)*time.Millisecond
+		out = append(out, one)
+	}
+	return out, rows.Err()
+}
+
+// SetHeard keeps the answer for a file; other is what speaks against its tags,
+// the zero value if nothing does.
+func (r *Albums) SetHeard(file model.AlbumFile, other model.SoundRecording, asked time.Time) error {
+	_, err := r.db.Exec("INSERT OR REPLACE INTO heard (folder, name, size, changed, asked, recording, artist, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		file.Folder, file.Name, file.Size, file.Changed.UnixNano(), asked.Unix(), other.ID, strings.Join(other.Artists, ", "), other.Title)
+	return err
+}
+
+// misheard reads the tracks heard as something else, by folder, and whether
+// each folder is hidden as it is heard now.
+const misheard = `SELECT h.folder, t.disc, t.track, t.artist, t.title, h.recording, h.artist, h.title, ifnull(x.heard, '')
+	FROM heard h JOIN files f ON ` + sameHeard + ` JOIN tracks t ON t.folder = h.folder AND t.name = h.name
+	LEFT JOIN heard_hidden x ON x.folder = h.folder WHERE h.title <> ''`
+
+// Misheard returns the tracks heard as something else of the albums that are
+// not hidden, by folder, and how many albums are.
+func (r *Albums) Misheard() (map[string][]model.Misheard, int, error) {
+	out, stamps, err := r.misheardOf(misheard)
+	if err != nil {
+		return nil, 0, err
+	}
+	hidden := 0
+	for folder, stamp := range stamps {
+		if stamp == heardStamp(out[folder]) {
+			delete(out, folder)
+			hidden++
+		}
+	}
+	return out, hidden, nil
+}
+
+// misheardOf reads what the query picks, and the stamps of those ever hidden.
+func (r *Albums) misheardOf(query string, args ...any) (map[string][]model.Misheard, map[string]string, error) {
+	rows, err := r.db.Query(query, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+
+	out, stamps := map[string][]model.Misheard{}, map[string]string{}
+	for rows.Next() {
+		var one model.Misheard
+		var artist, stamp string
+		if err := rows.Scan(&one.Folder, &one.Disc, &one.Number, &one.Artist, &one.Title, &one.Heard.ID, &artist, &one.Heard.Title, &stamp); err != nil {
+			return nil, nil, err
+		}
+		if artist != "" {
+			one.Heard.Artists = []string{artist}
+		}
+		out[one.Folder] = append(out[one.Folder], one)
+		if stamp != "" {
+			stamps[one.Folder] = stamp
+		}
+	}
+	for _, tracks := range out {
+		slices.SortFunc(tracks, inOrder)
+	}
+	return out, stamps, rows.Err()
+}
+
+func inOrder(a, b model.Misheard) int {
+	if a.Disc != b.Disc {
+		return a.Disc - b.Disc
+	}
+	return a.Number - b.Number
+}
+
+// heardStamp stands for what is heard in a folder, whatever its files are named.
+func heardStamp(tracks []model.Misheard) string {
+	ids := make([]string, len(tracks))
+	for i, t := range tracks {
+		ids[i] = t.Heard.ID
+	}
+	slices.Sort(ids)
+	return strings.Join(ids, "\n")
+}
+
+// HideHeard keeps an album off the list while the same is heard in it.
+func (r *Albums) HideHeard(folder string) error {
+	found, _, err := r.misheardOf(misheard+" AND h.folder = ?", folder)
+	if err != nil || len(found[folder]) == 0 {
+		return err
+	}
+	_, err = r.db.Exec("INSERT OR REPLACE INTO heard_hidden (folder, heard) VALUES (?, ?)", folder, heardStamp(found[folder]))
+	return err
+}
+
+// ShowHeard brings all hidden albums back.
+func (r *Albums) ShowHeard() error {
+	_, err := r.db.Exec("DELETE FROM heard_hidden")
+	return err
+}

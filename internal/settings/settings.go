@@ -124,6 +124,11 @@ type Settings struct {
 	// lead to no sure release (E-16); the keys for it come from the
 	// environment.
 	Fingerprint bool `yaml:"fingerprint"`
+	// CheckSound asks AcoustID in the quiet hours whether the files of the
+	// library sound like the recordings their tags name (#290); fingerprint
+	// and length of each file leave the machine. It needs the keys of
+	// Fingerprint.
+	CheckSound bool `yaml:"check_sound"`
 	// Discover suggests music the library lacks (#285): it asks ListenBrainz,
 	// Deezer, Last.fm with a key, and MusicBrainz for artists of the library.
 	Discover bool `yaml:"discover"`

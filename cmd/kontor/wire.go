@@ -195,8 +195,8 @@ func open() (*app, error) {
 	mb := musicbrainz.New(set.MusicBrainz.URL, version)
 	mb.PerSecond(int(set.MusicBrainz.PerSecond))
 	changes, libraries, refresh, changeLog := wireChanges(d, dir, set, folders, queue)
-	client, fm := newLyrics(d, set, nil), newLastfm()
-	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client, fm)
+	client, fm, ac := newLyrics(d, set, nil), newLastfm(), newAcoustID()
+	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client, fm, ac)
 	words, sweeps := jobs.New(), jobs.New()
 	supply, artists := wireArtists(d, dir, set, rules.Paths.Name, mb, changes, in)
 	entries := wireEntries(d, folders, mb, queue)
@@ -209,7 +209,7 @@ func open() (*app, error) {
 	artists.UseJobs(follows)
 	useLoudness(lib, set, rules.Tags, measures)
 	usePrinter(lib)
-	useListening(lib)
+	useListening(lib, set, ac)
 	shelf, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
 
 	out := &app{
@@ -295,7 +295,7 @@ func wireChanges(d *sql.DB, dir string, set settings.Settings, folders files.Fol
 var judge = prepare.Judge{Measurable: checks.MayBeFaked, Shortfalls: checks.Shortfalls}
 
 // wireInbox wires what takes in albums, with what the settings ask of it.
-func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue, client *lyrics.Client, fm *lastfm.Client) (*prepare.Planner, *inbox.Service) {
+func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue, client *lyrics.Client, fm *lastfm.Client, ac *acoustid.Client) (*prepare.Planner, *inbox.Service) {
 	var words prepare.Lyrics
 	if set.Lyrics {
 		words = songsOf(client, set)
@@ -305,7 +305,7 @@ func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules pr
 	useGenres(prep, set, fm)
 	prep.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
 	useSound(prep, set)
-	useFingerprint(prep, set)
+	useFingerprint(prep, set, ac)
 	prep.UseJudge(judge)
 	// Without ffmpeg a replacement says that nobody measured it (Z-12).
 	if spectrum, err := ffmpeg.New(ffmpeg.Program); err == nil {
@@ -517,11 +517,36 @@ func usePrinter(lib *library.Service) {
 	lib.UseRatings(audio.Rated)
 }
 
-// useListening hands over what listens to the files: the player and the measure of
-// the highs.
-func useListening(lib *library.Service) {
+// useListening hands over what listens to the files: the player, the measure of
+// the highs and the check of the tags against the sound.
+func useListening(lib *library.Service, set settings.Settings, ac *acoustid.Client) {
 	usePlayer(lib)
 	useSpectrum(lib)
+	useSoundCheck(lib, set, ac)
+}
+
+// newAcoustID is the one client of AcoustID, so all share its limit; nil
+// without both keys.
+func newAcoustID() *acoustid.Client {
+	key, user := os.Getenv(acoustidKeyEnv), os.Getenv(acoustidUserEnv)
+	if key == "" || user == "" {
+		return nil // see noteKeys
+	}
+	return acoustid.New(nil, key, user)
+}
+
+// useSoundCheck has the tags checked against the sound (#290), as far as the
+// settings ask for it and there are both keys and fpcalc.
+func useSoundCheck(lib *library.Service, set settings.Settings, ac *acoustid.Client) {
+	if !set.CheckSound || ac == nil {
+		return
+	}
+	printer, err := fpcalc.New(fpcalc.Program)
+	if err != nil {
+		slog.Warn("no tags are checked against the sound", "err", err)
+		return
+	}
+	lib.UseSound(printer, ac)
 }
 
 // usePlayer lets what browsers cannot play be converted while listened to.
@@ -550,8 +575,12 @@ func (a *app) noteKeys() {
 	if a.set.Genres && os.Getenv(lastfmKeyEnv) == "" {
 		slog.Info("importing without genres: " + lastfmKeyEnv + " is not set")
 	}
-	if a.set.Fingerprint && (os.Getenv(acoustidKeyEnv) == "" || os.Getenv(acoustidUserEnv) == "") {
+	keys := os.Getenv(acoustidKeyEnv) != "" && os.Getenv(acoustidUserEnv) != ""
+	if a.set.Fingerprint && !keys {
 		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " and " + acoustidUserEnv + " are not both set")
+	}
+	if a.set.CheckSound && !keys {
+		slog.Info("not checking tags against the sound: " + acoustidKeyEnv + " and " + acoustidUserEnv + " are not both set")
 	}
 }
 
@@ -598,20 +627,16 @@ func useGenres(prep *prepare.Planner, set settings.Settings, fm *lastfm.Client) 
 
 // useFingerprint has the planner ask AcoustID by the sound of the files, as far
 // as the settings ask for it and there are both keys and fpcalc.
-func useFingerprint(prep *prepare.Planner, set settings.Settings) {
-	if !set.Fingerprint {
+func useFingerprint(prep *prepare.Planner, set settings.Settings, ac *acoustid.Client) {
+	if !set.Fingerprint || ac == nil {
 		return
-	}
-	key, user := os.Getenv(acoustidKeyEnv), os.Getenv(acoustidUserEnv)
-	if key == "" || user == "" {
-		return // see noteKeys
 	}
 	printer, err := fpcalc.New(fpcalc.Program)
 	if err != nil {
 		slog.Warn("searching without fingerprints", "err", err)
 		return
 	}
-	prep.UseFingerprint(printer, acoustid.New(nil, key, user))
+	prep.UseFingerprint(printer, ac)
 }
 
 // newWatch watches artists and sends the messages, also about what the inbox

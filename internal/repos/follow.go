@@ -15,10 +15,10 @@ import (
 // elsewhere, or an undo brings it back (S-03):
 //
 //	by folder:       date and source, protected fields, comparison, pick,
-//	                 hidden and known differences, plain lyrics, hidden fakes
-//	                 and lossy ones
+//	                 hidden and known differences, plain lyrics, hidden fakes,
+//	                 lossy ones and other sounds
 //	by folder, name: instrumental, damage check, lyrics found, fingerprints,
-//	                 doubles, no loudness, cutoffs
+//	                 doubles, no loudness, cutoffs, what was heard
 //	by owner:        pictures found for the cover, "album:<folder>", and the
 //	                 places of those that lie on the disk
 //
@@ -27,9 +27,9 @@ import (
 //
 // The rows of the catalogue are read anew from the files.
 
-var byFolder = []string{"album_notes", "kept_fields", "compared", "picked", "revised_hidden", "plain", "fake_hidden", "lossy_hidden"}
+var byFolder = []string{"album_notes", "kept_fields", "compared", "picked", "revised_hidden", "plain", "fake_hidden", "lossy_hidden", "heard_hidden"}
 
-var byFile = []string{"track_notes", "checked", "lyric_finds", "prints", "doubles", "no_loudness", "cutoffs"}
+var byFile = []string{"track_notes", "checked", "lyric_finds", "prints", "doubles", "no_loudness", "cutoffs", "heard"}
 
 var byOwner = []string{"picture_offers", "picture_looks"}
 

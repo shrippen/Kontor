@@ -1,0 +1,170 @@
+package library_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/library"
+)
+
+// baseName prints a file as its name.
+type baseName struct{}
+
+func (baseName) Print(_ context.Context, file string) (string, time.Duration, error) {
+	return filepath.Base(file), time.Minute, nil
+}
+
+// hearing knows another song for the files in other, and fails with err.
+type hearing struct {
+	other map[string]bool
+	err   error
+	asked []string
+}
+
+func (h *hearing) Identify(_ context.Context, print string, _ time.Duration) ([]model.SoundHit, error) {
+	if h.err != nil {
+		return nil, h.err
+	}
+	h.asked = append(h.asked, print)
+	if !h.other[print] {
+		return nil, nil
+	}
+	rec := model.SoundRecording{ID: "heard-" + print, Title: "Open Sea", Artists: []string{"Bo"}, Length: time.Minute}
+	return []model.SoundHit{{Score: 0.99, Recordings: []model.SoundRecording{rec}}}, nil
+}
+
+func (w world) check(t *testing.T, at time.Time, want int) {
+	t.Helper()
+	if n, err := w.library.CheckTags(context.Background(), at); n != want || err != nil {
+		t.Fatalf("asked %d albums, %v; want %d", n, err, want)
+	}
+}
+
+func (w world) heard(t *testing.T) []model.Misheard {
+	t.Helper()
+	hints, err := w.library.Hints()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []model.Misheard
+	for _, h := range hints {
+		if h.Kind == model.HintSound {
+			out = append(out, h.Heard...)
+		}
+	}
+	return out
+}
+
+func (w world) song(t *testing.T, rel, title string) {
+	t.Helper()
+	w.audio(t, rel, model.Tags{"ALBUM": {filepath.Dir(rel)}, "ARTIST": {"Ann"}, "TITLE": {title},
+		model.TagRecordingID: {"id-" + title}})
+}
+
+// The albums heard as something else are hinted; a file is asked about again
+// once it changes or after months, and nothing without the finder.
+func TestCheckTags(t *testing.T) {
+	w := newWorld(t)
+	w.song(t, "Ann/Fog/1.flac", "Fog")
+	w.song(t, "Ann/Fog/2.flac", "Rain")
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	now := time.Now()
+	w.check(t, now, 0) // switched off
+
+	finder := &hearing{other: map[string]bool{"2.flac": true}}
+	w.library.UseSound(baseName{}, finder)
+	w.check(t, now, 1)
+	found := w.heard(t)
+	if len(found) != 1 || found[0].Title != "Rain" || found[0].Artist != "Ann" || found[0].Heard.Title != "Open Sea" {
+		t.Fatalf("%+v", found)
+	}
+	w.check(t, now, 0) // nothing is due
+
+	// Another service on the same database knows what was asked.
+	again := &hearing{}
+	first := w.library
+	w.library = library.New(w.albums, repos.NewMark(w.db), w.folders, nil)
+	w.library.UseSound(baseName{}, again)
+	w.check(t, now.Add(time.Hour), 0)
+
+	// A changed file only is asked about; its hint is gone at once.
+	w.song(t, "Ann/Fog/2.flac", "Open Sea")
+	w.library = first // the one that can scan
+	w.library.UseSound(baseName{}, again)
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	if found = w.heard(t); len(found) != 0 {
+		t.Errorf("of the old file: %+v", found)
+	}
+	w.check(t, now.Add(48*time.Hour), 1)
+	if fmt.Sprint(again.asked) != "[2.flac]" {
+		t.Error("asked:", again.asked)
+	}
+
+	again.asked = nil
+	w.check(t, now.Add(200*24*time.Hour), 1)
+	if len(again.asked) != 2 {
+		t.Error("after months:", again.asked)
+	}
+}
+
+// A failure of the service ends the night; what was not answered stays due.
+func TestCheckTagsFail(t *testing.T) {
+	w := newWorld(t)
+	w.song(t, "Ann/Fog/1.flac", "Fog")
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	now := time.Now()
+
+	finder := &hearing{err: model.ErrKeyRefused}
+	w.library.UseSound(baseName{}, finder)
+	if n, err := w.library.CheckTags(context.Background(), now); n != 0 || !errors.Is(err, model.ErrKeyRefused) {
+		t.Fatal(n, err)
+	}
+	finder.err = nil
+	w.check(t, now, 1)
+}
+
+// A night has its share of albums, also over a restart.
+func TestCheckTagsNight(t *testing.T) {
+	w := newWorld(t)
+	const share = 100
+	for i := range share + 2 {
+		w.song(t, fmt.Sprintf("Ann/%03d/1.flac", i), "Fog")
+	}
+	w.scan(t, library.Result{Albums: share + 2, Read: share + 2})
+	finder := &hearing{}
+	w.library.UseSound(baseName{}, finder)
+	now := time.Now()
+	w.check(t, now, share)
+	w.check(t, now.Add(time.Hour), 0)
+	w.check(t, now.Add(24*time.Hour), 2)
+}
+
+// A hidden album stays away while the same is heard in it.
+func TestHideHeard(t *testing.T) {
+	w := newWorld(t)
+	w.song(t, "Ann/Fog/1.flac", "Fog")
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+	w.library.UseSound(baseName{}, &hearing{other: map[string]bool{"1.flac": true}})
+	now := time.Now()
+	w.check(t, now, 1)
+
+	if err := w.library.HideHeard("Ann/Fog"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := w.library.HiddenHeard(); n != 1 || err != nil || len(w.heard(t)) != 0 {
+		t.Error("hidden:", n, err, w.heard(t))
+	}
+	w.check(t, now.Add(200*24*time.Hour), 1)
+	if len(w.heard(t)) != 0 {
+		t.Error("back after the same answer")
+	}
+	if err := w.library.ShowHeard(); err != nil || len(w.heard(t)) != 1 {
+		t.Error("shown:", err)
+	}
+}

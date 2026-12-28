@@ -140,3 +140,48 @@ func TestLookupDown(t *testing.T) {
 		t.Errorf("err %v", err)
 	}
 }
+
+// Identify asks for names, and lists the results that are alike enough with
+// their recordings, the most alike first.
+func TestIdentify(t *testing.T) {
+	var sent url.Values
+	c, _ := server(t, func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseForm(); err != nil {
+			t.Error(err)
+		}
+		sent = r.PostForm
+		w.Write([]byte(`{"status":"ok","results":[
+			{"score":0.85,"recordings":[{"id":"` + second + `"},{"id":"../x","title":"No"}]},
+			{"score":0.97,"recordings":[{"id":"` + first + `","title":"Fog","duration":215,"artists":[{"id":"x","name":"Ann"},{"name":"Bo"}]}]},
+			{"score":0.5,"recordings":[{"id":"` + third + `","title":"Unlike"}]}]}`))
+	})
+	got, err := c.Identify(context.Background(), "AQAD", 215*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []model.SoundHit{
+		{Score: 0.97, Recordings: []model.SoundRecording{{ID: first, Title: "Fog", Artists: []string{"Ann", "Bo"}, Length: 215 * time.Second}}},
+		{Score: 0.85, Recordings: []model.SoundRecording{{ID: second}}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%+v, want %+v", got, want)
+	}
+	if sent.Get("meta") != "recordings" || sent.Get("fingerprint") != "AQAD" || len(sent) != 5 {
+		t.Errorf("sent %v", sent)
+	}
+}
+
+// A refused key is told apart; a file AcoustID cannot take has no hits.
+func TestIdentifyFail(t *testing.T) {
+	answers := map[string]error{
+		`{"status":"error","error":{"code":4}}`: model.ErrKeyRefused,
+		`{"status":"error","error":{"code":3}}`: nil,
+	}
+	for body, want := range answers {
+		c, _ := server(t, func(w http.ResponseWriter, _ *http.Request) { w.Write([]byte(body)) })
+		if hits, err := c.Identify(context.Background(), "AQAD", time.Minute); len(hits) != 0 || !errors.Is(err, want) {
+			t.Errorf("%s: %v %v", body, hits, err)
+		}
+	}
+}

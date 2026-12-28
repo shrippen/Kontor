@@ -55,6 +55,7 @@ type Service struct {
 	printer  Printer                         // nil: no fingerprints for doubles (Z-06)
 	spectrum Spectrum                        // nil: no highs are measured (Z-10)
 	rated    func(path string) (bool, error) // nil: ratings in MP3 are not seen
+	sound    sound                           // checking tags against it (#290)
 	shown    remembered                      // the example of the path rules
 	source   source                          // what albums are compared with
 	tags     settings.Tags
@@ -370,7 +371,7 @@ func (s *Service) Hints() ([]model.Hint, error) {
 }
 
 // fileHints are those about what the files themselves are: misnamed, damaged,
-// made from a lossy one.
+// made from a lossy one, sounding like another recording.
 func (s *Service) fileHints(cards []model.Card) ([]model.Hint, error) {
 	misnamed, err := s.albums.Misnamed()
 	if err != nil {
@@ -385,7 +386,13 @@ func (s *Service) fileHints(cards []model.Card) ([]model.Hint, error) {
 	out = append(out, checks.DamagedHints(damaged, cards)...)
 
 	fakes, err := s.fakeHints(cards)
-	return append(out, fakes...), err
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, fakes...)
+
+	heard, err := s.soundHints(cards)
+	return append(out, heard...), err
 }
 
 // readAll opens the files of many albums at once and stores them in
