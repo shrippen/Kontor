@@ -99,11 +99,11 @@ func (a *app) serve(ctx context.Context) error {
 	tell := a.tellNavidrome(ctx)
 	for _, work := range []func(context.Context){
 		a.fetch.Serve, a.noteCut, a.backup, a.measure, a.rescan, a.checkSound, a.findDoubles, a.findFakes, a.checkTags, a.checkRevised,
-		a.watchInbox, a.books.Watch, a.work, a.workBooks, a.words.Serve, a.sweeps.Serve, a.artists.Run,
-		a.pictureLooks.Serve, a.trashLooks.Serve, a.searches.Serve, a.suggest, a.askMachine, a.report,
+		a.watchInbox, a.books.Watch, a.artists.Run, a.suggest, a.askMachine, a.report,
 	} {
 		a.start(ctx, work)
 	}
+	a.serveQueues(ctx)
 
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
@@ -123,7 +123,7 @@ const repairWait = 10 * time.Second
 
 // repairFirst repairs the music; what takes longer than wait goes on beside the
 // server. It holds the lock of the writer, so nothing else writes meanwhile, and
-// what the owner asked for waits for it (work).
+// what the owner asked for waits for it (queueTable).
 func (a *app) repairFirst(ctx context.Context, wait time.Duration, repair func() error) {
 	a.repaired = make(chan struct{})
 	a.running.Go(func() {

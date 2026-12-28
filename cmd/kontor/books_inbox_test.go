@@ -46,9 +46,8 @@ func TestBookFromInbox(t *testing.T) {
 	}
 	defer a.db.Close()
 	ctx, cancel := context.WithCancel(context.Background())
-	stopped := make(chan struct{})
-	go func() { a.workBooks(ctx); close(stopped) }()
-	defer func() { cancel(); <-stopped }()
+	a.serveQueues(ctx)
+	defer func() { cancel(); a.running.Wait() }()
 	go a.rescan(ctx)
 
 	later := time.Now().Add(time.Hour)
@@ -133,9 +132,8 @@ func TestApplyMixed(t *testing.T) {
 	}
 	defer a.db.Close()
 	ctx, cancel := context.WithCancel(context.Background())
-	stopped := make(chan struct{})
-	go func() { a.workBooks(ctx); close(stopped) }()
-	defer func() { cancel(); <-stopped }()
+	a.serveQueues(ctx)
+	defer func() { cancel(); a.running.Wait() }()
 	waitFor(t, "the queue", a.joins.Serving)
 	if err := a.books.Pass(ctx, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
