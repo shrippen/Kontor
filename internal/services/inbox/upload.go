@@ -230,10 +230,6 @@ func usable(rel string) bool {
 		rel != ".." && !strings.HasPrefix(rel, "../") && !strings.ContainsFunc(rel, unicode.IsControl)
 }
 
-// appleDouble starts the file macOS puts beside another, with that one's
-// name behind it: "._01.flac" holds no sound.
-const appleDouble = "._"
-
 // hidden says whether a part of the path starts with a dot, e.g. ".DS_Store".
 func hidden(rel string) bool {
 	return strings.HasPrefix(rel, ".") || strings.Contains(rel, "/.")
@@ -247,7 +243,7 @@ func wanted(rel string) (bool, error) {
 	if !hidden(rel) {
 		return true, nil
 	}
-	if !scan.Music(rel) || strings.HasPrefix(file, appleDouble) {
+	if !scan.Music(rel) || model.AppleDouble(file) {
 		return false, nil
 	}
 	if hidden(folder) || strings.HasPrefix(file, model.OwnPrefix) {

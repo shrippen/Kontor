@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
 
 	"kontor/internal/services/library"
 )
@@ -62,16 +61,8 @@ func (s *server) loudPage(w http.ResponseWriter, r *http.Request) {
 		data.Sample = library.SampleSize
 	}
 
-	start, _ := strconv.Atoi(r.URL.Query().Get("ab"))
-	start = min(max(start, 0), len(run.Albums))
-	end := min(start+loudShown, len(run.Albums))
-	data.Rows = run.Albums[start:end]
-	if start > 0 {
-		data.Back = loudPath + "?ab=" + strconv.Itoa(max(start-loudShown, 0))
-	}
-	if end < len(run.Albums) {
-		data.More = loudPath + "?ab=" + strconv.Itoa(end)
-	}
+	rows, part := cutList(run.Albums, loudShown, rowAddress(r.URL.Query(), loudPath+"?", ""))
+	data.Rows, data.Back, data.More = rows, part.Back, part.More
 	s.render(w, r, "lautheit", "loud.title", data)
 }
 

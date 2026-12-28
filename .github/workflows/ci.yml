@@ -169,7 +169,7 @@ jobs:
           no-cache-filters: run
       # Keyless signature via GitHub OIDC; verify with
       # cosign verify ghcr.io/shrippen/kontor@<digest> \
-      #   --certificate-identity-regexp 'github.com/shrippen/Kontor' \
+      #   --certificate-identity-regexp '^https://github\.com/shrippen/Kontor/\.github/workflows/ci\.yml@refs/(heads/main|tags/v.*)$' \
       #   --certificate-oidc-issuer https://token.actions.githubusercontent.com
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
       - run: cosign sign --yes ghcr.io/${{ github.repository_owner }}/kontor@${{ steps.build.outputs.digest }}

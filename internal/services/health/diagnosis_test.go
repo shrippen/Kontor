@@ -129,6 +129,9 @@ func secretWorld(t *testing.T) *Service {
 			t.Fatal(err)
 		}
 	}
+	if err := store.SetNote(shutPrefix+"trash/"+secret, 7); err != nil {
+		t.Fatal(err)
+	}
 	service.Scanned(model.HealthScan{Library: secret, Items: 3}, errors.New("cannot read /music/"+secret+": permission denied"))
 	service.Heard(model.ServiceMusicBrainz, model.OutsideStatus, 503)
 
@@ -172,7 +175,7 @@ func TestDiagnoseTellsNoSecrets(t *testing.T) {
 
 	// It is not empty for all that.
 	for _, want := range []string{"version: 1.2.3", "container: true", "ffmpeg: 6.1.1", "fpcalc: present", "rsync: missing",
-		"inbox: set", "read_only: true", "KONTOR_LASTFM_KEY: true", "library: audiobooks 1", "error: no space left on device",
+		"shut: 7", "inbox: set", "read_only: true", "KONTOR_LASTFM_KEY: true", "library: audiobooks 1", "error: no space left on device",
 		"error: unknown", "kind: other", "kind: inbox.store", "other: other", "syscall.Errno: no space left on device", "scan_error: permission denied", "status: 503",
 		`"2026-12-27T12:00:00Z"`, "albums: 1", "warnings:"} {
 		if !strings.Contains(string(text), want) {

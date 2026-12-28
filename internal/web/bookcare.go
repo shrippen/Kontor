@@ -24,7 +24,7 @@ type careData struct {
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []model.BookHint
-	More     string // link to the next rows, or ""
+	Listed   cut // which of them these are
 	fixData
 	troubles
 }
@@ -95,7 +95,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		}
 		slices.SortFunc(rows, func(a, b model.BookHint) int { return strings.Compare(a.Book.Folder, b.Book.Folder) })
 		data.Kind = kind
-		data.Rows, data.More = upkeepPage(r, carePath(name), kind, rows)
+		data.Rows, data.Listed = upkeepPage(r, carePath(name), kind, rows)
 	}
 	if data.fixData, err = s.fixOf(r, read, name, data.Kind); err != nil {
 		s.fail(w, err)

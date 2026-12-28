@@ -24,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"kontor/internal/drivers/program"
 	"kontor/internal/model"
 )
 
@@ -214,7 +215,7 @@ func (s *sink) Write(p []byte) (int, error) {
 func (c *Client) read(ctx context.Context, file string, out io.Writer, how ...string) error {
 	args := append([]string{"-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
 		"-i", "file:" + file, "-map", "0:a:0"}, how...)
-	cmd := exec.CommandContext(ctx, c.program, append(args, "-")...)
+	cmd := program.Command(ctx, c.program, append(args, "-")...)
 	cmd.Stdout = out
 
 	log, err := run(ctx, cmd)
@@ -231,7 +232,6 @@ func (c *Client) read(ctx context.Context, file string, out io.Writer, how ...st
 func run(ctx context.Context, cmd *exec.Cmd) (string, error) {
 	var log bytes.Buffer
 	cmd.Stderr = &log
-	cmd.WaitDelay = stopWait
 
 	err := failure(ctx, cmd.Run())
 	return strings.TrimSpace(log.String()), err
@@ -265,9 +265,9 @@ func (c *Client) encodeParts(ctx context.Context, parts []Part, sources []source
 	defer stop()
 	args := append([]string{"-v", "error", "-protocol_whitelist", "file,pipe"}, raw...)
 	args = append(args, "-i", "pipe:0", "-c:a", "aac", "-b:a", strconv.Itoa(bitRate(sources)), "-f", "ipod", "file:"+to)
-	encoder := exec.CommandContext(ctx, c.program, args...)
+	encoder := program.Command(ctx, c.program, args...)
 	var log bytes.Buffer
-	encoder.Stderr, encoder.WaitDelay = &log, stopWait
+	encoder.Stderr = &log
 	in, err := encoder.StdinPipe()
 	if err != nil {
 		return out, err
@@ -406,7 +406,7 @@ func (c *Client) mux(ctx context.Context, joined string, b book, to string) erro
 	if err := os.WriteFile(list, []byte(metadata(b)), 0o600); err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, c.program, "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+	cmd := program.Command(ctx, c.program, "-nostdin", "-v", "error", "-protocol_whitelist", "file",
 		"-i", "file:"+joined, "-f", "ffmetadata", "-i", "file:"+list,
 		"-map", "0:a:0", "-map_metadata", "1", "-map_chapters", "1", "-c", "copy", "-f", "ipod", "file:"+to)
 

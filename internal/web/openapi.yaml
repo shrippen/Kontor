@@ -371,6 +371,7 @@ components:
       properties:
         places: { type: array, items: { $ref: "#/components/schemas/Place" } }
         bytes: { type: integer, description: 'Left out until it was counted' }
+        shut_folders: { type: integer, description: 'Folders Kontor may not read; bytes lacks them' }
     Service:
       type: object
       properties:

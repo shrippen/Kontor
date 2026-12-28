@@ -59,7 +59,7 @@ func TestSharedPace(t *testing.T) {
 	a := openedWithKey(t)
 
 	pictures := private(a.library, "pictures", "Sources", "deezerAPI", "limiter")
-	suggestions := sourceOf(t, a, model.ServiceDeezer).Elem().FieldByName("limiter")
+	suggestions := sourceOf(t, a, model.ServiceDeezer).Elem().FieldByName("service").Elem().FieldByName("pace")
 	if pictures.Pointer() != suggestions.Pointer() {
 		t.Error("Deezer has a pace for covers and another for suggestions")
 	}

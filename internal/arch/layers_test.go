@@ -4,6 +4,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -70,24 +71,26 @@ var allowed = map[string][]string{
 	"internal/files/apply": {"internal/files", "internal/files/audio", "internal/files/scan"},
 
 	"internal/drivers/beets":        {},
-	"internal/drivers/musicbrainz":  {"internal/wrkit"},
+	"internal/drivers/musicbrainz":  {"internal/drivers/outside", "internal/wrkit"},
 	"internal/drivers/lyrics":       {},
 	"internal/drivers/notify":       {},
-	"internal/drivers/ffmpeg":       {},
+	"internal/drivers/ffmpeg":       {"internal/drivers/program"},
 	"internal/drivers/navidrome":    {},
 	"internal/drivers/plugin":       {},
-	"internal/drivers/keyfinder":    {},
-	"internal/drivers/lastfm":       {},
-	"internal/drivers/listenbrainz": {},
-	"internal/drivers/deezer":       {"internal/wrkit"},
-	"internal/drivers/fpcalc":       {},
-	"internal/drivers/acoustid":     {},
-	"internal/drivers/discogs":      {},
-	"internal/drivers/audnexus":     {},
-	"internal/drivers/audible":      {},
-	"internal/drivers/coverart":     {},
-	"internal/drivers/rsync":        {},
+	"internal/drivers/keyfinder":    {"internal/drivers/program"},
+	"internal/drivers/lastfm":       {"internal/drivers/outside"},
+	"internal/drivers/listenbrainz": {"internal/drivers/outside"},
+	"internal/drivers/deezer":       {"internal/drivers/outside", "internal/wrkit"},
+	"internal/drivers/fpcalc":       {"internal/drivers/program"},
+	"internal/drivers/acoustid":     {"internal/drivers/outside"},
+	"internal/drivers/discogs":      {"internal/drivers/outside"},
+	"internal/drivers/audnexus":     {"internal/drivers/outside"},
+	"internal/drivers/audible":      {"internal/drivers/outside"},
+	"internal/drivers/coverart":     {"internal/drivers/outside"},
+	"internal/drivers/rsync":        {"internal/drivers/program"},
 	"internal/drivers/oidc":         {},
+	"internal/drivers/outside":      {},
+	"internal/drivers/program":      {},
 
 	"internal/checks": {"internal/wrkit"},
 	"internal/match":  {"internal/wrkit", "internal/lrc"},
@@ -168,7 +171,7 @@ func breach(block, name string) string {
 			continue
 		}
 		if !slices.ContainsFunc(musicUser, func(user string) bool { return strings.HasPrefix(block+"/", strings.TrimSuffix(user, "/")+"/") }) {
-			return "only wrkit, files and drivers know wrtag"
+			return "only wrkit, files, drivers and testkit know wrtag"
 		}
 	}
 	return ""
@@ -198,6 +201,38 @@ func TestBreach(t *testing.T) {
 	} {
 		if breach(c.block, c.name) == "" {
 			t.Errorf("%s may import %s", c.block, c.name)
+		}
+	}
+}
+
+// starters may start a program: program keeps the secrets of the environment
+// back, plugin has a sandbox, testkit is for tests.
+var starters = []string{"internal/drivers/program", "internal/drivers/plugin", "internal/testkit"}
+
+var waysToStart = []string{"exec.Command", "exec.Cmd{", "os.StartProcess", "syscall.ForkExec", "syscall.StartProcess", "syscall.Exec", "unix.Exec"}
+
+// Whatever starts a program past them would hand it every key Kontor holds.
+func TestProgramsGetNoSecrets(t *testing.T) {
+	root := filepath.Join("..", "..")
+	for _, top := range []string{"cmd", "internal"} {
+		err := filepath.WalkDir(filepath.Join(root, top), func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			block, err := filepath.Rel(root, filepath.Dir(path))
+			if err != nil || slices.Contains(starters, filepath.ToSlash(block)) {
+				return err
+			}
+			text, err := os.ReadFile(path)
+			for _, way := range waysToStart {
+				if strings.Contains(string(text), way) {
+					t.Errorf("%s starts a program itself (%s), not through drivers/program", path, way)
+				}
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
 	}
 }
