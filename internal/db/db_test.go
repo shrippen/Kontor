@@ -655,6 +655,42 @@ func openOldNames(t *testing.T, before int) {
 	}
 }
 
+// A database at 0076 keeps its history; no import of it has a report (#291).
+func TestOpenOldReports(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kontor.db")
+	old := openAt(t, path, "0077_import_report.sql")
+	if _, err := old.Exec("INSERT INTO changes (kind, title, folder, state, created) VALUES ('import', 'A', 'A/One', 'applied', 1)"); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+
+	// Reports have a table of their own, whose rows go with their change.
+	count := func() (n int) {
+		t.Helper()
+		if err := d.QueryRow("SELECT count(*) FROM reports").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := count(); n != 0 {
+		t.Errorf("%d reports, want none", n)
+	}
+	for _, statement := range []string{"INSERT INTO reports (change_id, report) VALUES (1, '{}')", "DELETE FROM changes"} {
+		if _, err := d.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := count(); n != 0 {
+		t.Errorf("%d reports of no change", n)
+	}
+}
+
 // user_version counts the files, so a number left out would have a file that
 // fills it later skipped, and the one after it run twice.
 func TestMigrationsHaveNoGap(t *testing.T) {

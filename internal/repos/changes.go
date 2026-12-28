@@ -61,6 +61,10 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	report, err := reportText(change.Report)
+	if err != nil {
+		return 0, err
+	}
 	err = db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
 		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run, spared, doubts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -70,6 +74,12 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 		}
 		if id, err = res.LastInsertId(); err != nil {
 			return err
+		}
+
+		if report != "" {
+			if _, err := tx.Exec("INSERT INTO reports (change_id, report) VALUES (?, ?)", id, report); err != nil {
+				return err
+			}
 		}
 
 		run := newBatch(tx)
@@ -110,14 +120,20 @@ var ErrNoChange = model.NotFound("no such change")
 // Get returns one change of any library with its steps, to be shown: they
 // lack their Content. A change to be carried out comes from Full.
 func (r *Changes) Get(id int64) (model.Change, error) {
-	change, err := scanChange(r.db.QueryRow("SELECT "+changeCols+" FROM changes WHERE id = ?", id))
-	if errors.Is(err, sql.ErrNoRows) {
-		return change, fmt.Errorf("%w: %d", ErrNoChange, id)
-	}
+	change, err := r.Head(id)
 	if err != nil {
 		return change, err
 	}
 	change.Steps, err = r.steps(id)
+	return change, err
+}
+
+// Head is Get without the steps.
+func (r *Changes) Head(id int64) (model.Change, error) {
+	change, err := scanChange(r.db.QueryRow("SELECT "+changeCols+" FROM changes WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return change, fmt.Errorf("%w: %d", ErrNoChange, id)
+	}
 	return change, err
 }
 
@@ -232,12 +248,13 @@ func (r *Changes) ofFolder(folder string, until int64, found map[int64]bool, see
 // origin is where a move took the files of a folder from.
 type origin struct {
 	change int64
+	ended  int64 // when the move did
 	folder string
 }
 
 func (r *Changes) cameFrom(folder string, until int64) ([]origin, error) {
 	// The names from "A/" on end before "A0", see BelowBusy.
-	rows, err := r.db.Query(`SELECT DISTINCT c.id, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
+	rows, err := r.db.Query(`SELECT DISTINCT c.id, c.ended, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
 		WHERE s.to_root = ? AND s.to_rel >= ? AND s.to_rel < ? AND s.from_root = ? AND c.library = ? AND c.kind = ? AND c.state = ? AND c.id <= ?`,
 		model.RootLibrary, folder+"/", folder+"0", model.RootLibrary, r.library, model.ChangeMove, model.StateApplied, until)
 	if err != nil {
@@ -247,13 +264,13 @@ func (r *Changes) cameFrom(folder string, until int64) ([]origin, error) {
 
 	seen := map[origin]bool{}
 	for rows.Next() {
-		var id int64
+		var id, ended int64
 		var from, to string
-		if err := rows.Scan(&id, &from, &to); err != nil {
+		if err := rows.Scan(&id, &ended, &from, &to); err != nil {
 			return nil, err
 		}
 		if path.Dir(to) == folder && path.Dir(from) != folder {
-			seen[origin{change: id, folder: path.Dir(from)}] = true
+			seen[origin{change: id, ended: ended, folder: path.Dir(from)}] = true
 		}
 	}
 	return slices.Collect(maps.Keys(seen)), rows.Err()

@@ -118,12 +118,13 @@ type Preview struct {
 // is its folder: with PreviewReplace it goes to the trash, with PreviewJoin
 // it takes the tracks it lacks.
 func (p *Planner) Preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string) (Preview, error) {
-	return p.PreviewPaired(ctx, folder, releaseID, origin, mode, old, nil)
+	return p.PreviewPaired(ctx, folder, releaseID, origin, mode, old, nil, nil)
 }
 
 // PreviewPaired is Preview with the files assigned as the owner chose (pair);
-// nil leaves that to match.
-func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string, pair *model.Pairing) (Preview, error) {
+// nil leaves that to match. searched are the releases of the folder's search,
+// best first, which the report of the import names.
+func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string, pair *model.Pairing, searched []model.Candidate) (Preview, error) {
 	found, err := p.album(folder)
 	if err != nil {
 		return Preview{}, err
@@ -144,13 +145,16 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 		return Preview{}, err
 	}
 	found.Tracks, release.Tracks = got.tracks, got.release
+	// Before wishesOf: a bootleg's wish is the proposal itself and grows.
+	proposed := proposedBy(found.Tracks, release.Tracks)
 
 	tidy := p.rules.Tidy && !(releaseID == "" && IsBootleg(folder))
 	kept, err := p.protectedIn(mode, releaseID, old)
 	if err != nil {
 		return Preview{}, err
 	}
-	wishes, err := p.wishesOf(ctx, found.Tracks, release.Tracks, terms{folder, releaseID, old, tidy, fresh, kept})
+	by := terms{folder, releaseID, old, tidy, fresh, kept}
+	wishes, err := p.wishesOf(ctx, found.Tracks, release.Tracks, by)
 	album, wishes, err := p.joining(mode, old, releaseID, whole, wishes, err)
 	if err != nil {
 		return Preview{}, err
@@ -164,7 +168,7 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 		return Preview{}, err
 	}
 
-	written, images, err := p.newFiles(ctx, wishes, come, tidy, fresh, album)
+	written, images, lyrics, err := p.newFiles(ctx, wishes, come, tidy, fresh, album)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -184,6 +188,8 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 	}
 	planned = plan.Clear(planned, filepath.ToSlash(folder), time.Now())
 	planned.Proposed, planned.Spared = kept.applies, kept.tags
+	planned.Report = p.reportOf(decided{searched: searched, release: releaseIDOf(releaseID), origin: origin, proposed: proposed,
+		wishes: wishes, terms: by, sides: sides, written: written, lyrics: lyrics, album: album})
 	left = append(left, got.excluded...)
 	return p.keep(planned, origin, wishes, append(left, album.staying(folder)...))
 }
@@ -201,21 +207,22 @@ func (p *Planner) album(folder string) (model.Folder, error) {
 }
 
 // newFiles is the files an import writes itself (the cover taken out of
-// the tracks, lyrics), and what its copies do with embedded pictures.
+// the tracks, lyrics, and where those come from), and what its copies do with
+// embedded pictures.
 // album is the one the import joins, else nil: none takes the place of a
 // file there.
-func (p *Planner) newFiles(ctx context.Context, wishes []plan.Wish, come []sideFile, tidy bool, fresh Freshness, album *joined) ([]plan.Written, model.ImageAction, error) {
+func (p *Planner) newFiles(ctx context.Context, wishes []plan.Wish, come []sideFile, tidy bool, fresh Freshness, album *joined) ([]plan.Written, model.ImageAction, map[string]model.LyricSource, error) {
 	cover, images, err := p.coverOf(wishes, come, tidy, album)
 	if err != nil {
-		return nil, images, err
+		return nil, images, nil, err
 	}
-	lyrics, err := p.lyricsFor(ctx, wishes, come)
+	lyrics, from, err := p.lyricsFor(ctx, wishes, come)
 	// The only picture stays in the tracks when a broken file has its name.
 	if len(cover) > 0 && !album.takes(cover[0].Path) {
 		images = model.ImagesKeep
 	}
 	written := slices.DeleteFunc(append(cover, lyrics...), func(file plan.Written) bool { return !album.takes(file.Path) })
-	return written, images, err
+	return written, images, from, err
 }
 
 // terms say how an import turns proposals into wishes.
