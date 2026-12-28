@@ -66,28 +66,57 @@ func (s *Service) UseConfig(dir string) { s.config = dir }
 // part cannot be read.
 func (s *Service) RulesText() (RuleText, error) {
 	used := s.rules.Settings()
-	text, err := used.Text()
+	return s.ruleText(ruleSection{
+		used:   used.Text,
+		read:   settings.ReadSection,
+		waits:  func(section settings.Section) bool { return !reflect.DeepEqual(section.Paths, used) },
+		unread: "the path rules cannot be saved",
+	})
+}
+
+// ruleSection tells how one section of rules in kontor.yaml is shown.
+type ruleSection struct {
+	used   func() (string, error) // the rules in use
+	read   func(dir string) (settings.Section, error)
+	waits  func(settings.Section) bool // the file has other rules than those in use
+	unread string                      // logged when the section cannot be read
+}
+
+// ruleText returns a section of kontor.yaml, or the rules in use when it
+// cannot be read or has none.
+func (s *Service) ruleText(of ruleSection) (RuleText, error) {
+	text, err := of.used()
 	if err != nil || s.config == "" {
 		return RuleText{Text: text}, err
 	}
-	section, err := settings.ReadSection(s.config)
+	section, err := of.read(s.config)
 	if err != nil {
-		slog.Warn("the path rules cannot be saved", "err", err)
+		slog.Warn(of.unread, "err", err)
 		return RuleText{Text: text, Unread: true}, nil
 	}
-	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: !reflect.DeepEqual(section.Paths, used)}, nil
+	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: of.waits(section)}, nil
 }
 
 // SaveRules writes rules that work into kontor.yaml, for the next start; its
 // other settings and the version before stay. No album moves.
 func (s *Service) SaveRules(text, stamp string) error {
+	check := func() error {
+		_, err := s.Try(text)
+		return err
+	}
+	return s.saveSection(settings.SaveSection, check, text, stamp)
+}
+
+// saveSection puts text into kontor.yaml with save, if check finds that its
+// rules work.
+func (s *Service) saveSection(save func(dir, text, stamp string, now time.Time) error, check func() error, text, stamp string) error {
 	if s.config == "" || stamp == "" {
 		return ErrNoSave
 	}
-	if _, err := s.Try(text); err != nil {
+	if err := check(); err != nil {
 		return err
 	}
-	err := settings.SaveSection(s.config, text, stamp, time.Now())
+	err := save(s.config, text, stamp, time.Now())
 	if errors.Is(err, settings.ErrSection) {
 		return errors.Join(ErrRules, err)
 	}

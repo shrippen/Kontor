@@ -9,22 +9,24 @@ import (
 )
 
 // once is something that takes a look at many albums: worked out in the queue
-// of the examples, and kept until something is written (see remembered).
+// of the examples, and kept until something is written (see remembered) or
+// asked for something else.
 type once[T any] struct {
 	mu   sync.Mutex
 	last *onceJob[T]
 }
 
 type onceJob[T any] struct {
-	key  int64
+	ask  string // what it was asked for; "" where there is only one thing
+	beat int64
 	done chan struct{}
 	out  T
 	err  error
 }
 
-// get returns what work finds; ErrCounting while that takes longer than a page
-// may wait.
-func (o *once[T]) get(s *Service, kind jobs.Kind, work func() (T, error)) (T, error) {
+// get returns what work finds for ask; ErrCounting while that takes longer
+// than a page may wait.
+func (o *once[T]) get(s *Service, kind jobs.Kind, ask string, work func() (T, error)) (T, error) {
 	var none T
 	if s.shown.queue == nil {
 		return work()
@@ -36,8 +38,8 @@ func (o *once[T]) get(s *Service, kind jobs.Kind, work func() (T, error)) (T, er
 
 	o.mu.Lock()
 	job := o.last
-	if job == nil || job.key != beat {
-		job = &onceJob[T]{key: beat, done: make(chan struct{})}
+	if job == nil || job.ask != ask || job.beat != beat {
+		job = &onceJob[T]{ask: ask, beat: beat, done: make(chan struct{})}
 		run := func(context.Context) error {
 			defer close(job.done)
 			job.out, job.err = work()
