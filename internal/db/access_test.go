@@ -102,18 +102,18 @@ func TestRestoreKeepsAccess(t *testing.T) {
 		access Access
 		want   []string
 	}{
-		"as now":                        {0, []string{addPassword, addTokens, addSession}, false, AccessNow, now},
-		"none revoked":                  {0, []string{addPassword}, false, AccessNow, []string{"new"}},
-		"a copy from before the tokens": {beforeTokens, []string{addPassword, addTokens}, false, AccessNow, now},
+		"as now":                        {0, []string{addPassword, addTokens, addSession}, false, Access{FromReplaced, 2}, now},
+		"none revoked":                  {0, []string{addPassword}, false, Access{FromReplaced, 0}, []string{"new"}},
+		"a copy from before the tokens": {beforeTokens, []string{addPassword, addTokens}, false, Access{FromReplaced, 2}, now},
 		"tokens without rights": {
 			0, []string{
 				addPassword, "INSERT INTO api_tokens (id, name, hash, created) VALUES (1, 'phone', 'h1', 5)",
 				"ALTER TABLE api_tokens DROP COLUMN may", "ALTER TABLE api_tokens DROP COLUMN person",
-			}, false, AccessNow, []string{"new", "phone h1 read "},
+			}, false, Access{FromReplaced, 1}, []string{"new", "phone h1 read "},
 		},
-		"no password now": {0, []string{addTokens}, false, AccessCopy, []string{"old", now[1], now[2]}},
-		"no database":     {0, nil, false, AccessCopy, []string{"old"}},
-		"now damaged":     {0, []string{addPassword, addTokens}, true, AccessCopy, []string{"old"}},
+		"no password now": {0, []string{addTokens}, false, Access{FromCopy, 2}, []string{"old", now[1], now[2]}},
+		"no database":     {0, nil, false, Access{FromCopy, 0}, []string{"old"}},
+		"now damaged":     {0, []string{addPassword, addTokens}, true, Access{FromCopy, 0}, []string{"old"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()

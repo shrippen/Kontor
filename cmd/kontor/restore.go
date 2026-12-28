@@ -86,8 +86,13 @@ func restore(out io.Writer, args []string, now time.Time) error {
 		return err
 	}
 	fmt.Fprintln(out, "kontor.db is now: "+oneLine(from))
-	fmt.Fprintln(out, "everyone is signed out; of the API only the tokens of kontor.db as it was hold")
-	if access == db.AccessCopy {
+	fmt.Fprintln(out, "everyone is signed out")
+	if access.Tokens > 0 {
+		fmt.Fprintf(out, "tokens of the API that hold: %d, those of kontor.db as it was\n", access.Tokens)
+	} else {
+		fmt.Fprintln(out, "no token of the API holds; make new ones if you need any")
+	}
+	if access.Password == db.FromCopy {
 		fmt.Fprintln(out, "the password is that of the copy; if you changed it since, set it anew: kontor password")
 	}
 	return nil

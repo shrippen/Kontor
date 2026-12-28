@@ -85,24 +85,27 @@ func Restore(path, from string, now time.Time) (kept string, access Access, err 
 		return "", access, err
 	}
 
-	current := ""
 	if exists(path) {
 		kept = path + replacedMark + now.Format(replacedTime)
 		if exists(kept) {
 			return "", access, fmt.Errorf("%w: %s", fs.ErrExist, kept)
 		}
-		if err := duplicate(path, kept); err != nil {
+		err = duplicate(path, kept)
+	}
+	if err == nil {
+		access, err = keepAccess(part, kept)
+	}
+	if err == nil {
+		err = syncDir(filepath.Dir(path))
+	}
+	if err != nil {
+		// kontor.db is untouched, and each try would leave one more.
+		if kept != "" {
 			removeParts(kept)
-			return "", access, fmt.Errorf("keep the database there is: %w", err)
 		}
-		if err := syncDir(filepath.Dir(path)); err != nil {
-			return kept, access, err
-		}
-		current = path
+		return "", access, fmt.Errorf("nothing changed: %w", err)
 	}
-	if access, err = keepAccess(part, current); err != nil {
-		return kept, access, err
-	}
+
 	// SQLite would write what waits in these into the new one.
 	for _, ext := range []string{walExt, shmExt, journalExt} {
 		if err := os.Remove(path + ext); err != nil && !errors.Is(err, fs.ErrNotExist) {
