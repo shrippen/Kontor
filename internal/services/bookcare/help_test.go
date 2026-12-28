@@ -152,10 +152,10 @@ func (w *intake) restart(t *testing.T) {
 	}
 	w.Service = books.New(libraries)
 	w.orig = originals.New(w.Service)
-	w.orig.Resume()
 	w.Care = New(w.Service, w.orig)
 	// Only the queue of the inbox is served; the others wait to be.
 	w.handIn(books.Inbox{Waiting: repos.NewWaitingBooks(w.db), Queue: jobs.New(), Fixes: jobs.New(), Looks: jobs.New(), Joiner: w.joiner})
+	w.orig.Resume()
 	serving(t, w.in.Queue)
 }
 

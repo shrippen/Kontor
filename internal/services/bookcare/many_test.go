@@ -24,8 +24,6 @@ import (
 
 const dramas = "Dramas"
 
-// many is two libraries with a book each, both originals checked: Fog of
-// Novels, Sea of Dramas. They share inbox, trash and backup.
 // shelves names books.Service, so that site can embed both services.
 type shelves = books.Service
 
@@ -41,6 +39,8 @@ func (s site) useInbox(in books.Inbox) {
 	s.Resume()
 }
 
+// manySite is two libraries with a book each, both originals checked: Fog of
+// Novels, Sea of Dramas. They share inbox, trash and backup.
 type manySite struct {
 	s               site
 	care            *Care
