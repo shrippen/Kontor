@@ -9,7 +9,7 @@ import (
 	"kontor/internal/services/library"
 )
 
-// The run that applies the genre rules in use (genres.go) to the albums there
+// The run that applies the genre rules in use (services/library) to the albums there
 // are.
 
 // AskGenres queues the preview of the genre rules in use for every album they
