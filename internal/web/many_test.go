@@ -389,7 +389,7 @@ func TestLoudSample(t *testing.T) {
 // The pages say why no sample is offered: a move of five alone would leave a
 // folder in two spellings, or the rest of another sample waits.
 func TestNoSampleSaid(t *testing.T) {
-	const spelled = "Keine Probe: Von 5 Alben allein bliebe ein Ordner in zwei Schreibweisen."
+	const spelled = "Keine Probe: Zögen nur 5 Alben um, gäbe es einen Ordner in zwei Schreibweisen."
 	w := manyAlbums(t)
 	var folders []string
 	for _, title := range []string{"A", "B", "C", "D", "E", "F", "G"} {
