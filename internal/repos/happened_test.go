@@ -152,3 +152,25 @@ func applied(t *testing.T, log *repos.Changes, change model.Change, state model.
 		t.Fatal(err)
 	}
 }
+
+// An album of the catalogue is named as its change is: album, then artist.
+func TestHappenedNames(t *testing.T) {
+	d := testkit.Database(t)
+	if err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: "Ann/Fog", Title: "Fog", Artist: "Ann"}}}); err != nil {
+		t.Fatal(err)
+	}
+	log := repos.NewChanges(d)
+	start := time.Now().Truncate(time.Second)
+	id, err := log.Add(model.Change{Kind: model.ChangeImport, Folder: "Ann/Fog", Title: "Fog – Ann", State: model.StatePlanned, Created: start})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := log.SetState(id, model.StateApplied, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := log.Happened(start, time.Now().Add(2*time.Second))
+	if err != nil || !reflect.DeepEqual(got.Albums, []string{"Fog – Ann"}) {
+		t.Errorf("got %v, %v", got.Albums, err)
+	}
+}

@@ -3,6 +3,7 @@ package web
 import (
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,29 +22,46 @@ type problemText struct {
 	Lead     string // key of the text before the sentence, or ""
 	Said     string
 	Original string // the words as stored, or "" if Said holds all
+	unknown  bool   // Said only says that it did not work
 }
 
 // wording is the words of an error and the key of its sentence. The groups of
 // words fill the sentence in their order: "file" by its name alone, "span" as
-// a length, "tag" by its label.
+// a length, "tag" by its label, "cmd" as it stands; what the error quotes
+// loses the quotes.
 type wording struct {
 	key   string
 	words *regexp.Regexp
 }
 
-func says(key, words string) wording { return wording{key, regexp.MustCompile(words)} }
+// says is a wording. Its words count only at the start of the error or of what
+// it wraps, so that the name of a file does not choose the sentence:
+//
+//	copy inbox:x/target exists.flac: write: no space left on device
+//	                                        ^ here, not at "target exists"
+func says(key, words string) wording {
+	return wording{key, regexp.MustCompile(`(?:^|: )(?:` + words + `)`)}
+}
 
-const unknownProblem = "problem.unknown"
+const (
+	unknownProblem = "problem.unknown"
+	failedLead     = "problem.failed"
+
+	quoted   = `"(?:[^"\\]|\\.)*"` // as %q writes a name
+	ofLib    = `library (?P<name>` + quoted + `): `
+	adoptCmd = `kontor adopt (?P<cmd>` + quoted + `)`
+	unknowns = `this is not the library Kontor knows; is it mounted\? If `
+)
 
 // wordings are tried in turn: an error that wraps another comes before it.
 var wordings = []wording{
 	says("problem.unlike", `the tracks of the album in the library cannot be told apart`),
 	says("problem.count", `number of tracks differs: folder (\d+), release (\d+)`),
-	says("problem.count", `which file is which track: (\d+) files, (\d+) tracks`),
+	says("problem.count", `cannot tell which file is which track: (\d+) files, (\d+) tracks`),
 	says("problem.lacking", `tracks lack: (\d+) of (\d+)`),
-	says("problem.lasts", `which file is which track: (?P<file>.+) lasts (?P<span>\S+), track (\d+) of the release (?P<span2>\S+)`),
-	says("problem.called", `which file is which track: (?P<file>.+) is called "(.*)" like track (\d+) of the release, not track (\d+)`),
-	says("problem.numbered", `which file is which track: (?P<file>.+) has (?P<tag>[A-Z]+) (\d+), the release (\d+)`),
+	says("problem.lasts", `cannot tell which file is which track: (?P<file>.+) lasts (?P<span>\S+), track (\d+) of the release (?P<span2>\S+)`),
+	says("problem.called", `cannot tell which file is which track: (?P<file>.+) is called (?P<title>`+quoted+`) like track (\d+) of the release, not track (\d+)`),
+	says("problem.numbered", `cannot tell which file is which track: (?P<file>.+) has (?P<tag>[A-Z]+) (\d+), the release (\d+)`),
 	says("problem.unsettled", `nothing settles (?P<file>.+): neither its number`),
 	says("problem.empty", `no audio files`),
 	says("problem.books", `this folder of the inbox is for audiobooks`),
@@ -79,10 +97,15 @@ var wordings = []wording{
 	says("problem.outdated", `this preview was made before an import`),
 	says("problem.superseded", `a newer preview took the place`),
 	says("problem.state", `not possible in this state`),
+	says("problem.other", ofLib+unknowns+`its folder .*`+adoptCmd),
+	says("problem.unused", ofLib+unknowns+`this empty folder`),
+	says("problem.adopt.empty", ofLib+`this library was not adopted under its name yet, and its folder is empty.*`+adoptCmd),
+	says("problem.adopt", ofLib+`this library was not adopted under its name yet; .*`+adoptCmd),
 	says("problem.library", `this is not the library Kontor knows`),
 	says("problem.newlibrary", `the library is empty; if that is right`),
 	says("problem.unfinished", `an earlier change of this album comes first`),
-	says("problem.copy", `the copy differs from the (?:original|source)`),
+	says("problem.copy", `the copy differs from the original`),
+	says("problem.copy", `the copy differs from the source`),
 	says("problem.notrash", `the folder of the trash is missing`),
 	says("problem.used", `an earlier album had this folder name`),
 	says("problem.reassigned", `the files were assigned anew since the preview`),
@@ -94,49 +117,56 @@ var wordings = []wording{
 	says("problem.link", `a link cannot go to the trash`),
 	says("problem.verify", `tags read back differ from the tags written`),
 	says("problem.people", `a role in the list of people would be lost`),
-	says("problem.odd", `has a tag that writing would change`),
+	says("problem.odd", `this file has a tag that writing would change`),
 	says("problem.busy", `another run of Kontor writes now`),
 	says("problem.folder", `music folder is not there`),
 	says("problem.ending", `the extension does not fit the content`),
 
 	says("problem.notags", `tags give no path`),
 	says("problem.rule", `path rule`),
-	says("problem.twofiles", `cannot plan: two files for "(?P<file>.+)"`),
+	says("problem.twofiles", `cannot plan: two files for (?P<file>`+quoted+`)`),
 	says("problem.same", `the tags are like that already`),
 
-	says("problem.full", `no space left on device|disk quota exceeded`),
-	says("problem.denied", `permission denied|operation not permitted`),
+	says("problem.full", `no space left on device`),
+	says("problem.full", `disk quota exceeded`),
+	says("problem.denied", `permission denied`),
+	says("problem.denied", `operation not permitted`),
 	says("problem.rofs", `read-only file system`),
 	says("problem.io", `input/output error`),
-	says("problem.network", `dial tcp|no such host|connection refused|connection reset|i/o timeout|deadline exceeded|Client\.Timeout|unexpected EOF|TLS handshake`),
+	says("problem.network", `dial tcp`),
+	says("problem.network", `no such host`),
+	says("problem.network", `connection refused`),
+	says("problem.network", `connection reset`),
+	says("problem.network", `i/o timeout`),
+	says("problem.network", `(?:context )?deadline exceeded`),
+	says("problem.network", `net/http: request canceled`),
+	says("problem.network", `unexpected EOF`),
+	says("problem.network", `(?:net/http: )?TLS handshake`),
 	says("problem.gone", `no such file or directory`),
 }
 
-// wordingOf is the key of the sentence for text and what fills it, "" if the
-// words are not known.
-func wordingOf(text string) (string, []string) {
-	for _, w := range wordings {
-		if found := w.words.FindStringSubmatch(text); found != nil {
-			return w.key, found
+// wordingOf is the first wording text has and what fills its sentence, nil if
+// the words are not known.
+func wordingOf(text string) (*wording, []string) {
+	for i := range wordings {
+		if found := wordings[i].words.FindStringSubmatch(text); found != nil {
+			return &wordings[i], found
 		}
 	}
-	return "", nil
+	return nil, nil
 }
 
 // plainText says a stored error.
 func plainText(lang i18n.Lang, text string) problemText {
-	for _, w := range wordings {
-		found := w.words.FindStringSubmatch(text)
-		if found == nil {
-			continue
-		}
-		args := make([]any, len(found)-1)
-		for i, name := range w.words.SubexpNames()[1:] {
-			args[i] = filling(lang, name, found[i+1])
-		}
-		return problemText{Said: i18n.T(lang, w.key, args...), Original: text}
+	w, found := wordingOf(text)
+	if w == nil {
+		return problemText{Said: i18n.T(lang, unknownProblem), Original: text, unknown: true}
 	}
-	return problemText{Said: i18n.T(lang, unknownProblem), Original: text}
+	args := make([]any, len(found)-1)
+	for i, name := range w.words.SubexpNames()[1:] {
+		args[i] = filling(lang, name, found[i+1])
+	}
+	return problemText{Said: i18n.T(lang, w.key, args...), Original: text}
 }
 
 // plainErr is plainText for an error at hand; what editError knows of an edit
@@ -150,6 +180,13 @@ func plainErr(lang i18n.Lang, err error) problemText {
 
 // filling is one group of the words as the sentence shows it.
 func filling(lang i18n.Lang, group, value string) string {
+	if group == "cmd" {
+		return value
+	}
+	if plain, err := strconv.Unquote(value); err == nil {
+		value = plain
+	}
+
 	switch {
 	case group == "file": // "inbox:preview/Fog/01.flac" -> "01.flac"
 		return path.Base(value[strings.Index(value, ":")+1:])
@@ -163,8 +200,12 @@ func filling(lang i18n.Lang, group, value string) string {
 	return value
 }
 
-// led puts a lead before a problem: "Kontor kann nichts einlagern:".
+// led puts a lead before a problem: "Kontor kann nichts einlagern:". That it
+// did not work is not said twice.
 func led(key string, p problemText) problemText {
+	if key == failedLead && p.unknown {
+		return p
+	}
 	p.Lead = key
 	return p
 }
@@ -174,7 +215,7 @@ func led(key string, p problemText) problemText {
 type noteSaid string
 
 func (n noteSaid) in(lang i18n.Lang) string {
-	if key, _ := wordingOf(string(n)); key == "" {
+	if w, _ := wordingOf(string(n)); w == nil {
 		return string(n)
 	}
 	return plainText(lang, string(n)).Said
