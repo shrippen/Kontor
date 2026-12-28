@@ -12,6 +12,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
+	"kontor/internal/testkit"
 )
 
 // baseName prints a file as its name.
@@ -25,10 +26,16 @@ func (baseName) Print(_ context.Context, file string) (string, time.Duration, er
 type hearing struct {
 	other map[string]bool
 	err   error
+	bad   map[string]bool // files the service fails for
 	asked []string
+	calls int
 }
 
 func (h *hearing) Identify(_ context.Context, print string, _ time.Duration) ([]model.SoundHit, error) {
+	h.calls++
+	if h.bad[print] {
+		return nil, errors.New("error 5")
+	}
 	if h.err != nil {
 		return nil, h.err
 	}
@@ -252,4 +259,74 @@ func TestCheckTagsTries(t *testing.T) {
 	w.check(t, now, 0)
 	w.check(t, now.Add(time.Hour), 0) // also after a restart
 	w.check(t, now.Add(24*time.Hour), 1)
+}
+
+// songs makes albums of one song each, the file named as its album.
+func (w world) songs(t *testing.T, n int) {
+	t.Helper()
+	for i := range n {
+		w.song(t, fmt.Sprintf("Ann/%d/%d.flac", i, i), "Fog")
+	}
+	w.scan(t, library.Result{Albums: n, Read: n})
+}
+
+// A file that leads out of the library is noted and does not end the night.
+func TestCheckTagsLinkOut(t *testing.T) {
+	w := newWorld(t)
+	w.songs(t, 2)
+	outside := filepath.Join(t.TempDir(), "0.flac")
+	testkit.Audio(t, outside, model.Tags{"TITLE": {"Fog"}})
+	if err := errors.Join(os.Remove(w.path("Ann/0/0.flac")), os.Symlink(outside, w.path("Ann/0/0.flac"))); err != nil {
+		t.Fatal(err)
+	}
+	finder := &hearing{}
+	w.library.UseSound(baseName{}, finder)
+	now := time.Now()
+	w.check(t, now, 1)
+	w.check(t, now.Add(time.Hour), 0) // noted, not due again
+}
+
+// A failure of the service for one file is noted, and the night goes on.
+func TestCheckTagsOneFails(t *testing.T) {
+	w := newWorld(t)
+	w.songs(t, 3)
+	finder := &hearing{bad: map[string]bool{"0.flac": true}}
+	w.library.UseSound(baseName{}, finder)
+	now := time.Now()
+	w.check(t, now, 2)
+	finder.bad, finder.calls = nil, 0
+	w.check(t, now.Add(time.Hour), 0)
+	w.check(t, now.Add(5*24*time.Hour), 1)
+	if finder.calls != 1 {
+		t.Error("calls:", finder.calls)
+	}
+}
+
+// An outage ends the night after a few files; only those are noted.
+func TestCheckTagsOutage(t *testing.T) {
+	w := newWorld(t)
+	w.songs(t, 5)
+	down := errors.New("status 503")
+	finder := &hearing{err: down}
+	w.library.UseSound(baseName{}, finder)
+	now := time.Now()
+	if n, err := w.library.CheckTags(context.Background(), now); n != 0 || !errors.Is(err, down) || finder.calls != 3 {
+		t.Fatal(n, err, finder.calls)
+	}
+	finder.err = nil
+	w.check(t, now.Add(time.Hour), 2)
+}
+
+// A refused key ends the night at once and notes nothing.
+func TestCheckTagsRefused(t *testing.T) {
+	w := newWorld(t)
+	w.songs(t, 2)
+	finder := &hearing{err: model.ErrKeyRefused}
+	w.library.UseSound(baseName{}, finder)
+	now := time.Now()
+	if n, err := w.library.CheckTags(context.Background(), now); n != 0 || !errors.Is(err, model.ErrKeyRefused) || finder.calls != 1 {
+		t.Fatal(n, err, finder.calls)
+	}
+	finder.err = nil
+	w.check(t, now.Add(time.Hour), 2)
 }

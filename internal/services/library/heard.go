@@ -23,6 +23,9 @@ const (
 	// soundAlbums is how many albums a night asks about: at a request a second
 	// about half an hour, and a collection of 18000 albums in half a year.
 	soundAlbums = 100
+	// soundFails is how many failures of the service in a row end a night: it
+	// is down, not one file odd to it.
+	soundFails = 3
 	// soundTries bounds a night of albums that cannot be read.
 	soundTries = 3 * soundAlbums
 	// unheardAgain is when a file that could not be asked about is tried anew.
@@ -59,8 +62,9 @@ func (s *Service) UseSound(printer Fingerprinter, finder Identifier) {
 }
 
 // CheckTags asks about the albums that are due, up to soundAlbums a night, and
-// returns how many got an answer. It only reads the files. The first failure of
-// the service ends it; the next run goes on from there.
+// returns how many got an answer. It only reads the files. A refused key or
+// soundFails failures of the service in a row end it; the next run goes on from
+// there.
 func (s *Service) CheckTags(ctx context.Context, now time.Time) (asked int, err error) {
 	if s.sound.finder == nil {
 		return 0, nil
@@ -79,11 +83,12 @@ func (s *Service) CheckTags(ctx context.Context, now time.Time) (asked int, err 
 	if err != nil {
 		return 0, err
 	}
+	night := &night{due: due, now: now}
 	for _, folder := range folders {
 		if had+asked >= soundAlbums {
 			break
 		}
-		answered, err := s.checkAlbum(ctx, folder, due, now)
+		answered, err := s.checkAlbum(ctx, folder, night)
 		if err != nil {
 			return asked, err
 		}
@@ -94,15 +99,22 @@ func (s *Service) CheckTags(ctx context.Context, now time.Time) (asked int, err 
 	return asked, nil
 }
 
+// night is one run of CheckTags.
+type night struct {
+	due   repos.Due
+	now   time.Time
+	fails int // of the service, in a row
+}
+
 // checkAlbum asks about the due files of an album and says whether any got an
 // answer.
-func (s *Service) checkAlbum(ctx context.Context, folder string, due repos.Due, now time.Time) (answered bool, err error) {
-	tracks, err := s.albums.UnheardTracks(folder, due)
+func (s *Service) checkAlbum(ctx context.Context, folder string, night *night) (answered bool, err error) {
+	tracks, err := s.albums.UnheardTracks(folder, night.due)
 	if err != nil {
 		return false, err
 	}
 	for _, track := range tracks {
-		one, err := s.checkTrack(ctx, track, now)
+		one, err := s.checkTrack(ctx, track, night)
 		if err != nil {
 			return false, err
 		}
@@ -112,12 +124,12 @@ func (s *Service) checkAlbum(ctx context.Context, folder string, due repos.Due, 
 }
 
 // checkTrack asks about one file and says whether there is an answer. One that
-// cannot be read is noted, to be tried again later.
-func (s *Service) checkTrack(ctx context.Context, track model.TaggedSound, now time.Time) (bool, error) {
+// cannot be asked about is noted, to be tried again later.
+func (s *Service) checkTrack(ctx context.Context, track model.TaggedSound, night *night) (bool, error) {
 	place := model.Place{Root: model.RootLibrary, Rel: track.Folder + "/" + track.Name}
 	path, err := s.folders.Abs(place)
 	if err != nil {
-		return false, err
+		return false, s.skip(track, night, err) // a link out of the library
 	}
 	fingerprint, length, err := s.sound.printer.Print(ctx, path)
 	switch {
@@ -133,22 +145,44 @@ func (s *Service) checkTrack(ctx context.Context, track model.TaggedSound, now t
 		return false, ctx.Err()
 	}
 	if err != nil {
-		slog.Warn("take the fingerprint", "folder", track.Folder, "file", track.Name, "err", err)
-		return false, s.albums.SetUnheard(track.AlbumFile, now)
+		return false, s.skip(track, night, err)
 	}
 
 	var hits []model.SoundHit
 	if fingerprint != "" {
 		if hits, err = s.sound.finder.Identify(ctx, fingerprint, length); err != nil {
-			return false, err
+			return false, s.unanswered(ctx, track, night, err)
 		}
+		night.fails = 0
 	}
 	// The answer is of the file as it is now, not as the catalogue has it.
 	if is, err := scan.Stat(s.folders, place); err != nil || is.Size != track.Size || !is.Changed.Equal(track.Changed) {
-		return false, s.albums.SetUnheard(track.AlbumFile, now)
+		return false, s.albums.SetUnheard(track.AlbumFile, night.now)
 	}
 	other, off, _ := checks.OtherSound(track, hits)
-	return true, s.albums.SetHeard(track.AlbumFile, other, off, now)
+	return true, s.albums.SetHeard(track.AlbumFile, other, off, night.now)
+}
+
+// skip notes a file that cannot be asked about.
+func (s *Service) skip(track model.TaggedSound, night *night, why error) error {
+	slog.Warn("check the tags against the sound", "folder", track.Folder, "file", track.Name, "err", why)
+	return s.albums.SetUnheard(track.AlbumFile, night.now)
+}
+
+// unanswered handles a failure of the service for a file. A refused key or the
+// end of the run notes nothing; else the file is noted, and the failure is
+// returned once it was one of soundFails in a row.
+func (s *Service) unanswered(ctx context.Context, track model.TaggedSound, night *night, why error) error {
+	if ctx.Err() != nil || errors.Is(why, model.ErrKeyRefused) {
+		return why
+	}
+	if err := s.skip(track, night, why); err != nil {
+		return err
+	}
+	if night.fails++; night.fails < soundFails {
+		return nil
+	}
+	return why
 }
 
 // soundHints are the albums heard as something else; none while switched off.

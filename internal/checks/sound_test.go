@@ -153,3 +153,47 @@ func TestOtherSoundLiveWords(t *testing.T) {
 		}
 	}
 }
+
+// What a rule of scripts, placeholders and shared words has to tell apart.
+func TestOtherSoundWords(t *testing.T) {
+	for name, c := range map[string]struct {
+		title, heard string
+		hint         bool
+	}{
+		"cyrillic, live":       {"Группа крови (live)", "Gruppa krovi (live)", false},
+		"kana, album version":  {"さくら (Album Version)", "Sakura", false},
+		"kanji with a guest":   {"千本桜 feat. 初音ミク", "Senbonzakura", false},
+		"cyrillic, remastered": {"Калинка (Remastered)", "Kalinka", false},
+		"untitled heard":       {"Gull", "[untitled]", false},
+		"unknown heard":        {"Gull", "[unknown]", false},
+		"silence tagged":       {"[silence]", "Open Sea", false},
+		"data track tagged":    {"[data track]", "Open Sea", false},
+		"only fillers":         {"You & I", "Open Sea", false},
+		"fillers heard":        {"Gull", "To Be with You", false},
+		"one word, spaced":     {"Opensea", "Open Sea", false},
+		"a letter":             {"Don't Speak", "Can't Stop", true},
+		"an s":                 {"It's Raining", "She's Gone", true},
+		"of":                   {"House of Cards", "Queen of Hearts", true},
+		"inside a word":        {"Rain", "Night Train", true},
+		"inside another":       {"One", "Telephone Call", true},
+	} {
+		tags := model.TaggedSound{RecordingID: "a", Artist: "Ann", Title: c.title}
+		hits := []model.SoundHit{{Score: 0.99, Recordings: []model.SoundRecording{{ID: "b", Title: c.heard, Artists: []string{"Ann"}}}}}
+		if _, _, ok := OtherSound(tags, hits); ok != c.hint {
+			t.Errorf("%s: %v, want %v", name, ok, c.hint)
+		}
+	}
+}
+
+// A live hint shows the recording of the same name, not the first one.
+func TestOtherSoundShown(t *testing.T) {
+	live := [][]string{{model.KindLive}}
+	hits := []model.SoundHit{{Score: 0.99, Recordings: []model.SoundRecording{
+		{ID: "c", Title: "Intro", Artists: []string{"Ann"}, Groups: live},
+		{ID: "b", Title: "Fog", Artists: []string{"Ann"}, Groups: live},
+	}}}
+	got, off, ok := OtherSound(model.TaggedSound{RecordingID: "a", Artist: "Ann", Title: "Fog"}, hits)
+	if !ok || off != model.SoundLive || got.ID != "b" {
+		t.Errorf("%q %q %v", got.ID, off, ok)
+	}
+}

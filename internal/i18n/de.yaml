@@ -791,7 +791,7 @@ fake.found.one: "Vermutlich aus einer MP3 oder AAC gemacht: Der gemessene Titel 
 fake.hidden: "%s Alben bei „Vermutlich aus MP3 oder AAC“ ausgeblendet"
 fake.hidden.one: "Ein Album bei „Vermutlich aus MP3 oder AAC“ ausgeblendet"
 hint.sound: Klingt nach einer anderen Aufnahme
-hint.sound.text: "AcoustID erkennt in mindestens einem Titel sicher eine andere Aufnahme, als die Tags nennen, etwa ein anderes Lied, oder eine Live-Aufnahme, wo die Tags nichts von live sagen (oder umgekehrt). AcoustID kann sich irren. Vorschlag: anhören; stimmen die Tags nicht, das Album mit MusicBrainz abgleichen oder die Tags berichtigen; passt alles, ausblenden."
+hint.sound.text: "AcoustID erkennt in mindestens einem Titel sicher eine andere Aufnahme, als die Tags nennen, etwa ein anderes Lied, oder eine Live-Aufnahme, wo die Tags nichts von live sagen (oder umgekehrt). AcoustID kann sich irren. Auch ein übersetzter Titel („Der Frühling“ statt „Spring“) wird so gemeldet. Vorschlag: anhören; stimmen die Tags nicht, das Album mit MusicBrainz abgleichen oder die Tags berichtigen; passt alles, ausblenden."
 sound.tagged: In den Tags
 sound.heard: Gehört
 sound.off.live: klingt nach einer Live-Aufnahme

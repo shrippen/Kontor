@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
@@ -32,11 +33,15 @@ var (
 		`| - [^-()]*\b(remaster(ed)?|` + liveWords + `)\b[^-()]*$)`)
 )
 
-// nameless are the words of a title that do not name it: articles and what
-// tells versions and parts apart.
+// placeholder is what MusicBrainz names a track without a title: "[untitled]".
+var placeholder = regexp.MustCompile(`^\s*\[[^\[\]]*\]\s*$`)
+
+// nameless are the words of a title that do not name it: articles, fillers and
+// what tells versions and parts apart.
 var nameless = wordSet("the a an der die das ein eine le la les l el los las il lo i gli un une uno una de het " +
 	"version mix remix mono stereo remaster remastered edit single album radio live acoustic instrumental " +
-	"demo take original extended part pt vol volume feat ft featuring bonus track")
+	"demo take original extended part pt vol volume feat ft featuring bonus track " +
+	"of in my your to on for and und i you me we he she it is am are be at by with from")
 
 // scripts are those titles are told apart by.
 var scripts = []*unicode.RangeTable{unicode.Latin, unicode.Cyrillic, unicode.Greek, unicode.Han, unicode.Hiragana,
@@ -52,37 +57,55 @@ var scripts = []*unicode.RangeTable{unicode.Latin, unicode.Cyrillic, unicode.Gre
 //	same title and artist, but live against not ─► live, studio
 func OtherSound(tags model.TaggedSound, hits []model.SoundHit) (model.SoundRecording, model.SoundOff, bool) {
 	none := model.SoundRecording{}
-	if len(hits) == 0 || hits[0].Score < SureScore || nameKey(tags.Title) == "" {
+	if len(hits) == 0 || hits[0].Score < SureScore || nameKey(realTitle(tags.Title)) == "" {
 		return none, model.SoundOther, false
 	}
 	heard, shown := firstNamed(hits[0])
 	if !shown {
 		return none, model.SoundOther, false
 	}
-	possible, same := false, false
-	for _, hit := range hits {
-		for _, r := range hit.Recordings {
-			if tags.RecordingID != "" && r.ID == tags.RecordingID {
-				return none, model.SoundOther, false
-			}
-			possible = possible || mayMean(tags.Title, r.Title)
-			same = same || sameRecording(tags, r)
-		}
+	tagged, possible, twin := weigh(tags, hits)
+	if tagged {
+		return none, model.SoundOther, false
 	}
 	if !possible {
 		return heard, model.SoundOther, true
 	}
-	if off := liveness(tags, hits); same && off != model.SoundOther {
-		return heard, off, true
+	if off := liveness(tags, hits); twin.ID != "" && off != model.SoundOther {
+		return twin, off, true
 	}
 	return none, model.SoundOther, false
+}
+
+// weigh says what the recordings of the hits have to do with the tags: whether
+// the tagged ID is among them, whether any title could be meant, and the first
+// of the same title and artist.
+func weigh(tags model.TaggedSound, hits []model.SoundHit) (tagged, possible bool, twin model.SoundRecording) {
+	for _, hit := range hits {
+		for _, r := range hit.Recordings {
+			tagged = tagged || tags.RecordingID != "" && r.ID == tags.RecordingID
+			possible = possible || mayMean(tags.Title, realTitle(r.Title))
+			if twin.ID == "" && sameRecording(tags, r) {
+				twin = r
+			}
+		}
+	}
+	return tagged, possible, twin
+}
+
+// realTitle is a title, "" for a placeholder.
+func realTitle(title string) string {
+	if placeholder.MatchString(title) {
+		return ""
+	}
+	return title
 }
 
 // firstNamed is the first recording of a hit with a name: one without says nothing
 // that could be shown.
 func firstNamed(hit model.SoundHit) (model.SoundRecording, bool) {
 	for _, r := range hit.Recordings {
-		if r.Title != "" {
+		if realTitle(r.Title) != "" {
 			return r, true
 		}
 	}
@@ -139,52 +162,54 @@ func liveness(tags model.TaggedSound, hits []model.SoundHit) model.SoundOff {
 // the version, spelling or script:
 //
 //	"Fog (mono)" ~ "Fog", "No. 5: Allegro" ~ "No. 5 in C: Allegro",
-//	"Colour" ~ "Color", "Gruppa krovi" ~ "Группа крови"; "Gull" !~ "Open Sea"
+//	"Colour" ~ "Color", "Gruppa krovi" ~ "Группа крови"; "Rain" !~ "Night Train"
 func mayMean(title, heard string) bool {
 	ours, theirs := wrkit.FoldedKey(title), wrkit.FoldedKey(heard)
-	if theirs == "" || strings.Contains(ours, theirs) || strings.Contains(theirs, ours) {
+	if theirs == "" || ours == theirs {
 		return true
 	}
-	if otherScripts(title, heard) {
+	a, b := spaced(foldedWords(title)), spaced(foldedWords(heard))
+	if strings.Contains(a, b) || strings.Contains(b, a) {
 		return true
 	}
 
-	// A title of numbers and versions alone names nothing to tell apart.
+	// A title of numbers, versions and fillers alone names nothing to tell
+	// apart.
 	left, right := titleWords(title), titleWords(heard)
-	if len(left) == 0 || len(right) == 0 {
+	if len(left) == 0 || len(right) == 0 || otherScripts(left, right) {
 		return true
 	}
 	shared := func(word string) bool { return slices.Contains(right, word) }
 	return slices.ContainsFunc(left, shared) || wrkit.LikePairs(ours, theirs) >= alikeSpelling
 }
 
-// titleWords are the folded words that name a title.
-func titleWords(title string) []string {
-	var out []string
-	for _, word := range nameWords(title) {
-		key := wrkit.FoldedKey(word)
-		if !nameless[key] && strings.IndexFunc(key, unicode.IsLetter) >= 0 {
-			out = append(out, key)
-		}
+func foldedWords(title string) []string {
+	words := nameWords(title)
+	for i := range words {
+		words[i] = wrkit.FoldedKey(words[i])
 	}
-	return out
+	return words
 }
 
-// otherScripts says whether both titles have letters, but of no script they
-// share.
-func otherScripts(a, b string) bool {
-	written := func(text string, script *unicode.RangeTable) bool {
-		return strings.IndexFunc(text, func(r rune) bool { return unicode.Is(script, r) }) >= 0
+// titleWords are the folded words that name a title. A single Latin letter, as
+// in "Don't", names nothing.
+func titleWords(title string) []string {
+	return slices.DeleteFunc(foldedWords(title), func(word string) bool {
+		first, size := utf8.DecodeRuneInString(word)
+		letter := size == len(word) && unicode.Is(unicode.Latin, first)
+		return letter || nameless[word] || strings.IndexFunc(word, unicode.IsLetter) < 0
+	})
+}
+
+// otherScripts says whether the words of one title use a script the words of
+// the other lack.
+func otherScripts(a, b []string) bool {
+	written := func(words []string, script *unicode.RangeTable) bool {
+		return strings.IndexFunc(strings.Join(words, ""), func(r rune) bool { return unicode.Is(script, r) }) >= 0
 	}
-	inA, inB := false, false
-	for _, script := range scripts {
-		x, y := written(a, script), written(b, script)
-		if x && y {
-			return false
-		}
-		inA, inB = inA || x, inB || y
-	}
-	return inA && inB
+	return slices.ContainsFunc(scripts, func(script *unicode.RangeTable) bool {
+		return written(a, script) != written(b, script)
+	})
 }
 
 func wordSet(words string) map[string]bool {

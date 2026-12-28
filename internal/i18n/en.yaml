@@ -791,7 +791,7 @@ fake.found.one: "Probably made from an MP3 or AAC: the title measured ends sharp
 fake.hidden: "%s albums hidden under “Probably from MP3 or AAC”"
 fake.hidden.one: "One album hidden under “Probably from MP3 or AAC”"
 hint.sound: Sounds like another recording
-hint.sound.text: "In at least one track AcoustID surely hears another recording than the tags name, such as another song, or a live recording where the tags say nothing of live (or the other way round). AcoustID can be wrong. Proposal: listen; if the tags are off, compare the album with MusicBrainz or correct the tags; if all is well, hide it."
+hint.sound.text: "In at least one track AcoustID surely hears another recording than the tags name, such as another song, or a live recording where the tags say nothing of live (or the other way round). AcoustID can be wrong. A translated title (“Der Frühling” for “Spring”) is named that way too. Proposal: listen; if the tags are off, compare the album with MusicBrainz or correct the tags; if all is well, hide it."
 sound.tagged: In the tags
 sound.heard: Heard
 sound.off.live: sounds like a live recording
