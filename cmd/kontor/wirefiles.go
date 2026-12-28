@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -106,6 +107,20 @@ func newLyrics(d *sql.DB, set settings.Settings, client *http.Client) *lyrics.Cl
 func songsOf(client *lyrics.Client, set settings.Settings) prepare.Lyrics {
 	order := lyrics.Naming(set.LyricsSources)
 	return func() prepare.Songs { return client.Start(order) }
+}
+
+// lyricsTasks makes the tasks of the lyrics in a run over many albums.
+func lyricsTasks(words *lyricsrv.Service) func(folder string, data []byte) func(run int64) error {
+	return func(folder string, data []byte) func(run int64) error {
+		do := words.ManyTask(folder, data)
+		return func(run int64) error {
+			err := do(run)
+			if errors.Is(err, lyricsrv.ErrStale) {
+				return library.ErrStale // the run says "changed since"
+			}
+			return err
+		}
+	}
 }
 
 // wireLyrics wires the lyrics of the music; they have a queue of their own,

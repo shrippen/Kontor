@@ -1,8 +1,6 @@
 package web
 
 import (
-	"encoding/json"
-	"errors"
 	"maps"
 	"net/http"
 	"slices"
@@ -96,29 +94,15 @@ func (s *server) writeSure(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.askWords(w, r, wordsSure, chosen)
-}
-
-// words is what the run over many albums does to the lyrics of an album.
-type words string
-
-const (
-	wordsSure    words = "sure"    // write the sure texts found
-	wordsConvert words = "convert" // turn its .txt into .lrc
-)
-
-// wordsTask is what is kept of the task of an album.
-type wordsTask struct {
-	Do    words  `json:"do"`
-	Stamp string `json:"stamp"` // of what the page showed
+	s.askWords(w, r, lyrics.WordsSure, chosen)
 }
 
 // askWords queues the run over the albums chosen, by folder with what the page
 // showed of them.
-func (s *server) askWords(w http.ResponseWriter, r *http.Request, do words, chosen map[string]string) {
+func (s *server) askWords(w http.ResponseWriter, r *http.Request, do lyrics.Words, chosen map[string]string) {
 	tasks := make([]library.Task, 0, len(chosen))
 	for _, folder := range slices.Sorted(maps.Keys(chosen)) {
-		data, err := json.Marshal(wordsTask{Do: do, Stamp: chosen[folder]})
+		data, err := lyrics.TaskData(do, chosen[folder])
 		if err != nil {
 			s.fail(w, err)
 			return
@@ -126,25 +110,6 @@ func (s *server) askWords(w http.ResponseWriter, r *http.Request, do words, chos
 		tasks = append(tasks, library.Task{Folder: folder, Data: data})
 	}
 	s.toMany(w, r, s.library.AskTasks(library.ForWords, tasks))
-}
-
-// wordsOf makes the task of an album, asked for now or back after a restart.
-func (s *server) wordsOf(folder string, data []byte) func(run int64) error {
-	return func(run int64) error {
-		var task wordsTask
-		if err := json.Unmarshal(data, &task); err != nil {
-			return err
-		}
-		write := s.lyrics.WriteSure
-		if task.Do == wordsConvert {
-			write = s.lyrics.Convert
-		}
-		err := write(folder, task.Stamp, run)
-		if errors.Is(err, lyrics.ErrStale) {
-			return library.ErrStale // the run says "changed since"
-		}
-		return err
-	}
 }
 
 // plains lists a page of the plain lyrics of one album, of the picked ones or
@@ -179,5 +144,5 @@ func (s *server) convertPlain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.askWords(w, r, wordsConvert, chosen)
+	s.askWords(w, r, lyrics.WordsConvert, chosen)
 }

@@ -82,7 +82,7 @@ type failingWays struct {
 }
 
 // failing are the books of the one library the tests use whose tries failed.
-func (w intake) failing(t *testing.T) Failing {
+func (w intake) failing(t *testing.T) model.Failing {
 	t.Helper()
 	out, err := w.Failing(novels)
 	must(t, err)
@@ -397,7 +397,7 @@ func TestFailingUnkept(t *testing.T) {
 	must(t, err)
 	w.sift("")
 	w.settled(t)
-	if got := w.failing(t); got != (Failing{Count: 1}) {
+	if got := w.failing(t); got != (model.Failing{Count: 1}) {
 		t.Errorf("told %+v", got)
 	}
 }
@@ -516,7 +516,7 @@ func TestFailingOldReason(t *testing.T) {
 	must(t, w.note(fogFolder, func(auto *model.BookAuto) {
 		*auto = model.BookAuto{Held: model.HeldRetry, Try: model.BookTry{End: model.HeldRetry, Flaw: "first", Fails: 2}}
 	}))
-	if got := w.failing(t); got != (Failing{Count: 1}) {
+	if got := w.failing(t); got != (model.Failing{Count: 1}) {
 		t.Errorf("told %+v", got)
 	}
 }
