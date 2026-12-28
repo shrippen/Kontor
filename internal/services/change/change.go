@@ -240,6 +240,9 @@ func (s *Service) Planned(folder string) (model.Change, error) {
 // List returns the newest changes of all libraries first.
 func (s *Service) List(limit int) ([]model.Change, error) { return s.changes.List(limit) }
 
+// Latest is List by the time each ended, else by that of its preview.
+func (s *Service) Latest(limit int) ([]model.Change, error) { return s.changes.Latest(limit) }
+
 // Apply carries out a planned change, all of it or nothing.
 func (s *Service) Apply(id int64) error {
 	unlock, err := s.begin()

@@ -304,7 +304,7 @@ func (a *app) beets(out io.Writer, file string) error {
 }
 
 func (a *app) list(out io.Writer) error {
-	changes, err := a.changes.List(listLimit)
+	changes, err := a.changes.Latest(listLimit)
 	if err != nil {
 		return err
 	}

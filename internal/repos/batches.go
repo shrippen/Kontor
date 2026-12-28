@@ -44,7 +44,7 @@ func (r *Changes) OfBatch(b model.Batch, limit, offset int) ([]int64, error) {
 
 // Samples returns up to limit changes of each of these batches without their
 // steps: first those that need the owner, then all others that do not stand,
-// each the newest first.
+// each the latest first.
 func (r *Changes) Samples(batches []model.Batch, limit int) (map[model.Batch][]model.Change, error) {
 	if len(batches) == 0 {
 		return nil, nil

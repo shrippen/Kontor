@@ -876,6 +876,7 @@ history.why.library: "Ihre Bibliothek „%s“ steht nicht mehr in kontor.yaml."
 history.first.later: "Erst zurück:"
 history.first.open: "Erst zu Ende:"
 history.planned: "Vorschau vom %s"
+history.preview.at: "Vorschau:"
 inbox.resting: "Die Datenbank ist eine zurückgespielte Kopie. Was du seither zurückgenommen hast, weiß Kontor nicht mehr; deshalb lagert es nichts von selbst ein und holt nichts Neues; angefangene Downloads sind angehalten. Sieh nach, was in „auto“ liegt, verschiebe, was nicht in die Bibliothek soll, und gib es dann frei."
 inbox.resting.end: Wieder von selbst einlagern
 inbox.upload: Hochladen

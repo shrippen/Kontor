@@ -55,7 +55,8 @@ func stepAside(rel string) model.Step {
 // orders by that.
 func TestHistoryEndTime(t *testing.T) {
 	d := testkit.Database(t)
-	noon := time.Now().Truncate(24 * time.Hour).Add(12 * time.Hour)
+	now := time.Now()
+	noon := time.Date(now.Year(), now.Month(), now.Day(), 12, 0, 0, 0, time.Local)
 	planned, ended := noon.AddDate(0, 0, -5), noon.AddDate(0, 0, -1)
 	// Change 1 was planned first and carried out last.
 	addedAt(t, d, model.Change{Kind: model.ChangeImport, Origin: model.OriginOwner, Title: "fog", Report: &model.ImportReport{Why: model.ChoiceSure}}, planned, ended)
@@ -79,6 +80,19 @@ func TestHistoryEndTime(t *testing.T) {
 	}
 	if body := page("/album/Ann/Fog"); !strings.Contains(body, "Von dir eingelagert am "+ended.Format("02.01.2006 15:04")) {
 		t.Errorf("how the album came in:\n%s", body)
+	}
+}
+
+// Of a change that is stuck, or ended before Kontor kept when, only the time of
+// its preview is known: the line says so.
+func TestHistoryNoEnd(t *testing.T) {
+	d := testkit.Database(t)
+	addedAt(t, d, model.Change{Kind: model.ChangeText, Title: "Fog"}, time.Now(), time.Unix(0, 0))
+	page := historySite(t, d)
+	for _, path := range []string{"/verlauf", "/verlauf/1"} {
+		if body := page(path); !strings.Contains(body, ">Vorschau: ") {
+			t.Errorf("%s takes the time of the preview for the end:\n%s", path, body)
+		}
 	}
 }
 

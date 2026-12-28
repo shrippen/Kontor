@@ -24,7 +24,8 @@ func TestChangesByEnd(t *testing.T) {
 
 	planned := time.Date(2026, 1, 2, 3, 4, 0, 0, time.Local)
 	ended := planned.AddDate(0, 0, 3)
-	id, err := repos.NewChanges(d).Add(model.Change{Kind: model.ChangeEdit, State: model.StateApplied, Title: "Fog", Folder: "Ann/Fog", Created: planned})
+	log := repos.NewChanges(d)
+	id, err := log.Add(model.Change{Kind: model.ChangeEdit, State: model.StateApplied, Title: "Fog", Folder: "Ann/Fog", Created: planned})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +33,13 @@ func TestChangesByEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if out := kontor(t, "changes"); !strings.Contains(out, "2026-01-05 03:04") {
+	// Planned after it, and over before it.
+	if _, err := log.Add(model.Change{Kind: model.ChangeEdit, State: model.StateApplied, Title: "Sea", Folder: "Ann/Sea", Created: planned.AddDate(0, 0, 1)}); err != nil {
+		t.Fatal(err)
+	}
+
+	out := kontor(t, "changes")
+	if !strings.Contains(out, "2026-01-05 03:04") || strings.Index(out, "Fog") > strings.Index(out, "Sea") {
 		t.Errorf("history:\n%s", out)
 	}
 }

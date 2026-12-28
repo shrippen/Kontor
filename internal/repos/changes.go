@@ -161,6 +161,11 @@ func (r *Changes) List(limit int) ([]model.Change, error) {
 	return r.list("ORDER BY id DESC LIMIT ?", limit)
 }
 
+// Latest is List by model.Change.When, that which ended last first.
+func (r *Changes) Latest(limit int) ([]model.Change, error) {
+	return r.list("c ORDER BY "+byEnd+" DESC, id DESC LIMIT ?", limit)
+}
+
 // NextRun is a number no change of this library has as its run, and no move
 // that is kept, which is of the music.
 func (r *Changes) NextRun() (run int64, err error) {
@@ -257,7 +262,7 @@ func (r *Changes) NotOver() (out model.NotOver, err error) {
 
 // Failed counts, by library, the albums and books whose newest change failed: it went
 // back and they are as before. An import is told in the inbox. Newest is the last one
-// planned: when a change was carried out is not stored.
+// planned: when it ended is not known of all, see migration 0071.
 //
 //	move Ann/x ─► Ann/Fog  failed: about what is in Ann/x, else about both folders
 func (r *Changes) Failed() (map[string]model.NotOver, error) {
@@ -423,7 +428,7 @@ func (r *Changes) Took(after int64, files map[string]string) (int64, error) {
 //     from there: else one may be in the way of the other, or lie in it;
 //   - or changed the folder the book is in since: it may have taken it on.
 //
-// Of an import only the preview has a time, and it may have been done after the move: any
+// Of an import only the time of the preview is asked, and it may have been done after the move: any
 // near counts, but those whose book a move that stands took on. The changes themselves do
 // not: they go back together, the newest first.
 func (r *Changes) Newer(changes []model.Change) (int64, error) {
