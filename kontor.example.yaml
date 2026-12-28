@@ -292,8 +292,8 @@ navidrome_library: 1
 # that are found: an Apprise API or webhook address in the environment
 # variable KONTOR_NOTIFY_URL, never in this file.
 
-# How long an answer of MusicBrainz, a source of lyrics, Last.fm or AcoustID is kept before it is asked
-# again: answers_for what they had, misses_for "nothing there"; 0s keeps
+# How long an answer of MusicBrainz, a source of lyrics, Last.fm, AcoustID or, in the search for
+# pictures, the Cover Art Archive and Deezer is kept before it is asked again: answers_for what they had, misses_for "nothing there"; 0s keeps
 # none. A preview you ask for with a release, and kontor search, always ask.
 answers_for: 168h
 misses_for: 24h

@@ -9,7 +9,9 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -56,6 +58,55 @@ func TestAPIListsAllQueues(t *testing.T) {
 		if !strings.Contains(string(body), `"`+name+`"`) {
 			t.Errorf("the queue %q is not listed: %s", name, body)
 		}
+	}
+}
+
+// serve serves every queue of the program; read-only, those that write are not
+// served. A queue added and never started is found here.
+func TestServeServesAllQueues(t *testing.T) {
+	for _, readOnly := range []bool{false, true} {
+		t.Run(fmt.Sprintf("read_only %v", readOnly), func(t *testing.T) {
+			config(t, testkit.Folders(t), readOnly)
+			settingsText(t, func(old string) string { return "listen: 127.0.0.1:0\n" + old })
+			a := opened(t)
+			queues := queuesOf(a)
+			unserved := map[*jobs.Queue]bool{}
+			if readOnly {
+				for _, queue := range []*jobs.Queue{a.queue, a.runs, a.measures, a.joins, a.asks, a.fixes} {
+					unserved[queue] = true
+				}
+			}
+
+			ran := map[string]*atomic.Bool{}
+			for name, queue := range queues {
+				done := &atomic.Bool{}
+				ran[name] = done
+				if err := queue.Add(jobs.Job{Kind: "test", Key: name, Run: func(context.Context) error { done.Store(true); return nil }}); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			ctx, cancel := context.WithCancel(context.Background())
+			stopped := served(ctx, a)
+			defer func() {
+				cancel()
+				if err := <-stopped; err != nil {
+					t.Error(err)
+				}
+			}()
+
+			for name, queue := range queues {
+				if !unserved[queue] {
+					waitFor(t, "the job of "+name, ran[name].Load)
+				}
+			}
+			time.Sleep(stillRuns)
+			for name, queue := range queues {
+				if unserved[queue] && (ran[name].Load() || queue.Serving()) {
+					t.Errorf("%s is served while read-only", name)
+				}
+			}
+		})
 	}
 }
 
