@@ -119,19 +119,7 @@ func Handler(p Parts) http.Handler {
 	mux.HandleFunc("GET "+foldersPath, s.foldersPage)
 	mux.HandleFunc("GET "+foldersPath+"/{folder...}", s.foldersPage)
 	s.tagRoutes(mux)
-	mux.HandleFunc("GET /eingang", s.inboxPage)
-	mux.HandleFunc("GET "+musicCoverPath, s.musicCover)
-	mux.HandleFunc("POST /eingang/vorschau", s.preview)
-	mux.HandleFunc("POST /eingang/einlagern", s.store)
-	mux.HandleFunc("POST /eingang/vorschau-alle", s.previewAll)
-	mux.HandleFunc("POST /eingang/einlagern-alle", s.storeAll)
-	mux.HandleFunc("POST /eingang/verschieben-alle", s.moveAll)
-	mux.HandleFunc("POST /eingang/loeschen-alle", s.trashAll)
-	mux.HandleFunc("POST /eingang/teilen", s.split)
-	mux.HandleFunc("POST /eingang/suchen-alle", s.searchAll)
-	mux.HandleFunc("POST /eingang/quelle", s.source)
-	mux.HandleFunc("POST /eingang/freigeben", s.endRest)
-	mux.HandleFunc("POST "+uploadPath, s.upload)
+	s.inboxRoutes(mux)
 	mux.HandleFunc("GET "+historyPath, s.historyPage)
 	mux.HandleFunc("GET "+historyPath+"/{id}", s.changePage)
 	mux.HandleFunc("POST "+historyPath+"/{id}/zuruecknehmen", s.undo)
@@ -173,6 +161,24 @@ func (s *server) newsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+artistsPath+"/{id}/fragen", s.askReleases)
 	mux.HandleFunc("POST "+artistsPath+"/{id}/nicht-mehr", s.unwatch)
 	mux.HandleFunc("POST "+artistsPath+"/{id}/holen", s.fetchRelease)
+}
+
+// inboxRoutes are the inbox and what its forms ask for.
+func (s *server) inboxRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /eingang", s.inboxPage)
+	mux.HandleFunc("GET "+inboxStandPath, s.inboxStand)
+	mux.HandleFunc("GET "+musicCoverPath, s.musicCover)
+	mux.HandleFunc("POST /eingang/vorschau", s.preview)
+	mux.HandleFunc("POST /eingang/einlagern", s.store)
+	mux.HandleFunc("POST /eingang/vorschau-alle", s.previewAll)
+	mux.HandleFunc("POST /eingang/einlagern-alle", s.storeAll)
+	mux.HandleFunc("POST /eingang/verschieben-alle", s.moveAll)
+	mux.HandleFunc("POST /eingang/loeschen-alle", s.trashAll)
+	mux.HandleFunc("POST /eingang/teilen", s.split)
+	mux.HandleFunc("POST /eingang/suchen-alle", s.searchAll)
+	mux.HandleFunc("POST /eingang/quelle", s.source)
+	mux.HandleFunc("POST /eingang/freigeben", s.endRest)
+	mux.HandleFunc("POST "+uploadPath, s.upload)
 }
 
 // findRoutes are the start and the search from anywhere.

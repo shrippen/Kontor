@@ -18,25 +18,17 @@
       view.dataset.of.replace("%d", at.done.toLocaleString(lang)).replace("%t", at.total.toLocaleString(lang));
   }
 
-  async function look() {
-    if (!view.isConnected) return; // another page was swapped in
-    let state;
-    try {
-      const res = await fetch("/nachschub/stand", { cache: "no-store", redirect: "error" });
-      if (!res.ok) throw new Error(res.status);
-      state = await res.json();
-    } catch (e) {
-      view.querySelector("[data-live-reload]").hidden = false;
-      return;
-    }
-    if (!view.isConnected) return;
-    state.running.forEach(move);
-    if (state.stamp !== view.dataset.live) {
-      if (!typed) { (window.kontorReload ?? (() => location.reload()))(); return; }
-      view.querySelector("[data-live-reload]").hidden = false;
-      return;
-    }
-    setTimeout(look, 2000);
-  }
-  setTimeout(look, 2000);
+  const offer = () => { view.querySelector("[data-live-reload]").hidden = false; };
+  window.kontorLive.poll({
+    view,
+    url: "/nachschub/stand",
+    lost: offer,
+    see: (state) => {
+      state.running.forEach(move);
+      if (state.stamp === view.dataset.live) return true;
+      if (typed) offer();
+      else (window.kontorReload ?? (() => location.reload()))();
+      return false;
+    },
+  });
 })();

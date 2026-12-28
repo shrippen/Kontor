@@ -41,6 +41,7 @@ type inboxView struct {
 	Resting    bool     // nothing is taken in by itself until the owner says so
 	Upload     string   // what became of the upload before; "" none
 	Limit      int64    // the most bytes one upload may hold
+	Stamp      string   // of what the list shows, see inboxStamp
 }
 
 // musicCoverPath serves the covers of the music in the inbox.
@@ -60,22 +61,31 @@ func (s *server) musicCover(w http.ResponseWriter, r *http.Request) {
 // inboxPage lists the folders in auto, preview, prepare and bootleg with the releases the
 // background search found (E-06, E-07). It reads only what is stored.
 func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
-	results, err := s.inbox.Results()
+	view, err := s.inboxStamped(r)
 	if err != nil {
 		s.fail(w, err)
 		return
+	}
+	s.inbox.AskRecheck() // for the next look: the cause may be gone
+	s.books.AskRecheck()
+	s.render(w, r, "eingang", "nav.inbox", view)
+}
+
+// inboxView is what the query asks to see, from the database and memory.
+func (s *server) inboxView(r *http.Request) (view inboxView, err error) {
+	results, err := s.inbox.Results()
+	if err != nil {
+		return inboxView{}, err
 	}
 	novels, err := s.books.Arrivals()
 	if err != nil {
-		s.fail(w, err)
-		return
+		return view, err
 	}
-	view := inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused(), Libraries: s.books.Names()}
+	view = inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused(), Libraries: s.books.Names()}
 	view.Art = inboxArt(r.URL.Query().Get(artKey))
 	if view.Art == artBooks {
 		if view.ShutBooks, err = s.shutBooks(); err != nil {
-			s.fail(w, err)
-			return
+			return view, err
 		}
 	}
 	view.QueueLimit = jobs.Limit
@@ -91,12 +101,9 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view.Unlisted, err = s.inbox.Unlisted(results)
 	resting, unknown := s.inbox.Resting()
 	if err := errors.Join(err, unknown); err != nil {
-		s.fail(w, err)
-		return
+		return view, err
 	}
 	view.Resting = resting
-	s.inbox.AskRecheck() // for the next look: the cause may be gone
-	s.books.AskRecheck()
 	if why := r.URL.Query().Get(goneKey); why == goneAway || why == goneTyped || why == goneStored {
 		view.Gone = why
 	}
@@ -109,7 +116,7 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		view.Asked, view.Taken, view.Skipped = true, taken, skipped
 		view.Full = q.Get(fullKey) != ""
 	}
-	s.render(w, r, "eingang", "nav.inbox", view)
+	return view, nil
 }
 
 // replaceKey is the field of the form that asks for a preview that also

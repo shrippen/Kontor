@@ -31,6 +31,7 @@ type Result struct {
 	Doubts    []model.Doubt     // why that replacement is not proven better and whole (Z-12)
 	Computing bool              // a preview of it waits or runs
 	Queued    bool              // its import, move, trash or split waits or runs
+	Storing   bool              // of those, its import: queued, ordered or in a pass
 	Auto      bool              // it is in auto and sure: Kontor imports it by itself
 	Divisible bool              // the owner may ask to split it now (AskSplit)
 	Stale     bool              // the folder changed after the preview: a new one is needed
@@ -170,7 +171,7 @@ func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block, 
 	r.Askable = s.Writes() && open && askable(r.Import)
 	r.Divisible = s.Writes() && open && divisible(f) && !standing(r.Import) && !s.computing(f.Folder)
 	now := before.or(s.work(f.Folder))
-	r.Searching, r.Queued, r.Importing = now.searching, now.queued, now.importing
+	r.Searching, r.Queued, r.Storing, r.Importing = now.searching, now.queued, now.storing, now.importing
 	r.Computing = r.Askable && now.computing
 	if r.Askable && r.Import == "" && takes(f, s.rules.Sure) {
 		r.Auto, r.Blocked = block == "", block

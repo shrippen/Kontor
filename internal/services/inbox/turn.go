@@ -127,20 +127,22 @@ func (s *Service) stall(err error) {
 }
 
 // atWork is what a job or the running pass does with a folder.
-type atWork struct{ computing, searching, queued, importing bool }
+type atWork struct{ computing, searching, queued, storing, importing bool }
 
 func (s *Service) work(folder string) atWork {
-	stores := []jobs.Kind{askStore, askMove, askTrash, askSplit}
+	others := []jobs.Kind{askMove, askTrash, askSplit}
+	storing := s.orders.holds(folder) || s.queue.Busy(askStore, folder)
 	return atWork{
 		computing: s.computing(folder),
 		searching: s.queue.Busy(askSearch, folder),
-		queued:    s.orders.holds(folder) || slices.ContainsFunc(stores, func(kind jobs.Kind) bool { return s.queue.Busy(kind, folder) }),
+		queued:    storing || slices.ContainsFunc(others, func(kind jobs.Kind) bool { return s.queue.Busy(kind, folder) }),
+		storing:   storing || s.imported() == folder,
 		importing: s.imported() == folder,
 	}
 }
 
 func (a atWork) or(b atWork) atWork {
-	return atWork{a.computing || b.computing, a.searching || b.searching, a.queued || b.queued, a.importing || b.importing}
+	return atWork{a.computing || b.computing, a.searching || b.searching, a.queued || b.queued, a.storing || b.storing, a.importing || b.importing}
 }
 
 // atWorkIn is work for many folders. A page reads it before the states, and work

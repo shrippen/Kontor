@@ -3,7 +3,7 @@
 <p class="sub"><a href="{{albumURL $a.Folder}}">{{$a.Title}}{{if $a.Artist}} – {{$a.Artist}}{{end}}</a></p></div></div>
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" (lyricsError $l .Failed)}}</p>{{end}}
-{{if .Waiting}}<p class="callout" aria-live="polite">{{t $l "lyrics.waiting"}} <a href="{{lyricsURL $a.Folder}}">{{t $l "edit.reload"}}</a></p>{{end}}
+{{if .Waiting}}<script src="/static/live.js" defer></script><p class="callout" aria-live="polite" data-await>{{t $l "lyrics.waiting"}} <a href="{{lyricsURL $a.Folder}}">{{t $l "edit.reload"}}</a></p>{{end}}
 {{if .Unticked}}<p class="callout callout-warn">{{t $l "compare.nothing"}}</p>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}
 
