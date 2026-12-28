@@ -162,3 +162,34 @@ func TestOIDCBrake(t *testing.T) {
 		t.Errorf("sixth begin: %d", got)
 	}
 }
+
+// A token made on the page by who came from the provider is theirs: struck from
+// oidc.allowed, it opens nothing and the page says so.
+func TestOIDCTokenPage(t *testing.T) {
+	server, p := withProvider(t, "ann-7")
+	var seen []*url.URL
+	client := browser(t, &seen)
+	follow(t, client, server.URL+"/anmelden/oidc")
+
+	req, _ := http.NewRequest(http.MethodPost, server.URL+"/wartung/zugang", strings.NewReader("name=hers"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(res.Body)
+	secret := shownSecret.FindString(string(body))
+	if res, _ := call(t, server, http.MethodGet, "/api/v1/albums", secret, ""); res.StatusCode != http.StatusOK {
+		t.Fatalf("the new token %q: %d", secret, res.StatusCode)
+	}
+
+	signIns[server].UseProvider(oidc.New(oidc.Config{Issuer: p.URL}), []string{"bob"})
+	if res, _ := call(t, server, http.MethodGet, "/api/v1/albums", secret, ""); res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("hers after all: %d", res.StatusCode)
+	}
+	if _, page := get(t, server, "/wartung/zugang", "de"); !strings.Contains(page, "gilt nicht mehr") {
+		t.Errorf("the page does not tell:\n%s", page)
+	}
+}

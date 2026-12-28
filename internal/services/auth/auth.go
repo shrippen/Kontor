@@ -199,14 +199,20 @@ func (s *Service) check(hash, password string) bool {
 
 // SignedIn tells whether a token belongs to a sign-in that still holds.
 func (s *Service) SignedIn(token string) (bool, error) {
+	_, holds, err := s.holder(token)
+	return holds, err
+}
+
+// holder is who the sign-in of a token came from, and whether it still holds.
+func (s *Service) holder(token string) (person string, holds bool, err error) {
 	if token == "" {
-		return false, nil
+		return "", false, nil
 	}
 	created, person, ok, err := s.repo.Session(digest(token))
 	if err != nil || !ok {
-		return false, err
+		return "", false, err
 	}
-	return s.now().Sub(created) < Lasting && s.stillAllowed(person), nil
+	return person, s.now().Sub(created) < Lasting && s.stillAllowed(person), nil
 }
 
 // SignOut ends a sign-in.

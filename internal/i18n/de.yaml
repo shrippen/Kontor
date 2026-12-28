@@ -483,6 +483,7 @@ api.new: Token erzeugen
 api.revoke: Widerrufen
 api.none: Noch kein Token.
 api.keep: Ein neues Passwort widerruft diese Zugänge nicht.
+api.barred: "gilt nicht mehr: der Eintrag, mit dem es erzeugt wurde, steht nicht mehr in kontor.yaml"
 api.once: Das Token steht nur jetzt hier. Kopiere es.
 signin.title: Anmelden
 signin.password: Passwort

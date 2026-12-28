@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"kontor/internal/drivers/oidc"
+	"kontor/internal/model"
 	"kontor/internal/testkit"
 )
 
@@ -276,6 +278,68 @@ func TestOIDCNoLongerAllowed(t *testing.T) {
 	}
 	if ok, _ := s.SignedIn(token); !ok {
 		t.Error("the allowed one is out")
+	}
+}
+
+// A token made in a sign-in from the provider holds as long as such a sign-in
+// would; one made with the password or in the command line always does.
+func TestTokenNoLongerAllowed(t *testing.T) {
+	s, _ := atProvider(t, "ann-7")
+	session, err := through(t, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hers, err := s.NewToken("hers", model.TokenWrites, session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	console, err := s.NewToken("console", model.TokenReads, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	barred := New(s.repo)
+	barred.UseProvider(s.oidc.client, []string{"bob"})
+	for name, c := range map[string]struct {
+		at     *Service
+		hers   model.TokenRight
+		listed bool
+	}{"allowed": {s, model.TokenWrites, false}, "another person": {barred, "", true}, "no oidc": {New(s.repo), "", true}} {
+		if may, err := c.at.TokenMay(hers); may != c.hers || err != nil {
+			t.Errorf("%s: hers may %q, %v", name, may, err)
+		}
+		if may, err := c.at.TokenMay(console); may != model.TokenReads || err != nil {
+			t.Errorf("%s: that of the console may %q, %v", name, may, err)
+		}
+		if list, err := c.at.Tokens(); err != nil || len(list) != 2 || list[0].Barred != c.listed || list[1].Barred {
+			t.Errorf("%s: listed %+v, %v", name, list, err)
+		}
+	}
+	if _, err := barred.NewToken("late", model.TokenReads, session); !errors.Is(err, ErrSignedOut) {
+		t.Errorf("made after all: %v", err)
+	}
+}
+
+// Signed out while the token is made, it is refused or hers, never the
+// password's.
+func TestTokenWhileSigningOut(t *testing.T) {
+	s, _ := atProvider(t, "ann-7")
+	session, err := through(t, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.now = func() time.Time { // asked once the session was read
+		if err := s.SignOut(session); err != nil {
+			t.Error(err)
+		}
+		return time.Now()
+	}
+	if _, err := s.NewToken("hers", model.TokenWrites, session); err != nil && !errors.Is(err, ErrSignedOut) {
+		t.Fatal(err)
+	}
+	list, err := s.Tokens()
+	if err != nil || slices.ContainsFunc(list, func(one model.Token) bool { return one.Person == byPassword }) {
+		t.Errorf("the password's: %+v, %v", list, err)
 	}
 }
 
