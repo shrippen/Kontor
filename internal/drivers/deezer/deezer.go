@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -19,6 +18,7 @@ import (
 
 	"golang.org/x/time/rate"
 
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
 )
@@ -46,22 +46,17 @@ var errNoData = errors.New("an answer without data")
 
 // Client asks Deezer.
 type Client struct {
-	client  *http.Client
-	agent   string
-	limiter *rate.Limiter
+	service *outside.Client
 }
 
 // New returns a client; version goes into the User-Agent. A nil http is a
 // plain one with a timeout.
 func New(client *http.Client, version string) *Client {
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
-	}
-	return &Client{client: client, agent: "kontor/" + version, limiter: rate.NewLimiter(perSecond, 1)}
+	return &Client{service: outside.New(client, outside.Rules{Agent: "kontor/" + version, PerSecond: perSecond, Timeout: timeout, Most: maxAnswer})}
 }
 
 // Pace has the requests wait at a limit shared with whoever else asks Deezer.
-func (c *Client) Pace(shared *rate.Limiter) { c.limiter = shared }
+func (c *Client) Pace(shared *rate.Limiter) { c.service.Pace(shared) }
 
 type found struct {
 	ID   int64  `json:"id"`
@@ -114,21 +109,12 @@ func (c *Client) find(ctx context.Context, name string) (int64, error) {
 // list reads {"data": [...]}. Errors come with status 200, as
 // {"error": {"code": 4}}.
 func (c *Client) list(ctx context.Context, path string, query url.Values) ([]found, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address+path+"?"+query.Encode(), nil)
+	data, status, err := c.service.Get(ctx, address+path+"?"+query.Encode(), nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", c.agent)
-	res, err := c.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("status %d", res.StatusCode)
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("status %d", status)
 	}
 
 	var answer struct {
@@ -137,7 +123,7 @@ func (c *Client) list(ctx context.Context, path string, query url.Values) ([]fou
 			Code int `json:"code"`
 		} `json:"error"`
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, maxAnswer)).Decode(&answer); err != nil {
+	if err := json.Unmarshal(data, &answer); err != nil {
 		return nil, fmt.Errorf("read the answer: %w", err)
 	}
 	switch {

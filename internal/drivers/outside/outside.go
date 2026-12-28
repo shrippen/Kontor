@@ -1,0 +1,131 @@
+// Package outside asks the services of others by HTTP: one request at a time
+// at their pace, an answer of bounded size, no redirect to another host and no
+// error that names the address, as both may carry a key. What an answer means
+// is up to the driver.
+package outside
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"golang.org/x/time/rate"
+)
+
+// maxRedirects is where a chain of redirects ends.
+const maxRedirects = 3
+
+var (
+	// ErrTooLong is an answer over Rules.Most.
+	ErrTooLong = errors.New("answer too long")
+
+	errRedirect = errors.New("redirect refused")
+)
+
+// Rules are what a service asks for and how far it is trusted.
+type Rules struct {
+	Agent     string // the User-Agent
+	PerSecond rate.Limit
+	Timeout   time.Duration // of a request, if the client brings none
+	Most      int           // bytes of an answer
+}
+
+// Client asks one service.
+type Client struct {
+	http  *http.Client
+	rules Rules
+	pace  *rate.Limiter
+}
+
+// New returns a client. A nil http is a plain one with the timeout.
+func New(client *http.Client, rules Rules) *Client {
+	if client == nil {
+		client = &http.Client{Timeout: rules.Timeout}
+	}
+	own := *client
+	c := &Client{http: &own, rules: rules, pace: rate.NewLimiter(rules.PerSecond, 1)}
+	own.CheckRedirect = c.follow
+	return c
+}
+
+// Pace has the requests wait at a limit shared with whoever else asks the
+// service.
+func (c *Client) Pace(shared *rate.Limiter) { c.pace = shared }
+
+// Limits are the pace and the end of a request, for the tests of the drivers.
+func (c *Client) Limits() (rate.Limit, time.Duration) { return c.pace.Limit(), c.http.Timeout }
+
+// follow stays on the host, and never goes down to http: a redirect takes
+// along the body or, as Referer, the address. It is a request like any other.
+func (c *Client) follow(next *http.Request, via []*http.Request) error {
+	first := via[0].URL
+	downgrade := first.Scheme == "https" && next.URL.Scheme != "https"
+	if !strings.EqualFold(next.URL.Host, first.Host) || downgrade || len(via) >= maxRedirects {
+		return errRedirect
+	}
+	return c.pace.Wait(next.Context())
+}
+
+// Get asks for an address. The answer comes with whatever status it has; of
+// one that is not 200 the data may be cut.
+func (c *Client) Get(ctx context.Context, address string, header http.Header) (data []byte, status int, err error) {
+	return c.ask(ctx, http.MethodGet, address, header, nil)
+}
+
+// Post sends a form, as Get.
+func (c *Client) Post(ctx context.Context, address string, form url.Values) (data []byte, status int, err error) {
+	header := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
+	return c.ask(ctx, http.MethodPost, address, header, strings.NewReader(form.Encode()))
+}
+
+func (c *Client) ask(ctx context.Context, method, address string, header http.Header, body io.Reader) ([]byte, int, error) {
+	if err := c.pace.Wait(ctx); err != nil {
+		return nil, 0, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, address, body)
+	if err != nil {
+		return nil, 0, withoutAddress(err)
+	}
+	for name, values := range header {
+		req.Header[name] = values
+	}
+	req.Header.Set("User-Agent", c.rules.Agent)
+
+	res, err := c.http.Do(req)
+	if err != nil {
+		return nil, 0, withoutAddress(err)
+	}
+	defer res.Body.Close()
+
+	data, err := Read(res.Body, c.rules.Most)
+	if err != nil && res.StatusCode == http.StatusOK {
+		return nil, 0, withoutAddress(err)
+	}
+	return data, res.StatusCode, nil
+}
+
+// Read reads an answer of at most so many bytes; ErrTooLong comes with none.
+func Read(body io.Reader, most int) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(body, int64(most)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > most {
+		return nil, fmt.Errorf("%w: over %d bytes", ErrTooLong, most)
+	}
+	return data, nil
+}
+
+// withoutAddress keeps the cause of net/http's error and drops the address
+// it quotes, e.g. `Get "https://…&api_key=…": EOF` becomes `EOF`.
+func withoutAddress(err error) error {
+	if quoting := (*url.Error)(nil); errors.As(err, &quoting) {
+		return quoting.Err
+	}
+	return err
+}
