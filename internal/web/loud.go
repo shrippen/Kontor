@@ -30,7 +30,8 @@ type loudData struct {
 
 	Ready, Same, Written int
 	Unmeasured           int
-	Sample               int // albums to try the writing on, or 0
+	Sample               int  // albums to try the writing on, or 0
+	Waits                bool // no sample, as the rest of one waits
 
 	Rows       []library.LoudAlbum // of this page
 	Back, More string
@@ -56,6 +57,7 @@ func (s *server) loudPage(w http.ResponseWriter, r *http.Request) {
 		Ready: run.Count(library.LoudReady), Same: run.Count(library.LoudSame), Written: run.Count(library.LoudWritten),
 		Unmeasured: run.Count(library.LoudUnmeasured)}
 
+	data.Waits = s.library.LoudSampleWaits()
 	if s.library.CanLoudSample() {
 		data.Sample = library.SampleSize
 	}

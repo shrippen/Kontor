@@ -11,12 +11,17 @@ import (
 type Pulse struct {
 	db *sql.DB
 
-	mu   sync.Mutex
-	conn *sql.Conn // its own: SQLite counts the writes of the others for each
+	mu     sync.Mutex
+	conn   *sql.Conn // its own: SQLite counts the writes of the others for each
+	opened int64     // how many conn has been, as each counts from its own start
 }
 
 // NewPulse returns the pulse of d.
 func NewPulse(d *sql.DB) *Pulse { return &Pulse{db: d} }
+
+// versionBits are the bits of data_version in a beat; above them is which
+// connection counted it, so a new one never repeats an old beat.
+const versionBits = 32
 
 // Beat is a number that is another one after each write.
 func (p *Pulse) Beat() (int64, error) {
@@ -28,15 +33,16 @@ func (p *Pulse) Beat() (int64, error) {
 			return 0, err
 		}
 		p.conn = conn
+		p.opened++
 	}
 
-	var beat int64
-	err := p.conn.QueryRowContext(context.Background(), "PRAGMA data_version").Scan(&beat)
+	var version uint32
+	err := p.conn.QueryRowContext(context.Background(), "PRAGMA data_version").Scan(&version)
 	if err != nil {
 		p.conn.Close()
 		p.conn = nil
 	}
-	return beat, err
+	return p.opened<<versionBits | int64(version), err
 }
 
 // Close gives the connection back, so that closing the database tidies up.

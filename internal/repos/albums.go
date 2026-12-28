@@ -80,11 +80,11 @@ func (r *Albums) Below(folder string) ([]string, error) {
 
 // Colors returns the colour of the cover of each of these folders that has one.
 func (r *Albums) Colors(folders []string) (map[string]string, error) {
-	list, err := json.Marshal(folders)
+	list, err := hexNames(folders)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Query("SELECT folder, color FROM covers WHERE folder IN (SELECT value FROM json_each(?))", string(list))
+	rows, err := r.db.Query("SELECT folder, color FROM covers WHERE folder IN ("+namesAsked+")", list)
 	if err != nil {
 		return nil, err
 	}
@@ -103,17 +103,17 @@ func (r *Albums) Colors(folders []string) (map[string]string, error) {
 
 // Faces returns how lists show the albums in these folders, by folder.
 func (r *Albums) Faces(folders []string) (map[string]model.Face, error) {
-	return faces(r.db, "SELECT folder, title, artist, coalesce(color, '') FROM albums LEFT JOIN covers USING (folder) WHERE folder IN (SELECT value FROM json_each(?))", folders)
+	return faces(r.db, "SELECT folder, title, artist, coalesce(color, '') FROM albums LEFT JOIN covers USING (folder) WHERE folder IN ("+namesAsked+")", folders)
 }
 
 // faces reads folder, title, by whom and colour with a query that takes the
-// folders as JSON.
+// folders as namesAsked does.
 func faces(d *sql.DB, query string, folders []string, args ...any) (map[string]model.Face, error) {
-	list, err := json.Marshal(folders)
+	list, err := hexNames(folders)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.Query(query, append([]any{string(list)}, args...)...)
+	rows, err := d.Query(query, append([]any{list}, args...)...)
 	if err != nil {
 		return nil, err
 	}

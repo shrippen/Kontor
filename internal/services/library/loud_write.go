@@ -48,6 +48,14 @@ func (s *Service) CanLoudSample() bool {
 	return in != nil && s.many != nil && s.Many().Remaining.Albums == 0
 }
 
+// LoudSampleWaits says whether no sample of the previews is offered only as the
+// rest of one waits.
+func (s *Service) LoudSampleWaits() bool {
+	whole, _ := s.readyDiscs()
+	in, _ := sampleOf(whole.folders())
+	return in != nil && s.many != nil && s.Many().Remaining.Albums > 0
+}
+
 // readyDiscs are the previews that wait, and how the page lists their albums.
 func (s *Service) readyDiscs() (toWrite, func(string) Tried) {
 	out := toWrite{purpose: ForLoud}

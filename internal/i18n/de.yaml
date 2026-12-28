@@ -1611,6 +1611,9 @@ many.sum: "Geschrieben: %s von %s Alben."
 many.sample: "Erst an %s Alben"
 many.sample.look: "Probe. Sieh dir diese Alben an:"
 many.sample.back: Probe zurücknehmen
+many.sample.splits: "Keine Probe: Zögen nur %s Alben um, gäbe es einen Ordner in zwei Schreibweisen."
+many.sample.waits: "Keine Probe: Es warten noch die übrigen einer früheren Probe."
+many.again: Für geänderte Alben braucht es eine neue Vorschau.
 many.rest: "%s weitere Alben der Vorschau sind noch nicht geändert. Eine neue Vorschau verwirft sie."
 many.rest.one: "1 weiteres Album der Vorschau ist noch nicht geändert. Eine neue Vorschau verwirft es."
 many.rest.go: "Die übrigen %s ändern"

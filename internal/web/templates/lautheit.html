@@ -12,6 +12,7 @@
 </section>
 <script src="/static/kontor.js" defer></script>
 {{else if and .Ready .Can}}<form class="btn-row" method="post" action="/wartung/lautheit/schreiben"><button class="btn btn-accent">{{t $l "loud.write" (num $l .Ready)}}</button>{{with .Sample}} <button class="btn btn-outline" name="probe" value="1">{{t $l "many.sample" (num $l .)}}</button>{{end}}</form>
+{{if .Waits}}<p class="sub">{{t $l "many.sample.waits"}} <a href="/durchgang">{{t $l "many.title"}}</a></p>{{end}}
 {{end}}
 
 {{if and .Unmeasured (not .Run.Writing)}}<section class="callout callout-warn" role="status">
