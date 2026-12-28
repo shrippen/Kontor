@@ -6,7 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"path"
+	"slices"
 
 	"kontor/internal/model"
 )
@@ -108,4 +111,77 @@ func (r *Changes) EditedSince(folder string, id int64) (is bool, err error) {
 		}
 	}
 	return false, nil
+}
+
+// OfFolder returns the numbers of the changes that write or replace a
+// library folder, newest first; a shelve's folder is one of the inbox. A
+// preview is left out: it changed nothing. An album a move brought there
+// keeps the changes made where it was before.
+func (r *Changes) OfFolder(folder string) ([]int64, error) {
+	found, seen := map[int64]bool{}, map[string]bool{}
+	if err := r.ofFolder(folder, math.MaxInt64, found, seen); err != nil {
+		return nil, err
+	}
+	out := slices.Sorted(maps.Keys(found))
+	slices.Reverse(out)
+	return out, nil
+}
+
+// ofFolder adds the changes of a folder made up to the change until, then
+// follows the moves that brought albums there:
+//
+//	move 7: A ─► B: B has 7 and, below 7, what A has
+func (r *Changes) ofFolder(folder string, until int64, found map[int64]bool, seen map[string]bool) error {
+	if seen[folder] {
+		return nil
+	}
+	seen[folder] = true
+
+	ids, err := r.ids("SELECT id FROM changes WHERE library = ? AND (folder = ? OR replaces = ?) AND kind <> ? AND state <> ? AND id <= ?", r.library, folder, folder, model.ChangeShelve, model.StatePlanned, until)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		found[id] = true
+	}
+
+	from, err := r.cameFrom(folder, until)
+	for _, one := range from {
+		found[one.change] = true
+		if err := r.ofFolder(one.folder, one.change-1, found, seen); err != nil {
+			return err
+		}
+	}
+	return err
+}
+
+// origin is where a move took the files of a folder from.
+type origin struct {
+	change int64
+	ended  int64 // when the move did
+	folder string
+}
+
+func (r *Changes) cameFrom(folder string, until int64) ([]origin, error) {
+	// The names from "A/" on end before "A0", see BelowBusy.
+	rows, err := r.db.Query(`SELECT DISTINCT c.id, c.ended, s.from_rel, s.to_rel FROM steps s JOIN changes c ON c.id = s.change_id
+		WHERE s.to_root = ? AND s.to_rel >= ? AND s.to_rel < ? AND s.from_root = ? AND c.library = ? AND c.kind = ? AND c.state = ? AND c.id <= ?`,
+		model.RootLibrary, folder+"/", folder+"0", model.RootLibrary, r.library, model.ChangeMove, model.StateApplied, until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	seen := map[origin]bool{}
+	for rows.Next() {
+		var id, ended int64
+		var from, to string
+		if err := rows.Scan(&id, &ended, &from, &to); err != nil {
+			return nil, err
+		}
+		if path.Dir(to) == folder && path.Dir(from) != folder {
+			seen[origin{change: id, ended: ended, folder: path.Dir(from)}] = true
+		}
+	}
+	return slices.Collect(maps.Keys(seen)), rows.Err()
 }
