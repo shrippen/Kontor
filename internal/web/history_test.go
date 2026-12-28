@@ -200,6 +200,7 @@ func speedHistory(t *testing.T, d *sql.DB) {
 			c.Steps = append(c.Steps, model.Step{Kind: model.StepCopy, From: model.Place{Root: model.RootInbox, Rel: fmt.Sprintf("auto/Done %d/%02d.flac", i, n)}, To: model.Place{Root: model.RootLibrary, Rel: fmt.Sprintf("%s/%02d.flac", c.Folder, n)},
 				After: model.Tags{"ALBUM": {"Album"}, "ALBUMARTIST": {"Artist"}}})
 		}
+		c.Report = speedReport()
 		// Then the originals leave the inbox.
 		c = plan.Clear(c, fmt.Sprintf("auto/Done %d", i), c.Created)
 		if _, err := log.Add(c); err != nil {
@@ -208,18 +209,32 @@ func speedHistory(t *testing.T, d *sql.DB) {
 	}
 }
 
+// speedReport is a report of about 10 kB, as a long album has.
+func speedReport() *model.ImportReport {
+	out := &model.ImportReport{Why: model.ChoiceSure}
+	for i := range 100 {
+		out.Fields = append(out.Fields, model.FieldOrigin{Name: fmt.Sprintf("FIELD%d", i),
+			From: []model.FieldFrom{{Source: model.SrcMusicBrainz, Tracks: []string{"1", "2", "3", "4", "5", "6", "7", "8"}}}})
+	}
+	return out
+}
+
 // A page of a long history answers within the budget, with its buttons.
 func TestSpeedHistory(t *testing.T) {
 	skipRaced(t)
 
 	d := testkit.Database(t)
 	speedHistory(t, d)
+	// An album of the history: its page looks up how it came in (#291).
+	if err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: "Artist/Album 3", Tracks: 1}}}); err != nil {
+		t.Fatal(err)
+	}
 
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	watching(t, in) // served, the history also decides on the buttons
 	until(t, queues[in].Serving)
-	for _, path := range []string{"/verlauf", "/verlauf?seite=40", "/verlauf/1"} {
+	for _, path := range []string{"/verlauf", "/verlauf?seite=40", "/verlauf/1", "/album/Artist/Album%203"} {
 		timed(t, server, path)
 	}
 }

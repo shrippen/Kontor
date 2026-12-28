@@ -17,6 +17,7 @@ Treffer in `auto` lagert Kontor von selbst ein.
 - Bessere Qualität: verlustbehaftete Alben auflisten, eine verlustfreie Fassung holen; beim Ersetzen warnt die Vorschau, was verloren ginge.
 - Entdecken: ähnliche Künstler und Studioalben, die der Sammlung fehlen.
 - Suche auf jeder Seite (`Strg`+`K`) nach Seiten, Alben, Künstlern, Büchern und Aktionen.
+- Albumseite „Herkunft“: warum diese Ausgabe gewählt wurde und woher jedes Feld stammt.
 - Verlauf mit „Rückgängig“ für jede Änderung; nach einem Absturz bringt Kontor angefangene Änderungen selbst in Ordnung.
 - Anmeldung mit Passwort oder OpenID Connect, HTTP-API zum Lesen, die auch Suche und Einlesen startet und mit einem
   Token, das schreiben darf, Vorschauen einlagert und Änderungen zurücknimmt.

@@ -32,6 +32,7 @@
   {{else}}
   <ul class="dirtree">{{template "tree" (list .Path .Files)}}</ul>
   {{end}}
+  {{template "origin" (list $l .)}}
 </div>
 {{end}}{{end}}
 
@@ -43,3 +44,25 @@
 {{define "tag-table"}}{{$l := index . 0}}<div class="table-wrap"><table class="table tag-table"><thead><tr><th>{{t $l "col.tag"}}</th><th>{{t $l "col.value"}}</th></tr></thead><tbody>
   {{range index . 1}}<tr><td>{{template "tag-name" (list $l .Name)}}</td><td>{{.Value}}{{if .Values}} <span class="sub">({{if eq .Values 1}}{{t $l "edit.value"}}{{else}}{{t $l "edit.values" (num $l .Values)}}{{end}})</span>{{end}}</td></tr>{{end}}
   </tbody></table></div>{{end}}
+
+{{/* origin says how an album came in (#291): (language, album data). */}}
+{{define "origin"}}{{$l := index . 0}}{{$d := index . 1}}{{$o := $d.Origin}}<details class="fold" id="herkunft"><summary>{{t $l "origin.title"}}</summary><div class="body stack">
+{{with $o.Report}}
+  <section><h2 class="h-label">{{t $l "origin.release"}}</h2>
+  {{with .Chosen}}<p><a href="https://musicbrainz.org/release/{{.ID}}" rel="noreferrer">{{.Title}}{{with .Artist}} – {{.}}{{end}}</a>{{if .Year}} ({{.Year}}){{end}}{{with .Country}} · {{.}}{{end}}{{with .Format}} · {{.}}{{end}}</p>{{end}}
+  <p>{{t $l (print "origin.why." .Why)}}</p>
+  <p>{{t $l (print "origin.by." $o.Import.Origin) (when $l $o.Import.Created)}}{{if $o.Import.Replaces}} {{t $l "origin.replaced"}}{{end}}{{if $o.Import.Joins}} {{t $l "origin.joined"}}{{end}} <a href="/verlauf/{{$o.Import.ID}}">{{t $l "origin.change"}}</a></p>
+  {{if $o.Edited}}<p>{{t $l "origin.edited"}} <a href="?reiter=verlauf">{{t $l "origin.history"}}</a></p>{{end}}</section>
+  {{if .Candidates}}{{$chosen := ""}}{{with .Chosen}}{{$chosen = .ID}}{{end}}<section><h2 class="h-label">{{t $l "origin.candidates"}}</h2>
+  <div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "origin.release"}}</th><th class="num">{{t $l "origin.match"}}</th><th>{{t $l "origin.reasons"}}</th></tr></thead><tbody>
+  {{range .Candidates}}<tr><td data-label="{{t $l "origin.release"}}"><a href="https://musicbrainz.org/release/{{.ID}}" rel="noreferrer">{{or .Title .ID}}{{with .Artist}} – {{.}}{{end}}</a>{{if .Year}} ({{.Year}}){{end}}{{with .Country}} · {{.}}{{end}}{{with .Format}} · {{.}}{{end}}{{if eq .ID $chosen}} <span class="pill" data-state="ok">{{t $l "origin.chosen"}}</span>{{end}}</td><td class="num" data-label="{{t $l "origin.match"}}">{{if .Percent}}{{.Percent}} %{{else}}–{{end}}</td><td data-label="{{t $l "origin.reasons"}}">{{if or .Missing .Reasons}}<ul class="reasons">{{if .Missing}}<li>{{t $l "inbox.missing" (num $l .Missing)}}</li>{{end}}{{range .Reasons}}<li>{{t $l (print "origin.reason." .)}}</li>{{end}}</ul>{{else}}–{{end}}</td></tr>{{end}}
+  </tbody></table></div></section>{{end}}
+  {{if $d.Sources}}<section><h2 class="h-label">{{t $l "origin.fields"}}</h2>
+  <div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "origin.source"}}</th><th>{{t $l "origin.fields"}}</th></tr></thead><tbody>
+  {{range $d.Sources}}<tr><td data-label="{{t $l "origin.source"}}">{{t $l (print "origin.source." .Source)}}</td><td data-label="{{t $l "origin.fields"}}">{{template "origin-fields" (list $l .Fields)}}{{if .Technical}}<details><summary>{{t $l (or (and .Fields "origin.more") "origin.technical") (num $l (len .Technical))}}</summary>{{template "origin-fields" (list $l .Technical)}}</details>{{end}}</td></tr>{{end}}
+  </tbody></table></div></section>{{end}}
+{{else}}<p>{{if $o.Unreadable}}{{t $l "origin.unreadable"}}{{else}}{{t $l "origin.none"}}{{end}}</p>{{end}}
+</div></details>{{end}}
+
+{{/* origin-fields names fields in running text: (language, fields). */}}
+{{define "origin-fields"}}{{$l := index . 0}}{{range $i, $f := index . 1}}{{if $i}}, {{end}}{{if or (eq $f.Name "cover") (eq $f.Name "lyrics")}}{{t $l (print "origin.field." $f.Name)}}{{else}}{{$label := tagLabel $l $f.Name}}{{if eq $label $f.Name}}<code>{{$f.Name}}</code>{{else}}{{$label}}{{end}}{{end}}{{if or $f.Detail $f.Tracks}} ({{$f.Detail}}{{if and $f.Detail $f.Tracks}}, {{end}}{{if $f.Tracks}}{{t $l "origin.tracks"}} {{range $n, $tr := $f.Tracks}}{{if $n}}, {{end}}{{$tr}}{{end}}{{end}}){{end}}{{end}}{{end}}

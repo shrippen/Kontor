@@ -35,6 +35,8 @@ func TestReplaceKeepsProtected(t *testing.T) {
 	if !slices.Contains(titles, "Mine") || slices.Contains(titles, "One") || slices.Contains(names, "My Fog") {
 		t.Errorf("titles %q, albums %q", titles, names)
 	}
+	// The report tells the protected field as the owner's (#291).
+	reports(t, w, preview.Change.ID, model.SrcOwner, "TITLE")
 }
 
 // A replacement shown before the field was protected is not written either
@@ -80,6 +82,9 @@ func TestReplaceKeptNames(t *testing.T) {
 	must(t, w.changes.Apply(preview.Change.ID))
 
 	namedInFile(t, w, preview.Change, "Ann")
+	if id, err := repos.NewChanges(w.db).ImportOf(preview.Change.Folder); err != nil || id != preview.Change.ID {
+		t.Errorf("import of the replacement: %d %v", id, err)
+	}
 }
 
 // Completing an album whose names are protected: the track gets the album's
@@ -110,6 +115,26 @@ func TestJoinKeptNames(t *testing.T) {
 	must(t, err)
 	must(t, w.changes.Apply(preview.Change.ID))
 	namedInFile(t, w, preview.Change, "久石譲")
+	// The report of a completion is of the added track, and found by the album (#291).
+	reports(t, w, preview.Change.ID, model.SrcOwner, "ARTIST")
+	if id, err := repos.NewChanges(w.db).ImportOf(old); err != nil || id != preview.Change.ID {
+		t.Errorf("import of the album: %d %v", id, err)
+	}
+}
+
+// reports wants the stored report of a change, picked by the owner, with this
+// one source for a field.
+func reports(t *testing.T, w *waitWorld, id int64, from model.FieldSource, field string) {
+	t.Helper()
+	report, err := repos.NewChanges(w.db).Report(id)
+	must(t, err)
+	if report == nil || report.Why != model.ChoicePicked && report.Why != model.ChoiceEntered || report.Chosen == nil || report.Chosen.ID != foggy {
+		t.Fatalf("report %+v", report)
+	}
+	at := slices.IndexFunc(report.Fields, func(f model.FieldOrigin) bool { return f.Name == field })
+	if at < 0 || len(report.Fields[at].From) != 1 || report.Fields[at].From[0].Source != from {
+		t.Errorf("%s: %+v", field, report.Fields)
+	}
 }
 
 // namedInFile reads the one file c put into the library: each of its artist
