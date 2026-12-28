@@ -1,0 +1,81 @@
+package web_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+// Every list of the maintenance leads back, and a page behind the end of a list,
+// which got shorter, shows the last one.
+func TestUpkeepPaging(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	entries := make([]model.Entry, 450)
+	for i := range entries {
+		entries[i] = model.Entry{Album: model.Album{Folder: fmt.Sprintf("Ann/Fog %03d", i), Artist: "Ann", Title: "Fog", Tracks: 1}, Loudless: true}
+	}
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
+
+	const page = "/wartung?art=cover"
+	has(t, server, page+"&ab=200", "Fog%20200", `href="/wartung?art=cover&amp;ab=0#liste">Zurück<`, `href="/wartung?art=cover&amp;ab=400#liste">Weitere<`)
+	has(t, server, page+"&ab=9999", `href="/wartung?art=cover&amp;ab=200#liste">Zurück<`)
+	if _, body := get(t, server, page+"&ab=9999", "de"); strings.Count(body, `<td data-label="Album">`) != 50 {
+		t.Error("behind the end is not the last page")
+	}
+	if _, body := get(t, server, page, "de"); strings.Contains(body, ">Zurück<") {
+		t.Error("back from the first page")
+	}
+}
+
+// As above, on the page of a run over the loudness.
+func TestLoudnessPaging(t *testing.T) {
+	var folders []string
+	for i := range 60 {
+		folders = append(folders, fmt.Sprintf("Ann/Fog %02d", i))
+	}
+	server, lib := loudAlbums(t, folders...)
+	post(t, server, "/wartung/lautheit", map[string][]string{"alle": {"1"}}, "same-origin")
+	loudOver(t, lib)
+
+	has(t, server, "/wartung/lautheit?ab=50", `href="/wartung/lautheit?ab=0"`)
+	has(t, server, "/wartung/lautheit?ab=999", "Fog%2059", `href="/wartung/lautheit?ab=0"`)
+}
+
+// As above, among the doubles, which the service cuts.
+func TestDoublesPaging(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	doubled(t, albums, 60)
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
+
+	has(t, server, "/wartung/doppelte?ab=999", "Gruppen: 60", "data-queue", `href="/wartung/doppelte?ab=0"`)
+}
+
+// As above, among the suggestions, when they fill their pages to the last row.
+func TestSuggestionsPaging(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	var entries []model.Entry
+	for i := range 100 {
+		id := fmt.Sprintf("00000000-0000-0000-0000-%012d", i)
+		for n := range 3 { // enough albums to be suggested
+			name := fmt.Sprintf("Artist %03d", i)
+			entries = append(entries, credit(fmt.Sprintf("%s/%d", name, n), name, id, groupID(3*i+n)))
+		}
+	}
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+
+	has(t, server, "/neues/beobachtet?seite=99", `value="Artist 099"`, `href="?seite=0#vorschlaege">Zurück<`)
+}

@@ -236,8 +236,8 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	q := wallQuery(params)
 	list := found(cards, params, picked)
-	from, to, back, more := pageOf(params, len(list))
-	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(list), Cards: marked(list[from:to], picked), Pick: wallPickOf(params, picked), Back: back, More: more}
+	shown, part := cutList(list, pageSize, pageAddress(params, pageField, ""))
+	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(list), Cards: marked(shown, picked), Pick: wallPickOf(params, picked), Back: part.Back, More: part.More}
 	data.Pick.Loud = s.library.CanLoud()
 	data.Decades, data.Qualities, data.Words = facets(cards, params)
 	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != ""} {
@@ -246,25 +246,6 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.render(w, r, "bibliothek", "nav.library", data)
-}
-
-// pageOf picks pageSize of count, by ?seite=, and links the pages beside it.
-func pageOf(params url.Values, count int) (from, to int, back, more string) {
-	page, back, more := turn(params, pageField, (count+pageSize-1)/pageSize)
-	return page * pageSize, min((page+1)*pageSize, count), back, more
-}
-
-// turn picks one of pages by a field of the address, and links those beside it.
-func turn(params url.Values, field string, pages int) (page int, back, more string) {
-	page, _ = strconv.Atoi(params.Get(field))
-	page = max(min(page, pages-1), 0) // a made-up big page would overflow
-	if page > 0 {
-		back = with(params, field, strconv.Itoa(page-1))
-	}
-	if page+1 < pages {
-		more = with(params, field, strconv.Itoa(page+1))
-	}
-	return page, back, more
 }
 
 // lookParam in the address picks how a list is shown.

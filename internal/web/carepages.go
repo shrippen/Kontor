@@ -23,34 +23,9 @@ const (
 	waitAnchor = "#wartet"
 )
 
-// cut is the part of a list that a page shows.
-type cut struct {
-	Page       int // from 0
-	From, To   int // the rows, from 1
-	Count      int // of all rows
-	Back, More string
-}
-
-// Parts is how many pages the list has.
-func (c cut) Parts() int { return pagesOf(c.Count) }
-
-// Number is that of the page, from 1.
-func (c cut) Number() int { return c.Page + 1 }
-
-func pagesOf(rows int) int { return (rows + upkeepRows - 1) / upkeepRows }
-
-// cutRows cuts out the page the field asks for.
+// cutRows cuts out the page of upkeepRows the field asks for.
 func cutRows[T any](params url.Values, field, anchor string, rows []T) ([]T, cut) {
-	page, back, more := turn(params, field, pagesOf(len(rows)))
-	from, to := page*upkeepRows, min((page+1)*upkeepRows, len(rows))
-	out := cut{Page: page, From: from + 1, To: to, Count: len(rows)}
-	if back != "" {
-		out.Back = back + anchor
-	}
-	if more != "" {
-		out.More = more + anchor
-	}
-	return rows[from:to], out
+	return cutList(rows, upkeepRows, pageAddress(params, field, anchor))
 }
 
 // findBook has params ask for the page of a list with this book, unless they ask for one
