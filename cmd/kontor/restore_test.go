@@ -55,6 +55,8 @@ func TestRestore(t *testing.T) {
 
 	if out := kontor(t, "restore", name); !strings.Contains(out, path+".before-") {
 		t.Errorf("does not name what it kept:\n%s", out)
+	} else if !strings.Contains(out, "the password is that of the copy") {
+		t.Errorf("does not say which password holds:\n%s", out)
 	}
 	onDatabase(t, func(d *sql.DB) {
 		if n := count(t, d, "SELECT count(*) FROM meta WHERE name = 'mark' AND value = 'x'"); n != 1 {

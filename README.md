@@ -152,6 +152,8 @@ Solange `kontor serve` läuft, legt Kontor einmal am Tag eine Kopie von `kontor.
 4. Kontor lagert vorerst nichts von selbst ein, denn es weiß nicht mehr, was du seit der Kopie zurückgenommen hast. Sieh auf der Seite „Eingang“ nach, was in `auto` liegt, und gib es dort mit „Wieder von selbst einlagern“ frei. Bis dahin holt es auch keine neuen Alben beobachteter Künstler.
 5. Downloads, die beim Anlegen der Kopie noch liefen oder warteten, stehen als „angehalten“ im Reiter „Holen“ unter „Neues“. Setze nur fort, was nicht schon gekommen ist. Was seit der Kopie geladen und zurückgehalten wurde, kennt Kontor nicht mehr; die Dateien bleiben in `staging/` neben `kontor.yaml`.
 
+Wer hineinkommt, bleibt wie zuletzt: Es gelten das Passwort und die API-Tokens der ersetzten Datenbank, nicht die der Kopie, und alle sind abgemeldet. Lässt sich die ersetzte nicht mehr lesen, gelten keine Tokens; das Passwort ist dann das der Kopie. Hast du es seitdem geändert, setze es mit `kontor password` neu.
+
 Was Kontor nach der Kopie getan hat, fehlt im Verlauf und lässt sich dort nicht mehr zurücknehmen; die alten Dateien liegen weiter im Papierkorb. Lief beim Anlegen der Kopie gerade eine Änderung, stellt Kontor an den Dateien fest, wie sie ausging. Nur wenn sie halb getan ist, steht sie als „hängt“ im Verlauf.
 
 War es die falsche Kopie: `kontor restore` mit dem Pfad von `kontor.db.before-<Zeit>` holt den Stand davor zurück.

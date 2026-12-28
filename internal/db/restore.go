@@ -69,44 +69,50 @@ func Copies(dirs ...string) ([]Stored, error) {
 //
 //	copy ─► kontor.db.part, checked ─► kontor.db copied to kept ─► part takes its place
 //
+// Who gets in stays as it is now, not as it was, see keepAccess.
 // Until the last step kontor.db is there and whole, or its kept copy is.
-func Restore(path, from string, now time.Time) (kept string, err error) {
+func Restore(path, from string, now time.Time) (kept string, access Access, err error) {
 	part := path + partExt
 	defer removeParts(part)
 	removeParts(part)
 	if err := duplicate(from, part); err != nil {
-		return "", err
+		return "", access, err
 	}
 	if err := verify(part); err != nil {
-		return "", fmt.Errorf("%s: %w", from, err)
+		return "", access, fmt.Errorf("%s: %w", from, err)
 	}
 	if err := holdOpen(part); err != nil {
-		return "", err
+		return "", access, err
 	}
 
+	current := ""
 	if exists(path) {
 		kept = path + replacedMark + now.Format(replacedTime)
 		if exists(kept) {
-			return "", fmt.Errorf("%w: %s", fs.ErrExist, kept)
+			return "", access, fmt.Errorf("%w: %s", fs.ErrExist, kept)
 		}
 		if err := duplicate(path, kept); err != nil {
 			removeParts(kept)
-			return "", fmt.Errorf("keep the database there is: %w", err)
+			return "", access, fmt.Errorf("keep the database there is: %w", err)
 		}
 		if err := syncDir(filepath.Dir(path)); err != nil {
-			return kept, err
+			return kept, access, err
 		}
+		current = path
+	}
+	if access, err = keepAccess(part, current); err != nil {
+		return kept, access, err
 	}
 	// SQLite would write what waits in these into the new one.
 	for _, ext := range []string{walExt, shmExt, journalExt} {
 		if err := os.Remove(path + ext); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return kept, err
+			return kept, access, err
 		}
 	}
 	if err := os.Rename(part, path); err != nil {
-		return kept, err
+		return kept, access, err
 	}
-	return kept, syncDir(filepath.Dir(path))
+	return kept, access, syncDir(filepath.Dir(path))
 }
 
 // duplicate copies a database with what SQLite keeps beside it. The new file is
