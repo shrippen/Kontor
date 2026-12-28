@@ -1,8 +1,10 @@
 package library
 
 import (
+	"slices"
 	"sync"
 
+	"kontor/internal/checks"
 	"kontor/internal/model"
 )
 
@@ -48,4 +50,101 @@ func (s *Service) Hints() ([]model.Hint, error) {
 		s.proposed.known, s.proposed.at, s.proposed.list = true, at, list
 	}
 	return s.proposed.list, nil
+}
+
+// hints works the proposals out, see Hints.
+func (s *Service) hints() ([]model.Hint, error) {
+	cards, err := s.albums.Cards()
+	if err != nil {
+		return nil, err
+	}
+	wanted, err := s.albums.Wanted()
+	if err != nil {
+		return nil, err
+	}
+
+	// A scan midway may have stored an album where an older proposal
+	// wanted another: no move onto a folder in the catalogue.
+	taken := make(map[string]bool, len(cards))
+	var all []string
+	for _, c := range cards {
+		taken[model.FolderForm(c.Folder)] = true
+		all = append(all, c.Folder)
+	}
+	shut, err := s.albums.Shut()
+	if err != nil {
+		return nil, err
+	}
+	hidden, others := shut.Set(), checks.DiscsOf(shut)
+	// What is not seen now is no copy: the other one may be all there is.
+	cards = slices.DeleteFunc(cards, func(c model.Card) bool { return hidden.Holds(c.Folder) })
+	// A hint is large: grown step by step, the list is copied over and over.
+	out := make([]model.Hint, 0, hintsEach*len(cards))
+	for _, c := range cards {
+		want := wanted[c.Folder]
+		if taken[model.FolderForm(want.Path)] {
+			want = model.Wanted{}
+		}
+		out = append(out, checks.Hints(known(c, want, hidden, others))...)
+	}
+	contents, err := s.albums.Contents()
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, checks.Twins(cards, contents)...)
+	out = append(out, checks.Clashes(cards, contents)...)
+
+	rest, err := s.albums.Leftovers()
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, checks.Bare(rest, all)...)
+
+	strays, err := s.albums.Strays()
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, checks.Lyrics(strays, cards)...)
+
+	plains, err := s.albums.Plains()
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, checks.PlainHints(plains, cards)...)
+
+	if s.loud.meter != nil {
+		loudless, err := s.loudless()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, checks.LoudHints(loudless, cards)...)
+	}
+
+	files, err := s.fileHints(cards)
+	return append(out, files...), err
+}
+
+// fileHints are those about what the files themselves are: misnamed, damaged,
+// made from a lossy one, sounding like another recording.
+func (s *Service) fileHints(cards []model.Card) ([]model.Hint, error) {
+	misnamed, err := s.albums.Misnamed()
+	if err != nil {
+		return nil, err
+	}
+	out := checks.EndingHints(misnamed, cards)
+
+	damaged, err := s.albums.Damaged()
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, checks.DamagedHints(damaged, cards)...)
+
+	fakes, err := s.fakeHints(cards)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, fakes...)
+
+	heard, err := s.soundHints(cards)
+	return append(out, heard...), err
 }
