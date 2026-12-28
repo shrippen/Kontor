@@ -8,9 +8,6 @@ import (
 	"kontor/internal/db"
 )
 
-// metaPassword names the hash of the password in meta.
-const metaPassword = "password"
-
 // Auth keeps the password's hash and who is signed in.
 type Auth struct{ db *sql.DB }
 
@@ -20,7 +17,7 @@ func NewAuth(d *sql.DB) *Auth { return &Auth{db: d} }
 // Password returns the hash of the password; "" if none is set.
 func (r *Auth) Password() (string, error) {
 	var hash string
-	err := r.db.QueryRow("SELECT value FROM meta WHERE name = ?", metaPassword).Scan(&hash)
+	err := r.db.QueryRow("SELECT value FROM meta WHERE name = ?", db.MetaPassword).Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -30,7 +27,7 @@ func (r *Auth) Password() (string, error) {
 // SetPassword stores a new hash and signs everyone out.
 func (r *Auth) SetPassword(hash string) error {
 	return db.Tx(r.db, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("INSERT OR REPLACE INTO meta (name, value) VALUES (?, ?)", metaPassword, hash); err != nil {
+		if _, err := tx.Exec("INSERT OR REPLACE INTO meta (name, value) VALUES (?, ?)", db.MetaPassword, hash); err != nil {
 			return err
 		}
 		_, err := tx.Exec("DELETE FROM sessions")

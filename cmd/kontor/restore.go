@@ -78,7 +78,7 @@ func restore(out io.Writer, args []string, now time.Time) error {
 		return err
 	}
 	defer release()
-	kept, err := db.Restore(filepath.Join(dir, dbName), from, now)
+	kept, access, err := db.Restore(filepath.Join(dir, dbName), from, now)
 	if kept != "" {
 		fmt.Fprintln(out, "kontor.db as it was: "+oneLine(kept))
 	}
@@ -86,5 +86,14 @@ func restore(out io.Writer, args []string, now time.Time) error {
 		return err
 	}
 	fmt.Fprintln(out, "kontor.db is now: "+oneLine(from))
+	fmt.Fprintln(out, "everyone is signed out")
+	if access.Tokens > 0 {
+		fmt.Fprintf(out, "tokens of the API that hold: %d, those of kontor.db as it was\n", access.Tokens)
+	} else {
+		fmt.Fprintln(out, "no token of the API holds; make new ones if you need any")
+	}
+	if access.Password == db.FromCopy {
+		fmt.Fprintln(out, "the password is that of the copy; if you changed it since, set it anew: kontor password")
+	}
 	return nil
 }
