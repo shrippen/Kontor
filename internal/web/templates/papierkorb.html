@@ -45,6 +45,6 @@
     {{else if $item.Open}}<small><strong>{{t $l "trash.open" (t $l (print "history.state." .Told))}}</strong> <a href="/verlauf/{{.ID}}">{{t $l "trash.look"}}<span class="sr-only">: {{line $l .}}</span></a></small>{{end}}
     {{if eq .Action "undo"}}<small>{{t $l (print "trash.back." $item.Reason)}}</small>{{end}}
     {{if and .Why (not .Waiting)}}<small>{{if .Other}}{{t $l (print "history.why." .Why)}} <a href="/verlauf/{{.Other}}">{{line $l $item.Cause}}</a>{{else}}{{t $l (print "history.why." .Why)}}{{end}}</small>{{end}}
-    {{with .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .}}</p>{{end}}</div>
+    {{with .Failed}}{{template "problem" (list $l (led "problem.failed" (plainText $l .)))}}{{end}}</div>
   <div class="history-end">{{if .Waiting}}<span class="pill" data-state="run">{{t $l "history.waiting"}}</span>
   {{else if eq .Action "undo"}}<form method="post" action="/verlauf/{{.ID}}/zuruecknehmen"><button class="btn btn-outline btn-sm">{{t $l "trash.back"}}<span class="sr-only">: {{line $l .}}</span></button></form>{{end}}</div>{{end}}{{end}}{{end}}
