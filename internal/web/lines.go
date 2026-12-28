@@ -63,10 +63,13 @@ func (r historyRow) Called() string {
 // in, as "ann_fog_WEB": so were those titled that have no album, and older ones.
 func tagTitle(c model.Change) string {
 	for _, step := range c.Steps {
-		_, in, _ := strings.Cut(step.From.Rel, "/") // "auto/ann_fog_WEB/CD1/1.flac"
-		folder, _, _ := strings.Cut(in, "/")
-		if step.From.Root == model.RootInbox && folder == c.Title {
-			return ""
+		// An undo takes the files back to the inbox, so there they are To.
+		for _, place := range []model.Place{step.From, step.To} {
+			_, in, _ := strings.Cut(place.Rel, "/") // "auto/ann_fog_WEB/CD1/1.flac"
+			folder, _, _ := strings.Cut(in, "/")
+			if place.Root == model.RootInbox && folder == c.Title {
+				return ""
+			}
 		}
 	}
 	return c.Title

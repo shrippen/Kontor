@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -136,6 +138,23 @@ func searchCases(t *testing.T) []saidAs {
 	}
 }
 
+// networkCases are the further ways a service is not reached.
+func networkCases(t *testing.T) []saidAs {
+	const unreached = "erreicht den Dienst nicht"
+	asked := func(err error) error { return fmt.Errorf("release x: %w", err) }
+	return []saidAs{
+		{asked(&net.DNSError{Err: "no such host", Name: "host"}), unreached},
+		{asked(&net.DNSError{Err: "i/o timeout", Name: "host"}), unreached},
+		{asked(syscall.ECONNREFUSED), unreached},
+		{asked(syscall.ECONNRESET), unreached},
+		{asked(os.ErrDeadlineExceeded), unreached},
+		{asked(io.ErrUnexpectedEOF), unreached},
+		// net/http does not export these two.
+		{asked(errors.New("net/http: request canceled")), unreached},
+		{asked(errors.New("net/http: TLS handshake timeout")), unreached},
+	}
+}
+
 // assignCases are errors of files the release cannot be matched to.
 func assignCases(t *testing.T) []saidAs {
 	return []saidAs{
@@ -182,6 +201,7 @@ func changeCases() []saidAs {
 		{change.ErrNewLibrary, "kontor adopt"},
 		{fmt.Errorf("%w; see change 3 in the history", change.ErrUnfinished), "frühere Änderung"},
 		{stepped(change.ErrCopy), "Kopie"},
+		{stepped(errors.New("the copy differs from the source")), "Kopie"},
 		{change.ErrNoTrash, "Papierkorb fehlt"},
 		{wrapped(change.ErrUsed, "Ann/Fog (change 3)"), "schon einmal"},
 		{change.ErrReassigned, "Mach eine neue Vorschau."},
@@ -205,6 +225,7 @@ func applyCases() []saidAs {
 		{stepped(syscall.ENOSPC), "Der Speicherplatz ist voll."},
 		{stepped(syscall.EDQUOT), "Der Speicherplatz ist voll."},
 		{stepped(syscall.EACCES), "keine Rechte"},
+		{stepped(syscall.EPERM), "keine Rechte"},
 		{stepped(syscall.EROFS), "nur lesbar"},
 		{stepped(syscall.EIO), "Lesefehler"},
 		{stepped(syscall.ENOENT), "fehlt"},
@@ -226,7 +247,7 @@ func ruleCases() []saidAs {
 // owner's language; the words are those of the error itself, so a changed
 // wording turns this red.
 func TestPlainErrors(t *testing.T) {
-	checkSaid(t, slices.Concat(searchCases(t), assignCases(t), prepareCases(t), changeCases(), applyCases(), ruleCases()))
+	checkSaid(t, slices.Concat(searchCases(t), networkCases(t), assignCases(t), prepareCases(t), changeCases(), applyCases(), ruleCases()))
 	if got := plainText(i18n.German, "preview: something new"); got.Said != "Das hat nicht geklappt." {
 		t.Errorf("unknown: %q", got.Said)
 	}
@@ -248,17 +269,18 @@ func checkSaid(t *testing.T, cases []saidAs) {
 		if en := plainText(i18n.Lang("en"), text); en.Original != text || strings.Contains(en.Said, "%!") || strings.HasPrefix(en.Said, "problem.") {
 			t.Errorf("%q: %q", text, en.Said)
 		}
-		if at, _ := wordingOf(text); at != "" {
-			hit[at] = true
+		if at, _ := wordingOf(text); at != nil {
+			hit[at.words.String()] = true
 		}
 	}
 
 	// A wording without a case here would break unseen.
 	// The two of the automatic import are made by a pass, see TestPlainThere.
-	hit["problem.there"], hit["problem.named"] = true, true
+	// Those of a library of audiobooks, see TestPlainAdopt.
+	elsewhere := []string{"problem.there", "problem.named", "problem.adopt", "problem.adopt.empty", "problem.other", "problem.unused"}
 	for _, w := range wordings {
-		if !hit[w.key] {
-			t.Errorf("no case for %s", w.key)
+		if !slices.Contains(elsewhere, w.key) && !hit[w.words.String()] {
+			t.Errorf("no case for %s: %s", w.key, w.words)
 		}
 	}
 }

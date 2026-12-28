@@ -42,7 +42,7 @@
 {{else}}
 <section class="callout{{if or .Err .Skipped .Stopped}} callout-warn{{end}}">
   <p>{{if eq .Purpose "back"}}{{t $l "many.back.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "move"}}{{t $l "move.sum" (num $l .Done) (num $l .Total)}}{{else if eq .Purpose "twice"}}{{t $l "twice.sum" (num $l .Done) (num $l .Total)}}{{else}}{{t $l "many.sum" (num $l .Done) (num $l .Total)}}{{end}}</p>
-  {{if .Err}}{{template "problem" (list $l (plainText $l .Err))}}{{else if .Stopped}}<p>{{t $l "many.stopped"}}</p>{{end}}
+  {{if .Err}}{{template "problem-lines" (list $l (plainText $l .Err))}}{{else if .Stopped}}<p>{{t $l "many.stopped"}}</p>{{end}}
   {{if and .Tried (ne .Purpose "back")}}<p>{{t $l "many.sample.look"}}</p>
   <ul class="reasons">{{range .Tried}}<li><a href="{{albumURL .Link}}">{{.Title}}</a></li>{{end}}</ul>{{end}}
   {{if .Skipped}}<details class="fold" open><summary>{{t $l "care.fix.skipped" (num $l (len .Skipped))}}</summary>
@@ -63,7 +63,7 @@
 {{define "many-row"}}{{$l := index . 0}}{{with index . 1}}<td data-label="{{t $l "col.tag"}}">{{template "tag-name" (list $l .Tag)}}</td>{{if .Was}}<td class="was" data-label="{{t $l "edit.was"}}">{{.Was}}</td>{{else}}<td data-label="{{t $l "edit.was"}}">–</td>{{end}}<td class="now" data-label="{{t $l "edit.will"}}">{{if .Will}}{{.Will}}{{else}}<span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span>{{end}}</td>{{end}}{{end}}
 
 {{/* left-out is an album a preview or a run left as it is: (language, skip). */}}
-{{define "left-out"}}{{$l := index . 0}}{{with index . 1}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a>: {{t $l (print "many.why." .Why)}}{{with .Other}} <code>{{.}}</code>{{end}}{{with .Err}} {{(plainErr $l .).Said}}{{end}}</li>{{end}}{{end}}
+{{define "left-out"}}{{$l := index . 0}}{{with index . 1}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a>: {{t $l (print "many.why." .Why)}}{{with .Other}} <code>{{.}}</code>{{end}}{{with .Err}}{{template "problem-lines" (list $l (plainErr $l .))}}{{end}}</li>{{end}}{{end}}
 
 {{/* move-rest says what a stopped move has left: (language, unfinished, a new preview would drop it). */}}
 {{define "move-rest"}}{{$l := index . 0}}{{$dropped := index . 2}}{{with index . 1}}<section class="callout callout-warn" role="status">
