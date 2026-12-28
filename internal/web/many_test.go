@@ -320,6 +320,26 @@ func TestManySample(t *testing.T) {
 	}
 }
 
+// An album of the rest that was written since, say its loudness, is left out;
+// the page says that it needs a new preview.
+func TestManyRestStale(t *testing.T) {
+	w := manyAlbums(t, "Ann/[2001] A", "Ann/[2001] B", "Ann/[2001] C", "Ann/[2001] D")
+	w.send(t, url.Values{"neu.name": {"MOOD"}, "neu.wert": {"calm"}})
+	id := previewID.FindStringSubmatch(w.stage(t, library.StagePlanned))[1]
+	postLocation(t, w.server, "/durchgang/schreiben", url.Values{"change": {id}, "probe": {"1"}})
+	const again = "Für geänderte Alben braucht es eine neue Vorschau."
+	if done := w.stage(t, library.StageDone); strings.Contains(done, again) {
+		t.Error("nothing was left out:", done)
+	}
+
+	testkit.Audio(t, filepath.Join(w.dir, "Ann/[2001] Snow", "1.flac"), model.Tags{"ALBUM": {"Snow"}, "REPLAYGAIN_ALBUM_GAIN": {"1 dB"}})
+	if _, err := w.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	postLocation(t, w.server, "/durchgang/rest", url.Values{"change": {id}})
+	inOrder(t, w.stage(t, library.StageDone), "Geschrieben: 1 von 2 Alben", "seit der Vorschau geändert", again)
+}
+
 // Five albums are written at once or not at all: no sample is offered, and one
 // asked for all the same writes nothing.
 func TestManyTooFewToTry(t *testing.T) {
@@ -362,6 +382,55 @@ func TestLoudSample(t *testing.T) {
 		t.Error("a second click:", at, w.lib.Many().Run)
 	}
 	if _, page = get(t, w.server, "/wartung/lautheit", "de"); strings.Contains(page, "Erst an") {
+		t.Error("a sample beside one that waits:", page)
+	}
+}
+
+// The pages say why no sample is offered: a move of five alone would leave a
+// folder in two spellings, or the rest of another sample waits.
+func TestNoSampleSaid(t *testing.T) {
+	const spelled = "Keine Probe: Von 5 Alben allein bliebe ein Ordner in zwei Schreibweisen."
+	w := manyAlbums(t)
+	var folders []string
+	for _, title := range []string{"A", "B", "C", "D", "E", "F", "G"} {
+		folders = append(folders, "bea/"+title)
+		testkit.Audio(t, filepath.Join(w.dir, "bea", title, "1.flac"),
+			model.Tags{"ALBUM": {title}, "ALBUMARTIST": {"Bea"}, "TITLE": {"One"}, "DATE": {"2001"}})
+	}
+	if _, err := w.lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	preview := w.move(t, url.Values{"album": folders})
+	inOrder(t, preview, "7 Alben ziehen um", spelled)
+
+	// Two albums are too few for a sample, which needs no word.
+	if two := w.move(t, url.Values{"album": folders[:2]}); strings.Contains(two, "Keine Probe") {
+		t.Error("too few:", two)
+	}
+}
+
+// The loudness page says why, while the rest of a sample of tags waits.
+func TestNoLoudSampleSaid(t *testing.T) {
+	w := manyAlbums(t, "Ann/[2001] A", "Ann/[2001] B", "Ann/[2001] C", "Ann/[2001] D")
+	queue := jobs.New()
+	w.lib.UseMeter(even{}, -18, plan.TagRules{}, queue)
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { queue.Serve(ctx); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	until(t, queue.Serving)
+
+	w.send(t, url.Values{"neu.name": {"MOOD"}, "neu.wert": {"calm"}})
+	id := previewID.FindStringSubmatch(w.stage(t, library.StagePlanned))[1]
+	postLocation(t, w.server, "/durchgang/schreiben", url.Values{"change": {id}, "probe": {"1"}})
+	w.stage(t, library.StageDone)
+	post(t, w.server, "/wartung/lautheit", url.Values{"alle": {"1"}}, "same-origin")
+	until(t, func() bool { run := w.lib.LoudStatus(); return !run.Measuring && run.Count(library.LoudReady) == 7 })
+
+	_, page := get(t, w.server, "/wartung/lautheit", "de")
+	inOrder(t, page, `action="/wartung/lautheit/schreiben"`,
+		"Keine Probe: Es warten noch die übrigen einer früheren Probe.", `href="/durchgang"`)
+	if strings.Contains(page, `name="probe"`) {
 		t.Error("a sample beside one that waits:", page)
 	}
 }

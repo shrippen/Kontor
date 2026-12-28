@@ -113,6 +113,7 @@ type Many struct {
 	Movable []string    // of a run of tags: the albums the rules now want elsewhere
 
 	CanSample bool      // the preview has more albums than a sample
+	Splits    bool      // of moves: none is offered, as it would leave a folder in two spellings
 	Tried     []Tried   // of a run on a sample: its albums
 	Remaining Remainder // what waits after a sample, see AskRest
 	splits    bool      // of a preview of moves: its sample may not go alone
@@ -281,6 +282,7 @@ func (m *many) planned(id int64, plan Many, err error) {
 	whole, _ := m.previewed()
 	in, _ := sampleOf(whole.folders())
 	m.now.CanSample = in != nil && !plan.splits
+	m.now.Splits = in != nil && plan.splits
 	if err != nil {
 		m.now.Err = err.Error()
 	}
