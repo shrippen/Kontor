@@ -14,13 +14,15 @@ func TestCommandKeepsSecrets(t *testing.T) {
 	t.Setenv("KONTOR_SECRET_KEY", "secret")
 	t.Setenv("KONTOR_NAVIDROME_PASSWORD", "secret")
 	t.Setenv("LANG", "de_DE.UTF-8")
+	t.Setenv("HOME", "/home/x")
+	t.Setenv("TMPDIR", "") // put back after the test
 	os.Unsetenv("TMPDIR")
 	out, err := Command(t.Context(), "/usr/bin/env").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := strings.Split(strings.TrimSpace(string(out)), "\n")
-	want := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME"), "LANG=de_DE.UTF-8"}
+	want := []string{"PATH=" + os.Getenv("PATH"), "HOME=/home/x", "LANG=de_DE.UTF-8"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

@@ -208,6 +208,8 @@ func TestBreach(t *testing.T) {
 // back, plugin has a sandbox, testkit is for tests.
 var starters = []string{"internal/drivers/program", "internal/drivers/plugin", "internal/testkit"}
 
+var waysToStart = []string{"exec.Command", "exec.Cmd{", "os.StartProcess", "syscall.ForkExec", "syscall.StartProcess", "syscall.Exec", "unix.Exec"}
+
 // Whatever starts a program past them would hand it every key Kontor holds.
 func TestProgramsGetNoSecrets(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -221,8 +223,10 @@ func TestProgramsGetNoSecrets(t *testing.T) {
 				return err
 			}
 			text, err := os.ReadFile(path)
-			if strings.Contains(string(text), "exec.Command") || strings.Contains(string(text), "os.StartProcess") {
-				t.Errorf("%s starts a program itself, not through drivers/program", path)
+			for _, way := range waysToStart {
+				if strings.Contains(string(text), way) {
+					t.Errorf("%s starts a program itself (%s), not through drivers/program", path, way)
+				}
 			}
 			return err
 		})
