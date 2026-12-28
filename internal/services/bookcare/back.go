@@ -97,9 +97,9 @@ func (l *tended) backTasks(stand []model.Change) (tasks []task) {
 	return tasks
 }
 
-// takeBack undoes one change. If the owner did it meanwhile, it is done.
+// takeBack undoes one change.
 func (l *tended) takeBack(ctx context.Context, id int64) error {
-	_, err := l.Changes.Undo(id)
+	err := l.Changes.UndoUnlessDone(id)
 	if err == nil || change.Unwritable(err) {
 		return err
 	}
@@ -107,8 +107,6 @@ func (l *tended) takeBack(ctx context.Context, id int64) error {
 	switch {
 	case get != nil:
 		return err
-	case errors.Is(err, change.ErrState) && made.State == model.StateUndone:
-		return nil
 	case errors.Is(err, fs.ErrPermission):
 		return l.shutOff(ctx, made, err)
 	case errors.Is(err, change.ErrNoOriginal):

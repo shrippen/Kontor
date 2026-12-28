@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -210,29 +209,24 @@ func (s *server) stopMany(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, manyPath, http.StatusSeeOther)
 }
 
-// takeMany asks whether to take back what stands of a run; only its form,
-// sent with confirm, queues it.
+// takeMany takes back what stands of a run of the music.
 func (s *server) takeMany(w http.ResponseWriter, r *http.Request) {
-	if !readForm(w, r, formLimit) {
-		return
-	}
-	run, err := strconv.ParseInt(r.PostFormValue(runField), 10, 64)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if r.PostFormValue("confirm") == confirmed {
-		s.toMany(w, r, s.library.AskBack(run))
-		return
-	}
+	s.takeRun(w, r, runBack{
+		queue: s.library.AskBack,
+		ask:   s.askMusicBack,
+		leave: func(err error) { s.toMany(w, r, err) },
+		show:  func(ask question) { s.render(w, r, "durchgang", "many.title", manyData{Ask: &ask}) },
+	})
+}
 
+// askMusicBack is the question about what stands of a run, an album each.
+func (s *server) askMusicBack(run int64) (question, error) {
 	stand, err := s.library.Standing(run)
 	if err == nil && len(stand) == 0 {
-		err = library.ErrNoneBack
+		err = s.library.NoBack()
 	}
 	if err != nil {
-		s.fail(w, err)
-		return
+		return question{}, err
 	}
 
 	ask := question{Title: say{Key: "care.back.title"}, Text: joined{say{Key: "many.back.count", Args: []any{len(stand)}}},
@@ -245,7 +239,17 @@ func (s *server) takeMany(w http.ResponseWriter, r *http.Request) {
 		}
 		ask.Names = append(ask.Names, one)
 	}
-	s.render(w, r, "durchgang", "many.title", manyData{Ask: &ask})
+
+	// All changes, not one per album: each disc may have a newer one.
+	all, err := s.library.Stands(run)
+	if err != nil {
+		return ask, err
+	}
+	newer, err := s.library.Newer(all)
+	if err == nil {
+		ask.Newer, err = s.rowOf(newer)
+	}
+	return ask, err
 }
 
 func (s *server) manyRoutes(mux *http.ServeMux) {
@@ -277,9 +281,7 @@ func (s *server) manyProgress(w http.ResponseWriter, _ *http.Request) {
 	if now.Stage == library.StageRunning {
 		state.Read, state.Total = now.Done+len(now.Skipped), now.Total
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(state)
+	answerState(w, state)
 }
 
 // musicBack is the run of the music that can be taken back.
