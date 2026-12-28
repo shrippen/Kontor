@@ -2,7 +2,6 @@ package books
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -19,30 +18,23 @@ const (
 	UnreadyUnchecked Unready = "unchecked" // nobody looked since the start of Kontor
 )
 
-// checked is what a library answered when asked whether it can be written; nil: it
-// was not asked yet.
-type checked struct{ why string }
-
-func (c *checked) state() Unready {
+// unready is what an answer of a library means for a preview.
+func unready(known change.Writability) Unready {
 	switch {
-	case c == nil:
+	case !known.Asked:
 		return UnreadyUnchecked
-	case c.why != "":
+	case known.Err != nil:
 		return UnreadyRefused
 	}
 	return ""
 }
 
-// check keeps what the library answered. While another writes, what was known stays.
-func (l *shelf) check(err error) error {
-	switch {
-	case errors.Is(err, change.ErrBusy):
-	case err != nil:
-		l.checked.Store(&checked{why: err.Error()})
-	default:
-		l.checked.Store(&checked{})
+// known is what the library answered the last time, without asking its disk.
+func (l *shelf) known() change.Writability {
+	if l.Changes == nil {
+		return change.Writability{}
 	}
-	return err
+	return l.Changes.Known()
 }
 
 // recheck asks each library whether it can be written, for the pages. While read-only
@@ -53,7 +45,7 @@ func (s *Service) recheck() {
 	}
 	for _, name := range s.names {
 		if lib := s.shelves[name]; lib.Changes != nil {
-			_ = lib.check(lib.Changes.TryWritable()) // kept for the page
+			_ = lib.Changes.TryWritable() // kept for the page
 		}
 	}
 }
@@ -61,8 +53,8 @@ func (s *Service) recheck() {
 // AskRecheck queues a new look where the page says that a library takes nothing in: the
 // cause may be gone, or another wrote when Kontor started.
 func (s *Service) AskRecheck() {
-	unready := func(name string) bool { return s.shelves[name].checked.Load().state() != "" }
-	if s.in == nil || !s.in.Queue.Serving() || !slices.ContainsFunc(s.names, unready) || s.in.Queue.Busy(askRecheck, "") {
+	held := func(name string) bool { return unready(s.shelves[name].known()) != "" }
+	if s.in == nil || !s.in.Queue.Serving() || !slices.ContainsFunc(s.names, held) || s.in.Queue.Busy(askRecheck, "") {
 		return
 	}
 	// A full queue: the next page asks again.
@@ -72,8 +64,8 @@ func (s *Service) AskRecheck() {
 // Refused says why libraries cannot be written: "Novels: the disk is read-only".
 func (s *Service) Refused() (out []string) {
 	for _, name := range s.names {
-		if last := s.shelves[name].checked.Load(); last.state() == UnreadyRefused {
-			out = append(out, name+": "+last.why)
+		if err := s.shelves[name].known().Err; err != nil {
+			out = append(out, name+": "+err.Error())
 		}
 	}
 	return out
@@ -147,7 +139,7 @@ func (s *Service) Unsure() string {
 		}
 		if s.in != nil {
 			now, _ := s.Progress(name)
-			out = append(out, now.Err, lib.checked.Load().state())
+			out = append(out, now.Err, unready(lib.known()))
 		}
 	}
 	if s.in != nil {

@@ -77,7 +77,6 @@ type shelf struct {
 	ended    atomic.Int64            // the changes the last scan saw, see unread
 	blocks   atomic.Pointer[[]Block] // see Blocks
 	silent   atomic.Pointer[unheard] // by the last look at the folders, see silent
-	checked  atomic.Pointer[checked] // whether it can be written
 	unseen   atomic.Pointer[string]  // why the last look could not read its folder of the inbox
 	broken   sync.Map                // model.File: broken for good, see damaged
 }

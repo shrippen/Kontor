@@ -1,12 +1,11 @@
 package books
 
 import (
-	"errors"
 	"os"
 	"testing"
 
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
-	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
 
@@ -78,7 +77,13 @@ func TestReadyWritable(t *testing.T) {
 			}
 		}
 		stage("asked for just now", model.StageReady, "")
-		w.restart(t)
+		anew := func() { // what a library answered is gone with the program
+			for name, folders := range w.folders {
+				w.use(name, apply.New(folders, apply.Writable))
+			}
+			w.restart(t)
+		}
+		anew()
 		stage("started anew", model.StageYours, UnreadyUnchecked)
 		before := w.Unsure()
 		w.watched(t)
@@ -87,7 +92,7 @@ func TestReadyWritable(t *testing.T) {
 			"a scan": func() { w.scanned(t) },
 			"a page": func() { w.AskRecheck(); w.idle(t) },
 		} {
-			w.shelves[novels].checked.Store(nil)
+			anew()
 			look()
 			stage(name, model.StageReady, "")
 		}
@@ -100,10 +105,6 @@ func TestReadyWritable(t *testing.T) {
 		stage("read-only disk", model.StageYours, UnreadyRefused)
 		if got := w.Refused(); len(got) != 1 {
 			t.Errorf("told %q", got)
-		}
-		must(t, w.shelves[novels].check(nil))
-		if err := w.shelves[novels].check(change.ErrBusy); !errors.Is(err, change.ErrBusy) || len(w.Refused()) != 0 {
-			t.Error("another writer says something of the library")
 		}
 		must(t, os.Chmod(w.library(), 0o755))
 	})
