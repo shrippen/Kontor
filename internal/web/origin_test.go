@@ -154,6 +154,31 @@ func (w originWorld) shows(address, lang string, wants ...string) string {
 var ferry = model.Candidate{ReleaseID: ferryRelease, Title: "Night <Ferry>", Artist: "Test & Duo", Year: 2018, Country: "JP", Format: "CD",
 	Match: 97.5, BySource: true}
 
+// grouped wants one row for each source, the expected one last, readable
+// names and the technical fields folded.
+func grouped(t *testing.T, section string) {
+	t.Helper()
+	row := func(source string) (int, string) {
+		cell := `data-label="Quelle">` + source + `</td>`
+		if n := strings.Count(section, cell); n != 1 {
+			t.Fatalf("%s: %d rows:\n%s", source, n, section)
+		}
+		at := strings.Index(section, cell)
+		text, _, _ := strings.Cut(section[at:], "</tr>")
+		return at, text
+	}
+	file, fileRow := row("aus der Datei")
+	brainz, brainzRow := row("MusicBrainz")
+	if file > brainz {
+		t.Errorf("MusicBrainz is not last:\n%s", section)
+	}
+	shown, folded, _ := strings.Cut(brainzRow, "<details>")
+	if !strings.Contains(fileRow, "Kommentar") || !strings.Contains(shown, "Titel") || strings.Contains(shown, "MUSICBRAINZ_ALBUMID") ||
+		!strings.Contains(folded, "<summary>und ") || !strings.Contains(folded, "<code>MUSICBRAINZ_ALBUMID</code>") {
+		t.Errorf("rows:\n%s\n%s", fileRow, brainzRow)
+	}
+}
+
 // The album page says why its release was taken and where each field comes from (#291).
 func TestOriginPicked(t *testing.T) {
 	other := model.Candidate{ReleaseID: "22222222-2222-3333-4444-555555555555", Title: "<script>other()</script>", Match: 60, Missing: 2, Wide: true}
@@ -163,11 +188,11 @@ func TestOriginPicked(t *testing.T) {
 
 	body := w.shows(address, "de", "Du hast sie aus den Kandidaten gewählt.", "Von dir eingelagert", "https://musicbrainz.org/release/"+ferryRelease,
 		"Night &lt;Ferry&gt;", "Test &amp; Duo", "&lt;script&gt;", "!<script>other", "97 %", "von der Herkunftsseite genannt",
-		"fehlende Titel: 2", "nur über die erweiterte Suche", "<code>TITLE</code>", "MusicBrainz", "<code>COMMENT</code>", "aus der Datei",
-		"Liedtextdateien", "Liedtextquelle", "Titel: 1", "!Die Tags wurden später", "!Dazu wurde nichts")
+		"fehlende Titel: 2", "nur über die erweiterte Suche", "Liedtextdateien (lrclib, Titel 1)", "!Die Tags wurden später", "!Dazu wurde nichts")
 	if strings.Contains(body, "Harbour") {
 		t.Errorf("the report holds a value of a tag:\n%s", body)
 	}
+	grouped(t, body)
 	w.shows(address, "en", "You chose it from the candidates.", "Imported by you", "from the file", "found by the wider search only", "lyric source")
 }
 
@@ -198,7 +223,7 @@ func TestOriginBootleg(t *testing.T) {
 	w := originOf(t, "bootleg/Ferry")
 	w.takeIn("")
 	address, _ := w.album()
-	w.shows(address, "de", "Bootleg: keine Ausgabe", "Bootleg-Kennzeichen", "<code>RELEASESTATUS</code>")
+	w.shows(address, "de", "Bootleg: keine Ausgabe", "Bootleg-Kennzeichen")
 	w.shows(address, "en", "Bootleg: no release")
 }
 

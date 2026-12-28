@@ -2181,7 +2181,6 @@ origin.reason.tied: as good as another release
 origin.reason.preferred: ahead by preference
 origin.reason.unscored: not scored
 origin.fields: Fields
-origin.field: Field
 origin.field.cover: Cover
 origin.field.lyrics: Lyric files
 origin.source: Source
@@ -2196,4 +2195,6 @@ origin.source.lyrics: lyric source
 origin.source.folder: file of the inbox folder
 origin.source.embedded: picture inside the tracks
 origin.source.there: already in the album
-origin.tracks: "Tracks:"
+origin.tracks: "Tracks"
+origin.more: "and %s more"
+origin.technical: "technical fields: %s"

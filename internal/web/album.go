@@ -83,7 +83,8 @@ type albumData struct {
 
 	Queue sounds // what player.js plays of the album
 
-	Origin history.Origin // how it came in
+	Origin  history.Origin // how it came in
+	Sources []sourceRow    // its fields by source
 }
 
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
@@ -140,8 +141,12 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 // pastOf reads what the history tells of the album.
 func (s *server) pastOf(data *albumData) (err error) {
 	folder := data.Entry.Album.Folder
-	if data.Origin, err = s.history.OriginOf(folder); err != nil || data.Tab != historyTab {
+	if data.Origin, err = s.history.OriginOf(folder); err != nil {
 		return err
+	}
+	data.Sources = bySource(data.Origin.Report)
+	if data.Tab != historyTab {
+		return nil
 	}
 	data.History, err = s.daysOf(folder)
 	return err

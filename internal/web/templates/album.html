@@ -57,9 +57,12 @@
   <div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "origin.release"}}</th><th class="num">{{t $l "origin.match"}}</th><th>{{t $l "origin.reasons"}}</th></tr></thead><tbody>
   {{range .Candidates}}<tr><td data-label="{{t $l "origin.release"}}"><a href="https://musicbrainz.org/release/{{.ID}}" rel="noreferrer">{{or .Title .ID}}{{with .Artist}} – {{.}}{{end}}</a>{{if .Year}} ({{.Year}}){{end}}{{with .Country}} · {{.}}{{end}}{{with .Format}} · {{.}}{{end}}{{if eq .ID $chosen}} <span class="pill" data-state="ok">{{t $l "origin.chosen"}}</span>{{end}}</td><td class="num" data-label="{{t $l "origin.match"}}">{{if .Percent}}{{.Percent}} %{{else}}–{{end}}</td><td data-label="{{t $l "origin.reasons"}}">{{if or .Missing .Reasons}}<ul class="reasons">{{if .Missing}}<li>{{t $l "inbox.missing" (num $l .Missing)}}</li>{{end}}{{range .Reasons}}<li>{{t $l (print "origin.reason." .)}}</li>{{end}}</ul>{{else}}–{{end}}</td></tr>{{end}}
   </tbody></table></div></section>{{end}}
-  {{if .Fields}}<section><h2 class="h-label">{{t $l "origin.fields"}}</h2>
-  <div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "origin.field"}}</th><th>{{t $l "origin.source"}}</th></tr></thead><tbody>
-  {{range .Fields}}<tr><td data-label="{{t $l "origin.field"}}">{{if or (eq .Name "cover") (eq .Name "lyrics")}}{{t $l (print "origin.field." .Name)}}{{else}}{{template "tag-name" (list $l .Name)}}{{end}}</td><td data-label="{{t $l "origin.source"}}">{{range $i, $f := .From}}{{if $i}}<br>{{end}}{{t $l (print "origin.source." $f.Source)}}{{with $f.Detail}} (<code>{{.}}</code>){{end}}{{if $f.Tracks}} <span class="sub">{{t $l "origin.tracks"}} {{range $n, $tr := $f.Tracks}}{{if $n}}, {{end}}{{$tr}}{{end}}</span>{{end}}{{end}}</td></tr>{{end}}
+  {{if $d.Sources}}<section><h2 class="h-label">{{t $l "origin.fields"}}</h2>
+  <div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "origin.source"}}</th><th>{{t $l "origin.fields"}}</th></tr></thead><tbody>
+  {{range $d.Sources}}<tr><td data-label="{{t $l "origin.source"}}">{{t $l (print "origin.source." .Source)}}</td><td data-label="{{t $l "origin.fields"}}">{{template "origin-fields" (list $l .Fields)}}{{if .Technical}}<details><summary>{{t $l (or (and .Fields "origin.more") "origin.technical") (num $l (len .Technical))}}</summary>{{template "origin-fields" (list $l .Technical)}}</details>{{end}}</td></tr>{{end}}
   </tbody></table></div></section>{{end}}
 {{else}}<p>{{t $l "origin.none"}}</p>{{end}}
 </div></details>{{end}}
+
+{{/* origin-fields names fields in running text: (language, fields). */}}
+{{define "origin-fields"}}{{$l := index . 0}}{{range $i, $f := index . 1}}{{if $i}}, {{end}}{{if or (eq $f.Name "cover") (eq $f.Name "lyrics")}}{{t $l (print "origin.field." $f.Name)}}{{else}}{{$label := tagLabel $l $f.Name}}{{if eq $label $f.Name}}<code>{{$f.Name}}</code>{{else}}{{$label}}{{end}}{{end}}{{if or $f.Detail $f.Tracks}} ({{$f.Detail}}{{if and $f.Detail $f.Tracks}}, {{end}}{{if $f.Tracks}}{{t $l "origin.tracks"}} {{range $n, $tr := $f.Tracks}}{{if $n}}, {{end}}{{$tr}}{{end}}{{end}}){{end}}{{end}}{{end}}

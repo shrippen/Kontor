@@ -2181,7 +2181,6 @@ origin.reason.tied: gleich gut wie eine andere Ausgabe
 origin.reason.preferred: nach Vorliebe vorn
 origin.reason.unscored: nicht bewertet
 origin.fields: Felder
-origin.field: Feld
 origin.field.cover: Cover
 origin.field.lyrics: Liedtextdateien
 origin.source: Quelle
@@ -2196,4 +2195,6 @@ origin.source.lyrics: Liedtextquelle
 origin.source.folder: Datei aus dem Eingangsordner
 origin.source.embedded: Bild aus den Titeln
 origin.source.there: schon im Album
-origin.tracks: "Titel:"
+origin.tracks: "Titel"
+origin.more: "und %s weitere"
+origin.technical: "%s technische Felder"
