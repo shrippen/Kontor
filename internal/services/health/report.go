@@ -53,6 +53,7 @@ type Unchecked struct {
 type Trash struct {
 	Places  []Place
 	History []model.HealthDay // of its bytes; the last is its size
+	Shut    int               // folders the size lacks
 }
 
 // Size is the last one counted.
@@ -248,6 +249,12 @@ func (s *Service) trash(out *Report, at map[string]int, p Place) error {
 		out.Trashes = append(out.Trashes, Trash{})
 	}
 	out.Trashes[i].Places = append(out.Trashes[i].Places, p)
+
+	shut, _, err := s.Store.Note(shutPrefix + p.name())
+	if err != nil {
+		return err
+	}
+	out.Trashes[i].Shut = max(out.Trashes[i].Shut, int(shut))
 
 	days, err := s.Store.Days(trashPrefix + p.name())
 	if len(days) > len(out.Trashes[i].History) {

@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -189,6 +190,11 @@ func TestAPIHealth(t *testing.T) {
 	if err := healths[server].Measure(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	// The count of today goes on beside; of the folders it writes the same.
+	store := repos.NewHealth(databases[server])
+	if err := errors.Join(store.SetDay("trash:trash", "2026-01-01", 3_000_000), store.SetNote("shut:trash", 1)); err != nil {
+		t.Fatal(err)
+	}
 	healths[server].Heard(model.ServiceMusicBrainz, model.OutsideStatus, http.StatusServiceUnavailable)
 	res, got := call(t, server, http.MethodGet, "/api/v1/health", tokenOf(t, server), "")
 	disks, _ := got["disks"].([]any)
@@ -198,6 +204,9 @@ func TestAPIHealth(t *testing.T) {
 	}
 	if service := got["services"].([]any)[0].(map[string]any); service["status"] != 503.0 || service["answered"] != nil {
 		t.Errorf("service: %v", service)
+	}
+	if trash := got["trashes"].([]any)[0].(map[string]any); trash["bytes"] == nil || trash["shut_folders"] != 1.0 {
+		t.Errorf("trash: %v", trash)
 	}
 }
 

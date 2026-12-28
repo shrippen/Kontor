@@ -24,11 +24,15 @@ func Heard(folders files.Folders, place model.Place) (model.Track, error) {
 	}, nil)
 }
 
-// audible tells whether a name below a folder may be heard: music, no part of
-// it hidden ("._01.flac", ".kontor-x/01.flac"), and no link that leaves the
-// folder.
+// audible tells whether a name below a folder may be heard: music that is no
+// leftover ("._01.flac", ".kontor-x.flac") nor in a hidden folder, and no link
+// that leaves the folder. "...One.flac" is music.
 func audible(folders files.Folders, folder model.Place, name string) bool {
-	if !model.IsAudio(name) || !filepath.IsLocal(name) || strings.Contains("/"+name, "/.") {
+	if !model.IsAudio(name) || !filepath.IsLocal(name) {
+		return false
+	}
+	parent, file := filepath.Split(name)
+	if strings.Contains("/"+parent, "/.") || model.AppleDouble(file) || strings.HasPrefix(file, model.OwnPrefix) {
 		return false
 	}
 	dir, err := folders.Abs(folder)

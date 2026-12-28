@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"kontor/internal/services/jobs"
+	"kontor/internal/testkit"
 )
 
 // A repair that hangs with its disk holds up no start, but the end waits for it.
@@ -34,7 +35,8 @@ func TestRepairFirst(t *testing.T) {
 // Told to stop, the start waits no longer for the repair; what changes music
 // waits until it is over.
 func TestRepairEnded(t *testing.T) {
-	a := &app{queue: jobs.New(), runs: jobs.New(), measures: jobs.New(), examples: jobs.New()}
+	config(t, testkit.Folders(t), false)
+	a := opened(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stopped, stop := context.WithCancel(ctx)
@@ -50,7 +52,7 @@ func TestRepairEnded(t *testing.T) {
 		t.Fatal("the end waits for the repair")
 	}
 
-	go a.work(ctx)
+	a.serveQueues(ctx)
 	waitFor(t, "the queue that changes nothing", a.examples.Serving)
 	// Asked for meanwhile, it waits; the pages do not say "read-only".
 	queues := []*jobs.Queue{a.queue, a.runs, a.measures}
@@ -67,4 +69,6 @@ func TestRepairEnded(t *testing.T) {
 	}
 	close(stuck)
 	waitFor(t, "the jobs", func() bool { return ran.Load() == int32(len(queues)) })
+	cancel()
+	a.running.Wait()
 }

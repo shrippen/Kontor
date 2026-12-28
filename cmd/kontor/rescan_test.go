@@ -41,9 +41,8 @@ func TestRescanAfterRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	served := make(chan struct{})
-	go func() { a.workBooks(ctx); close(served) }()
-	defer func() { cancel(); <-served; a.running.Wait() }()
+	a.serveQueues(ctx)
+	defer func() { cancel(); a.running.Wait() }()
 	<-held
 	fixes, _, _, err := a.care.Texts(booksName)
 	if err != nil || len(fixes) != 1 {

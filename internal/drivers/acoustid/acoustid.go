@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
@@ -18,8 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/time/rate"
-
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 )
 
@@ -39,9 +37,6 @@ const (
 	statusOK = "ok"
 )
 
-// errTooLong is an answer over maxAnswer.
-var errTooLong = errors.New("answer too long")
-
 // Numbers of AcoustID's errors.
 const (
 	codeFingerprint = 3 // the fingerprint is none
@@ -53,20 +48,17 @@ const (
 
 // Client asks AcoustID.
 type Client struct {
-	client  *http.Client
+	service *outside.Client
 	key     string // secret, as is user: never part of an error
 	user    string
-	limiter *rate.Limiter
 }
 
 // New returns a client with the API key of the application and that of the
 // user, which lookups need from 2027 on. A nil http is a plain one with a
 // timeout.
 func New(client *http.Client, key, user string) *Client {
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
-	}
-	return &Client{client: client, key: key, user: user, limiter: rate.NewLimiter(rate.Limit(perSecond), 1)}
+	rules := outside.Rules{Agent: agent, PerSecond: perSecond, Timeout: timeout, Most: maxAnswer}
+	return &Client{service: outside.New(client, rules), key: key, user: user}
 }
 
 // Lookup returns what AcoustID knows of a sound of this length; nothing for
@@ -85,7 +77,7 @@ func (c *Client) Identify(ctx context.Context, fingerprint string, length time.D
 	// Release groups tell live from studio. Without "compress": the server
 	// trips over it where a recording has no release group.
 	got, err := c.ask(ctx, fingerprint, length, "recordings releasegroups")
-	if errors.Is(err, errTooLong) {
+	if errors.Is(err, outside.ErrTooLong) {
 		return nil, nil // as long the next time: it must not end every night here
 	}
 	if err != nil {
@@ -97,7 +89,8 @@ func (c *Client) Identify(ctx context.Context, fingerprint string, length time.D
 // ask sends a lookup that wants meta; the answer for a file AcoustID cannot
 // take is empty.
 func (c *Client) ask(ctx context.Context, fingerprint string, length time.Duration, meta string) (answer, error) {
-	data, status, err := c.post(ctx, url.Values{
+	// The keys go into the body: an address ends up in logs.
+	data, status, err := c.service.Post(ctx, address, url.Values{
 		"client":      {c.key},
 		"user":        {c.user},
 		"duration":    {strconv.Itoa(int(math.Round(length.Seconds())))},
@@ -112,44 +105,6 @@ func (c *Client) ask(ctx context.Context, fingerprint string, length time.Durati
 		return answer{}, fmt.Errorf("acoustid: %w", err)
 	}
 	return got, nil
-}
-
-// post sends one request, the keys in its body: an address ends up in logs.
-func (c *Client) post(ctx context.Context, form url.Values) ([]byte, int, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, 0, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, strings.NewReader(form.Encode()))
-	if err != nil {
-		return nil, 0, withoutAddress(err)
-	}
-	req.Header.Set("User-Agent", agent)
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return nil, 0, withoutAddress(err)
-	}
-	defer resp.Body.Close()
-
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
-	if err != nil {
-		return nil, 0, withoutAddress(err)
-	}
-	if len(data) > maxAnswer {
-		return nil, 0, fmt.Errorf("%w: over %d bytes", errTooLong, maxAnswer)
-	}
-	return data, resp.StatusCode, nil
-}
-
-// withoutAddress keeps the cause of net/http's error and drops the address
-// it quotes.
-func withoutAddress(err error) error {
-	var quoting *url.Error
-	if errors.As(err, &quoting) {
-		return quoting.Err
-	}
-	return err
 }
 
 // answer is what Kontor reads of a lookup.

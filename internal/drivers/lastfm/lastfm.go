@@ -7,13 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"time"
 
-	"golang.org/x/time/rate"
-
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 )
 
@@ -24,8 +22,6 @@ const (
 	perSecond = 1
 	// timeout ends a request: a preview waits for it.
 	timeout = 10 * time.Second
-	// maxRedirects is where a chain of redirects ends.
-	maxRedirects = 3
 	// maxAnswer is the longest answer read, in bytes.
 	maxAnswer = 1 << 20
 
@@ -44,37 +40,19 @@ const (
 )
 
 var (
-	errBusy     = errors.New("too many requests")
-	errRedirect = errors.New("redirect refused")
+	errBusy = errors.New("too many requests")
 )
 
 // Client asks Last.fm.
 type Client struct {
-	client  *http.Client
-	key     string // secret: never part of an error
-	limiter *rate.Limiter
+	ask *outside.Client
+	key string // secret: never part of an error
 }
 
 // New returns a client with the API key. A nil http is a plain one with a
 // timeout.
 func New(client *http.Client, key string) *Client {
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
-	}
-	own := *client
-	own.CheckRedirect = checkRedirect
-	return &Client{client: &own, key: key, limiter: rate.NewLimiter(rate.Limit(perSecond), 1)}
-}
-
-// checkRedirect follows only on the same host and never down to http: the
-// Referer of a redirect holds the address, and that the key.
-func checkRedirect(next *http.Request, via []*http.Request) error {
-	first := via[0]
-	downgrade := first.URL.Scheme == "https" && next.URL.Scheme != "https"
-	if next.URL.Host != first.URL.Host || downgrade || len(via) >= maxRedirects {
-		return errRedirect
-	}
-	return nil
+	return &Client{ask: outside.New(client, outside.Rules{Agent: agent, PerSecond: perSecond, Timeout: timeout, Most: maxAnswer}), key: key}
 }
 
 // Album returns the genres of an album, the heaviest first. An album Last.fm
@@ -103,44 +81,11 @@ func (c *Client) topTags(ctx context.Context, method string, query url.Values) (
 
 // get sends one request. No error names the address: it holds the key.
 func (c *Client) get(ctx context.Context, method string, query url.Values) ([]byte, int, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, 0, err
-	}
 	query.Set("method", method)
 	query.Set("autocorrect", "1")
 	query.Set("format", "json")
 	query.Set("api_key", c.key)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address+"?"+query.Encode(), nil)
-	if err != nil {
-		return nil, 0, withoutAddress(err)
-	}
-	req.Header.Set("User-Agent", agent)
-
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return nil, 0, withoutAddress(err)
-	}
-	defer resp.Body.Close()
-
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
-	if err != nil {
-		return nil, 0, withoutAddress(err)
-	}
-	if len(data) > maxAnswer {
-		return nil, 0, fmt.Errorf("answer over %d bytes", maxAnswer)
-	}
-	return data, resp.StatusCode, nil
-}
-
-// withoutAddress keeps the cause of net/http's error and drops the address
-// it quotes, e.g. `Get "https://…&api_key=…": EOF` becomes `EOF`.
-func withoutAddress(err error) error {
-	var quoting *url.Error
-	if errors.As(err, &quoting) {
-		return quoting.Err
-	}
-	return err
+	return c.ask.Get(ctx, address+"?"+query.Encode(), nil)
 }
 
 // tag is one of the words listeners gave, with its weight from 0 to 100.
