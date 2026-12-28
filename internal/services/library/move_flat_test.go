@@ -2,6 +2,7 @@ package library_test
 
 import (
 	"fmt"
+	"os"
 	"runtime"
 	"slices"
 	"testing"
@@ -21,7 +22,23 @@ func flatAlbum(t *testing.T, folder string) *trip {
 	}
 	w.scanned(t)
 	w.protect(t, folder)
+	w.noteTrack(t, folder, "2.flac")
 	return w
+}
+
+// noteTrack gives a track what Kontor keeps by folder and name.
+func (w *trip) noteTrack(t *testing.T, folder, name string) {
+	t.Helper()
+	for _, query := range []string{
+		"INSERT INTO track_notes (folder, name, instrumental) VALUES (?, ?, 1)",
+		"INSERT INTO checked (folder, name, size, changed, damage) VALUES (?, ?, 1, 2, '')",
+		"INSERT INTO prints (folder, name, size, changed, length_ms, items) VALUES (?, ?, 1, 2, 3, x'00')",
+		"INSERT INTO doubles (grp, key, folder, name) VALUES (1, 'k', ?, ?)",
+	} {
+		if _, err := w.db.Exec(query, folder, name); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // flatMoved is flatAlbum where the rules want it: what an import places goes
@@ -123,17 +140,44 @@ func TestMoveFlatDiscsError(t *testing.T) {
 
 // A crash before or after any step: the start finishes the album, and it can
 // be taken back.
-func TestMoveFlatDiscsCrash(t *testing.T) {
+func TestMoveFlatDiscsCrash(t *testing.T) { crashEverywhere(t, unread) }
+
+// So too if the library is read before the start: the catalogue then knows the
+// tracks that moved at their new places only.
+func TestMoveFlatDiscsCrashRead(t *testing.T) { crashEverywhere(t, readBetween) }
+
+// moment is when the program dies, seen from the step.
+type moment string
+
+const (
+	ahead  moment = "before"
+	behind moment = "after"
+)
+
+// between is what happens from the crash to the start.
+type between int
+
+const (
+	unread between = iota
+	readBetween
+)
+
+func crashEverywhere(t *testing.T, then between) {
 	for folder, steps := range flatSteps {
 		for at := range steps {
-			t.Run(fmt.Sprint(folder, " before ", at), func(t *testing.T) { crashMoving(t, folder, at, true) })
-			t.Run(fmt.Sprint(folder, " after ", at), func(t *testing.T) { crashMoving(t, folder, at, false) })
+			for _, when := range []moment{ahead, behind} {
+				t.Run(fmt.Sprint(folder, " ", when, " ", at), func(t *testing.T) { crashMoving(t, folder, at, when, then) })
+			}
 		}
 	}
 }
 
-func crashMoving(t *testing.T, folder string, at int, ahead bool) {
+func crashMoving(t *testing.T, folder string, at int, when moment, then between) {
 	w := flatAlbum(t, folder)
+	// A scan drops what MusicBrainz was found to say, move or not.
+	if _, err := w.db.Exec("DELETE FROM revised"); err != nil {
+		t.Fatal(err)
+	}
 	before := w.state(t)
 	died := make(chan struct{})
 	die := func(n int) {
@@ -142,7 +186,7 @@ func crashMoving(t *testing.T, folder string, at int, ahead bool) {
 			runtime.Goexit()
 		}
 	}
-	if ahead {
+	if when == ahead {
 		w.before = func(n int) error { die(n); return nil }
 	} else {
 		w.step = die
@@ -157,6 +201,9 @@ func crashMoving(t *testing.T, folder string, at int, ahead bool) {
 	}
 
 	w.before, w.step = nil, nil
+	if then == readBetween {
+		w.scanned(t)
+	}
 	w.start(t)
 	if left, err := w.library.Unfinished(); err != nil || left.Waiting != 0 {
 		t.Fatalf("left %+v %v", left, err)
@@ -164,6 +211,79 @@ func crashMoving(t *testing.T, folder string, at int, ahead bool) {
 	if got := w.files(t); !slices.Equal(got, flatMoved) {
 		t.Errorf("files %q", got)
 	}
+	if got, want := w.keptAt(t), []string{"Cy/Big/Disc 01", "Cy/Big/Disc 02"}; !slices.Equal(got, want) {
+		t.Errorf("protected %q, want %q", got, want)
+	}
 	w.back(t, 1)
 	differ(t, w.state(t), before)
+}
+
+// discs puts a track of each of these discs of one album, and the files beside.
+func discs(t *testing.T, tracks map[string]string, others ...string) *trip {
+	t.Helper()
+	w := travelBy(t, discRules(t))
+	for rel, disc := range tracks {
+		w.audio(t, rel, tagsOf("Cy", "Big", "2004", disc, "1", "One"))
+	}
+	for _, name := range others {
+		w.put(t, name)
+	}
+	w.scanned(t)
+	return w
+}
+
+// What an import places goes to the first disc of the album, also from a
+// folder that holds later ones.
+func TestMoveFlatDiscsLater(t *testing.T) {
+	tracks := map[string]string{"Cy/Old/CD1/1.flac": "1", "Cy/Old/2.flac": "2", "Cy/Old/3.flac": "3"}
+	w := discs(t, tracks, "Cy/Old/cover.jpg", "Cy/Old/rip.cue")
+	w.moveBack(t, []string{
+		"Cy/Big/Disc 01/01 - One.flac", "Cy/Big/Disc 01/cover.jpg", "Cy/Big/Disc 01/rip.cue",
+		"Cy/Big/Disc 02/01 - One.flac", "Cy/Big/Disc 03/01 - One.flac",
+	}, nil)
+
+	w = discs(t, tracks, "Cy/Old/cover.jpg", "Cy/Old/CD1/cover.jpg")
+	want := []string{"Cy/Old names Disc 01/cover.jpg"}
+	if got := w.left(t); !slices.Equal(got, want) {
+		t.Errorf("left %q, want %q", got, want)
+	}
+}
+
+// What is left of a parted folder below the album goes to the album's folder.
+func TestMoveFlatDiscsBelow(t *testing.T) {
+	w := discs(t, map[string]string{"Cy/Old/CD1/1.flac": "1", "Cy/Old/CD1/2.flac": "2"},
+		"Cy/Old/CD1/booklet.pdf", "Cy/Old/CD1/Scans/back.jpg", "Cy/Old/CD1/cover.jpg")
+	w.moveBack(t, []string{
+		"Cy/Big/Disc 01/01 - One.flac", "Cy/Big/Disc 01/cover.jpg", "Cy/Big/Disc 02/01 - One.flac",
+		"Cy/Big/Scans/back.jpg", "Cy/Big/booklet.pdf",
+	}, nil)
+}
+
+// A new disc folder beside one that differs only in case, or where a file of
+// that name stays or goes, keeps the album where it is.
+func TestMoveFlatDiscsBlocked(t *testing.T) {
+	for _, c := range []struct{ name, folder, file, empty, want string }{
+		{name: "spelled", folder: "Cy/Old", file: "disc 01/scan.jpg", want: "spelling disc 01"},
+		{name: "spelled empty", folder: "Cy/Big", empty: "disc 02", want: "spelling disc 02"},
+		{name: "file in the way", folder: "Cy/Old", file: "Disc 01", want: "names Disc 01"},
+		{name: "file that stays", folder: "Cy/Big", file: "disc 02", want: "names Disc 02"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := discs(t, map[string]string{c.folder + "/1.flac": "1", c.folder + "/2.flac": "2"})
+			if c.file != "" {
+				w.put(t, c.folder+"/"+c.file)
+			}
+			if c.empty != "" {
+				if err := os.Mkdir(w.path(c.folder+"/"+c.empty), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			w.scanned(t)
+
+			want := []string{c.folder + " " + c.want}
+			if got := w.left(t); !slices.Equal(got, want) {
+				t.Errorf("left %q, want %q", got, want)
+			}
+		})
+	}
 }

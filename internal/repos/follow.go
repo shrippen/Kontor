@@ -50,10 +50,7 @@ func follow(tx *sql.Tx, change model.Change) (restore func() error, err error) {
 	}
 
 	files := shiftedBy(change)
-	folders, err := foldersOf(tx, files)
-	if err != nil {
-		return restore, err
-	}
+	folders := foldersOf(files)
 	for _, table := range byFile {
 		for _, f := range files {
 			if _, err := tx.Exec("UPDATE OR REPLACE "+table+" SET folder = ?, name = ? WHERE folder = ? AND name = ?",
@@ -164,15 +161,12 @@ func shiftedBy(change model.Change) (files []shifted) {
 }
 
 // foldersOf are the folders each folder goes to, in order: those of its tracks,
-// or of all its files if it has none. Call it before the catalogue is read anew.
-func foldersOf(tx *sql.Tx, files []shifted) (map[string][]string, error) {
+// or of all its files if it has none. A track is told by its name, not by the
+// catalogue: a scan after a crash may have read it at its new place already.
+func foldersOf(files []shifted) map[string][]string {
 	all, tracks := map[string][]string{}, map[string][]string{}
 	for _, f := range files {
-		var track bool
-		if err := tx.QueryRow("SELECT EXISTS (SELECT 1 FROM tracks WHERE folder = ? AND name = ?)", f.folder, f.name).Scan(&track); err != nil {
-			return nil, err
-		}
-		if track {
+		if model.IsAudio(f.name) && !strings.HasPrefix(f.name, ".") {
 			add(tracks, f.folder, f.toFolder)
 		}
 		add(all, f.folder, f.toFolder)
@@ -187,7 +181,7 @@ func foldersOf(tx *sql.Tx, files []shifted) (map[string][]string, error) {
 			delete(all, from)
 		}
 	}
-	return all, nil
+	return all
 }
 
 func add(folders map[string][]string, from, to string) {

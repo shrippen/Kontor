@@ -37,7 +37,7 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	}
 
 	var data []byte
-	if isAudio(abs) {
+	if model.IsAudio(abs) {
 		if err = files.Ordinary(abs); err == nil {
 			data, err = readImage(abs)
 		}
@@ -92,7 +92,7 @@ func SmallCover(folders files.Folders, place model.Place) (model.Cover, error) {
 	if err != nil {
 		return model.Cover{}, fmt.Errorf("read cover: %w", err)
 	}
-	if !info.Mode().IsRegular() || (!isAudio(abs) && info.Size() > maxPicture) {
+	if !info.Mode().IsRegular() || (!model.IsAudio(abs) && info.Size() > maxPicture) {
 		return model.Cover{}, nil
 	}
 
@@ -105,7 +105,7 @@ func SmallCover(folders files.Folders, place model.Place) (model.Cover, error) {
 
 // pictureAt reads a picture file, or the front picture of a track.
 func pictureAt(folders files.Folders, place model.Place, abs string) ([]byte, error) {
-	if !isAudio(abs) {
+	if !model.IsAudio(abs) {
 		data, err := files.ReadFile(abs)
 		if err != nil {
 			return nil, fmt.Errorf("read cover: %w", err)

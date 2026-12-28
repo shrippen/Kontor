@@ -308,6 +308,7 @@ func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry,
 	if err != nil {
 		return err
 	}
+	dests := make([]string, 0, len(found))
 	for _, file := range found {
 		one := Moved{From: file.Name, To: file.Name, Kind: MovedOther, size: file.Size, changed: file.Changed}
 		to, track := names[file.Name]
@@ -318,12 +319,16 @@ func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry,
 		case checks.IsLyric(file.Name) && ofTrack:
 			one.To, one.Kind = stem+path.Ext(file.Name), MovedLyrics
 		default:
-			in := out.folderOf(file.Name)
-			one.To = parts.of(in, shifts.of(in, file.Name))
+			if in := out.folderOf(file.Name); parts.folders[in] {
+				one.To = parts.of(in, file.Name)
+			} else {
+				one.To = shifts.of(in, file.Name)
+			}
 			if checks.IsLyric(file.Name) {
 				one.Kind = MovedLyrics
 			}
 		}
+		dests = append(dests, one.To)
 		if out.To != out.Folder || one.From != one.To {
 			out.add(one)
 		}
@@ -331,8 +336,18 @@ func (m *mover) list(ctx context.Context, out *AlbumMove, entries []model.Entry,
 	if err := namesApart(*out, found); err != nil {
 		return err
 	}
+	if err := m.apartFrom(out.To, dests, names); err != nil {
+		return err
+	}
 	out.Empty, err = m.empty(*out)
 	return err
+}
+
+// apartFrom is apart with the folders without a file in the new folder.
+func (m *mover) apartFrom(to string, dests []string, names map[string]string) error {
+	// What cannot be looked at, or is not there, is for fits to tell.
+	empty, _ := scan.Bare(m.s.folders, model.Place{Root: model.RootLibrary, Rel: to})
+	return apart(dests, empty, names)
 }
 
 // stemsOf maps the stem of each track to its new one: "01 x.lrc" goes with
