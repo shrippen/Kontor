@@ -1,6 +1,7 @@
 package change_test
 
 import (
+	"context"
 	"errors"
 	"maps"
 	"os"
@@ -148,5 +149,18 @@ func TestTrashLinked(t *testing.T) {
 	files, _, err := w.good().Trash(t.Context())
 	if err != nil || files["a.flac"] != 3 || len(files) != 1 {
 		t.Errorf("%v %v, want a.flac", files, err)
+	}
+}
+
+// A count that is called off ends with the ctx.
+func TestTrashCalledOff(t *testing.T) {
+	w := newWorld(t)
+	if err := os.MkdirAll(w.folders[model.RootTrash], 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, _, err := w.good().Trash(ctx); !errors.Is(err, context.Canceled) {
+		t.Errorf("called off: %v", err)
 	}
 }

@@ -52,6 +52,7 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 				return a.books.Shut(library)
 			},
 			Damaged:  repos.NewAlbums(d).Damaged,
+			Trash:    a.trashSize,
 			NotOver:  past.NotOver,
 			Failed:   past.Failed,
 			Backup:   func() (time.Time, error) { return db.Newest(a.backups) },
@@ -64,6 +65,21 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 		queue.OnFail(out.JobFailed)
 	}
 	return out
+}
+
+// trashSize is what the page of the trash counts, added up.
+func (a *app) trashSize(ctx context.Context, library string) (int64, int, error) {
+	found, shut, err := a.libraries[library].Trash(ctx)
+	// Not made yet: the measuring has told a missing disk before.
+	if errors.Is(err, change.ErrNoTrash) {
+		return 0, 0, nil
+	}
+
+	var size int64
+	for _, bytes := range found {
+		size += bytes
+	}
+	return size, len(shut), err
 }
 
 // sendReport is notify.Send, taking a message that may have come as sent, as

@@ -1896,6 +1896,8 @@ health.free.history: Freier Platz je Tag
 health.trash: Papierkorb
 health.trash.size: im Papierkorb
 health.trash.history: Größe des Papierkorbs je Tag
+health.trash.shut.one: "Nicht gelesen, keine Rechte: 1 Ordner"
+health.trash.shut: "Nicht gelesen, keine Rechte: %s Ordner"
 health.nohistory: Der Verlauf erscheint ab dem zweiten Tag.
 health.place.library: Bibliothek
 health.place.inbox: Eingang
