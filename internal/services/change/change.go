@@ -42,6 +42,8 @@ var (
 	ErrUnfinished = errors.New("an earlier change of this album comes first")
 	// ErrOutdated means the preview would leave the originals in the inbox.
 	ErrOutdated = errors.New("this preview was made before an import took the files out of the inbox; make a new one")
+	// ErrSuperseded means the log no longer has the picture a preview writes.
+	ErrSuperseded = errors.New("a newer preview took the place of this one; use that or make a new one")
 	// ErrNoOriginal means an original cannot come back: the trash was
 	// emptied or the file in it changed.
 	ErrNoOriginal = errors.New("the original is no longer in the trash as Kontor put it there")
@@ -452,6 +454,9 @@ func (s *Service) applyLocked(id int64) error {
 	if change.Kind == model.ChangeImport && !plan.Cleared(change) {
 		return fmt.Errorf("apply change %d: %w", id, ErrOutdated)
 	}
+	if slices.ContainsFunc(change.Steps, emptied) {
+		return fmt.Errorf("apply change %d: %w", id, ErrSuperseded)
+	}
 	if err := s.freeAll(change); err != nil {
 		return err
 	}
@@ -491,6 +496,11 @@ func (s *Service) allowed(change model.Change) error {
 		return nil
 	}
 	return s.guard(change)
+}
+
+// emptied says whether the log no longer has what a step writes.
+func emptied(step model.Step) bool {
+	return step.Kind == model.StepWrite && step.Content == "" && step.FromSum != model.ContentSum("")
 }
 
 // started notes that a change has begun; one that retires lays its marks first.

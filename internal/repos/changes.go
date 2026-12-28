@@ -86,7 +86,7 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 				return err
 			}
 		}
-		return nil
+		return r.supersede(tx, id, change)
 	})
 	return id, err
 }

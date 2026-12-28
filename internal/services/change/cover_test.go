@@ -10,6 +10,7 @@ import (
 	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/change"
 	"kontor/internal/testkit"
 )
 
@@ -46,7 +47,7 @@ func (w world) cover(t *testing.T) string {
 }
 
 // Bytes go through the log unchanged, the log knows their hash, and undo
-// gives back the tree.
+// gives back the tree. Once written, the log keeps the hash alone.
 func TestBinaryWrite(t *testing.T) {
 	w, planned := coverWorld(t)
 	library := w.library(t)
@@ -61,7 +62,7 @@ func TestBinaryWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := done.Steps[len(done.Steps)-1] // appended after the originals left
-	if last.Content != binary || last.ToSum != model.ContentSum(binary) {
+	if last.Content != "" || last.ToSum != model.ContentSum(binary) {
 		t.Errorf("step: %q, sum %s", last.Content, last.ToSum)
 	}
 
@@ -70,6 +71,29 @@ func TestBinaryWrite(t *testing.T) {
 	}
 	if got := w.library(t); !maps.Equal(got, library) {
 		t.Errorf("library differs: %v", got)
+	}
+}
+
+// A preview whose cover the log gave up for a newer one is refused before any
+// file is touched; the newer one goes in.
+func TestSupersededPreview(t *testing.T) {
+	w, old := coverWorld(t)
+	newer, err := w.good().Preview(old, model.OriginOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := w.snapshot(t)
+	if err := w.good().Apply(old.ID); !errors.Is(err, change.ErrSuperseded) {
+		t.Errorf("apply: %v", err)
+	}
+	if got := w.snapshot(t); !got.equal(before) || w.state(t, old.ID) != model.StatePlanned {
+		t.Error("the refused preview left something")
+	}
+	if err := w.good().Apply(newer.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.cover(t); got != binary {
+		t.Errorf("cover %q", got)
 	}
 }
 
