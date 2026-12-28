@@ -186,6 +186,8 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+revisedPath+"/ausblenden", s.hideRevised)
 	mux.HandleFunc("POST "+hideFakePath, s.hideFake)
 	mux.HandleFunc("POST "+showFakesPath, s.showFakes)
+	mux.HandleFunc("POST "+hideHeardPath, s.hideHeard)
+	mux.HandleFunc("POST "+showHeardPath, s.showHeard)
 	mux.HandleFunc("GET "+lossyPath, s.lossyPage)
 	mux.HandleFunc("POST "+lossyPath+"/ausblenden", s.hideLossy)
 	mux.HandleFunc("POST "+lossyPath+"/einblenden", s.showLossy)

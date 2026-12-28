@@ -243,6 +243,13 @@ genres: true
 # KONTOR_ACOUSTID_USER_KEY, never in this file; without both nothing is asked.
 fingerprint: true
 
+# In check_hours, ask AcoustID for up to 100 albums a night whether the files
+# sound like the recordings their tags name; albums that surely do not are
+# listed under "Wartung". Only the fingerprint and the length of each file
+# leave the house, no names. Needs both keys as above and fpcalc; nothing is
+# written to any file.
+check_sound: false
+
 # On import, empty the COMMENT tag of each track in the library and remove
 # its embedded pictures when the album keeps its cover as a file: its own
 # (cover.jpg ...) or the embedded front cover, saved as cover.*. Tracks with
