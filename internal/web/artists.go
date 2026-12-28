@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 
 	"kontor/internal/i18n"
@@ -125,15 +124,8 @@ func (s *server) watchedPage(w http.ResponseWriter, r *http.Request) {
 		data.Watched = append(data.Watched, texts.row(profile))
 	}
 
-	page, _ := strconv.Atoi(params.Get("seite"))
-	page = min(max(page, 0), data.All/suggestionsPage) // a made-up big page would overflow
-	data.Suggestions = found.Suggestions[min(page*suggestionsPage, data.All):min((page+1)*suggestionsPage, data.All)]
-	if (page+1)*suggestionsPage < data.All {
-		data.More = with(params, "seite", strconv.Itoa(page+1))
-	}
-	if page > 0 {
-		data.Back = with(params, "seite", strconv.Itoa(page-1))
-	}
+	suggested, part := cutList(found.Suggestions, suggestionsPage, pageAddress(params, pageField, ""))
+	data.Suggestions, data.Back, data.More = suggested, part.Back, part.More
 	s.render(w, r, "beobachtet", "watch.watched", data)
 }
 

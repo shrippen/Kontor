@@ -60,11 +60,9 @@ func (s *server) spellingsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	groups := found.Of(kind)
-	data.Total, data.Parts = len(groups), (len(groups)+spellingRows-1)/spellingRows
 	params.Del(sameKey) // told once
-	page, back, more := turn(params, pageField, data.Parts)
-	data.Back, data.More = back, more
-	data.Groups = groups[min(page*spellingRows, len(groups)):min((page+1)*spellingRows, len(groups))]
+	rows, part := cutList(groups, spellingRows, pageAddress(params, pageField, ""))
+	data.Groups, data.Total, data.Parts, data.Back, data.More = rows, len(groups), part.Parts, part.Back, part.More
 	s.render(w, r, "schreibweisen", "spell.title", data)
 }
 

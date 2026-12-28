@@ -6,7 +6,6 @@ package lyrics
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -29,10 +28,10 @@ const (
 	answerPrefix = "lyrics 1 "
 )
 
-// Memory keeps what the sources answered, "" for nothing (A-14).
+// Memory fills into with the answer kept for a request, else has ask fill it
+// and keeps that (A-14); found is false for nothing.
 type Memory interface {
-	Recall(service, request string) (answer string, ok bool, err error)
-	Keep(service, request, answer string) error
+	Answered(ctx context.Context, service, request string, into any, ask func() (found bool, err error)) (bool, error)
 }
 
 // Client asks the sources.
@@ -150,44 +149,19 @@ func (r *Run) isDown(source model.LyricSource) bool {
 
 // ask answers from memory, else asks the source and keeps what it says.
 func (c *Client) ask(ctx context.Context, source model.LyricSource, q model.LyricQuery) (model.Lyric, error) {
+	if c.memory == nil {
+		return c.fetch(ctx, source, q)
+	}
+
 	service := answerPrefix + string(source)
 	request := fmt.Sprintf("%q %q %.0f", q.Artist, q.Title, q.Length.Seconds())
-	if found, ok := c.recall(service, request); ok {
-		return found, nil
-	}
-
-	found, err := c.fetch(ctx, source, q)
-	if err != nil || ctx.Err() != nil || c.memory == nil {
-		return found, err
-	}
-	answer := ""
-	if found.Text != "" {
-		data, err := json.Marshal(found)
-		if err != nil {
-			return found, err
-		}
-		answer = string(data)
-	}
-	if err := c.memory.Keep(service, request, answer); err != nil {
-		slog.Warn("keep an answer", "service", service, "err", err)
-	}
-	return found, nil
-}
-
-func (c *Client) recall(service, request string) (model.Lyric, bool) {
 	var out model.Lyric
-	if c.memory == nil {
-		return out, false
-	}
-	answer, ok, err := c.memory.Recall(service, request)
-	if ok && answer != "" {
-		err = json.Unmarshal([]byte(answer), &out)
-	}
-	if err != nil {
-		slog.Warn("read a kept answer", "service", service, "err", err)
-		return model.Lyric{}, false
-	}
-	return out, ok
+	_, err := c.memory.Answered(ctx, service, request, &out, func() (bool, error) {
+		var err error
+		out, err = c.fetch(ctx, source, q)
+		return out.Text != "", err
+	})
+	return out, err
 }
 
 // fetch asks a source: synced if it has that, else plain. A song it does not

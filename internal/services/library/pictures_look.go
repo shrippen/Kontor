@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -252,7 +251,7 @@ func (l *look) listed(ctx context.Context, kind, id string) ([]coverart.Image, e
 		return nil, nil
 	}
 	var out []coverart.Image
-	err := l.s.asked(askedArchive, kind+"/"+id, &out, func() (bool, error) {
+	err := l.s.asked(ctx, askedArchive, kind+"/"+id, &out, func() (bool, error) {
 		var err error
 		out, err = l.s.pictures.Sources.List(ctx, kind, id)
 		return len(out) > 0, err
@@ -306,7 +305,7 @@ func (l *look) deezer(ctx context.Context, entry model.Entry) (found bool, err e
 }
 
 func (l *look) albumOf(ctx context.Context, isrc string) (album coverart.Album, err error) {
-	err = l.s.asked(askedDeezer, isrc, &album, func() (bool, error) {
+	err = l.s.asked(ctx, askedDeezer, isrc, &album, func() (bool, error) {
 		var err error
 		album, err = l.s.pictures.Sources.Deezer(ctx, isrc)
 		return album.Cover != "", err
@@ -315,32 +314,11 @@ func (l *look) albumOf(ctx context.Context, isrc string) (album coverart.Album, 
 }
 
 // asked fills into with the answer kept for a request, else with that of ask,
-// which says whether the service had something. Errors are not kept (A-14).
-func (s *Service) asked(service, request string, into any, ask func() (bool, error)) error {
-	store, now := s.pictures.Answers, time.Now()
-	since := repos.Since{Found: now.Add(-s.pictures.AnswersFor), Missed: now.Add(-s.pictures.MissesFor)}
-	answer, ok, err := store.Get(service, request, since)
-	if err != nil {
-		return err
-	}
-	if ok && answer == "" {
-		return nil
-	}
-	if ok {
-		return json.Unmarshal([]byte(answer), into)
-	}
-
-	found, err := ask()
-	if err != nil {
-		return err
-	}
-	text := []byte{}
-	if found {
-		if text, err = json.Marshal(into); err != nil {
-			return err
-		}
-	}
-	return store.Set(service, request, string(text), now)
+// which says whether the service had something (A-14).
+func (s *Service) asked(ctx context.Context, service, request string, into any, ask func() (bool, error)) error {
+	kept := s.pictures.Answers.For(s.pictures.AnswersFor, s.pictures.MissesFor)
+	_, err := kept.Answered(ctx, service, request, into, ask)
+	return err
 }
 
 // discOf is the disc a comment names, 0 for none.

@@ -70,6 +70,9 @@
   <a class="btn btn-outline btn-sm" href="{{.Leave}}">{{t $l "confirm.cancel"}}</a>
 </form>{{else}}<p><a class="btn btn-outline btn-sm" href="{{.Leave}}">{{t $l "confirm.back"}}</a></p>{{end}}{{end}}{{end}}
 
+{{/* more-rows leads through the long list of a finding: (language, part of a list). */}}
+{{define "more-rows"}}{{$l := index . 0}}{{with index . 1}}{{if or .Back .More}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{with .Back}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.back"}}</a>{{end}}{{with .More}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "upkeep.more"}}</a>{{end}}</nav>{{end}}{{end}}{{end}}
+
 {{/* beside-pages leads to the pages beside this one: (language, part of a list). */}}
 {{define "beside-pages"}}{{$l := index . 0}}{{with index . 1}}{{if gt .Parts 1}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{with .Back}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.back"}}</a>{{end}}{{with .More}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.more"}}</a>{{end}}</nav>{{end}}{{end}}{{end}}
 

@@ -19,6 +19,7 @@ import (
 
 	"golang.org/x/time/rate"
 
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 	"kontor/internal/wrkit"
 )
@@ -33,7 +34,9 @@ const (
 	// longestWait caps a Retry-After, so a wrong one cannot stop Kontor.
 	longestWait = time.Minute
 	timeout     = 30 * time.Second
-	releaseIn   = "recordings artist-credits labels release-groups genres aliases recording-level-rels artist-rels isrcs work-level-rels work-rels url-rels"
+	// maxAnswer is far above the largest release, in bytes.
+	maxAnswer = 64 << 20
+	releaseIn = "recordings artist-credits labels release-groups genres aliases recording-level-rels artist-rels isrcs work-level-rels work-rels url-rels"
 )
 
 var (
@@ -200,7 +203,10 @@ func (c *Client) once(ctx context.Context, address string) ([]byte, error) {
 
 	switch {
 	case resp.StatusCode == http.StatusOK:
-		data, err := io.ReadAll(resp.Body)
+		data, err := outside.Read(resp.Body, maxAnswer)
+		if errors.Is(err, outside.ErrTooLong) {
+			return nil, err
+		}
 		if err != nil {
 			return nil, dropped(ctx, err)
 		}

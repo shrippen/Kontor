@@ -7,15 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"time"
 
-	"golang.org/x/time/rate"
-
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 )
 
@@ -42,18 +40,15 @@ var (
 
 // Client asks Discogs.
 type Client struct {
-	client  *http.Client
+	service *outside.Client
 	token   string // secret: never part of an error
-	limiter *rate.Limiter
 }
 
 // New returns a client with the owner's token. A nil http is a plain one
 // with a timeout.
 func New(client *http.Client, token string) *Client {
-	if client == nil {
-		client = &http.Client{Timeout: timeout}
-	}
-	return &Client{client: client, token: token, limiter: rate.NewLimiter(rate.Limit(perSecond), 1)}
+	rules := outside.Rules{Agent: agent, PerSecond: perSecond, Timeout: timeout, Most: maxAnswer}
+	return &Client{service: outside.New(client, rules), token: token}
 }
 
 // path is that of a release: /release/12-Ann-Fog, /de/release/12 or
@@ -88,33 +83,21 @@ func (c *Client) Release(ctx context.Context, id int64) (model.Draft, string, er
 }
 
 func (c *Client) get(ctx context.Context, address string) ([]byte, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	data, status, err := c.service.Get(ctx, address, http.Header{"Authorization": {"Discogs token=" + c.token}})
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", agent)
-	req.Header.Set("Authorization", "Discogs token="+c.token)
-	res, err := c.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-
-	switch res.StatusCode {
+	switch status {
 	case http.StatusOK:
+		return data, nil
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return nil, errToken
 	case http.StatusNotFound:
 		return nil, errUnknown
 	case http.StatusTooManyRequests:
 		return nil, errBusy
-	default:
-		return nil, fmt.Errorf("status %d", res.StatusCode)
 	}
-	return io.ReadAll(io.LimitReader(res.Body, maxAnswer))
+	return nil, fmt.Errorf("status %d", status)
 }
 
 func read(data []byte) (model.Draft, error) {

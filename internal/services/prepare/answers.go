@@ -69,56 +69,19 @@ type question struct {
 	fresh            Freshness
 }
 
-// recall answers a question from memory, else with ask, and keeps what ask
-// says. ask returns false for "nothing there", a real answer too; an error
-// or a cancel is never kept. A memory that fails only costs a request.
+// recall answers a question from memory, else with ask, as repos.Kept does.
 func recall[T any](ctx context.Context, m memory, q question, ask func() (T, bool, error)) (T, bool, error) {
+	kept := m.store.For(m.found, m.missed)
+	if q.fresh == AskAnew {
+		kept = kept.Anew()
+	}
+
 	var answer T
-	if m.store == nil {
-		return ask()
-	}
-
-	if q.fresh == AskKept {
-		text, ok, err := m.store.Get(q.service, q.request, m.since(time.Now()))
-		if ok && text == "" {
-			return answer, false, nil
-		}
-		if ok {
-			err = json.Unmarshal([]byte(text), &answer)
-		}
-		if ok && err == nil {
-			return answer, true, nil
-		}
-		if err != nil {
-			slog.Warn("read a kept answer", "service", q.service, "err", err)
-		}
-	}
-
-	answer, found, err := ask()
-	if err != nil || ctx.Err() != nil {
-		return answer, found, err
-	}
-	if err := keep(m, q, answer, found); err != nil {
-		slog.Warn("keep an answer", "service", q.service, "err", err)
-	}
-	return answer, found, nil
-}
-
-// keep stores an answer. One not to be kept takes the older one with it,
-// which would else come back.
-func keep(m memory, q question, answer any, found bool) error {
-	lasts, text := m.missed, ""
-	if found {
-		data, err := json.Marshal(answer)
-		if err != nil {
-			return err
-		}
-		lasts, text = m.found, string(data)
-	}
-	if lasts == 0 {
-		return m.store.Delete(q.service, q.request)
-	}
-	return m.store.Set(q.service, q.request, text, time.Now())
+	found, err := kept.Answered(ctx, q.service, q.request, &answer, func() (found bool, err error) {
+		answer, found, err = ask()
+		return found, err
+	})
+	return answer, found, err
 }
 
 // release is the client's Release, from memory if fresh allows.

@@ -81,7 +81,7 @@ func TestRestore(t *testing.T) {
 	}
 
 	from := filepath.Join(backups, "kontor-2026-12-20.db")
-	kept, err := Restore(crashed, from, restoreDay)
+	kept, _, err := Restore(crashed, from, restoreDay)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestRestore(t *testing.T) {
 		t.Errorf("mode %v %v", info.Mode(), err)
 	}
 
-	if _, err := Restore(crashed, kept, restoreDay.Add(time.Hour)); err != nil {
+	if _, _, err := Restore(crashed, kept, restoreDay.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if got := markOf(t, crashed); got != "new" {
@@ -129,7 +129,7 @@ func TestRestoreRefuses(t *testing.T) {
 
 	before, _ := os.ReadDir(dir)
 	for _, from := range []string{bad, text, empty, newer, filepath.Join(dir, "none.db")} {
-		if _, err := Restore(path, from, restoreDay); err == nil {
+		if _, _, err := Restore(path, from, restoreDay); err == nil {
 			t.Errorf("%s: taken", from)
 		}
 	}
@@ -139,7 +139,7 @@ func TestRestoreRefuses(t *testing.T) {
 	if got := markOf(t, path); got != "mine" {
 		t.Errorf("database %q", got)
 	}
-	if _, err := Restore(path, bad, restoreDay); !errors.Is(err, ErrDamaged) {
+	if _, _, err := Restore(path, bad, restoreDay); !errors.Is(err, ErrDamaged) {
 		t.Errorf("damaged: %v", err)
 	}
 }
@@ -163,7 +163,7 @@ func TestRestoreHoldsOpenChanges(t *testing.T) {
 	d.Close()
 
 	path := filepath.Join(dir, "kontor.db")
-	if _, err := Restore(path, from, restoreDay); err != nil {
+	if _, _, err := Restore(path, from, restoreDay); err != nil {
 		t.Fatal(err)
 	}
 	d, err := Open(path)
@@ -191,11 +191,11 @@ func TestRestoreTwiceAtOnce(t *testing.T) {
 	path, from := filepath.Join(dir, "kontor.db"), filepath.Join(dir, "copy.db")
 	marked(t, path, "mine").Close()
 	marked(t, from, "copy").Close()
-	kept, err := Restore(path, from, restoreDay)
+	kept, _, err := Restore(path, from, restoreDay)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Restore(path, from, restoreDay); err == nil {
+	if _, _, err := Restore(path, from, restoreDay); err == nil {
 		t.Error("no error")
 	}
 	if got := markOf(t, kept); got != "mine" {
@@ -222,7 +222,7 @@ func TestRestoreIntoNothing(t *testing.T) {
 	marked(t, from, "x").Close()
 
 	path := filepath.Join(dir, "kontor.db")
-	if kept, err := Restore(path, from, restoreDay); err != nil || kept != "" {
+	if kept, _, err := Restore(path, from, restoreDay); err != nil || kept != "" {
 		t.Fatal(kept, err)
 	}
 	if got := markOf(t, path); got != "x" {

@@ -3,6 +3,7 @@ package health
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -60,11 +61,28 @@ func newWorld(t *testing.T) *world {
 				return map[string]model.NotOver{"": {Count: 1, Oldest: 9}, "Novels": {Count: 2, Oldest: 4}}, nil
 			},
 			Backup: func() (time.Time, error) { return w.backup, nil },
+			Trash:  w.trashSize,
 		}})
 	w.backup = w.now.Add(-time.Hour)
 	w.Service.now = func() time.Time { return w.now }
 	w.room, w.wait = w.disk, 100*time.Millisecond
 	return w
+}
+
+// trashSize adds up the files at the top of the trash.
+func (w *world) trashSize(context.Context, string) (size int64, shut int, err error) {
+	entries, err := os.ReadDir(w.dirs[KindTrash])
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, 0, nil
+	}
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil {
+			return 0, 0, err
+		}
+		size += info.Size()
+	}
+	return size, 0, err
 }
 
 func (w *world) disk(dir string) (files.Room, error) {
@@ -179,7 +197,7 @@ func TestMissing(t *testing.T) {
 	}
 }
 
-// The trash is counted once a day, and not at all once called off.
+// The trash is counted once a day.
 func TestTrashSize(t *testing.T) {
 	w := newWorld(t)
 	put := func(name string) {
@@ -203,12 +221,6 @@ func TestTrashSize(t *testing.T) {
 	w.now = w.now.AddDate(0, 0, 1)
 	if got := size(); got != 10 {
 		t.Errorf("the next day: %d", got)
-	}
-
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := files.Size(ctx, w.dirs[KindTrash]); !errors.Is(err, context.Canceled) {
-		t.Errorf("called off: %v", err)
 	}
 }
 

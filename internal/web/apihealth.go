@@ -27,6 +27,7 @@ type apiUnchecked struct {
 type apiTrash struct {
 	Places []apiPlace `json:"places"`
 	Bytes  *int64     `json:"bytes,omitempty"`
+	Shut   int        `json:"shut_folders"` // the bytes lack them
 }
 
 type apiLibrary struct {
@@ -99,7 +100,7 @@ func (s *server) apiHealth(w http.ResponseWriter, _ *http.Request) {
 		out.Unchecked = append(out.Unchecked, apiUnchecked{apiPlaceOf(u.Place), string(u.State)})
 	}
 	for _, t := range r.Trashes {
-		one := apiTrash{Places: apiPlacesOf(t.Places)}
+		one := apiTrash{Places: apiPlacesOf(t.Places), Shut: t.Shut}
 		if bytes, counted := t.Size(); counted {
 			one.Bytes = &bytes
 		}
