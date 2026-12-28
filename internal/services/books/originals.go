@@ -69,23 +69,11 @@ func (s *Service) UseOriginals(store *repos.Originals, folders files.Folders) {
 	s.backup = &backup{store: store, folders: folders, raw: scan.ReadThrough, apart: func() error { return nil }}
 }
 
-// AskApart has apart asked before an original goes to the trash, until it once
-// finds nothing wrong: at the start a disk may not have answered.
+// AskApart has apart asked before an original goes to the trash, each time: a
+// disk may not have answered at the start, or not have been there.
 func (s *Service) AskApart(apart func() error) {
-	if s.backup == nil {
-		return
-	}
-	var turn sync.Mutex
-	done := false
-	s.backup.apart = func() error {
-		turn.Lock()
-		defer turn.Unlock()
-		if done {
-			return nil
-		}
-		err := apart()
-		done = err == nil
-		return err
+	if s.backup != nil {
+		s.backup.apart = apart
 	}
 }
 

@@ -148,6 +148,7 @@ type app struct {
 	source   *musicbrainz.Client
 	rescans  chan struct{}  // has the libraries read again before their time
 	running  sync.WaitGroup // what serve has started and waits for
+	repaired chan struct{}  // closed once the music is repaired; nil: nothing was
 }
 
 // bookQueues hold what is asked for of the audiobooks; none waits for another.

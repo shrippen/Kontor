@@ -185,6 +185,9 @@ func (s *Service) retire(ctx context.Context, name string, shown BookAt, run int
 	if err := lib.Changes.Writable(); err != nil {
 		return err
 	}
+	if err := s.backup.apart(); err != nil {
+		return halt{err}
+	}
 
 	held, err := s.heldOf(ctx, found.originals[i])
 	if err != nil {

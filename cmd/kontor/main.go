@@ -78,7 +78,7 @@ func (a *app) serve(ctx context.Context) error {
 	}
 	defer release()
 	a.noteKeys()
-	a.repairFirst(repairWait, a.changes.Repair)
+	a.repairFirst(ctx, repairWait, a.changes.Repair)
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -122,17 +122,19 @@ func (a *app) serve(ctx context.Context) error {
 const repairWait = 10 * time.Second
 
 // repairFirst repairs the music; what takes longer than wait goes on beside the
-// server. It holds the lock of the writer, so nothing else writes meanwhile.
-func (a *app) repairFirst(wait time.Duration, repair func() error) {
-	done := make(chan struct{})
+// server. It holds the lock of the writer, so nothing else writes meanwhile, and
+// what the owner asked for waits for it (work).
+func (a *app) repairFirst(ctx context.Context, wait time.Duration, repair func() error) {
+	a.repaired = make(chan struct{})
 	a.running.Go(func() {
-		defer close(done)
+		defer close(a.repaired)
 		if err := repair(); err != nil {
 			slog.Error("repair unfinished changes", "err", err)
 		}
 	})
 	select {
-	case <-done:
+	case <-a.repaired:
+	case <-ctx.Done():
 	case <-time.After(wait):
 		slog.Warn("the repair of unfinished changes takes long; does a disk hang?")
 	}

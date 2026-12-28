@@ -754,3 +754,23 @@ func TestBackupMarkNotListed(t *testing.T) {
 		t.Errorf("%q, %v", toldMatches(found), err)
 	}
 }
+
+// Where backup lies is asked before anything is read or stored, and each time:
+// a disk that was only missing says nothing about the next time.
+func TestRetireApart(t *testing.T) {
+	s, _, backup, log, serve := retiring(t)
+	serve()
+	tree, wrong := testkit.Tree(t, backup), errors.New("backup lies in library")
+	s.AskApart(func() error { return wrong })
+	press(t, s, "Fog")
+	if got := changesOf(t, log); len(got) != 0 || !maps.Equal(testkit.Tree(t, backup), tree) {
+		t.Errorf("a change stays planned: %+v", got)
+	}
+
+	asked := 0
+	s.AskApart(func() error { asked++; return nil })
+	press(t, s, "Fog")
+	if got := changesOf(t, log); len(got) != 1 || got[0].State != model.StateApplied || asked != 2 {
+		t.Errorf("%+v, asked %d times", got, asked)
+	}
+}
