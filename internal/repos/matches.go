@@ -3,6 +3,7 @@ package repos
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"kontor/internal/model"
@@ -106,6 +107,19 @@ func (r *Matches) SetFiles(folder string, albums []model.Group) error {
 	}
 	_, err = r.db.Exec(`UPDATE matches SET albums = ? WHERE folder = ? AND CAST(albums AS TEXT) NOT LIKE '%"Files":%'`, string(data), folder)
 	return err
+}
+
+// Candidates are the releases of a folder's search, best first; none without one.
+func (r *Matches) Candidates(folder string) (out []model.Candidate, err error) {
+	var text string
+	err = r.db.QueryRow("SELECT candidates FROM matches WHERE folder = ?", folder).Scan(&text)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return out, json.Unmarshal([]byte(text), &out)
 }
 
 // Folders returns the folders with a search, without what it found.

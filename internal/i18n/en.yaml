@@ -2132,3 +2132,47 @@ quick.do.doubles: "Clean up albums that are there twice"
 quick.do.loud: "Recompute loudness"
 quick.do.lyrics: "Convert lyrics to .lrc"
 quick.do.watch: "Watch artists"
+origin.title: Origin
+origin.none: Nothing was recorded for this.
+origin.release: Release
+origin.why.sure: Kontor found it sure.
+origin.why.preferred: "Found sure; your preference (prefer_release) decided among equal releases."
+origin.why.picked: You chose it from the candidates.
+origin.why.entered: Its ID was entered.
+origin.why.bootleg: "Bootleg: no release, its own tags stay."
+origin.why.own: Taken in with its own tags, without a release.
+origin.by.auto: "Imported automatically (preview of %s)."
+origin.by.owner: "Imported by you (preview of %s)."
+origin.replaced: It replaced an album that was there.
+origin.joined: It only added missing tracks; this is about those.
+origin.change: See the change
+origin.edited: Its tags were changed later.
+origin.history: To the history
+origin.candidates: Candidates
+origin.chosen: chosen
+origin.match: Match
+origin.reasons: Reasons
+origin.reason.source: named by the page it comes from
+origin.reason.fingerprint: found by its fingerprint
+origin.reason.wide: found by the wider search only
+origin.reason.untold: tags name no album or artist
+origin.reason.tied: as good as another release
+origin.reason.preferred: ahead by preference
+origin.reason.unscored: not scored
+origin.fields: Fields
+origin.field: Field
+origin.field.cover: Cover
+origin.field.lyrics: Lyric files
+origin.source: Source
+origin.source.musicbrainz: MusicBrainz
+origin.source.file: from the file
+origin.source.rule: rule of kontor.yaml
+origin.source.owner: protected by you
+origin.source.lastfm: Last.fm
+origin.source.measured: measured
+origin.source.bootleg: bootleg mark
+origin.source.lyrics: lyric source
+origin.source.folder: file of the inbox folder
+origin.source.embedded: picture inside the tracks
+origin.source.there: already in the album
+origin.tracks: "Tracks:"

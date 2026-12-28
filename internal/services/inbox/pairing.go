@@ -314,7 +314,12 @@ func (s *Service) planImport(ctx context.Context, folder, release string, origin
 			return prepare.Preview{}, err
 		}
 	}
-	return s.prep.PreviewPaired(ctx, folder, release, origin, mode, old, pair)
+	// The report of the import names the releases of the last search.
+	searched, err := s.matches.Candidates(folder)
+	if err != nil {
+		return prepare.Preview{}, err
+	}
+	return s.prep.PreviewPaired(ctx, folder, release, origin, mode, old, pair, searched)
 }
 
 // leftOut says whether the owner's choice left files of the folder out of the

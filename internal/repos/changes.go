@@ -61,10 +61,14 @@ func (r *Changes) Add(change model.Change) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	report, err := reportText(change.Report)
+	if err != nil {
+		return 0, err
+	}
 	err = db.Tx(r.db, func(tx *sql.Tx) error {
 		undoes := sql.NullInt64{Int64: change.Undoes, Valid: change.Undoes != 0}
-		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run, spared, doubts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run, spared, doubts)
+		res, err := tx.Exec("INSERT INTO changes (library, kind, title, folder, state, undoes, created, origin, replaces, joins, run, spared, doubts, report) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			r.library, change.Kind, change.Title, change.Folder, change.State, undoes, change.Created.Unix(), change.Origin, change.Replaces, joins, change.Run, spared, doubts, report)
 		if err != nil {
 			return err
 		}

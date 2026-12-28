@@ -214,12 +214,16 @@ func TestSpeedHistory(t *testing.T) {
 
 	d := testkit.Database(t)
 	speedHistory(t, d)
+	// An album of the history: its page looks up how it came in (#291).
+	if err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: "Artist/Album 3", Tracks: 1}}}); err != nil {
+		t.Fatal(err)
+	}
 
 	folders := testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	watching(t, in) // served, the history also decides on the buttons
 	until(t, queues[in].Serving)
-	for _, path := range []string{"/verlauf", "/verlauf?seite=40", "/verlauf/1"} {
+	for _, path := range []string{"/verlauf", "/verlauf?seite=40", "/verlauf/1", "/album/Artist/Album%203"} {
 		timed(t, server, path)
 	}
 }

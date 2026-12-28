@@ -2132,3 +2132,47 @@ quick.do.doubles: "Doppelte Alben aufräumen"
 quick.do.loud: "Lautheit nachrechnen"
 quick.do.lyrics: "Liedtexte in .lrc umwandeln"
 quick.do.watch: "Künstler beobachten"
+origin.title: Herkunft
+origin.none: Dazu wurde nichts festgehalten.
+origin.release: Ausgabe
+origin.why.sure: Kontor hat sie als sicher erkannt.
+origin.why.preferred: "Sicher erkannt; unter gleich guten Ausgaben entschied die Vorliebe (prefer_release)."
+origin.why.picked: Du hast sie aus den Kandidaten gewählt.
+origin.why.entered: Ihre ID wurde eingegeben.
+origin.why.bootleg: "Bootleg: keine Ausgabe, die eigenen Tags bleiben."
+origin.why.own: Ohne Ausgabe mit den eigenen Tags eingelagert.
+origin.by.auto: "Automatisch eingelagert (Vorschau vom %s)."
+origin.by.owner: "Von dir eingelagert (Vorschau vom %s)."
+origin.replaced: Ersetzte ein vorhandenes Album.
+origin.joined: Ergänzte nur fehlende Titel; die Angaben gelten für diese.
+origin.change: Änderung ansehen
+origin.edited: Die Tags wurden später geändert.
+origin.history: Zum Verlauf
+origin.candidates: Kandidaten
+origin.chosen: gewählt
+origin.match: Treffer
+origin.reasons: Gründe
+origin.reason.source: von der Herkunftsseite genannt
+origin.reason.fingerprint: über den Fingerabdruck gefunden
+origin.reason.wide: nur über die erweiterte Suche gefunden
+origin.reason.untold: Tags nennen Album oder Künstler nicht
+origin.reason.tied: gleich gut wie eine andere Ausgabe
+origin.reason.preferred: nach Vorliebe vorn
+origin.reason.unscored: nicht bewertet
+origin.fields: Felder
+origin.field: Feld
+origin.field.cover: Cover
+origin.field.lyrics: Liedtextdateien
+origin.source: Quelle
+origin.source.musicbrainz: MusicBrainz
+origin.source.file: aus der Datei
+origin.source.rule: Regel aus kontor.yaml
+origin.source.owner: von dir geschützt
+origin.source.lastfm: Last.fm
+origin.source.measured: gemessen
+origin.source.bootleg: Bootleg-Kennzeichen
+origin.source.lyrics: Liedtextquelle
+origin.source.folder: Datei aus dem Eingangsordner
+origin.source.embedded: Bild aus den Titeln
+origin.source.there: schon im Album
+origin.tracks: "Titel:"

@@ -24,6 +24,15 @@ func doubtsText(doubts []model.Doubt) (string, error) {
 	return string(text), err
 }
 
+// reportText is how Change.Report is stored: JSON, "" for none.
+func reportText(report *model.ImportReport) (string, error) {
+	if report == nil {
+		return "", nil
+	}
+	text, err := json.Marshal(report)
+	return string(text), err
+}
+
 // sparedText is how Change.Proposed and Spared are stored.
 func sparedText(change model.Change) (string, error) {
 	if !change.Proposed {

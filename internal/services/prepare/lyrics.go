@@ -28,9 +28,9 @@ type Lyrics func() Songs
 // earlier text, e.g. one album in two formats) is skipped: one question for
 // each name. A source that fails is not asked again for this album: it need
 // not wait for one that is down, the upkeep (Y-01) can add the lyrics later.
-func (p *Planner) lyricsFor(ctx context.Context, wishes []plan.Wish, come []sideFile) ([]plan.Written, error) {
+func (p *Planner) lyricsFor(ctx context.Context, wishes []plan.Wish, come []sideFile) ([]plan.Written, map[string]model.LyricSource, error) {
 	if p.lyrics == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	taken := map[string]bool{}
 	for _, side := range come {
@@ -40,6 +40,7 @@ func (p *Planner) lyricsFor(ctx context.Context, wishes []plan.Wish, come []side
 	}
 
 	var out []plan.Written
+	from := map[string]model.LyricSource{}
 	songs := p.lyrics()
 	for _, wish := range wishes {
 		stem := strings.TrimSuffix(wish.Path, path.Ext(wish.Path))
@@ -55,20 +56,21 @@ func (p *Planner) lyricsFor(ctx context.Context, wishes []plan.Wish, come []side
 			continue
 		}
 
-		text, err := sureText(ctx, songs, q)
+		found, err := sureText(ctx, songs, q)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if text == "" {
+		if found.Text == "" {
 			continue
 		}
-		out = append(out, plan.Written{Path: stem + match.LyricExt(text), Content: text})
+		file := plan.Written{Path: stem + match.LyricExt(found.Text), Content: found.Text}
+		out, from[file.Path] = append(out, file), found.Source
 	}
-	return out, nil
+	return out, from, nil
 }
 
-// sureText is the best sure text any source has, "" for none.
-func sureText(ctx context.Context, songs Songs, q model.LyricQuery) (string, error) {
+// sureText is the best sure text any source has, the zero one for none.
+func sureText(ctx context.Context, songs Songs, q model.LyricQuery) (model.Lyric, error) {
 	var best model.Lyric
 	err := songs.Each(ctx, q, func(found model.Lyric) bool {
 		if match.SureLyric(q, found) && (best.Text == "" || match.BetterLyric(q, found, best)) {
@@ -76,5 +78,5 @@ func sureText(ctx context.Context, songs Songs, q model.LyricQuery) (string, err
 		}
 		return best.Text != "" && match.SyncedLyric(best.Text)
 	})
-	return best.Text, err
+	return best, err
 }

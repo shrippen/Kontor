@@ -94,6 +94,9 @@ type Change struct {
 	// Doubts are why a replacement is not proven to be better and whole
 	// (Z-12); the owner decides.
 	Doubts []Doubt
+	// Report is what a previewed import was decided by (#291). It is written
+	// with the change and read on its own, never with it.
+	Report *ImportReport
 	Steps  []Step
 }
 

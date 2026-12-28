@@ -196,7 +196,7 @@ func TestPairOtherFiles(t *testing.T) {
 	view.Chosen = []int{1, 0}
 	testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], folder, "a.flac"), model.Tags{"COMMENT": {"other"}})
 
-	_, err := w.prep.PreviewPaired(context.Background(), folder, ferry, model.OriginOwner, prepare.PreviewAdd, "", &view.Pairing)
+	_, err := w.prep.PreviewPaired(context.Background(), folder, ferry, model.OriginOwner, prepare.PreviewAdd, "", &view.Pairing, nil)
 	if !errors.Is(err, prepare.ErrPairing) {
 		t.Errorf("preview: %v", err)
 	}
@@ -211,7 +211,7 @@ func TestPairOtherRelease(t *testing.T) {
 	view.Chosen = []int{1, 0}
 	w.answers["/release/"+ferry] = strings.ReplaceAll(w.answers["/release/"+ferry], `"Open Sea"`, `"Wide Sea"`)
 
-	_, err := w.prep.PreviewPaired(context.Background(), folder, ferry, model.OriginOwner, prepare.PreviewAdd, "", &view.Pairing)
+	_, err := w.prep.PreviewPaired(context.Background(), folder, ferry, model.OriginOwner, prepare.PreviewAdd, "", &view.Pairing, nil)
 	if !errors.Is(err, prepare.ErrPairing) {
 		t.Errorf("preview: %v", err)
 	}

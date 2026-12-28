@@ -133,6 +133,11 @@ func (p *Planner) settle(candidates []model.Candidate, tracks []model.Track, ord
 		equal++
 	}
 	top := candidates[:equal]
+	if equal < len(candidates) && rank(candidates[0], candidates[equal]) == 0 && candidates[0].BySource == candidates[equal].BySource {
+		for i := range top {
+			top[i].Preferred = true // only the order by preference put these first
+		}
+	}
 	differs := func(c model.Candidate) bool { return !p.alike(tracks, loaded[top[0].ReleaseID], loaded[c.ReleaseID]) }
 	// One left unloaded that is preferred as much may be written otherwise.
 	unseen := len(beyond) > 0 && !top[0].BySource && order(beyond[0], editions[top[0].ReleaseID]) <= 0

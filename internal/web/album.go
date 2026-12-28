@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"kontor/internal/model"
+	"kontor/internal/services/history"
 )
 
 // tabs of the album page, in order.
@@ -79,6 +80,8 @@ type albumData struct {
 	History []historyDay // its changes, on historyTab
 
 	Queue sounds // what player.js plays of the album
+
+	Origin history.Origin // how it came in
 }
 
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
@@ -125,13 +128,21 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	for _, f := range entry.Others {
 		data.Files = append(data.Files, f.Name)
 	}
-	if data.Tab == historyTab {
-		if data.History, err = s.daysOf(entry.Album.Folder); err != nil {
-			s.fail(w, err)
-			return
-		}
+	if err = s.pastOf(&data); err != nil {
+		s.fail(w, err)
+		return
 	}
 	s.render(w, r, "album", entry.Album.Title, data)
+}
+
+// pastOf reads what the history tells of the album.
+func (s *server) pastOf(data *albumData) (err error) {
+	folder := data.Entry.Album.Folder
+	if data.Origin, err = s.history.OriginOf(folder); err != nil || data.Tab != historyTab {
+		return err
+	}
+	data.History, err = s.daysOf(folder)
+	return err
 }
 
 // mixed says whether a track is by another than the album or, without an

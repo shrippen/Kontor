@@ -101,6 +101,8 @@ func TestPreferredEdition(t *testing.T) {
 		"tied, reversed":     {map[string]pressing{firstID: old, secondID: abroad}, []string{secondID, firstID}, true, nil, secondID, true},
 		"written alike":      {map[string]pressing{firstID: old, secondID: old}, []string{secondID, firstID}, true, nil, firstID, false},
 	} {
+		// The report says so where only the preference put it first (#291).
+		preferred := !c.tied && name != "written alike" && name != "worse stays behind"
 		t.Run(name, func(t *testing.T) {
 			p, asked := editionsOf(t, c.all, c.hits, c.group, c.tags)
 			found, _, err := p.Look(context.Background(), "auto/Fog", "", nil, AskAnew)
@@ -110,6 +112,9 @@ func TestPreferredEdition(t *testing.T) {
 			best := found[0]
 			if best.ReleaseID != c.best || best.Tied != c.tied || SureOne(best, 95) == c.tied {
 				t.Errorf("best %s tied %v: %+v", best.ReleaseID, best.Tied, found)
+			}
+			if best.Preferred != preferred {
+				t.Errorf("preferred %v: %+v", best.Preferred, found)
 			}
 			if *asked != 1 || best.Title == "" || best.Artist != "Ann" {
 				t.Errorf("asked %d times, %q by %q", *asked, best.Title, best.Artist)
