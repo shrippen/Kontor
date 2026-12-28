@@ -1896,6 +1896,8 @@ health.free.history: Free space per day
 health.trash: Trash
 health.trash.size: in the trash
 health.trash.history: Size of the trash per day
+health.trash.shut.one: "Not read, no permission: 1 folder"
+health.trash.shut: "Not read, no permission: %s folders"
 health.nohistory: The history shows from the second day.
 health.place.library: Library
 health.place.inbox: Inbox

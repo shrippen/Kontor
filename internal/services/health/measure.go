@@ -136,16 +136,12 @@ func (s *Service) sizeTrash(ctx context.Context, p Place) error {
 		defer s.sizing.Done()
 		defer s.release(key)
 
-		is, err := files.Exists(p.Path)
-		var size int64
-		if err == nil && is {
-			size, err = files.Size(ctx, p.Path)
-		}
+		size, shut, err := s.From.Trash(ctx, p.Library)
 		if ctx.Err() != nil {
 			return
 		}
 		if err == nil {
-			err = s.Store.SetDay(name, day, size)
+			err = errors.Join(s.Store.SetNote(shutPrefix+p.name(), int64(shut)), s.Store.SetDay(name, day, size))
 		}
 		warn("count the trash", err)
 	}()
