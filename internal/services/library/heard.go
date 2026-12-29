@@ -126,7 +126,7 @@ func (s *Service) checkAlbum(ctx context.Context, folder string, night *night) (
 // checkTrack asks about one file and says whether there is an answer. One that
 // cannot be asked about is noted, to be tried again later.
 func (s *Service) checkTrack(ctx context.Context, track model.TaggedSound, night *night) (bool, error) {
-	place := model.Place{Root: model.RootLibrary, Rel: track.Folder + "/" + track.Name}
+	place := placeOf(track.AlbumFile)
 	path, err := s.folders.Abs(place)
 	if err != nil {
 		return false, s.skip(track, night, err) // a link out of the library
@@ -156,7 +156,7 @@ func (s *Service) checkTrack(ctx context.Context, track model.TaggedSound, night
 		night.fails = 0
 	}
 	// The answer is of the file as it is now, not as the catalogue has it.
-	if is, err := scan.Stat(s.folders, place); err != nil || is.Size != track.Size || !is.Changed.Equal(track.Changed) {
+	if !s.unchanged(track.AlbumFile) {
 		return false, s.albums.SetUnheard(track.AlbumFile, night.now)
 	}
 	other, off, _ := checks.OtherSound(track, hits)

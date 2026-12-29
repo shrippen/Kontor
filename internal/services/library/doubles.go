@@ -35,30 +35,36 @@ func (s *Service) PrintSound(ctx context.Context) (printed int, err error) {
 	if err != nil {
 		return 0, err
 	}
-	for _, file := range files {
-		if ctx.Err() != nil {
-			return printed, ctx.Err()
-		}
-		path, err := s.folders.Abs(model.Place{Root: model.RootLibrary, Rel: file.Folder + "/" + file.Name})
-		if err != nil {
-			return printed, err
-		}
-		items, length, err := s.printer.Raw(ctx, path)
-		switch {
-		case ctx.Err() != nil:
-			return printed, ctx.Err()
-		case errors.Is(err, fpcalc.ErrMissing), errors.Is(err, fpcalc.ErrStopped):
-			return printed, err
-		case err != nil:
-			slog.Warn("take the fingerprint", "folder", file.Folder, "file", file.Name, "err", err)
-			continue
-		}
-		if err := s.albums.SetPrint(file, length, items); err != nil {
-			return printed, err
-		}
-		printed++
+	return measureEach(ctx, s, files, asListed,
+		func(file model.AlbumFile) (soundPrint, error) { return s.printFile(ctx, file) },
+		func(file model.AlbumFile, found soundPrint) error {
+			return s.albums.SetPrint(file, found.length, found.items)
+		})
+}
+
+// soundPrint is what a Printer took of a file.
+type soundPrint struct {
+	items  []uint32
+	length time.Duration
+}
+
+// printFile takes the print of a file.
+func (s *Service) printFile(ctx context.Context, file model.AlbumFile) (soundPrint, error) {
+	path, err := s.folders.Abs(placeOf(file))
+	if err != nil {
+		return soundPrint{}, err
 	}
-	return printed, nil
+	items, length, err := s.printer.Raw(ctx, path)
+	switch {
+	case ctx.Err() != nil:
+		return soundPrint{}, ctx.Err()
+	case errors.Is(err, fpcalc.ErrMissing), errors.Is(err, fpcalc.ErrStopped):
+		return soundPrint{}, err
+	case err != nil:
+		slog.Warn("take the fingerprint", "folder", file.Folder, "file", file.Name, "err", err)
+		return soundPrint{}, errLater
+	}
+	return soundPrint{items: items, length: length}, nil
 }
 
 // FindDoubles compares all prints and keeps the groups that sound the same.
