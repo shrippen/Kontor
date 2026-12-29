@@ -35,6 +35,16 @@ func laneOf(folder string) string {
 // inboxIn is the folder of the library in a lane.
 func (l Library) inboxIn(lane string) string { return path.Join(lane, path.Base(l.Inbox)) }
 
+// InboxFolder is the folder of a library for new books in a lane, e.g.
+// "preview/Audiobooks"; "" if there is no such library or lane.
+func (s *Service) InboxFolder(library, lane string) string {
+	found := s.shelves[library]
+	if found == nil || !slices.Contains(bookLanes, lane) {
+		return ""
+	}
+	return found.inboxIn(lane)
+}
+
 // isInbox says whether a folder is that of the library in a lane, and no book.
 func (l Library) isInbox(folder string) bool {
 	return slices.ContainsFunc(bookLanes, func(lane string) bool { return model.SameAnyCase(folder, l.inboxIn(lane)) })

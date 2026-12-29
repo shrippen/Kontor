@@ -3,11 +3,13 @@ package inbox
 import (
 	"context"
 	"errors"
+	"io"
 	"maps"
 	"strings"
 	"testing"
 	"time"
 
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
@@ -89,6 +91,37 @@ func TestOtherNamesAreMusic(t *testing.T) {
 		s := newService(folders, nil, nil, nil, nil, nil, rules, nil)
 		if found, err := s.holding(context.Background()); err != nil || len(found) != want {
 			t.Errorf("%v: %v, %v", rules.Books, found, err)
+		}
+	}
+}
+
+// An upload may go to a folder for audiobooks, and only to one of them.
+func TestTakeBook(t *testing.T) {
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	rules := prepare.Rules{Books: []string{"preview/Audiobooks"}, Sure: 95}
+	changes := change.New(repos.NewChanges(d), repos.NewMark(d), apply.New(folders, apply.Writable), folders)
+	if err := (change.Libraries{model.MusicLibrary: changes}).Adopt(model.MusicLibrary); err != nil {
+		t.Fatal(err)
+	}
+	s := newService(folders, nil, nil, changes, repos.NewMatches(d), repos.NewAlbums(d), rules, jobs.New())
+	served(t, s)
+	file := func() func() (Upload, error) {
+		sent := false
+		return func() (Upload, error) {
+			if sent {
+				return Upload{}, io.EOF
+			}
+			sent = true
+			return Upload{Path: "1.mp3", Data: strings.NewReader("x")}, nil
+		}
+	}
+
+	if folder, err := s.Take("preview/Audiobooks", "Fog", file()); err != nil || folder != "preview/Audiobooks/Fog" {
+		t.Fatalf("%q %v", folder, err)
+	}
+	for _, lane := range []string{"preview/Other", "preview/Audiobooks/Fog", "library"} {
+		if _, err := s.Take(lane, "Sea", file()); !errors.Is(err, ErrNoLane) {
+			t.Errorf("%s: %v", lane, err)
 		}
 	}
 }

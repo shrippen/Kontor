@@ -113,7 +113,7 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	queue := jobs.New()
 	lib.UseChanges(changes, queue)
 	albums := repos.NewAlbums(d)
-	byRules := prepare.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}}
+	byRules := prepare.Rules{Paths: rules(t), Sure: 95, Quiet: neverQuiet, Again: []time.Duration{24 * time.Hour, 72 * time.Hour}, Books: bookInboxes(d)}
 	in := inboxOn(t, prepare.New(folders, mb, words, changes, albums, byRules), folders, changes, repos.NewMatches(d), albums, byRules, queue)
 	keep(t, queues, in, queue)
 	keep(t, libraries, in, change.Libraries{model.MusicLibrary: changes})

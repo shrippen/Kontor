@@ -28,6 +28,8 @@ const (
 	// texts are inbox.upload.<value>.
 	uploadKey  = "hochgeladen"
 	uploadLane = "fach" // the lane it went to, of a done one
+	// uploadBook stands for the lane of a book; the text is done.book.
+	uploadBook = "book"
 	uploadDone = "done"
 	uploadBig  = "toobig"
 )
@@ -52,13 +54,14 @@ var uploadWhy = []struct {
 }
 
 // upload streams the files of the form into a new folder of the inbox
-// (E-15) and shows the page with what became of it. The fields lane and
-// name come before the files, as in the page's form.
+// (E-15) and shows the page with what became of it. The fields library (of
+// audiobooks, "" for music), lane and name come before the files, as in the
+// page's form.
 func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	// Not read, so a browser without the page's script may show a broken
 	// connection instead of the text; the script checks before it sends.
 	if r.ContentLength > uploadLimit {
-		toInbox(w, r, uploadBig, "")
+		toInbox(w, r, url.Values{uploadKey: {uploadBig}})
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, uploadLimit)
@@ -82,30 +85,34 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 		}
 		return in.next()
 	}
-	folder, failed := s.inbox.Take(in.lane, in.name, next)
-	why, lane := uploadDone, in.lane
+	to := in.lane
+	said := url.Values{uploadKey: {uploadDone}, uploadLane: {in.lane}}
+	if in.library != "" {
+		to = s.books.InboxFolder(in.library, in.lane)
+		said.Set(uploadLane, uploadBook)
+		said.Set(artKey, string(artBooks))
+	}
+	folder, failed := s.inbox.Take(to, in.name, next)
 	if failed != nil {
-		if why = whyNot(failed); why == "" {
+		why := whyNot(failed)
+		if why == "" {
 			slog.Error("upload", "folder", folder, "err", failed)
 			why = "broken"
 		} else {
 			// The page does not name the file, the log does.
 			slog.Info("upload refused", "folder", folder, "why", failed)
 		}
-		lane = ""
+		said.Set(uploadKey, why)
+		said.Del(uploadLane)
 		// The browser reads no answer before it has sent everything.
 		_, _ = io.Copy(io.Discard, r.Body)
 	} else {
 		slog.Info("upload done", "folder", folder)
 	}
-	toInbox(w, r, why, lane)
+	toInbox(w, r, said)
 }
 
-func toInbox(w http.ResponseWriter, r *http.Request, why, lane string) {
-	query := url.Values{uploadKey: {why}}
-	if lane != "" {
-		query.Set(uploadLane, lane)
-	}
+func toInbox(w http.ResponseWriter, r *http.Request, query url.Values) {
 	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
 }
 
@@ -123,10 +130,11 @@ func whyNot(err error) string {
 
 // uploadForm reads the parts of the form in their order.
 type uploadForm struct {
-	form       *multipart.Reader
-	body       *tail
-	end        []byte // the mark that closes the form
-	lane, name string
+	form *multipart.Reader
+	body *tail
+	end  []byte // the mark that closes the form
+	// The fields before the files.
+	library, lane, name string
 }
 
 func readUpload(r *http.Request) (*uploadForm, error) {
@@ -196,6 +204,8 @@ func (f *uploadForm) next() (inbox.Upload, error) {
 			return inbox.Upload{}, err
 		}
 		switch part.FormName() {
+		case "library":
+			f.library = string(text)
 		case "lane":
 			f.lane = string(text)
 		case "name":
@@ -221,7 +231,7 @@ var lanesSlow = []string{"bootleg", "prepare"}
 // uploadSaid is what the page says of the upload before it, or "".
 func uploadSaid(r *http.Request) string {
 	why, lane := r.URL.Query().Get(uploadKey), r.URL.Query().Get(uploadLane)
-	if why == uploadDone && slices.Contains(lanesSlow, lane) {
+	if why == uploadDone && (slices.Contains(lanesSlow, lane) || lane == uploadBook) {
 		return why + "." + lane
 	}
 	if why == uploadDone || why == uploadBig || why == "broken" {
