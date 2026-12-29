@@ -129,9 +129,10 @@ type volumeAt struct {
 	part string
 }
 
-// hadNumbers are the numbers the library has of each row: by the ASIN of its
-// books and by their part. A book without a number whose ASIN Audible does not
-// name counts by its title, if only one volume has it.
+// hadNumbers are the numbers the library has of each row. A book whose ASIN
+// Audible names counts with Audible's number, as the shelf may number another
+// series ("City Watch" 1 is "Discworld" 8), else with its own. Any other book
+// counts with its own, or without one by its title, if only one volume has it.
 func hadNumbers(rows []model.ShopRow, ours []ShelfBook) []map[float64]bool {
 	asins, titles := places(rows)
 	out := make([]map[float64]bool, len(rows))
@@ -145,16 +146,18 @@ func hadNumbers(rows []model.ShopRow, ours []ShelfBook) []map[float64]bool {
 	for _, book := range ours {
 		found := asins[book.ASIN]
 		for _, at := range found {
-			covered(out[at.row], at.part)
+			part := at.part
+			if !numbered(part) {
+				part = book.Part
+			}
+			covered(out[at.row], part)
 		}
-		// Its own part counts in the row it is in, else in the first.
-		home := 0
 		if len(found) > 0 {
-			home = found[0].row
+			continue
 		}
-		covered(out[home], book.Part)
+		covered(out[rowOf(rows, book.Part)], book.Part)
 
-		if len(found) > 0 || numbered(book.Part) || book.Title == "" {
+		if numbered(book.Part) || book.Title == "" {
 			continue
 		}
 		if same := titles[wrkit.TitleKey(book.Title)]; len(same) == 1 {
@@ -164,6 +167,32 @@ func hadNumbers(rows []model.ShopRow, ours []ShelfBook) []map[float64]bool {
 		}
 	}
 	return out
+}
+
+// rowOf is the one row that has a number of this part, else the first:
+//
+//	rows {5, 6}, {55, 56}   "56" ─► second
+func rowOf(rows []model.ShopRow, part string) int {
+	ours := map[float64]bool{}
+	covered(ours, part)
+
+	var found []int
+	for i, row := range rows {
+		theirs := map[float64]bool{}
+		for _, v := range row.Volumes {
+			covered(theirs, v.Part)
+		}
+		for n := range ours {
+			if theirs[n] {
+				found = append(found, i)
+				break
+			}
+		}
+	}
+	if len(found) == 1 {
+		return found[0]
+	}
+	return 0
 }
 
 // places are the volumes of the rows by their ASIN, and the numbers each title

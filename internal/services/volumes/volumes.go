@@ -31,9 +31,6 @@ const (
 	// renewAfter is how long an answer is kept before it is asked again by
 	// itself.
 	renewAfter = 7 * 24 * time.Hour
-	// mostASINs is how many books of a series are sent to find it, one
-	// request of Audible.
-	mostASINs = 50
 	// giveUp failures in a row take Audible for gone until the next run.
 	giveUp = 3
 )
@@ -121,7 +118,7 @@ func (s *Service) Of(library string, names []string, now time.Time) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	waiting, err := s.waiting(library)
+	waiting, waitingASINs, err := s.waiting(library)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +141,7 @@ func (s *Service) Of(library string, names []string, now time.Time) (map[string]
 		if last, ok := asked[key]; ok {
 			state.Asked, state.Failed = last.At, last.Failed
 			if last.Answer != nil {
-				ours := slices.Concat(books.asins, shelved(of), waiting[key])
+				ours := slices.Concat(books.asins, waitingASINs, shelved(of), waiting[key])
 				state.Known, state.Rows = true, checks.Volumes(*last.Answer, ours, now.Format(time.DateOnly))
 			}
 		}
@@ -161,13 +158,14 @@ func shelved(books []model.BookEntry) []checks.ShelfBook {
 	return out
 }
 
-// waiting are the books of the inbox for a library, by their series.
-func (s *Service) waiting(library string) (map[string][]checks.ShelfBook, error) {
+// waiting are the books of the inbox for a library, by their series, and the
+// ASIN of each, as of the shelf.
+func (s *Service) waiting(library string) (bySeries map[string][]checks.ShelfBook, asins []checks.ShelfBook, err error) {
 	all, err := s.parts.Waiting.All()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := map[string][]checks.ShelfBook{}
+	bySeries = map[string][]checks.ShelfBook{}
 	for _, w := range all {
 		if w.Library != library {
 			continue
@@ -176,13 +174,14 @@ func (s *Service) waiting(library string) (map[string][]checks.ShelfBook, error)
 		if w.Draft != nil {
 			book = *w.Draft
 		}
+		asins = append(asins, checks.ShelfBook{ASIN: book.ASIN})
 		if len(book.Series) == 0 {
 			continue
 		}
 		key := model.SeriesKey(book.Series[0].Name)
-		out[key] = append(out[key], checks.ShelfBook{ASIN: book.ASIN, Part: book.Series[0].Part, Title: book.Title})
+		bySeries[key] = append(bySeries[key], checks.ShelfBook{ASIN: book.ASIN, Part: book.Series[0].Part, Title: book.Title})
 	}
-	return out, nil
+	return bySeries, asins, nil
 }
 
 // asked are the last asks about the series of a library, by key.
@@ -342,7 +341,7 @@ func (s *Service) askEach(ctx context.Context, library string, keys []string, no
 func asinsOf(books []model.BookEntry) []string {
 	var out []string
 	for _, book := range books {
-		if book.ASIN != "" && len(out) < mostASINs {
+		if book.ASIN != "" {
 			out = append(out, book.ASIN)
 		}
 	}

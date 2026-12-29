@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -138,6 +140,44 @@ func TestWaitingCounts(t *testing.T) {
 	}
 	if got := w.of(t, "Weather"); got.Rows[0].Have != 2 || len(got.Rows[0].Missing) != 0 {
 		t.Errorf("%+v", got)
+	}
+}
+
+// A book waiting without a series in its tags counts by its ASIN.
+func TestWaitingByASIN(t *testing.T) {
+	w := newWorld(t)
+	if err := w.AskAll("books"); err != nil {
+		t.Fatal(err)
+	}
+	w.serve(t)
+	if _, err := w.db.Exec(`INSERT INTO waiting_books (folder, library, entry, problem) VALUES ('auto/books/Rain', 'books', ?, '')`,
+		`{"Folder":"auto/books/Rain","Title":"Rain","ASIN":"A000000002"}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.of(t, "Weather"); got.Rows[0].Have != 2 || len(got.Rows[0].Missing) != 0 {
+		t.Errorf("%+v", got)
+	}
+}
+
+// Every book of a long series is asked about, not only as many as one request
+// takes.
+func TestAskAllBooks(t *testing.T) {
+	w := newWorld(t)
+	for i := range 60 {
+		asin := fmt.Sprintf("B%09d", i)
+		put(t, w.db, asin, "Long", strconv.Itoa(i+1), asin)
+	}
+	asked := 0
+	w.shop.of = func(asins []string) ([]model.ShopBook, error) {
+		asked += len(asins)
+		return nil, nil
+	}
+	if err := w.Ask("books", "Long"); err != nil {
+		t.Fatal(err)
+	}
+	w.serve(t)
+	if asked != 60 {
+		t.Errorf("asked about %d books", asked)
 	}
 }
 

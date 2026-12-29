@@ -94,6 +94,28 @@ func TestBooksOfShelf(t *testing.T) {
 	}
 }
 
+// The books of a long series on the shelf go in as many requests as needed.
+func TestManyBooksOfShelf(t *testing.T) {
+	var sizes []int
+	c := New(&http.Client{Transport: answers(func(req *http.Request) (int, string) {
+		var out []string
+		for id := range strings.SplitSeq(req.URL.Query().Get("asins"), ",") {
+			out = append(out, `{"asin":"`+id+`","title":"T"}`)
+		}
+		sizes = append(sizes, len(out))
+		return http.StatusOK, `{"products":[` + strings.Join(out, ",") + `]}`
+	})})
+	c.service.Pace(rate.NewLimiter(rate.Inf, 1))
+	var asked []string
+	for i := range 120 {
+		asked = append(asked, fmt.Sprintf("B%09d", i))
+	}
+	got, err := c.Books(context.Background(), asked, "de")
+	if err != nil || len(got) != 120 || !slices.Equal(sizes, []int{50, 50, 20}) {
+		t.Errorf("%d %v %v", len(got), sizes, err)
+	}
+}
+
 func TestSeriesFails(t *testing.T) {
 	for _, c := range []struct {
 		status int

@@ -33,10 +33,10 @@ const (
 // ErrNoSeries means Audible names no books of such a series.
 var ErrNoSeries = errors.New("no such series")
 
-// Books returns the language and series of up to 50 books of the shelf.
-// Those the shop does not know are left out.
+// Books returns the language and series of books of the shelf. Those the shop
+// does not know are left out.
 func (c *Client) Books(ctx context.Context, asins []string, region string) ([]model.ShopBook, error) {
-	found, err := c.products(ctx, asins[:min(len(asins), batch)], region)
+	found, err := c.allProducts(ctx, asins, region)
 	if err != nil {
 		return nil, fmt.Errorf("audible series: %w", err)
 	}
@@ -67,15 +67,13 @@ func (c *Client) volumes(ctx context.Context, series, region string) ([]model.Sh
 		return nil, err
 	}
 
+	found, err := c.allProducts(ctx, asins, region)
+	if err != nil {
+		return nil, err
+	}
 	var out []model.ShopVolume
-	for chunk := range slices.Chunk(asins, batch) {
-		found, err := c.products(ctx, chunk, region)
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range found {
-			out = append(out, p.volume(parts[p.ASIN], region))
-		}
+	for _, p := range found {
+		out = append(out, p.volume(parts[p.ASIN], region))
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%w: books without title", ErrAnswer)
@@ -125,7 +123,20 @@ func (c *Client) children(ctx context.Context, series, region string) (map[strin
 	return parts, asins, nil
 }
 
-// products asks for books by ASIN. Audible answers an unknown one without a
+// allProducts asks for any number of books, batch by batch.
+func (c *Client) allProducts(ctx context.Context, asins []string, region string) ([]product, error) {
+	var out []product
+	for chunk := range slices.Chunk(asins, batch) {
+		found, err := c.products(ctx, chunk, region)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
+	return out, nil
+}
+
+// products asks for up to batch books by ASIN. Audible answers an unknown one without a
 // title; those are left out.
 func (c *Client) products(ctx context.Context, asins []string, region string) ([]product, error) {
 	shop, ok := shops[region]

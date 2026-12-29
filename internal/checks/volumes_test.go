@@ -103,3 +103,41 @@ func TestSeveralRows(t *testing.T) {
 		t.Errorf("second: %+v", two)
 	}
 }
+
+// Where Audible numbers the book of an ASIN, the number on the shelf says
+// nothing: "City Watch" 1 is "Discworld" 8.
+func TestShopNumberCounts(t *testing.T) {
+	const out = "2020-01-01"
+	row := model.ShopRow{Volumes: []model.ShopVolume{vol("a", "1", out), vol("h", "8", out), vol("u", "", out), vol("t", "9", out)}}
+	got := Volumes(model.SeriesAnswer{Rows: []model.ShopRow{row}},
+		[]ShelfBook{{ASIN: "h", Part: "1"}, {ASIN: "u", Part: "9"}}, "2026-12-29")[0]
+	// "u" has no number at Audible: that of the shelf counts.
+	if got.Have != 2 || got.All != 3 || !slices.Equal(asins(got.Missing), []string{"a"}) {
+		t.Errorf("%d of %d, missing %v", got.Have, got.All, asins(got.Missing))
+	}
+}
+
+// A book Audible does not name counts in the one row that has its number.
+func TestRowOfItsNumber(t *testing.T) {
+	const out = "2020-01-01"
+	rows := []model.ShopRow{
+		{Volumes: []model.ShopVolume{vol("a", "5", out), vol("b", "6", out), vol("x", "70", out)}},
+		{Volumes: []model.ShopVolume{vol("c", "55", out), vol("d", "56", out), vol("e", "57", out), vol("y", "70", out)}},
+	}
+	for name, c := range map[string]struct {
+		book   ShelfBook
+		first  []string // what the rows lack
+		second []string
+	}{
+		"no ASIN":            {ShelfBook{Part: "56"}, []string{"x"}, []string{"e", "y"}},
+		"an unknown ASIN":    {ShelfBook{ASIN: "z", Part: "56"}, []string{"x"}, []string{"e", "y"}},
+		"a run":              {ShelfBook{Part: "56-57"}, []string{"x"}, []string{"y"}},
+		"a number both have": {ShelfBook{Part: "70"}, nil, []string{"d", "e", "y"}},
+	} {
+		ours := []ShelfBook{{ASIN: "a", Part: "5"}, {ASIN: "b", Part: "6"}, {ASIN: "c", Part: "55"}, c.book}
+		got := Volumes(model.SeriesAnswer{Rows: rows}, ours, "2026-12-29")
+		if !slices.Equal(asins(got[0].Missing), c.first) || !slices.Equal(asins(got[1].Missing), c.second) {
+			t.Errorf("%s: missing %v and %v", name, asins(got[0].Missing), asins(got[1].Missing))
+		}
+	}
+}
