@@ -69,7 +69,7 @@ Ein Lauf entsteht einmal aus dem, was angeklickt wurde, und ein zweites Mal aus 
 - **Beleg:** `cmd/kontor/health.go:168-185`, `cmd/kontor/outside.go:136-158`, `cmd/kontor/wireoutside.go:47-53`, `:72-90` und `:116-131`, `cmd/kontor/wire.go:304`.
 
 ### 10. Vier Anbindungen an fremde Dienste bauen die Anfrage noch selbst.
-- **Was ist:** Neun Anbindungen benutzen inzwischen den gemeinsamen Baustein ganz oder teilweise. MusicBrainz nimmt davon nur das Lesen der Antwort, die Bilder nur einen Teil, Navidrome und der Versand von Meldungen nichts. Tempo und Umleitungen stehen dort noch einmal, außer bei den Meldungen auch die Größengrenze. Navidrome schneidet eine zu große Antwort weiterhin still ab und meldet sie als unlesbar; dasselbe Verhalten bemängelte das letzte Audit bei anderen Diensten.
+- **Was ist:** Neun Anbindungen benutzen inzwischen den gemeinsamen Baustein ganz oder teilweise. MusicBrainz nimmt davon nur das Lesen der Antwort, die Bilder nur einen Teil, Navidrome und der Versand von Meldungen nichts. Umleitungen regeln alle vier selbst, das Tempo alle außer Navidrome, die Größengrenze Navidrome und die Bilder. Navidrome schneidet eine zu große Antwort weiterhin still ab und meldet sie als unlesbar; dasselbe Verhalten bemängelte das letzte Audit bei anderen Diensten.
 - **Was es kostet:** Eine neue Regel für Anfragen nach außen trifft diese vier nicht.
 - **Vorschlag:** Zuerst Navidrome und die Meldungen umstellen, dann MusicBrainz mit seinen Wiederholungen auf den Baustein setzen; bei den Bildern nur das Lesen teilen, weil ihre Regeln für Umleitungen eigene Gründe haben. Die Meldungen behalten, was sie besonders macht: Sie erkennen, ob eine Meldung trotz Fehler ankam, und halten ihre geheime Adresse aus Fehlertexten heraus.
 - **Aufwand:** mittel. **Risiko:** mittel, weil Importe an MusicBrainz hängen.
@@ -123,7 +123,7 @@ Nummern des Berichts vom 28.12.2026. Abgelehnt wurde keiner der Funde.
 - **Nr. 1, versteckte Dateien:** behoben. Anhören und Umzug nutzen die gemeinsame Regel (`internal/model/audio.go:23`, `internal/files/scan/heard.go:35`, `internal/services/albumcare/move.go:464`).
 - **Nr. 2, Blättern:** behoben. Es gibt einen Baustein (`internal/web/paging.go`), er zeigt hinter dem Ende die letzte Seite. Die Wartung hat ein „zurück“.
 - **Nr. 3, Papierkorb:** behoben. Die Gesundheit benutzt das Zählen des Papierkorbs (`internal/services/health/measure.go:136`).
-- **Nr. 4, `ARCHITECTURE.md`:** Die Sätze zu Sperren, Schreiber, Programmstart und Plugins sind berichtigt. Den Satz zur Verschlüsselung hat dieses Mal niemand nachgeprüft.
+- **Nr. 4, `ARCHITECTURE.md`:** behoben. Die Sätze zu Sperren, Schreiber, Programmstart und Plugins sind berichtigt, der Weg von `services/fetch` zu `crypto` steht da.
 - **Nr. 5, technische Tags:** behoben. Verlauf und Herkunft benutzen dieselbe Regel (`internal/web/origin.go:38`).
 - **Nr. 6, Zusammenbau und Größengrenze:** behoben. Es gibt eine Tabelle der Warteschlangen (`cmd/kontor/queues.go`), die Hauptdatei hat 382 statt 800 Zeilen, das Ändern von Musik und das Einlesen sind geteilt. An der Grenze stehen jetzt die gemeinsamen Begriffe (Fund 4), und die Hauptfunktion des Programms hat wieder 79 von 80 Zeilen.
 - **Nr. 7, kleine Abläufe:** weitgehend behoben. Gemeinsam sind jetzt gemerkte Antworten, Regeln laden und speichern, einmal Ausrechnen, die Suche im Eingang, ähnliche Künstler, das Zurücknehmen und der Aufruf fremder Programme. Beim Fortschritt blieb ein Rest (Fund 15).
@@ -131,4 +131,4 @@ Nummern des Berichts vom 28.12.2026. Abgelehnt wurde keiner der Funde.
 - **Nr. 9, beschreibbare Bibliothek:** behoben. Das merkt sich der Baustein für Änderungen (`internal/services/change/writable.go`).
 - **Nr. 10, zu große Bausteine:** behoben. Die Musikbibliothek hat noch 34 Dateien mit rund 5.600 Zeilen statt 50 mit rund 10.600. Läufe über viele Alben und Originale sind eigene Dienste, zwei Entscheidungen zogen aus der Weboberfläche in die Dienste (`internal/services/health/order.go`, `internal/services/lyrics/manytask.go`).
 
-Neu sind alle 17 Funde. Fund 7 wurde durch das neue Bearbeiten und durch #397 größer.
+Neu sind alle Funde außer den Resten in 10 und 15. Fund 7 wurde durch das neue Bearbeiten und durch #397 größer.
