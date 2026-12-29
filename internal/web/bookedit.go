@@ -48,7 +48,7 @@ type bookEditData struct {
 // bookEditRefused are the reasons a request is refused for that the page explains.
 var bookEditRefused = map[string]error{"aus": books.ErrReadOnly, "laeuft": books.ErrNotNow, "anders": books.ErrChanged, "angaben": books.ErrDraft,
 	"reihe": books.ErrSeries, "vorschau": books.ErrNoPlan, "voll": jobs.ErrFull, "bild": bookcare.ErrPicture,
-	"ohne": bookcare.ErrNoPicture, "einbuch": books.ErrMixed}
+	"ohne": bookcare.ErrNoPicture, "einbuch": books.ErrMixed, "serie": bookcare.ErrSeveral}
 
 // failedWhy names why a job failed, or "" for an error the page tells as is.
 func failedWhy(err error) string {
@@ -61,8 +61,8 @@ func failedWhy(err error) string {
 		return "changed"
 	case errors.Is(err, bookcare.ErrPicture):
 		return "picture"
-	case bookcare.BadPart(err):
-		return "part"
+	case errors.Is(err, bookcare.ErrSeveral):
+		return "series"
 	case errors.Is(err, books.ErrASIN):
 		return "asin"
 	}
@@ -150,6 +150,10 @@ func (s *server) sentBookEdit(w http.ResponseWriter, r *http.Request, page strin
 	want = bookcare.Wanted{Seen: r.PostFormValue("gesehen"), Fields: books.Edits{}, Cover: bookcare.CoverSource(r.PostFormValue(coverChoice))}
 	for input, field := range bookInputs {
 		if !r.PostForm.Has(input) {
+			// Locked fields are not sent, and stay.
+			if field == books.FieldSeries || field == books.FieldPart {
+				continue
+			}
 			refuse(w, r, http.StatusBadRequest, errForm)
 			return want, false
 		}

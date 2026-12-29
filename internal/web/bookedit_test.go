@@ -185,3 +185,32 @@ func TestBookEditPageUpload(t *testing.T) {
 	sendBookEdit(t, server.URL, tokens[server], form, testkit.Cover(t))
 	awaitEdit(t, server, `id="vorschau"`, "bleibt das Bild der Vorschau")
 }
+
+// Several series or parts lock the two fields, and the page says why.
+func TestBookEditPageLocked(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/Fog": "Old."})
+	testkit.Audio(t, filepath.Join(root, "Ann/Fog/a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"},
+		"SERIES": {"Saga", "All Books"}, "SERIES-PART": {"1", "7"}})
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	body := says(t, server, editFog, "Die Dateien nennen mehrere Reihen oder Teile", "gehen auch Kommentare")
+	for _, field := range []string{`name="reihe" disabled`, `name="teil" disabled`} {
+		if !strings.Contains(body, field) {
+			t.Errorf("no %s", field)
+		}
+	}
+
+	// A browser sends no disabled field.
+	form := bookFormOf(body)
+	form.Del("reihe")
+	form.Del("teil")
+	form.Set("titel", "Mist")
+	sendBookEdit(t, server.URL, tokens[server], form, nil)
+	awaitEdit(t, server, `id="vorschau"`, `name="reihe" disabled`)
+
+	form.Set("teil", "2")
+	_, to := sendBookEdit(t, server.URL, tokens[server], form, nil)
+	says(t, server, to, "nicht geändert")
+}

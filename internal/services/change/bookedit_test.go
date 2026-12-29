@@ -38,6 +38,27 @@ var (
 	fogNow = model.Book{Title: "Mist", Authors: []string{"Ann Lee"}, Date: "2021", Description: "New."}
 )
 
+// tracksOf are the audio files of the edited book.
+func (w world) tracksOf(t *testing.T, at func(string) model.Place) model.Folder {
+	t.Helper()
+	found, err := scan.Folder(w.folders, at(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found.Tracks) > 0 {
+		return found
+	}
+	// The files lie in discs.
+	for _, disc := range []string{"CD1", "CD2"} {
+		below, err := scan.Folder(w.folders, at(disc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		found.Tracks = append(found.Tracks, below.Tracks...)
+	}
+	return found
+}
+
 // editing lays a book on the shelf, with pictures in its files, and plans
 // other fields and another cover for it.
 func (w world) editing(t *testing.T, book shelvedBook) model.Change {
@@ -63,21 +84,13 @@ func (w world) editing(t *testing.T, book shelvedBook) model.Change {
 		}
 	}
 
-	found, err := scan.Folder(w.folders, at(""))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(found.Tracks) == 0 { // the files lie in discs
-		for _, disc := range []string{"CD1", "CD2"} {
-			below, err := scan.Folder(w.folders, at(disc))
-			if err != nil {
-				t.Fatal(err)
-			}
-			found.Tracks = append(found.Tracks, below.Tracks...)
-		}
-	}
+	found := w.tracksOf(t, at)
 	kept := func(name string) plan.Kept { return plan.Kept{Place: at(name), Sum: w.sum(t, at(name))} }
-	edit := plan.BookEditing{Folder: editedBook, Was: fogWas, Now: fogNow,
+	now := fogNow
+	if book.series != nil {
+		now.Series = fogWas.Series
+	}
+	edit := plan.BookEditing{Folder: editedBook, Was: fogWas, Now: now,
 		Texts: []plan.Kept{kept("desc.txt"), kept("reader.txt")}, Covers: []plan.Kept{kept("cover.png")},
 		Cover: &plan.Picture{Place: at("cover.jpg"), Content: "a new picture"}}
 	for _, track := range found.Tracks {
@@ -112,12 +125,14 @@ func (w world) checkEdited(t *testing.T, what string, book shelvedBook) {
 			title = name // that of a chapter
 		}
 		got := plan.ReadBook(tags)
+		// Of several series both fields and their tags stay.
+		var kept []model.BookSeries
 		grouped := 0
 		if book.series != nil {
-			grouped = 1
+			kept, grouped = fogWas.Series, 1
 		}
 		if got.Title != "Mist" || !slices.Equal(got.Authors, fogNow.Authors) || got.Narrators != nil || got.Date != "2021" ||
-			!slices.Equal(got.Series, book.series) || len(tags["GROUPING"]) != grouped || got.Description != "New." || tags["TITLE"][0] != title || tags["MOOD"][0] != "mine" || pictures != 0 {
+			!slices.Equal(got.Series, kept) || len(tags["GROUPING"]) != grouped || got.Description != "New." || tags["TITLE"][0] != title || tags["MOOD"][0] != "mine" || pictures != 0 {
 			t.Errorf("%s: %s: %v, %d pictures", what, name, tags, pictures)
 		}
 	}

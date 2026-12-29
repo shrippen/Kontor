@@ -110,22 +110,40 @@ func TestEditBookAdoptsGuess(t *testing.T) {
 	}
 }
 
-// Another series in a tag of its own is in the file afterwards.
-func TestEditBookKeepsMovement(t *testing.T) {
+// Where the files speak of several series or parts, both fields are locked: they
+// are refused, and another change leaves their tags.
+func TestEditBookLocked(t *testing.T) {
 	w := newIntake(t)
-	testkit.Audio(t, w.annPath("Fog/a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "SERIES": {"Saga"},
-		"SERIES-PART": {"1"}, "MVNM": {"All Books"}, "MVIN": {"7"}})
+	series := map[string]model.Tags{
+		"a.m4b": {"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "SERIES": {"Saga", "All Books"}, "SERIES-PART": {"1", "7"}},
+		"b.m4b": {"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "SERIES": {"All Books", "Saga"}, "SERIES-PART": {"7", "1"}},
+	}
+	for name, tags := range series {
+		testkit.Audio(t, w.annPath("Fog/"+name), tags)
+	}
 	w.readShelf(t)
 
-	now := w.previewed(t, w.wanted(t, books.Edits{books.FieldPart: "2"}))
+	for _, typed := range []books.Edits{{books.FieldPart: "2"}, {books.FieldSeries: "", books.FieldPart: ""}} {
+		if err := w.AskEdit(novels, editedFog, w.wanted(t, typed)); !errors.Is(err, ErrSeveral) {
+			t.Errorf("%v: %v", typed, err)
+		}
+	}
+
+	// A form without the two fields leaves them as they are.
+	want := w.wanted(t, books.Edits{books.FieldTitle: "Mist"})
+	delete(want.Fields, books.FieldSeries)
+	delete(want.Fields, books.FieldPart)
+	now := w.previewed(t, want)
 	if now.Failed != nil || now.Planned == nil {
 		t.Fatalf("%v", now.Failed)
 	}
 	w.written(t, now.Planned.ID)
-	tags := w.tagsOf(t, "a.m4b")
-	for name, want := range map[string]string{"SERIES": "Saga", "SERIES-PART": "2", "MVNM": "All Books", "MVIN": "7"} {
-		if !slices.Equal(tags[name], []string{want}) {
-			t.Errorf("%s = %q, want %q", name, tags[name], want)
+	for name, tags := range series {
+		got := w.tagsOf(t, name)
+		for _, tag := range []string{"SERIES", "SERIES-PART"} {
+			if !slices.Equal(got[tag], tags[tag]) {
+				t.Errorf("%s: %s = %q, want %q", name, tag, got[tag], tags[tag])
+			}
 		}
 	}
 }

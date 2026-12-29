@@ -44,6 +44,10 @@ var ErrPicture = model.BadInput("this is no JPEG, PNG or WebP picture of at most
 // ErrNoPicture means "own file" was chosen and there is none.
 var ErrNoPicture = model.BadInput("choose a picture first")
 
+// ErrSeveral means series or part were to change of a book whose files speak of
+// several.
+var ErrSeveral = plan.ErrSeriesUnclear
+
 // Wanted is what the owner asks a book to be.
 type Wanted struct {
 	Seen    string      `json:"seen"` // what the page showed, see Editing.Seen
@@ -72,6 +76,7 @@ type Editing struct {
 	Names   []model.BookSaid // what the files name, if that may be several books
 	One     bool             // the owner said they are one
 	Adopt   []books.BookField
+	Locked  bool // series and part cannot be changed
 	Reading bool // the catalogue does not know yet what was written
 }
 
@@ -116,20 +121,13 @@ func (s *Care) Editing(library, folder string) (Editing, error) {
 		return out, err
 	}
 
+	// Not known either before a book is read anew.
+	out.Locked = book.SeriesUnclear || book.Said == nil
 	if mixed(book.Said) {
 		out.Names = book.Said
 	}
 
-	var last asked
-	if found, ok := lib.edits.Load(folder); ok {
-		last = found.(asked)
-		out.Written = last.written
-		// What was typed for another state of the book would undo what changed.
-		if last.wanted.Seen == out.Seen {
-			out.Cover, out.One, out.Adopt = last.wanted.Cover, last.wanted.One, last.wanted.Adopt
-			maps.Copy(out.Fields, last.wanted.Fields)
-		}
-	}
+	last := out.fill(lib)
 	if err := s.written(lib, &out); err != nil {
 		return out, err
 	}
@@ -153,6 +151,29 @@ func (s *Care) Editing(library, folder string) (Editing, error) {
 	out.Planned, err = lib.planned(folder)
 	out.Own = out.Planned != nil && out.Planned.ID == last.own
 	return out, err
+}
+
+// fill puts into the fields what was asked for last, and says what that was.
+func (e *Editing) fill(lib *tended) (last asked) {
+	found, ok := lib.edits.Load(e.Book.Folder)
+	if !ok {
+		return last
+	}
+	last = found.(asked)
+	e.Written = last.written
+	// What was typed for another state of the book would undo what changed.
+	if last.wanted.Seen != e.Seen {
+		return last
+	}
+	e.Cover, e.One, e.Adopt = last.wanted.Cover, last.wanted.One, last.wanted.Adopt
+	maps.Copy(e.Fields, last.wanted.Fields)
+
+	// What was refused does not stand in a field that cannot be typed in.
+	if e.Locked {
+		texts := books.Texts(e.Book.Book)
+		e.Fields[books.FieldSeries], e.Fields[books.FieldPart] = texts[books.FieldSeries], texts[books.FieldPart]
+	}
+	return last
 }
 
 // written drops the note of a change that was taken back since, and says
@@ -274,6 +295,9 @@ func (s *Care) AskEdit(library, folder string, want Wanted) error {
 	// Tags of files that name different books are levelled only on the owner's word.
 	if !want.One && mixed(now.Book.Said) && !reflect.DeepEqual(was, then) {
 		return books.ErrMixed
+	}
+	if now.Locked && !slices.Equal(was.Series, then.Series) {
+		return ErrSeveral
 	}
 
 	// A browser sends no file twice: that of the preview shown stays.
@@ -534,6 +558,3 @@ func Mixed(err error) bool {
 	skip, ok := errors.AsType[FixSkip](err)
 	return ok && skip.Why == fixMixed
 }
-
-// BadPart says whether a request failed for a part that cannot be written.
-func BadPart(err error) bool { return errors.Is(err, plan.ErrPart) }

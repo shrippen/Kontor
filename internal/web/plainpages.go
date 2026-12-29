@@ -55,6 +55,7 @@ var pageWordings = []wording{
 	says("problem.entry", `not possible in an entry`),
 	says("problem.history", `not possible with this change`),
 	says("problem.series", `a field of the book is wrong: a series with two numbers`),
+	says("problem.series.several", `the files name several series or parts`),
 	says("problem.draft", `a field of the book is wrong`),
 	says("problem.offer", `not the newest answer about this book`),
 	says("problem.picture.gone", `this picture is not there any more`),

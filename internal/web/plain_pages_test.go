@@ -118,6 +118,7 @@ func requestCases(t *testing.T) []saidAs {
 		{waiting.ErrDraft, "in einem Eintrag nicht"},
 		{history.ErrNotNow, "mit dieser Änderung nicht"},
 		{books.ErrSeries, "zwei Nummern"},
+		{bookcare.ErrSeveral, "mehrere Reihen"},
 		{books.ErrDraft, "Feld des Buchs"},
 		{books.ErrSettled, "nicht die neueste Antwort"},
 		{repos.ErrNoOffer, "Bild gibt es nicht"},
