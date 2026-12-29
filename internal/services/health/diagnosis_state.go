@@ -47,6 +47,7 @@ var (
 		"look", "lyrics.search", "lyrics.search.many", "lyrics.write", "musicbrainz",
 		"originals", "originals.read", "originals.retire", "originals.retire-all",
 		"preview", "recheck", "store", "tidy",
+		"volumes.all", "volumes.one",
 		"waiting.check", "waiting.discogs", "waiting.read", "watch.releases", "watch.search",
 	}
 )

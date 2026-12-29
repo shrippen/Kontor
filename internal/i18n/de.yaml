@@ -396,6 +396,20 @@ book.chapters.all: "%s Kapitel"
 book.volumes: "Weitere Bände: %s"
 book.volume: "Teil %s"
 book.volumes.all: Alle Bände zeigen
+volumes.count: "%s von %s"
+volumes.missing: "Band %s fehlt"
+volumes.coming: "Band %s am %s"
+volumes.complete: nichts fehlt
+volumes.lacks: "%s Bände fehlen"
+volumes.apart: Sammelbände und ohne Nummer
+volumes.ask: Bände erfragen
+volumes.ask.of: "Bände von %s bei Audible erfragen"
+volumes.again: Neu fragen
+volumes.again.of: "Bände von %s neu erfragen"
+volumes.ask.all: Alle Reihen bei Audible erfragen
+volumes.asking: Kontor fragt Audible …
+volumes.noasin: "Ohne Audible-Nummer (ASIN) findet Kontor die Reihe nicht."
+volumes.hint: "Kontor fragt erst auf Knopfdruck. Es schickt Audible die ASINs der Bücher einer Reihe, mit dem Land der Bibliothek. Einmal Gefragtes erneuert es höchstens wöchentlich in den Ruhestunden. Ein Band zählt einmal, auch mit mehreren Ausgaben; Ausgaben in anderen Sprachen zählen nicht."
 tab.titel: Titel
 tab.texte: Liedtexte
 tab.tags: Tags
@@ -2339,6 +2353,10 @@ problem.unsettled: "Bei „%s“ passt nichts eindeutig: weder Nummer noch Name 
 problem.empty: "Im Ordner liegen keine Audiodateien."
 problem.books: "Dieser Ordner des Eingangs ist für Hörbücher, nicht für Musik. Verschieb die Dateien in einen anderen Ordner."
 problem.nonames: "In den Tags steht weder Album noch Künstler, so kann Kontor nicht suchen. Nenn selbst eine Ausgabe von MusicBrainz."
+problem.audible.busy: "Audible ist gerade ausgelastet. Versuch es später noch einmal."
+problem.audible.answer: "Die Antwort von Audible war nicht lesbar. Versuch es später noch einmal."
+problem.audible.unknown: "Audible nennt zu diesen Büchern keine Reihe mit Bänden. Prüf ihre ASIN."
+problem.audible.refused: "Audible hat die Anfrage abgelehnt (Status %s). Versuch es später noch einmal."
 problem.mb.busy: "MusicBrainz ist gerade überlastet. Versuch es später noch einmal."
 problem.mb.unknown: "MusicBrainz kennt diese Ausgabe nicht. Vielleicht wurde sie gelöscht. Such noch einmal oder nenn eine andere."
 problem.mb.refused: "MusicBrainz hat die Anfrage abgelehnt. Prüf die Angaben und versuch es später noch einmal."

@@ -20,14 +20,16 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/originals"
+	"kontor/internal/services/volumes"
 	"kontor/internal/settings"
 )
 
 // wireBooks wires the audiobooks: their service, queues and rescans.
-func wireBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, libraries change.Libraries, mb *musicbrainz.Client) (*books.Service, *originals.Service, bookQueues, map[string]chan struct{}) {
+func wireBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, libraries change.Libraries, mb *musicbrainz.Client, shop *audible.Client) (*books.Service, *originals.Service, bookQueues, map[string]chan struct{}) {
 	queues := newBookQueues()
-	shelf := newBooks(d, dir, set, rules, libraries, queues, mb)
+	shelf := newBooks(d, dir, set, rules, libraries, queues, mb, shop)
 	backup := newOriginals(d, dir, set, shelf, queues)
 	due := followBooks(libraries)
 	// The check of the originals orders the scan a change has not rung for.
@@ -54,7 +56,7 @@ func newLibraries(d *sql.DB, dir string, set settings.Settings, mode apply.Mode,
 }
 
 // newBooks wires what reads the libraries of audiobooks. It touches no folder.
-func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queues bookQueues, mb books.MusicBrainz) *books.Service {
+func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*paths.Rules, changes change.Libraries, queues bookQueues, mb books.MusicBrainz, shop *audible.Client) *books.Service {
 	var libraries []books.Library
 	for _, library := range set.Libraries {
 		libraries = append(libraries, books.Library{Name: library.Name, Folders: bookFolders(dir, set, library),
@@ -63,7 +65,7 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 	}
 	out := books.New(libraries)
 	in := books.Inbox{Waiting: repos.NewWaitingBooks(d), Queue: queues.joins, Fixes: queues.fixes, Looks: queues.looks, Quiet: set.QuietFor,
-		Asks: queues.asks, Audible: audible.New(nil), Covers: coverart.New(nil, version), Audnexus: audnexus.New(nil), MusicBrainz: mb}
+		Asks: queues.asks, Audible: shop, Covers: coverart.New(nil, version), Audnexus: audnexus.New(nil), MusicBrainz: mb}
 	if len(libraries) > 0 {
 		program, err := ffmpeg.New(ffmpeg.Program)
 		if err != nil {
@@ -75,6 +77,18 @@ func newBooks(d *sql.DB, dir string, set settings.Settings, rules map[string]*pa
 	}
 	out.UseInbox(in)
 	return out
+}
+
+// wireVolumes wires what tells the missing volumes of series, with a queue of
+// its own: it also runs while read-only, and behind no other ask.
+func (a *app) wireVolumes(d *sql.DB, shop *audible.Client) {
+	a.volumeAsks = jobs.New()
+	libraries := map[string]volumes.Library{}
+	for _, library := range a.set.Libraries {
+		libraries[library.Name] = volumes.Library{Books: repos.NewBooks(d, library.Name), Shop: library.Shop()}
+	}
+	a.volumes = volumes.New(volumes.Parts{Store: repos.NewVolumes(d), Libraries: libraries,
+		Waiting: repos.NewWaitingBooks(d), Catalogue: shop, Queue: a.volumeAsks})
 }
 
 // newOriginals wires what reads and moves the originals of the audiobooks. It
