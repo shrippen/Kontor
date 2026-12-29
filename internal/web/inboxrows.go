@@ -1,9 +1,12 @@
 package web
 
 import (
+	"cmp"
+	"net/url"
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
@@ -22,6 +25,46 @@ const (
 	onlyField            = "nur"
 	onlyClean            = "warnlos" // the value of the one button for all
 )
+
+// inboxBlock names a block of the page, as its section does.
+type inboxBlock string
+
+const (
+	blockReady   inboxBlock = "bereit"
+	blockYours   inboxBlock = "deins"
+	blockWorking inboxBlock = "arbeit"
+	blockStored  inboxBlock = "" // folded away, without an anchor
+)
+
+// heldKey names, as inbox.js sends it, a row that stays in its block though
+// its turn passed on, so that it does not move while the owner is at it:
+//
+//	halten=deins:preview/Fog
+const heldKey = "halten"
+
+// heldRows are the folders the query holds, and in which block.
+func heldRows(q url.Values) map[string]inboxBlock {
+	held := map[string]inboxBlock{}
+	for _, one := range q[heldKey] {
+		block, folder, _ := strings.Cut(one, ":")
+		switch b := inboxBlock(block); b {
+		case blockReady, blockYours, blockWorking:
+			held[folder] = b
+		}
+	}
+	return held
+}
+
+// blockFor is where a row belongs by whose turn it is.
+func blockFor(stage model.Stage) inboxBlock {
+	switch stage {
+	case model.StageReady:
+		return blockReady
+	case model.StageWorking:
+		return blockWorking
+	}
+	return blockYours
+}
 
 // inboxRow is a folder of the music or a book, one of both.
 type inboxRow struct {
@@ -54,36 +97,44 @@ func (r inboxRow) Path() bool {
 //	working  Kontor is at it          ─┘
 //	stored   stored, files lie there still
 type inboxList struct {
-	Art                   inboxArt
-	All, Music, Books     int // how many wait, for the tabs
+	Art               inboxArt
+	All, Music, Books int // how many wait, for the tabs
+	// Turns are the listed ones by whose turn it is, wherever a row is held.
+	Turns                 model.Count
 	Ready, Yours, Working []inboxRow
 	Stored                []inboxRow
 	Picks                 []string // the ready albums nothing is wrong with, as their boxes name them
 }
 
 // List is what the page shows, in its blocks.
-func (v inboxView) List() inboxList { return listOf(v.Results, v.Books, v.Art) }
+func (v inboxView) List() inboxList { return listOf(v.Results, v.Books, v.Art, v.Held) }
 
-// listOf sorts what waits into the blocks of the page.
-func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt) inboxList {
+// Theirs is how many of the listed ones wait for the owner.
+func (l inboxList) Theirs() int { return l.Turns.All - l.Turns.Ready - l.Turns.Working }
+
+// listOf sorts what waits into the blocks of the page; held folders go into
+// the block named for them.
+func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt, held map[string]inboxBlock) inboxList {
 	out := inboxList{Art: art}
 	for _, r := range results {
 		row := inboxRow{Music: &r}
 		if r.Import == model.StateApplied {
 			if art != artBooks {
-				out.Stored = append(out.Stored, row)
+				out.put(cmp.Or(held[r.Folder], blockStored), row)
 			}
 			continue
 		}
 		out.Music++
 		if art != artBooks {
-			out.add(r.Stage(), row)
+			out.Turns.Waits(r.Stage())
+			out.put(cmp.Or(held[r.Folder], blockFor(r.Stage())), row)
 		}
 	}
 	for _, a := range arrivals {
 		out.Books++
 		if art != artMusic {
-			out.add(a.Stage(), inboxRow{Book: &a})
+			out.Turns.Waits(a.Stage())
+			out.put(blockFor(a.Stage()), inboxRow{Book: &a})
 		}
 	}
 	out.All = out.Music + out.Books
@@ -110,15 +161,17 @@ func (l *inboxList) markTwins() {
 	}
 }
 
-func (l *inboxList) add(stage model.Stage, row inboxRow) {
-	switch stage {
-	case model.StageReady:
+func (l *inboxList) put(block inboxBlock, row inboxRow) {
+	switch block {
+	case blockReady:
 		l.Ready = append(l.Ready, row)
 		if row.Music != nil && atOnce(*row.Music) {
 			l.Picks = append(l.Picks, strconv.FormatInt(row.Music.Seen(), 10)+":"+row.Music.Folder)
 		}
-	case model.StageWorking:
+	case blockWorking:
 		l.Working = append(l.Working, row)
+	case blockStored:
+		l.Stored = append(l.Stored, row)
 	default:
 		l.Yours = append(l.Yours, row)
 	}
@@ -194,6 +247,15 @@ func (r inboxRow) plain() rowLabel {
 	case m.Sure:
 		return rowLabel{"inbox.sure", "ok"}
 	}
+	return r.doubted()
+}
+
+// doubted is the label of a release that is not sure: one is only to be
+// checked, of several one is to be chosen.
+func (r inboxRow) doubted() rowLabel {
+	if len(r.Music.Candidates) == 1 {
+		return rowLabel{"inbox.unsure", "warn"}
+	}
 	return rowLabel{"inbox.choose", "warn"}
 }
 
@@ -260,12 +322,12 @@ func working(r inbox.Result) rowLabel {
 // not: the key of a text and the state of its pill.
 func (r inboxRow) Matched() rowLabel {
 	switch label := r.Label().Key; {
-	case label == "inbox.sure", label == "inbox.choose":
+	case label == "inbox.sure", label == "inbox.choose", label == "inbox.unsure":
 		return rowLabel{}
 	case r.Music.Sure:
 		return rowLabel{"inbox.sure", "ok"}
 	}
-	return rowLabel{"inbox.choose", "warn"}
+	return r.doubted()
 }
 
 // Button names what opens a folder of the music: what there is to do with it.
@@ -275,6 +337,9 @@ func (r inboxRow) Button() string {
 	case m.There != nil:
 		return "inbox.compare"
 	case m.Stage() == model.StageYours && m.Askable && !m.Bootleg && !(m.Sure && len(m.Candidates) > 0):
+		if len(m.Candidates) == 1 {
+			return "inbox.check.one"
+		}
 		return "inbox.assign"
 	}
 	return "inbox.view"

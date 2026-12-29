@@ -1,6 +1,6 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}{{$free := and .Writes (not .Problem) (not .Building) (not .Storing) (not .Moving) (not .Open)}}{{$locked := or .Storing .Moving .Open}}
 <div class="page-head"><div><h1 class="page-title">{{if or .Problem (not .Wanted.Title)}}{{t $l "arrival.title"}}{{else}}{{.Wanted.Title}}{{end}}</h1>
-<p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · {{t $l "arrival.for" .Library}}{{if .Length}} · {{clock .Length}}{{end}} · <code>{{.Folder}}</code></p>
+<p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · {{t $l "arrival.for" .Library}}{{if .Length}} · {{clock .Length}}{{end}} · {{t $l "inbox.folder"}} <code>{{.Folder}}</code></p>
 {{if eq .Lane "preview"}}<p class="sub">{{t $l "arrival.preview.lane"}}</p>{{end}}</div>{{if and .Writes (not .Building) (not .Storing) (not .Moving) (not .Open) (ne .Problem "loose") (ne .Problem "name") (ne .Problem "unread")}}
 <form method="post" action="/eingang/hoerbuch/verschieben"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="lane" value="{{.OtherLane}}">
   <button class="btn btn-outline btn-sm">{{t $l "arrival.lane.move" (laneName $l .OtherLane)}}</button></form>{{end}}</div>
@@ -12,7 +12,7 @@
 {{if .Moving}}<p class="callout" role="status">{{t $l "arrival.moving"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>{{end}}
 {{if .Open}}<p class="callout callout-warn">{{t $l "arrival.stuck"}} <a href="/verlauf/{{.Open}}">{{t $l "history.change" (str .Open)}}</a></p>{{end}}
 {{with .Failed}}{{template "problem" (list $l (plainErr $l .))}}{{end}}
-{{if and .Held (not .Storing) (not .Building)}}<p class="callout">{{t $l "arrival.held"}} {{t $l (print "arrival.held." .Held)}}{{with .HeldMore}}: <code>{{.}}</code>{{end}}{{if .HeldByAny}}. {{t $l (print "arrival.held." .Held ".why")}}{{end}}</p>{{end}}
+{{if and .Held (not .Storing) (not .Building)}}<p class="callout">{{t $l "arrival.held"}} {{t $l (print "arrival.held." .Held)}}{{with .HeldMore}}: <code>{{.}}</code>{{end}}{{if .HeldByAny}}. {{t $l (print "arrival.held." .Held ".why")}}{{end}}{{if and $free (or (eq .Held "asin") (eq .Held "asins") (eq .Held "owner"))}}. {{t $l "arrival.held.self"}}{{end}}</p>{{end}}
 {{range .Twins}}<p class="callout callout-warn">{{t $l "arrival.twin" .Library}} <a href="{{bookURL .Library .Folder}}">{{.Folder}}</a></p>{{end}}
 {{if .Mix}}{{template "mix" (list $l .Mix)}}{{end}}
 {{if .Apart}}<p class="callout callout-warn">{{t $l "arrival.apart"}}</p>{{end}}
@@ -29,7 +29,8 @@
   {{else if .Unasked}}<p class="callout callout-warn">{{if and .AskedOf (eq .Unasked "unknown")}}{{t $l "arrival.data.failed.norelease"}}{{else}}{{t $l (print "arrival.data.failed." .Unasked) .AskedOf.Name}}{{end}} {{t $l "arrival.data.byhand"}}</p>{{end}}
   <div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/suchen" formnovalidate>{{t $l "arrival.data.search"}}</button>
     <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/suchen" formnovalidate name="bei" value="musicbrainz">{{t $l "arrival.data.release"}}</button>
-    <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/holen" formnovalidate>{{t $l "arrival.data.asin"}}</button></div>{{end}}
+    </div>
+  <details class="fold"><summary>{{t $l "arrival.data.byasin"}}</summary><div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/holen" formnovalidate>{{t $l "arrival.data.asin"}}</button></div></details>{{end}}
 
   {{if not .Asking}}{{with .Offer}}{{$by := .Service.Name}}<h3 class="field-label">{{t $l "arrival.data.offer" $by .Title}}{{with .ASIN}} ({{.}}){{end}}</h3>
   {{with .Service}}<input type="hidden" form="buch" name="von" value="{{.}}">{{end}}
@@ -39,8 +40,8 @@
   {{if and .Chapters $v.Joins (not $v.ChapterChoice)}}<p class="sub">{{t $l "arrival.data.misfit" $by (clock .Chapters.Length) (clock $v.Length)}}</p>{{end}}
   {{if or $v.Choices $v.CoverChoice $v.ChapterChoice}}<p class="sub">{{t $l "arrival.data.choose" $by}}</p>
   {{range $v.Choices}}<fieldset class="plain"><legend class="field-label">{{t $l (print "arrival.data.field." .Field)}}</legend><div class="entry-options">
-    <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value=""{{if not .Preset}} checked{{end}}> {{t $l "entry.sources.mine"}}</span><span class="arrival-said">{{or .Mine "–"}}</span></label>
-    <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value="{{$v.Source}}"{{if .Preset}} checked{{end}}> {{$v.Offer.Service.Name}}</span><span class="arrival-said">{{.Theirs}}</span></label></div></fieldset>{{end}}
+    <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value=""{{if not .Preset}} checked{{end}}> {{t $l "entry.sources.mine"}}</span><span class="arrival-said">{{if eq .Field "language"}}{{or (spoken $l .Mine) "–"}}{{else}}{{or .Mine "–"}}{{end}}</span></label>
+    <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value="{{$v.Source}}"{{if .Preset}} checked{{end}}> {{$v.Offer.Service.Name}}</span><span class="arrival-said">{{if eq .Field "language"}}{{spoken $l .Theirs}}{{else}}{{.Theirs}}{{end}}</span></label></div></fieldset>{{end}}
   {{with $v.CoverChoice}}<fieldset class="plain"><legend class="field-label">{{t $l "arrival.cover"}}</legend><div class="entry-options">
     {{with $v.KeptCover}}<label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.cover" value="kept" checked> {{t $l "arrival.data.taken" $v.Wanted.CoverBy.Covers}}</span><span class="arrival-cover"><span class="cover-art"><img src="{{offeredURL $v.Folder .}}" alt=""></span></span></label>{{end}}
     <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.cover" value=""{{if not (or .Preset $v.KeptCover)}} checked{{end}}> {{t $l "arrival.data.files"}}</span>{{if $v.Color}}<span class="arrival-cover">{{template "picture" (list $v.Color (arrivalURL "/cover" $v.Folder))}}</span>{{else}}<span class="arrival-said">–</span>{{end}}</label>
@@ -53,6 +54,7 @@
   {{else}}<p class="sub">{{t $l "arrival.data.same" $by}}</p>{{end}}{{end}}{{end}}
 
   {{with .Search}}{{$mb := .Service}}<p class="sub">{{if .Books}}{{t $l "arrival.data.found" .Service.Name (or .Author "–") (or .Title "–")}}{{else}}{{t $l "arrival.data.none" .Service.Name (or .Author "–") (or .Title "–")}}{{end}}{{if and .Books (not $mb)}} {{t $l "arrival.data.own" (clock $v.Length)}}{{end}}</p>
+  {{if not .Books}}<ol class="entry-steps"><li>{{t $l "arrival.data.none.again"}}</li><li>{{t $l "arrival.data.none.other"}}</li><li>{{t $l "arrival.data.none.own"}}</li></ol>{{end}}
   {{if .Books}}<div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "col.title"}}</th><th>{{t $l "arrival.authors"}}</th><th>{{t $l "arrival.narrators"}}</th>{{if not $mb}}<th>{{t $l "books.sort.series"}}</th>{{end}}<th>{{t $l "col.year"}}</th><th>{{if $mb}}{{t $l "arrival.data.edition"}}{{else}}{{t $l "col.length"}}{{end}}</th><th>{{t $l "arrival.language"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
     <tbody>{{range .Books}}<tr>
@@ -63,7 +65,7 @@
       <td data-label="{{t $l "col.year"}}">{{or .Date "–"}}</td>
       {{if $mb}}<td data-label="{{t $l "arrival.data.edition"}}">{{with .Format}}{{.}} · {{end}}{{many $l "arrival.data.tracks" .Tracks}}{{with .Country}} · {{.}}{{end}}</td>
       {{else}}<td data-label="{{t $l "col.length"}}">{{if .Length}}{{clock .Length}}{{else}}–{{end}}{{with lengthOff $l .Length $v.Length}} <span class="pill" data-state="warn">{{.}}</span>{{end}}</td>{{end}}
-      <td data-label="{{t $l "arrival.language"}}">{{or .Language "–"}}</td>
+      <td data-label="{{t $l "arrival.language"}}">{{or (spoken $l .Language) "–"}}</td>
       <td data-label="{{t $l "inbox.action"}}">{{if not $v.Asking}}<button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/holen" formnovalidate name="{{if $mb}}release{{else}}treffer{{end}}" value="{{.Key}}" aria-label="{{t $l "arrival.data.pick.of" .Title}}">{{t $l "arrival.data.pick"}}</button>{{end}}</td>
     </tr>{{end}}</tbody></table></div>{{end}}{{end}}</div></section>{{end}}
 

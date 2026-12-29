@@ -2,6 +2,7 @@ package wrkit
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"kontor/internal/model"
@@ -39,6 +40,19 @@ func TestSimilarity(t *testing.T) {
 	other[0]["TITLE"] = []string{Get(same[0], "TITLE") + "x"}
 	if score := Similarity(other, release); score >= 100 || score < 90 {
 		t.Errorf("one title spelled otherwise: %v", score)
+	}
+
+	// What lowers it is named; case and signs do not, as for the score.
+	if got := Differs(same, release); got != (model.Unlike{}) {
+		t.Errorf("same tags differ: %+v", got)
+	}
+	if got := Differs(other, release); got != (model.Unlike{Tracks: 1}) {
+		t.Errorf("one title: %+v", got)
+	}
+	album := append([]model.Tags{}, same...)
+	album[0] = model.Tags{"ALBUM": {"Something else"}, "TITLE": {strings.ToUpper(Get(same[0], "TITLE")) + "!"}, "ARTIST": same[0]["ARTIST"]}
+	if got := Differs(album, release); got != (model.Unlike{Album: true}) {
+		t.Errorf("another album: %+v", got)
 	}
 
 	// A track the folder lacks counts for nothing, as in wrtag.

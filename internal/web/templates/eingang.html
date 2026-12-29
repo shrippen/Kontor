@@ -27,13 +27,14 @@
 <script src="/static/inplace.js" defer></script>
 <script src="/static/toast.js" defer></script>
 <script src="/static/said.js" defer></script>
+<script src="/static/held.js" defer></script>
 <script src="/static/inbox.js" defer></script>
 {{end}}{{end}}
 
 {{/* inbox-head, inbox-list and inbox-how are the parts inbox.js renews: the view. */}}
 {{define "inbox-head"}}{{$l := .Lang}}{{$list := .Data.List}}{{with $list}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.inbox"}}</h1>
-<p class="sub">{{if .All}}{{t $l "inbox.background"}} {{if .Ready}}{{many $l "inbox.ready" (len .Ready)}} {{end}}{{if .Working}}{{many $l "inbox.working" (len .Working)}} {{end}}{{if .Yours}}{{many $l "inbox.yours" (len .Yours)}}{{end}}{{else if not (or .Stored $.Data.Shut $.Data.Unlisted)}}{{t $l "inbox.none"}}{{end}}</p></div></div>
+<p class="sub">{{if .All}}{{t $l "inbox.background"}} {{if .Turns.Ready}}{{many $l "inbox.ready" .Turns.Ready}} {{end}}{{if .Turns.Working}}{{many $l "inbox.working" .Turns.Working}} {{end}}{{if .Theirs}}{{many $l "inbox.yours" .Theirs}}{{end}}{{else if not (or .Stored $.Data.Shut $.Data.Unlisted)}}{{t $l "inbox.none"}}{{end}}</p></div></div>
 {{if .All}}<nav class="tabs" aria-label="{{t $l "care.switch"}}"><a href="/eingang"{{if not .Art}} aria-current="page"{{end}}>{{t $l "inbox.all"}} {{num $l .All}}</a><a href="/eingang?art=musik"{{if eq .Art "musik"}} aria-current="page"{{end}}>{{t $l "nav.library"}} {{num $l .Music}}</a>{{if or .Books $.Data.Libraries}}<a href="/eingang?art=hoerbuecher"{{if eq .Art "hoerbuecher"}} aria-current="page"{{end}}>{{t $l "nav.books"}} {{num $l .Books}}</a>{{end}}</nav>{{end}}{{end}}
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
 {{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
@@ -95,7 +96,7 @@
 {{define "inbox-book"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}<li class="hint-card is-row" data-item="{{.Folder}}" data-row="{{.Folder}}" data-doing="{{$row.Doing}}" tabindex="-1">
   {{template "row-cover" (list .Color (arrivalURL "/cover" .Folder))}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
-    <span class="meta">{{with .Wanted.Authors}}{{people .}} · {{end}}{{if gt (len $v.Data.Libraries) 1}}{{t $l "arrival.for" .Library}}{{else}}{{t $l "inbox.book"}}{{end}}{{if .Length}} · {{clock .Length}}{{end}}{{if eq .Lane "preview"}} · {{laneName $l .Lane}}{{end}}{{if $row.Path}} · <code>{{.Folder}}</code>{{end}}{{if .Change}}{{with .Unready}} · {{t $l (print "inbox.blocked." .)}}{{end}}{{end}}{{with since $l $row.Since}} · {{.}}{{end}}</span></div>
+    <span class="meta">{{with .Wanted.Authors}}{{people .}} · {{end}}{{if gt (len $v.Data.Libraries) 1}}{{t $l "arrival.for" .Library}}{{else}}{{t $l "inbox.book"}}{{end}}{{if .Length}} · {{clock .Length}}{{end}}{{if eq .Lane "preview"}} · {{laneName $l .Lane}}{{end}}{{if $row.Path}} · {{t $l "inbox.folder"}} <code>{{.Folder}}</code>{{end}}{{if .Change}}{{with .Unready}} · {{t $l (print "inbox.blocked." .)}}{{end}}{{end}}{{with since $l $row.Since}} · {{.}}{{end}}</span></div>
   {{if .Storing}}<span class="pill" data-state="run">{{t $l "arrival.storing"}}</span>
   {{else if .Building}}<span class="pill" data-state="run">{{t $l "arrival.building"}}</span>
   {{else if .Moving}}<span class="pill" data-state="run">{{t $l "arrival.moving"}}</span>
@@ -123,7 +124,7 @@
     <span class="meta">{{if $row.Path}}<code>{{dir .Found.Folder}}</code> {{end}}{{if .Shut}}{{t $l "inbox.shut" .Shut}}{{else if and .Found.Candidates (not .Bootleg)}}{{$best := index .Found.Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}{{range $row.Also}} · <b>{{t $l .}}</b>{{end}}{{if .GivenUp}} · <b>{{t $l "job.givenup.short"}}</b>{{end}}{{with since $l $row.Since}}{{if $row.Said}} · {{end}}{{.}}{{end}}</span>{{with .Retry}}<p class="sub">{{if .Soon}}{{t $l "inbox.retry.short.soon" .Try .Of}}{{else}}{{t $l "inbox.retry.short" (.At.Format "15:04") .Try .Of}}{{end}}</p>{{end}}{{if and .Failed (not .Searching)}}<p class="sub">{{if .Next.IsZero}}{{t $l "inbox.failed"}}{{else}}{{t $l "inbox.failed.next" (when $l .Next)}}{{end}}</p>{{end}}</div>
   <span class="pill"{{with $label.State}} data-state="{{.}}"{{end}}>{{t $l $label.Key}}</span>
   <details class="actions"><summary class="btn btn-outline btn-sm">{{t $l $row.Button}}</summary></details>
-  <div class="inbox-do stack"><p class="sub"><code>{{.Found.Folder}}</code></p>
+  <div class="inbox-do stack"><p class="sub">{{t $l "inbox.folder"}} <code>{{.Found.Folder}}</code></p>
     {{template "inbox-do" (list $v $row .)}}
   </div>
 </li>{{end}}{{end}}
@@ -141,6 +142,7 @@
     {{if $row.Shut}}<p class="callout callout-warn">{{t $l "inbox.why.shut"}}</p>{{end}}
     {{with .Import}}<p><span class="pill" data-state="{{pill .}}">{{t $l (print "inbox.import." .)}}</span></p>{{end}}
     {{if and .Found.Candidates (not .Found.Problem) (not .Bootleg)}}{{$best := index .Found.Candidates 0}}{{$match := $row.Matched}}{{$more := 0}}{{if .Askable}}{{$more = add (len .Found.Candidates) -1}}{{end}}{{if or $match.Key $best.ByFingerprint $best.Wide .Tied $more}}<p class="sub">{{if $match.Key}}<span class="pill" data-state="{{$match.State}}">{{t $l $match.Key}}</span> {{end}}{{if $best.ByFingerprint}}{{t $l "inbox.byfingerprint"}} {{end}}{{if $best.Wide}}{{t $l "inbox.bywide"}} {{end}}{{if .Tied}}{{t $l "inbox.tied"}} {{end}}{{if $more}}{{many $l "inbox.others" $more}}{{end}}</p>{{end}}{{end}}
+    {{if and .Found.Candidates (not .Found.Problem) (not .Bootleg)}}{{$best := index .Found.Candidates 0}}{{if and (not $best.Unscored) (lt .Percent 100)}}{{template "inbox-percent" (list $l .Percent $best)}}{{end}}{{end}}
     {{if .Unpaired}}<p class="callout callout-warn">{{t $l "pair.expired"}}</p>{{else if .Paired}}<p class="sub"><a href="{{pairURL .Found.Folder}}">{{t $l "pair.used"}}</a></p>{{end}}
     {{with .Blocked}}<p class="sub">{{if and (eq . "unchecked") $v.Scan.Running}}{{t $l "inbox.blocked.reading"}}{{else}}{{t $l (print "inbox.blocked." .)}}{{end}}</p>{{end}}
     {{if and (eq .Stage "yours") (or (eq .Import "running") (eq .Import "reverting"))}}<p class="sub">{{t $l "inbox.hung"}}</p>{{end}}
@@ -155,15 +157,36 @@
       {{if .Divisible}}<form class="btn-row" method="post" action="/eingang/teilen"><input type="hidden" name="folder" value="{{.Found.Folder}}"><button class="btn btn-sm">{{t $l "inbox.split"}}</button></form>{{end}}{{end}}
     {{if .There}}{{template "inbox-there" (list $l .)}}{{end}}
     {{template "inbox-plan" (list $v $row .)}}
-    {{if and (not .Found.Candidates) (not .Found.Problem) .Askable (eq .Stage "yours")}}<p class="sub">{{t $l "inbox.nothing.do"}}</p>{{end}}
-    <div class="btn-row inbox-acts">{{template "inbox-preview" (list $v $row .)}}
+    {{if and (not .Found.Candidates) (not .Found.Problem) (not .Bootleg) (not .Plan) .Askable (eq .Stage "yours")}}{{template "inbox-nothing" (list $v $row .)}}
+    {{else}}<div class="btn-row inbox-acts">{{template "inbox-preview" (list $v $row .)}}
     {{template "loader" (list $l (inboxListURL .Found.Folder) "player.tracks" "btn-outline")}}
-    {{if and .Askable (not .Bootleg)}}<form method="post" action="/eingang/eintragen"><input type="hidden" name="folder" value="{{.Found.Folder}}"><button class="btn btn-outline btn-sm">{{t $l "entry.start"}}</button></form>{{end}}</div>
-    {{if and .Askable (not .Bootleg)}}<details class="fold"><summary>{{t $l "inbox.source"}}{{with .Source.Host}}: {{.}}{{end}}</summary>
+    {{if and .Askable (not .Bootleg)}}{{template "inbox-entry" (list $l .)}}{{end}}</div>
+    {{if and .Askable (not .Bootleg)}}{{template "inbox-source" (list $l .)}}{{end}}{{end}}{{end}}{{end}}
+
+{{/* inbox-nothing is where nothing was found: at most three steps, the easiest
+     first, and the rest folded away (view, row, result). */}}
+{{define "inbox-nothing"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}<ol class="entry-steps">
+      <li><p>{{t $l "inbox.nothing.again"}}</p>
+        <div class="btn-row"><form method="post" action="/eingang/suchen-alle"><input type="hidden" name="pick" value="{{.Seen}}:{{.Found.Folder}}"><button class="btn btn-accent btn-sm">{{t $l "inbox.nothing.again.do"}}</button></form>
+        {{template "loader" (list $l (inboxListURL .Found.Folder) "player.tracks" "btn-outline")}}</div></li>
+      <li><p><a href="{{$row.SearchURL}}" target="_blank" rel="noopener noreferrer">{{t $l "inbox.nothing.find"}}</a>{{t $l "inbox.nothing.paste"}}</p>{{template "inbox-preview" (list $v $row .)}}</li>
+      <li><p>{{t $l "inbox.nothing.own"}}</p>
+        <form method="post" action="/eingang/verschieben-alle"><input type="hidden" name="pick" value="{{.Seen}}:{{.Found.Folder}}"><input type="hidden" name="lane" value="bootleg"><button class="btn btn-outline btn-sm">{{t $l "inbox.nothing.own.do"}}</button></form></li></ol>
+    <details class="fold"><summary>{{t $l "inbox.more"}}</summary><p class="sub">{{t $l "inbox.more.entry"}}</p>
+      <div class="btn-row">{{template "inbox-entry" (list $l .)}}</div>{{template "inbox-source" (list $l .)}}</details>{{end}}{{end}}
+
+{{define "inbox-entry"}}{{$l := index . 0}}{{with index . 1}}<form method="post" action="/eingang/eintragen"><input type="hidden" name="folder" value="{{.Found.Folder}}"><button class="btn btn-outline btn-sm">{{t $l "entry.start"}}</button></form>{{end}}{{end}}
+
+{{define "inbox-source"}}{{$l := index . 0}}{{with index . 1}}<details class="fold"><summary>{{t $l "inbox.source"}}{{with .Source.Host}}: {{.}}{{end}}</summary>
       {{with .Source.URL}}<p class="sub"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a></p>{{end}}
       <form class="btn-row" method="post" action="/eingang/quelle"><input type="hidden" name="folder" value="{{.Found.Folder}}"><label><span class="sr-only">{{t $l "inbox.source.url"}}</span><input class="input" type="url" name="source" value="{{.Source.URL}}" placeholder="https://…" maxlength="500" autocomplete="off"></label>
       <button class="btn btn-sm">{{t $l "inbox.source.keep"}}</button></form>
-      <p class="sub">{{t $l "inbox.source.hint"}}</p></details>{{end}}{{end}}{{end}}
+      <p class="sub">{{t $l "inbox.source.hint"}}</p></details>{{end}}{{end}}
+
+{{/* inbox-percent says what the percent of the best release compares and what
+     lowers it: (language, percent, release). */}}
+{{define "inbox-percent"}}{{$l := index . 0}}{{$percent := index . 1}}{{with index . 2}}<div class="sub"><p>{{t $l "inbox.percent" (num $l $percent)}}</p>
+  {{$u := .Unlike}}<ul class="reasons">{{if $u.Album}}<li>{{t $l "inbox.unlike.album"}}</li>{{end}}{{if $u.Artist}}<li>{{t $l "inbox.unlike.artist"}}</li>{{end}}{{if $u.Tracks}}<li>{{many $l "inbox.unlike.tracks" $u.Tracks}}</li>{{end}}{{if $u.Label}}<li>{{t $l "inbox.unlike.label"}}</li>{{end}}{{if $u.Catalog}}<li>{{t $l "inbox.unlike.catalog"}}</li>{{end}}{{if $u.Barcode}}<li>{{t $l "inbox.unlike.barcode"}}</li>{{end}}{{if $u.Format}}<li>{{t $l "inbox.unlike.format"}}</li>{{end}}{{if .Missing}}<li>{{many $l "inbox.unlike.missing" .Missing}}</li>{{end}}</ul></div>{{end}}{{end}}
 
 {{/* inbox-plan is the preview of a folder: what speaks against storing it and
      the button first, the files behind (view, row, result). */}}

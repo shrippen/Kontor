@@ -21,12 +21,13 @@ import (
 type inboxView struct {
 	Results    []inbox.Result
 	Art        inboxArt
-	Libraries  []string   // of audiobooks; with several a row names its own
-	Shut       model.Shut // whole lanes nobody may look into
-	Refused    string     // why nothing can be stored, or ""
-	Empty      bool       // the library is empty and not adopted yet
-	Stalled    string     // why the inbox cannot be looked through, or ""
-	Unlisted   []string   // folders not listed, as their search fails
+	Held       map[string]inboxBlock // rows that stay where they are, see heldKey
+	Libraries  []string              // of audiobooks; with several a row names its own
+	Shut       model.Shut            // whole lanes nobody may look into
+	Refused    string                // why nothing can be stored, or ""
+	Empty      bool                  // the library is empty and not adopted yet
+	Stalled    string                // why the inbox cannot be looked through, or ""
+	Unlisted   []string              // folders not listed, as their search fails
 	Books      []books.Arrival
 	Unready    []string // libraries of Books that take nothing in now, and why
 	ShutBooks  []shutLibrary
@@ -118,6 +119,7 @@ func (s *server) inboxView(r *http.Request) (view inboxView, err error) {
 	}
 	view = inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused(), Libraries: s.books.Names()}
 	view.Art = inboxArt(r.URL.Query().Get(artKey))
+	view.Held = heldRows(r.URL.Query())
 	if view.Art == artBooks {
 		if view.ShutBooks, err = s.shutBooks(); err != nil {
 			return view, err

@@ -21,7 +21,7 @@
     if (el) el.hidden = !shown;
   }
 
-  // Asks url every every() milliseconds while view is on the page, and hands
+  // Asks url (or what url() says) every every() milliseconds while view is on the page, and hands
   // see what read makes of the answer; see returns false to stop. Nothing is
   // asked in a hidden tab; back in it, at once. A server that does not answer
   // is asked on, ever more seldom: after 2, 4, 8 ... 30 s. A sign-out ends it.
@@ -33,7 +33,7 @@
       if (over || busy || document.hidden || !view.isConnected) return;
       busy = true;
       try {
-        const state = await read(await get(url));
+        const state = await read(await get(typeof url === "function" ? url() : url));
         over = !view.isConnected || (await see(state)) === false;
         failed = 0;
       } catch (e) {
@@ -50,6 +50,7 @@
 
     document.addEventListener("visibilitychange", look, { signal: window.pageSignal });
     timer = setTimeout(look, every());
+    return look; // asks at once
   }
 
   // Whether something below root was typed, chosen or ticked.

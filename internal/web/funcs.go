@@ -113,6 +113,7 @@ var funcs = template.FuncMap{
 	"span":        span,
 	"since":       func(lang i18n.Lang, t time.Time) template.HTML { return sinceTag(lang, time.Now(), t) },
 	"laneName":    laneName,
+	"spoken":      languageName,
 	"kindName":    kindName,
 	"fetchReason": fetchReason,
 	"leftovers":   bookcare.LeftOvers,
@@ -123,6 +124,16 @@ var funcs = template.FuncMap{
 	"hidden":      func(name string) bool { return strings.Contains("/"+name, "/.") },
 	"first":       func(names []string) []string { return names[:min(len(names), namesShown)] },
 	"others":      func(names []string) []string { return names[min(len(names), namesShown):] },
+}
+
+// languageName is that of a language as sources and tags write it ("german"),
+// in the reader's words; one without a name stays as it is.
+func languageName(lang i18n.Lang, value string) string {
+	key := "spoken." + strings.ToLower(value)
+	if name := i18n.T(lang, key); value != "" && name != key {
+		return name
+	}
+	return value
 }
 
 // namesShown is how many of the files that hold books back show before the list

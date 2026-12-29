@@ -75,7 +75,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Künstlerbild** | Wie „Cover“, für ein Bild; erreichbar von der Seite des Künstlers |
 | **Hörbücher** | Coverwand mit Suche, einzeln oder nach Reihe |
 | **Buch** | Kopf mit Befunden als Weg zur Wartung, Kapitel (ab zehn eingeklappt; „Kapitel anhören“ macht daraus eine Liste mit Knöpfen, die Leiste nennt das laufende), weitere Bände, Dateien |
-| **Eingang** | Reiter Alle, Musik, Hörbücher; Blöcke „Bereit“, „Braucht dich“, „In Arbeit“. Der Satz darüber nennt alle drei; zusammen die Zahl an „Alle“ und im Menü. Je Zeile Cover, Name, Etikett, seit wann, ein Knopf; im Block das Neueste oben, Boxen und Reihen beisammen. Dahinter zuerst, was dagegen spricht, und der eine Hauptknopf („Vorschau erstellen“ bzw. „Einlagern“), die Dateien zugeklappt. Ein Knopf für alle nimmt nur Alben ohne Warnung. „Titel zuordnen“ führt auf eine Seite: je Datei der Titel des gewählten Releases oder „gehört nicht dazu“, dann „Vorschau erstellen“ |
+| **Eingang** | Reiter Alle, Musik, Hörbücher; Blöcke „Bereit“, „Braucht dich“, „In Arbeit“. Der Satz darüber nennt alle drei; zusammen die Zahl an „Alle“ und im Menü. Je Zeile Cover, Name, Etikett, seit wann, ein Knopf; im Block das Neueste oben, Boxen und Reihen beisammen. Dahinter zuerst, was dagegen spricht, und der eine Hauptknopf („Vorschau erstellen“ bzw. „Einlagern“), die Dateien zugeklappt. Ein Knopf für alle nimmt nur Alben ohne Warnung. Die Zeile, in der eine Vorschau oder das Einlagern geklickt wurde, bleibt bis zum Neuöffnen in ihrem Block. Bei „Nichts gefunden“ höchstens drei Schritte, der einfachste zuerst, der Rest eingeklappt. „Titel zuordnen“ führt auf eine Seite: je Datei der Titel des gewählten Releases oder „gehört nicht dazu“, dann „Vorschau erstellen“ |
 | **Neues** | Erschienen und Angekündigt als Cover · Beobachtet: Suche oben, dann die Künstler, dann Vorschläge · Holen: Warteschlange, Durchgefallenes, Plugins |
 | **Entdecken** | Ähnliche Künstler als Tabelle mit Grund, „Beobachten“ und „Ausblenden“; fehlende Alben als Cover mit „Holen“; Ausgeblendetes eingeklappt |
 | **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
@@ -134,8 +134,7 @@ Farbe steht nie allein; der Zustand ist immer auch ausgeschrieben.
 `Enter` öffnet, `Esc` schließt. `/` suchen (wo die Seite ein Suchfeld hat), `J` / `K` nächstes / voriges Album (Bibliothek,
 Eingang: jede Zeile, auch Hörbücher). Im Eingang an der Zeile mit dem Fokus: `Enter` klappt sie
 auf, in der offenen Vorschau (beim Hörbuch: seine Seite); am Album `1` bis `9` Treffer wählen,
-`X` auswählen. `P` hält an, was spielt, und spielt es wieder. Beim Bearbeiten von Liedtexten setzt `Strg+Enter` im Textfeld die laufende Zeit vor die Zeile (auch als Knopf). Einlagern, Rückgängig und Löschen haben kein Kürzel. Nur `Enter` lädt die Seite neu, wie
-der Knopf „Vorschau erstellen“. In Eingabefeldern und mit Strg, Alt oder Meta gilt von den übrigen keines.
+`X` auswählen. `P` hält an, was spielt, und spielt es wieder. Beim Bearbeiten von Liedtexten setzt `Strg+Enter` im Textfeld die laufende Zeit vor die Zeile (auch als Knopf). Einlagern, Rückgängig und Löschen haben kein Kürzel. `Enter` wirkt wie der Knopf „Vorschau erstellen“; die Seite lädt dabei nicht neu. In Eingabefeldern und mit Strg, Alt oder Meta gilt von den übrigen keines.
 
 ## Sprache
 

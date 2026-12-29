@@ -586,11 +586,44 @@ inbox.bywide: found by the wider search only
 inbox.tied: "Several editions fit equally well: choose one."
 inbox.sure: sure
 inbox.choose: choose
+inbox.check.one: Check
+inbox.unsure: check
+inbox.percent: "%s %% match: Kontor compares album, artist, track names, label, catalogue number, barcode and format in your files with this release."
+inbox.unlike.album: "The album name differs."
+inbox.unlike.artist: "The artist differs."
+inbox.unlike.tracks: "%s track names differ."
+inbox.unlike.tracks.one: "1 track name differs."
+inbox.unlike.label: "The label differs."
+inbox.unlike.catalog: "The catalogue number differs."
+inbox.unlike.barcode: "The barcode differs."
+inbox.unlike.format: "The format (e.g. CD or digital) differs."
+inbox.unlike.missing: "%s tracks of this release are missing."
+inbox.unlike.missing.one: "1 track of this release is missing."
 inbox.problem: Problem
 inbox.shut: "Kontor may not look into %s. Give it the right to read and enter the folder; then it searches by itself."
 inbox.odd: "%s is not an ordinary file (pipe, socket or device). Kontor does not read this folder; take it out."
 inbox.nothing: Nothing found
-inbox.nothing.do: "Name the release at MusicBrainz or enter the album yourself."
+inbox.folder: Folder
+inbox.more: "More options"
+inbox.more.entry: "If MusicBrainz lacks the album altogether, you can enter it there."
+inbox.nothing.again: "Search again. Kontor searches with album and artist from the files; if those are wrong there, correct them and it searches anew by itself."
+inbox.nothing.again.do: Search again
+inbox.nothing.find: "Look for the release at the music database MusicBrainz"
+inbox.nothing.paste: ", open the right one and paste its address here."
+inbox.nothing.own: "Not there? Then take in the album with the details in its files: it goes to the lane “Bootlegs”, there “Create preview”."
+inbox.nothing.own.do: Take in with its own details
+entry.sources.setup: "Set up further sources (Discogs, VGMdb)"
+arrival.held.self: "You can store it yourself: check title and author, then “Create preview”."
+arrival.data.byasin: "Do you have the Audible number (ASIN)?"
+arrival.data.none.again: "Change title or author below and search again."
+arrival.data.none.other: "Ask the other source: Audible or MusicBrainz."
+arrival.data.none.own: "Fill in the fields yourself and “Create preview”; this needs no Audible number."
+spoken.german: German
+spoken.english: English
+spoken.french: French
+spoken.spanish: Spanish
+spoken.italian: Italian
+spoken.dutch: Dutch
 inbox.hung: "Not finished yet. If no Kontor command is working on it, remove the cause and restart Kontor; it is made up for at the start."
 inbox.blocked.held: "Cannot be stored while the note about the library holds."
 inbox.blocked.unchecked: "Not checked yet whether Kontor can write the library; reload the page. While Kontor is reading, that works only afterwards."
@@ -1282,7 +1315,7 @@ entry.disctitle: Title of the disc
 entry.number: Number
 entry.save: Save and check
 entry.sources: Other sources
-entry.sources.hint: "Get what Discogs or VGMdb say of this album and choose for each field."
+entry.sources.hint: "If you like, get details from other music databases and choose for each field."
 entry.sources.tracks: "%s tracks, your album has %s"
 entry.sources.drop: Remove
 entry.sources.mine: Your data
@@ -1327,10 +1360,10 @@ vgmdb.step3: Kontor opens with what was read; choose your album and confirm.
 "watch.kind.Audio drama": Audio drama
 
 # Audiobooks in the inbox (G-01)
-arrival.rare: "Series, part, language, ASIN"
+arrival.rare: "Series, part, language, Audible number (ASIN)"
 arrival.empty: "(empty)"
 arrival.goal: How it will be stored
-arrival.into.m4b: one m4b
+arrival.into.m4b: one audiobook file (m4b)
 arrival.into.cover: cover
 arrival.into.about: description
 arrival.audio: "%s audio files"

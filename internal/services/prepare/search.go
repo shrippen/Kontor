@@ -145,7 +145,7 @@ func (p *Planner) score(ctx context.Context, tracks []model.Track, candidates []
 		}
 		loaded[c.ReleaseID] = release
 		candidates[i] = completed(c, release)
-		candidates[i].Match = wrkit.Similarity(assigned(tracks, release), release)
+		weigh(&candidates[i], tracks, release)
 		candidates[i].Missing = max(len(release.Tracks)-len(tracks), 0)
 	}
 	return nil
@@ -155,9 +155,15 @@ func (p *Planner) score(ctx context.Context, tracks []model.Track, candidates []
 func reweigh(tracks []model.Track, candidates []model.Candidate, loaded map[string]model.Release) {
 	for i, c := range candidates {
 		if release, ok := loaded[c.ReleaseID]; ok {
-			candidates[i].Match = wrkit.Similarity(assigned(tracks, release), release)
+			weigh(&candidates[i], tracks, release)
 		}
 	}
+}
+
+// weigh scores a release against the folder's tags and keeps what differs.
+func weigh(c *model.Candidate, tracks []model.Track, release model.Release) {
+	files := assigned(tracks, release)
+	c.Match, c.Unlike = wrkit.Similarity(files, release), wrkit.Differs(files, release)
 }
 
 // assigned is the folder's tags in the order of the release's tracks as
