@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
@@ -10,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 
-	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
@@ -138,9 +136,7 @@ func (s *server) arrivalState(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(scanState{Running: now.Running, Read: now.Read, Total: now.Total, Err: noteSaid(now.Err).in(i18n.Pick(r.Header.Get("Accept-Language")))})
+	answerState(w, scanState{Running: now.Running, Read: now.Read, Total: now.Total, Err: noteSaid(now.Err).in(langOf(r))})
 }
 
 // previewBook keeps what the owner entered and queues the preview.

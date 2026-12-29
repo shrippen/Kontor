@@ -32,11 +32,16 @@ func (s *server) scanState(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
 	lang := langOf(r)
 	now := s.doing().load(lang)
-	json.NewEncoder(w).Encode(scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: noteSaid(p.Err).in(lang), Activity: &now})
+	answerState(w, scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: noteSaid(p.Err).in(lang), Activity: &now})
+}
+
+// answerState answers how far a run is, never from a cache.
+func answerState(w http.ResponseWriter, state scanState) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(state)
 }
 
 // percent is how much of total is done, for a progress bar: 300 of 941 → 31.

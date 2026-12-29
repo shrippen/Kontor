@@ -62,7 +62,7 @@ func (s *server) healthPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	lang := i18n.Pick(r.Header.Get("Accept-Language"))
+	lang := langOf(r)
 	data := healthData{Report: report, Digest: preview}
 	for _, disk := range report.Disks {
 		data.Disks = append(data.Disks, diskView{disk, trendOf(lang, disk.History)})

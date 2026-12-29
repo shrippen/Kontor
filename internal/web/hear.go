@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/library"
@@ -159,7 +158,7 @@ func cueAt(at time.Duration) string { return strconv.FormatFloat(at.Seconds(), '
 // fragment answers with a part of a page, which player.js puts into it.
 func (s *server) fragment(w http.ResponseWriter, r *http.Request, data hearing) {
 	var out strings.Builder
-	err := s.pages["eingang"].ExecuteTemplate(&out, "hearing", view{Lang: i18n.Pick(r.Header.Get("Accept-Language")), Data: data})
+	err := s.pages["eingang"].ExecuteTemplate(&out, "hearing", view{Lang: langOf(r), Data: data})
 	if err != nil {
 		slog.Error("list to listen to", "err", err)
 		s.fail(w, r, err)

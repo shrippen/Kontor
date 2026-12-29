@@ -1,11 +1,9 @@
 package web
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
-	"kontor/internal/i18n"
 	"kontor/internal/services/albumcare"
 	"kontor/internal/services/library"
 )
@@ -129,8 +127,6 @@ func (s *server) toLoud(w http.ResponseWriter, r *http.Request, err error) {
 func (s *server) loudState(w http.ResponseWriter, r *http.Request) {
 	run := s.albumCare.LoudStatus()
 	out := scanState{Running: run.Measuring || run.Writing, Read: run.Done, Total: run.Total}
-	out.Err = told(i18n.Pick(r.Header.Get("Accept-Language")), run.Err)
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(out)
+	out.Err = told(langOf(r), run.Err)
+	answerState(w, out)
 }

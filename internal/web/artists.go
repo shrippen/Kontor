@@ -124,7 +124,7 @@ func (s *server) watchedPage(w http.ResponseWriter, r *http.Request) {
 	data := watchedData{Query: params.Get(queryField), All: len(found.Suggestions), Favourites: found.Favourites, Unread: found.Unread}
 	data.What, data.Whats = watchKind(params.Get(whatField)), whatChoices
 	data.Search = s.artists.Searched(data.What, data.Query)
-	texts := newProfileTexts(i18n.Pick(r.Header.Get("Accept-Language")))
+	texts := newProfileTexts(langOf(r))
 	for _, profile := range found.Watched {
 		data.Watched = append(data.Watched, texts.row(profile))
 	}
