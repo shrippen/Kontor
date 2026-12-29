@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -207,6 +208,44 @@ func TestArrivalGoneInBrowser(t *testing.T) {
 			close(gate)
 			b.wait(`location.pathname === "/eingang"`)
 		})
+	}
+}
+
+// Nor does the way to the inbox overtake a click the browser follows itself,
+// with nothing playing.
+func TestArrivalGoneKeepsClickInBrowser(t *testing.T) {
+	demand(t)
+	a := newArrivals(t)
+	a.withHistory(t)
+	a.serve(t)
+	postLocation(t, a.server, "/eingang/hoerbuch/vorschau", fogForm())
+	if found := a.idle(fogArrival); found.Change == nil {
+		t.Fatalf("no preview: %v", found.Failed)
+	}
+	gate := make(chan struct{})
+	open := sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(open)
+	if err := a.queue.Add(jobs.Job{Kind: "test.hold", Run: func(context.Context) error { <-gate; return nil }}); err != nil {
+		t.Fatal(err)
+	}
+
+	asked, release := holdFirst(t, a.server, asking(http.MethodGet, "/verlauf"))
+	b := signedIn(t, a.server, arrivalAt("", fogArrival))
+	const button = `document.querySelector("#ziel button[formaction$=einlagern]")`
+	b.wait(button + ` && document.readyState === "complete"`)
+	b.eval(button + `.click()`)
+	b.wait(`location.pathname === "/eingang"`)
+	b.visit(a.server, arrivalAt("", fogArrival)) // back on the page, it waits
+	b.wait(`document.readyState === "complete" && location.pathname === "/eingang/hoerbuch"`)
+
+	b.eval(history1)
+	awaited(t, asked)
+	open()
+	time.Sleep(stripSeen) // the page asks and finds the book gone
+	release()
+	b.wait(`location.pathname !== "/eingang/hoerbuch" && document.readyState === "complete"`)
+	if got := b.eval(`location.pathname`); got != "/verlauf" {
+		t.Errorf("clicked /verlauf, shown: %v", got)
 	}
 }
 

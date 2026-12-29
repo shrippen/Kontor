@@ -12,8 +12,11 @@
 
   // Where to go once the page itself is no more: a book taken in or moved.
   const away = view.querySelector("[data-await-gone]");
+  // A click the browser follows itself, with nothing playing, comes first.
+  let leaving = false;
+  addEventListener("beforeunload", () => { leaving = true; }, { signal: window.pageSignal });
   const leave = () => {
-    if (!view.hasAttribute("aria-busy") && !window.kontorLive.dirty(view)) away.click();
+    if (!leaving && !view.hasAttribute("aria-busy") && !window.kontorLive.dirty(view)) away.click();
   };
 
   window.kontorLive.poll({
