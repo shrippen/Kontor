@@ -34,12 +34,13 @@ type Trouble struct {
 	Why    model.SourceTrouble
 }
 
-// Overview is what the page shows.
+// Overview is what the page shows, and when it was asked.
 type Overview struct {
 	On        bool
 	Searching bool
-	Ran       bool // a search has asked somebody
-	NoIDs     bool // no artist of the library has a MusicBrainz ID
+	Ran       bool      // a search has asked somebody
+	Asked     time.Time // when a source was last asked, zero if never
+	NoIDs     bool      // no artist of the library has a MusicBrainz ID
 	Artists   []model.Similar
 	Albums    []Album
 	Fewer     int // albums not listed
@@ -68,6 +69,9 @@ func (s *Service) Overview() (Overview, error) {
 		return out, err
 	}
 	if out.Ran, out.Troubles, err = s.troubles(); err != nil {
+		return out, err
+	}
+	if out.Asked, err = s.parts.Store.LastTried(); err != nil {
 		return out, err
 	}
 	if out.Artists, err = s.similar(credits, out.Hidden); err != nil {

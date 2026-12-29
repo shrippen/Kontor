@@ -35,6 +35,15 @@ func (r *Discover) Tried(source model.OutsideService) (map[string]Tried, error) 
 	})
 }
 
+// LastTried is when any source was last asked, the zero time if never.
+func (r *Discover) LastTried() (time.Time, error) {
+	var at int64
+	if err := r.db.QueryRow("SELECT coalesce(max(tried), 0) FROM discover_tried").Scan(&at); err != nil || at == 0 {
+		return time.Time{}, err
+	}
+	return time.Unix(at, 0), nil
+}
+
 // SetTried notes an ask.
 func (r *Discover) SetTried(source model.OutsideService, seed string, t Tried) error {
 	return setTried(r.db, source, seed, t)
