@@ -21,6 +21,7 @@ const (
 	pairField     = "paar"  // + its number
 	pickGone      = "gehen" // the proposed one goes
 	pickSwap      = "tauschen"
+	albumKey      = "album" // the album whose pairs alone are wanted
 	changeIDField = "change"
 	unsureField   = "offen" // the page of the albums without a proposal
 )
@@ -83,8 +84,38 @@ func pairRows(all []albumcare.Pair, page int) []pairRow {
 	return out
 }
 
+// askTwice looks for all; from the finding of one album the page then shows
+// that one's pairs.
 func (s *server) askTwice(w http.ResponseWriter, r *http.Request) {
-	s.toMany(w, r, s.albumCare.AskTwice())
+	if !readForm(w, r, formLimit) {
+		return
+	}
+	if err := s.albumCare.AskTwice(); err != nil {
+		s.fail(w, err)
+		return
+	}
+	at := manyPath
+	if album := r.PostFormValue(albumKey); album != "" {
+		at += "?" + url.Values{albumKey: {album}}.Encode()
+	}
+	http.Redirect(w, r, at, http.StatusSeeOther)
+}
+
+// focusTwice keeps of a search only what names the album. The pairs keep their
+// numbers, by which they are picked.
+func focusTwice(data *manyData, album string) {
+	of := func(side albumcare.Side) bool { return slices.Contains(side.Folders, album) }
+	var twins []pairRow
+	for i, pair := range data.Pairs {
+		if of(pair.Gone) || of(pair.Stays) {
+			twins = append(twins, pairRow{Index: i, Pair: pair})
+		}
+	}
+	other := func(u albumcare.Unsure) bool { return u.Folder != album && u.Other != album }
+	data.Only, data.Twins, data.Parts = album, twins, 1
+	data.Unsure = slices.DeleteFunc(slices.Clone(data.Unsure), other)
+	data.Barred, data.BarredParts, data.Earlier, data.Later = data.Unsure, 1, "", ""
+	data.BarredOpen = true
 }
 
 // removeTwice asks once more about the picked albums; only that form, sent with

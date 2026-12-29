@@ -13,8 +13,8 @@
 {{else if or (eq .Stage "planning") (eq .Stage "running")}}
 <section class="callout" data-scan="/durchgang/stand" aria-live="polite" data-of="{{t $l "many.of" "%r" "%t"}}" data-done="{{t $l "many.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar{{if eq .Stage "planning"}} is-indeterminate{{end}}"><i style="--p:{{percent .Seen .Total}}%"></i></div>
-  <span><span data-scan-text>{{if eq .Stage "planning"}}{{t $l "many.planning"}}{{else}}{{t $l "many.of" (num $l .Seen) (num $l .Total)}}{{end}}</span> <a href="/durchgang" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
-  <noscript><p><a href="/durchgang">{{t $l "edit.reload"}}</a></p></noscript>
+  <span><span data-scan-text>{{if eq .Stage "planning"}}{{t $l "many.planning"}}{{else}}{{t $l "many.of" (num $l .Seen) (num $l .Total)}}{{end}}</span> <a href="{{.Here}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+  <noscript><p><a href="{{.Here}}">{{t $l "edit.reload"}}</a></p></noscript>
   {{if eq .Stage "running"}}<form method="post" action="/durchgang/stopp"><button class="btn btn-outline btn-sm">{{t $l "many.stop"}}</button></form>{{end}}
 </section>
 <script src="/static/kontor.js" defer></script>
@@ -100,7 +100,8 @@
 {{/* twice-preview compares each album that is there twice with the one that holds it: (language, data). */}}
 {{define "twice-preview"}}{{$l := index . 0}}{{with index . 1}}
 {{with .Err}}{{template "problem" (list $l (plainText $l .))}}{{end}}
-{{if .Twins}}<p class="sub">{{many $l "twice.found" (len .Pairs)}} {{t $l "twice.hint"}}</p>
+{{with .Only}}<p class="sub">{{t $l "twice.focus" .}} <a href="/durchgang">{{t $l "twice.focus.all"}}</a></p>{{end}}
+{{if .Twins}}<p class="sub">{{if not .Only}}{{many $l "twice.found" (len .Pairs)}} {{end}}{{t $l "twice.hint"}}</p>
 <form class="stack" method="post" action="/durchgang/doppelte"><input type="hidden" name="change" value="{{.ID}}">
 {{range $pair := .Twins}}<section>
   <h2 class="h-label">{{.Gone.Title}}</h2>
@@ -128,7 +129,7 @@
   <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "twice.go"}}</button></div>
 </form>
 {{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Before "More" .After))}}
-{{else}}{{if not .Err}}<p class="callout">{{t $l "twice.none"}}</p>{{end}}{{end}}
+{{else}}{{if not (or .Err .Unsure)}}<p class="callout">{{if .Only}}{{t $l "twice.focus.none" .Only}}{{else}}{{t $l "twice.none"}}{{end}}</p>{{end}}{{end}}
 {{if .Unsure}}<details class="fold"{{if .BarredOpen}} open{{end}}><summary>{{t $l "twice.unsure" (num $l (len .Unsure))}}</summary><ul class="reasons">{{range .Barred}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a> · <a href="{{albumURL .Other}}">{{.Other}}</a>: {{t $l (print "twice.bar." .Why)}}</li>{{end}}</ul>
   {{template "beside-pages" (list $l (dict "Parts" .BarredParts "Back" .Earlier "More" .Later))}}</details>{{end}}
 {{end}}{{end}}

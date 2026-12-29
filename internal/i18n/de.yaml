@@ -58,6 +58,7 @@ tile.news.maybe: "Nichts sicher Neues."
 tile.news.undated: "Nichts Neues mit Datum."
 tile.news.latest: "zuletzt „%s“"
 tile.upkeep: Aufzuräumen
+tile.upkeep.of: "Aufzuräumen: %s"
 tile.upkeep.none: Alles in Ordnung.
 tile.upkeep.unread: Noch nicht alles eingelesen.
 tile.upkeep.wrong: Etwas hat nicht geklappt.
@@ -143,8 +144,18 @@ books.alone: Ohne Reihe
 books.none: Kein Buch passt zu dieser Suche.
 books.empty: "Noch kein Buch eingelesen. Hier erscheinen deine Hörbücher, sobald das erste da ist."
 books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
-care.total: "%s Dinge fallen auf."
-care.total.one: "Eine Sache fällt auf."
+care.found: "%s fallen auf."
+care.found.one: "%s fällt auf."
+care.found.and: "%s und %s"
+care.found.albums: "%s Alben"
+care.found.albums.one: "%s Album"
+care.found.books: "%s Hörbücher"
+care.found.books.one: "%s Hörbuch"
+care.found.folders: "%s Ordner ohne Musik"
+care.found.folders.one: "%s Ordner ohne Musik"
+care.noun.albums: Alben
+care.noun.books: Hörbücher
+care.noun.folders: Ordner
 care.calm: "Nichts davon eilt."
 care.held: "Kontor wird aufgehalten:"
 care.halted: "Kontor lagert nichts von selbst ein:"
@@ -503,6 +514,8 @@ nav.inbox: Eingang
 inbox.background: Kontor sucht im Hintergrund.
 inbox.ready: "%s sind bereit."
 inbox.ready.one: "Eines ist bereit."
+inbox.working: "%s sind in Arbeit."
+inbox.working.one: "Eines ist in Arbeit."
 inbox.yours: "%s brauchen dich."
 inbox.yours.one: "Eines braucht dich."
 inbox.all: Alle
@@ -753,7 +766,7 @@ revised.tag.TITLE: Titel
 revised.tag.ARTIST: Künstler
 keys.album: "nächstes, voriges Album"
 keys.choose: "Treffer wählen"
-keys.preview: "Vorschau"
+keys.preview: "aufklappen, Vorschau"
 keys.pick: "auswählen"
 folders.title: Ordner der Bibliothek
 folders.sub: "Stand der letzten Durchsicht. Hier wird nur gezeigt, nichts geändert. Versteckte Ordner (mit Punkt am Anfang) fehlen."
@@ -2034,6 +2047,11 @@ history.run.one.remove: "1 doppeltes Album entfernt"
 history.run.done.remove: "%s doppelte Alben entfernt"
 many.why.stays: "Das Album, das bleiben sollte, ist nicht mehr wie gezeigt:"
 many.why.kept: "Eines der beiden soll bleiben oder geht schon."
+twice.compare: Vergleichen
+twice.compare.album: "Doppeltes Album: Vergleichen"
+twice.focus: "Nur der Vergleich mit „%s“."
+twice.focus.all: Alle zeigen
+twice.focus.none: "„%s“ liegt in keinem anderen Album ganz. Verglichen wird nach Klang, erfasst wird nachts."
 twice.look: "Doppelte Alben suchen"
 twice.found: "%s Alben liegen ganz in einem anderen."
 twice.found.one: "1 Album liegt ganz in einem anderen."

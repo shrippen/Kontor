@@ -32,6 +32,7 @@ type upkeepData struct {
 	Halts    []model.Halt
 	Lanes    model.Shut // of the inbox, that nobody may look into
 	CanLoud  bool       // loudness can be recomputed now
+	CanTwice bool       // albums that are there twice can be compared now
 	Hidden   int        // albums taken off the list of the fakes
 	Unheard  int        // and off that of the sound
 	// Unfinished is the move that stopped before its last album.
@@ -76,7 +77,7 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	for i := range hints {
 		byKind[hints[i].Kind] = append(byKind[hints[i].Kind], &hints[i])
 	}
-	data := upkeepData{Music: music, CanLoud: s.albumCare.CanLoud()}
+	data := upkeepData{Music: music, CanLoud: s.albumCare.CanLoud(), CanTwice: s.albumCare.CanBack()}
 	if data.Checked, data.Files, err = s.library.Checked(); err != nil {
 		s.fail(w, err)
 		return

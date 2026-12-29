@@ -194,3 +194,51 @@ func (w manyWorld) cut(t *testing.T, folder, name string) {
 		}
 	}
 }
+
+// An album with the finding "Doppelt" leads from the maintenance and from its
+// own page to the comparison, which then shows its pair alone.
+func TestTwiceFromFinding(t *testing.T) {
+	w := manyAlbums(t)
+	for folder, album := range map[string]string{"Bo/Sea": "Sea", "Cy/Sea": "Sea", "Dee/Reef": "Reef", "Eve/Reef": "Reef"} {
+		ext, tags := ".flac", model.Tags{"ALBUM": {album}}
+		if folder == "Cy/Sea" || folder == "Eve/Reef" {
+			ext = ".mp3"
+		}
+		if album == "Sea" {
+			tags["MUSICBRAINZ_ALBUMID"] = []string{groupID(7)}
+		}
+		for _, name := range []string{"Tide", "Gull"} {
+			tags["TITLE"] = []string{album + name}
+			testkit.Audio(t, filepath.Join(w.dir, folder, album+name+ext), tags)
+		}
+	}
+	w.printed(t)
+
+	const ask = `action="/wartung/doppelte/alben"`
+	_, list := get(t, w.server, "/wartung?art=twin", "de")
+	inOrder(t, list, ask, `name="album" value="Cy/Sea"`, "Vergleichen")
+	_, album := get(t, w.server, "/album/Cy/Sea", "de")
+	inOrder(t, album, ask, `name="album" value="Cy/Sea"`, "Vergleichen")
+	if _, other := get(t, w.server, "/album/Dee/Reef", "de"); strings.Contains(other, ask) {
+		t.Error("offered for an album without the finding")
+	}
+
+	_, at := postLocation(t, w.server, "/wartung/doppelte/alben", url.Values{"album": {"Cy/Sea"}})
+	if at != "/durchgang?album=Cy%2FSea" {
+		t.Fatal(at)
+	}
+	w.stage(t, albumcare.StagePlanned)
+	_, one := get(t, w.server, at, "de")
+	inOrder(t, one, "Nur der Vergleich mit", "Cy/Sea", `href="/durchgang"`, "Geht", "Bleibt", "Cy/Sea entfernen")
+	if strings.Contains(one, "Reef") {
+		t.Error("the other pair stands there too")
+	}
+	_, all := get(t, w.server, "/durchgang", "de")
+	inOrder(t, all, "Reef")
+
+	_, none := get(t, w.server, "/durchgang?album=Ann%2F%5B2001%5D+Fog", "de")
+	inOrder(t, none, "in keinem anderen Album")
+	if strings.Contains(none, "Cy/Sea entfernen") {
+		t.Error("another album's pair for one without any")
+	}
+}

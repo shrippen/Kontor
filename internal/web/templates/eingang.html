@@ -33,7 +33,7 @@
 {{/* inbox-head, inbox-list and inbox-how are the parts inbox.js renews: the view. */}}
 {{define "inbox-head"}}{{$l := .Lang}}{{$list := .Data.List}}{{with $list}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.inbox"}}</h1>
-<p class="sub">{{if .All}}{{t $l "inbox.background"}} {{if .Ready}}{{many $l "inbox.ready" (len .Ready)}} {{end}}{{if .Yours}}{{many $l "inbox.yours" (len .Yours)}}{{end}}{{else if not (or .Stored $.Data.Shut $.Data.Unlisted)}}{{t $l "inbox.none"}}{{end}}</p></div></div>
+<p class="sub">{{if .All}}{{t $l "inbox.background"}} {{if .Ready}}{{many $l "inbox.ready" (len .Ready)}} {{end}}{{if .Working}}{{many $l "inbox.working" (len .Working)}} {{end}}{{if .Yours}}{{many $l "inbox.yours" (len .Yours)}}{{end}}{{else if not (or .Stored $.Data.Shut $.Data.Unlisted)}}{{t $l "inbox.none"}}{{end}}</p></div></div>
 {{if .All}}<nav class="tabs" aria-label="{{t $l "care.switch"}}"><a href="/eingang"{{if not .Art}} aria-current="page"{{end}}>{{t $l "inbox.all"}} {{num $l .All}}</a><a href="/eingang?art=musik"{{if eq .Art "musik"}} aria-current="page"{{end}}>{{t $l "nav.library"}} {{num $l .Music}}</a>{{if or .Books $.Data.Libraries}}<a href="/eingang?art=hoerbuecher"{{if eq .Art "hoerbuecher"}} aria-current="page"{{end}}>{{t $l "nav.books"}} {{num $l .Books}}</a>{{end}}</nav>{{end}}{{end}}
 {{with .Data.Gone}}<p class="callout callout-warn" role="status">{{t $l (print "arrival.gone." .)}}</p>{{end}}
 {{range .Data.Shut}}<p class="callout callout-warn">{{t $l "inbox.shut" .}}</p>{{end}}
@@ -92,7 +92,7 @@
 {{define "inbox-row"}}{{$v := index . 0}}{{with index . 1}}{{if .Music}}{{template "inbox-album" (list $v . .Music)}}{{else}}{{template "inbox-book" (list $v . .Book)}}{{end}}{{end}}{{end}}
 
 {{/* inbox-book is a book that waits; its page has all there is to do: (view, row, arrival). */}}
-{{define "inbox-book"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}<li class="hint-card is-row" data-row="{{.Folder}}" data-doing="{{$row.Doing}}">
+{{define "inbox-book"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}<li class="hint-card is-row" data-item="{{.Folder}}" data-row="{{.Folder}}" data-doing="{{$row.Doing}}" tabindex="-1">
   {{template "row-cover" (list .Color (arrivalURL "/cover" .Folder))}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
     <span class="meta">{{with .Wanted.Authors}}{{people .}} · {{end}}{{if gt (len $v.Data.Libraries) 1}}{{t $l "arrival.for" .Library}}{{else}}{{t $l "inbox.book"}}{{end}}{{if .Length}} · {{clock .Length}}{{end}}{{if eq .Lane "preview"}} · {{laneName $l .Lane}}{{end}}{{if $row.Path}} · <code>{{.Folder}}</code>{{end}}{{if .Change}}{{with .Unready}} · {{t $l (print "inbox.blocked." .)}}{{end}}{{end}}{{with since $l $row.Since}} · {{.}}{{end}}</span></div>
