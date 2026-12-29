@@ -77,7 +77,8 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
     return true;
   }
 
-  window.kontorLive.poll({ view: strip, url: strip.dataset.scan, see, tell });
+  const gone = () => stop(strip.dataset.lost, "yellow"); // e.g. its library is no more
+  window.kontorLive.poll({ view: strip, url: strip.dataset.scan, see, gone, tell });
 });
 
 // The button of a list of ticks says how many are picked; without this script it

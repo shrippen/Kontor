@@ -3,6 +3,7 @@ package web_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -105,4 +106,35 @@ func TestScanStripSignedOut(t *testing.T) {
 		t.Errorf("still asked: %d, then %d", before, after)
 	}
 	b.noErrors()
+}
+
+// A run whose address is no more, e.g. of a library taken out of kontor.yaml,
+// is asked for no longer, and the sign asks by itself again.
+func TestScanStripGone(t *testing.T) {
+	demand(t)
+	var asked atomic.Int32
+	b, _, end := stripSite(t, func(w http.ResponseWriter, _ *http.Request) bool {
+		if asked.Add(1) > 1 {
+			return false
+		}
+		w.WriteHeader(http.StatusNotFound)
+		return true
+	})
+
+	b.wait(stripText + ` === ` + stripBox + `.dataset.lost && !` + stripReload + `.hidden`)
+	end()
+	b.wait(`document.querySelector("[data-activity-sign] .pill").dataset.state === "off"`)
+	if text := b.eval(stripText + ` === ` + stripBox + `.dataset.lost`); text != true {
+		t.Error("the strip went on asking")
+	}
+	b.noErrors()
+}
+
+// The search while typing asks by live.js, so that has to come first.
+func TestTypingAfterLive(t *testing.T) {
+	_, body := get(t, site(t), "/bibliothek", "de")
+	live, typing := strings.Index(body, "/static/live.js"), strings.Index(body, "/static/typing.js")
+	if live < 0 || typing < live {
+		t.Errorf("live.js at %d, typing.js at %d", live, typing)
+	}
 }
