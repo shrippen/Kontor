@@ -47,7 +47,7 @@
 <tbody>{{range .Outside}}<tr>
   <td data-label="{{t $l "health.service"}}">{{t $l (print "health.service." .Name)}}</td>
   <td data-label="{{t $l "health.answered"}}">{{if .OK.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .OK}}{{end}}</td>
-  <td data-label="{{t $l "health.failed"}}">{{if .Failed.IsZero}}–{{else}}<span{{if .Failed.After .OK}} class="pill" data-state="failed"{{end}}>{{when $l .Failed}}</span> {{if eq .Problem "status"}}{{t $l "health.problem.status" .Status}}{{else}}{{t $l (print "health.problem." .Problem)}}{{end}}{{end}}</td>
+  <td data-label="{{t $l "health.failed"}}">{{if .Misset}}<span class="pill" data-state="failed">{{t $l "health.misset"}}</span> {{t $l (print "health.misset." .Name)}}{{else if .Failed.IsZero}}–{{else}}<span{{if .Failed.After .OK}} class="pill" data-state="failed"{{end}}>{{when $l .Failed}}</span> {{if eq .Problem "status"}}{{t $l "health.problem.status" .Status}}{{else}}{{t $l (print "health.problem." .Problem)}}{{end}}{{end}}</td>
 </tr>{{end}}</tbody></table></div>
 {{template "know" (list $l (t $l "health.outside.about") (t $l "health.outside.text"))}}</section>
 

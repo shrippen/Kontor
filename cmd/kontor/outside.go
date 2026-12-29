@@ -13,14 +13,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
 
 	"kontor/internal/model"
-	"kontor/internal/settings"
 )
 
 // hearer is who wants to know; health.Service is one.
@@ -131,9 +129,9 @@ func (e *ear) name(at *url.URL) (model.OutsideService, bool) {
 	return "", false
 }
 
-// hostsOf maps the hosts the drivers ask to their services; those of the
-// settings only if set up.
-func hostsOf(set settings.Settings) map[string]model.OutsideService {
+// hostsOf maps the hosts the drivers ask to their services; those of the owner
+// only if set up.
+func hostsOf(a *app) map[string]model.OutsideService {
 	out := map[string]model.OutsideService{
 		"coverartarchive.org": model.ServiceCoverArt, "archive.org": model.ServiceCoverArt, ".archive.org": model.ServiceCoverArt,
 		"api.deezer.com": model.ServiceDeezer, "labs.api.listenbrainz.org": model.ServiceListenBrainz,
@@ -146,12 +144,8 @@ func hostsOf(set settings.Settings) map[string]model.OutsideService {
 		"api.audible.":          model.ServiceAudible, "api.audnex.us": model.ServiceAudible,
 		"m.media-amazon.com": model.ServiceAudible, ".ssl-images-amazon.com": model.ServiceAudible,
 	}
-	out[beginOf(set.MusicBrainz.URL)] = model.ServiceMusicBrainz
-	if newNavidrome(set) != nil {
-		out[beginOf(set.Navidrome)] = model.ServiceNavidrome
-	}
-	if address := os.Getenv(notifyEnv); address != "" {
-		out[beginOf(address)] = model.ServiceNotify
+	for name, address := range a.outside.at {
+		out[beginOf(address)] = name
 	}
 	delete(out, "")
 	return out

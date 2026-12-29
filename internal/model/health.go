@@ -73,4 +73,5 @@ type Outside struct {
 	OK, Failed time.Time
 	Problem    OutsideProblem // of the last failure
 	Status     int            // of HTTP, for OutsideStatus
+	Misset     bool           // its address is none: it is never asked
 }

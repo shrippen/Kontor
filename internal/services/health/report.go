@@ -1,6 +1,7 @@
 package health
 
 import (
+	"slices"
 	"time"
 
 	"kontor/internal/model"
@@ -270,7 +271,7 @@ func (s *Service) outside(out *Report) error {
 	}
 	for _, name := range s.Outside {
 		one := heard[name]
-		one.Name = name
+		one.Name, one.Misset = name, slices.Contains(s.Misset, name)
 		out.Outside = append(out.Outside, one)
 	}
 	return nil

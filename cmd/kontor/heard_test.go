@@ -39,7 +39,7 @@ func TestSoundCheckWired(t *testing.T) {
 			if on := !private(a.library, "sound", "finder").IsNil(); on != c.on {
 				t.Error("checking:", on)
 			}
-			if told := slices.Contains(outsideOf(a.set), model.ServiceAcoustID); told != c.on {
+			if told := slices.Contains(a.outside.names(), model.ServiceAcoustID); told != c.on {
 				t.Error("on the page of health:", told)
 			}
 		})

@@ -210,6 +210,18 @@ func TestAPIHealth(t *testing.T) {
 	}
 }
 
+// The API says which service has an address that is none.
+func TestAPIHealthMisset(t *testing.T) {
+	server := site(t)
+	healths[server].Misset = []model.OutsideService{model.ServiceNavidrome}
+
+	_, got := call(t, server, http.MethodGet, "/api/v1/health", tokenOf(t, server), "")
+	services, _ := got["services"].([]any)
+	if len(services) != 2 || services[0].(map[string]any)["misset"] != false || services[1].(map[string]any)["misset"] != true {
+		t.Errorf("services: %v", services)
+	}
+}
+
 // Whoever makes a token on the page ticks whether it may write.
 func TestTokenRight(t *testing.T) {
 	server := site(t)

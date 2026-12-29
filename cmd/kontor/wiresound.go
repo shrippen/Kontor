@@ -10,6 +10,7 @@ import (
 	"kontor/internal/drivers/fpcalc"
 	"kontor/internal/drivers/keyfinder"
 	"kontor/internal/files/audio"
+	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/services/albumcare"
 	"kontor/internal/services/books"
@@ -63,9 +64,9 @@ func useLoudness(care *albumcare.Service, set settings.Settings, rules plan.TagR
 }
 
 // useFingerprints hands over what works with them.
-func useFingerprints(lib *library.Service, care *albumcare.Service, set settings.Settings, ac *acoustid.Client) {
+func useFingerprints(lib *library.Service, care *albumcare.Service, set settings.Settings, ac *acoustid.Client, outside *outsideServices) {
 	usePrinter(lib, care)
-	useSoundCheck(lib, set, ac)
+	useSoundCheck(lib, set, ac, outside)
 }
 
 // usePrinter lets the server find the same recording twice (Z-06): local
@@ -89,10 +90,11 @@ func useListening(lib *library.Service, in *inbox.Service, shelf *books.Service)
 
 // useSoundCheck has the tags checked against the sound (#290), as far as the
 // settings ask for it and there are both keys and fpcalc.
-func useSoundCheck(lib *library.Service, set settings.Settings, ac *acoustid.Client) {
+func useSoundCheck(lib *library.Service, set settings.Settings, ac *acoustid.Client, outside *outsideServices) {
 	if !set.CheckSound || ac == nil {
 		return
 	}
+	outside.use(model.ServiceAcoustID, "") // set up, even if fpcalc is missing
 	printer, err := fpcalc.New(fpcalc.Program)
 	if err != nil {
 		slog.Warn("no tags are checked against the sound", "err", err)
@@ -127,10 +129,11 @@ func useSpectrum(lib *library.Service) {
 
 // useFingerprint has the planner ask AcoustID by the sound of the files, as far
 // as the settings ask for it and there are both keys and fpcalc.
-func useFingerprint(prep *prepare.Planner, set settings.Settings, ac *acoustid.Client) {
+func useFingerprint(prep *prepare.Planner, set settings.Settings, ac *acoustid.Client, outside *outsideServices) {
 	if !set.Fingerprint || ac == nil {
 		return
 	}
+	outside.use(model.ServiceAcoustID, "") // set up, even if fpcalc is missing
 	printer, err := fpcalc.New(fpcalc.Program)
 	if err != nil {
 		slog.Warn("searching without fingerprints", "err", err)

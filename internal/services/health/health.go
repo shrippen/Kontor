@@ -111,6 +111,7 @@ type Parts struct {
 	Places    []Place
 	Libraries []string // of audiobooks
 	Outside   []model.OutsideService
+	Misset    []model.OutsideService // those of Outside whose address is none
 	From      Sources
 	Every     model.ReportEvery // how often the report is sent
 	// Send sends a message; nil: there is no address.

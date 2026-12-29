@@ -86,6 +86,7 @@ func (a *app) wireVolumes(d *sql.DB, shop *audible.Client) {
 	libraries := map[string]volumes.Library{}
 	for _, library := range a.set.Libraries {
 		libraries[library.Name] = volumes.Library{Books: repos.NewBooks(d, library.Name), Shop: library.Shop()}
+		a.outside.use(model.ServiceAudible, "")
 	}
 	a.volumes = volumes.New(volumes.Parts{Store: repos.NewVolumes(d), Libraries: libraries,
 		Waiting: repos.NewWaitingBooks(d), Catalogue: shop, Queue: a.volumeAsks})
