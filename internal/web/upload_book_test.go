@@ -174,11 +174,11 @@ func TestUploadChoice(t *testing.T) {
 	}
 }
 
-// keptLane is the lane the browser keeps for books.
-const keptLane = `localStorage.getItem("kontor-upload-lane-book")`
+// keptLanes are all the browser keeps of the lanes.
+const keptLanes = `JSON.stringify(localStorage)`
 
 // The kind chosen decides which lanes there are and which sentence shows. The
-// browser keeps the lane of each kind, never "auto".
+// browser keeps the lane of the music, none of the books.
 func TestUploadChoiceInBrowser(t *testing.T) {
 	demand(t)
 	_, server := bookSite(t)
@@ -201,7 +201,10 @@ func TestUploadChoiceInBrowser(t *testing.T) {
 	b.wait(hint + ` === "book-preview"`)
 	pick(lane, `"auto"`)
 	b.wait(hint + ` === "book-auto"`)
-	b.wait(keptLane + ` === null`)
+	pick(lane, `"preview"`)
+	if kept := b.eval(keptLanes); kept != `{"kontor-upload-lane":"bootleg"}` {
+		t.Errorf("kept %v", kept)
+	}
 	pick(kind, `""`)
 	b.wait(lane + `.value === "bootleg"`)
 	b.wait(lanes + ` === "preview,auto,prepare,bootleg"`)

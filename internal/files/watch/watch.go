@@ -30,7 +30,8 @@ func Changes(ctx context.Context, roots []string) (<-chan struct{}, error) {
 		err := addTree(w, root)
 		if errors.Is(err, fs.ErrNotExist) {
 			slog.Warn("watch: folder missing", "path", root)
-			err = addAbove(w, root)
+			addAbove(w, root)
+			continue
 		}
 		if err != nil {
 			w.Close()
@@ -44,12 +45,12 @@ func Changes(ctx context.Context, roots []string) (<-chan struct{}, error) {
 }
 
 // addAbove watches the folder that holds a missing root, to see that being made.
-func addAbove(w *fsnotify.Watcher, root string) error {
+// Where that cannot be, the beat of Follow still finds the root.
+func addAbove(w *fsnotify.Watcher, root string) {
 	err := w.Add(filepath.Dir(root))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("watch: missing folder not waited for", "path", root, "err", err)
 	}
-	return err
 }
 
 // below says whether a path is one of the roots or lies in one.

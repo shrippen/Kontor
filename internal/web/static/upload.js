@@ -9,14 +9,13 @@
   const button = form.querySelector("button");
 
   // A book goes to preview or auto only. The sentence about the chosen lane shows, the
-  // others not. The browser keeps the lane, per kind, but not that Kontor stores by itself;
+  // others not. The browser keeps the lane of music, but not that Kontor stores by itself;
   // coming back to the page it may put one in without a change.
-  const KEPT = { music: "kontor-upload-lane", book: "kontor-upload-lane-book" };
+  const KEPT = "kontor-upload-lane";
   const BOOK_LANES = ["preview", "auto"];
   const kind = form.querySelector("[data-upload-kind]");
   const lane = form.querySelector("[data-lane]");
   const book = () => Boolean(kind && kind.value);
-  const kindKept = () => (book() ? KEPT.book : KEPT.music);
   function say() {
     for (const option of lane.options) option.hidden = option.disabled = book() && !BOOK_LANES.includes(option.value);
     if (lane.selectedOptions[0].disabled) lane.value = "preview";
@@ -24,14 +23,14 @@
     for (const hint of form.querySelectorAll("[data-lane-hint]")) hint.hidden = hint.dataset.laneHint !== chosen;
   }
   function choose() {
-    const kept = localStorage.getItem(kindKept());
+    const kept = book() ? null : localStorage.getItem(KEPT);
     lane.value = [...lane.options].some((option) => option.value === kept) ? kept : "preview";
     say();
   }
   choose();
   if (kind) kind.addEventListener("change", choose);
   lane.addEventListener("change", () => {
-    if (lane.value !== "auto") localStorage.setItem(kindKept(), lane.value);
+    if (!book() && lane.value !== "auto") localStorage.setItem(KEPT, lane.value);
     say();
   });
   window.addEventListener("pageshow", say, { signal: window.pageSignal });

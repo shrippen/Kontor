@@ -66,6 +66,28 @@ func TestChangesRootMadeLater(t *testing.T) {
 	expect(t, changes, "a file in it")
 }
 
+// A missing root below a folder nobody may read cannot be waited for; the other
+// roots are watched all the same.
+func TestChangesRootAboveShut(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads everything")
+	}
+	root, shut := t.TempDir(), t.TempDir()
+	if err := os.Chmod(shut, 0o111); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(shut, 0o755) })
+	changes, err := Changes(t.Context(), []string{filepath.Join(shut, "preview"), root})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(root, "1.mp3"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, changes, "a file in the other root")
+}
+
 // A folder nobody may read is left out; what lies beside it is watched.
 func TestChangesUnreadable(t *testing.T) {
 	if os.Getuid() == 0 {

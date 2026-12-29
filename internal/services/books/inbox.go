@@ -189,19 +189,17 @@ func (u unit) flaw(folder string) (model.BookProblem, string) {
 
 // units finds the books in the inbox: each folder below that of a library in
 // auto or preview, with all its subfolders. Audio files in the folder of the
-// library itself are a unit too, which is no book. there has the lanes the
-// inbox has: none means it is not mounted. What cannot be read is the err of its
+// library itself are a unit too, which is no book. there is false when the
+// inbox has no lane: it is not mounted. What cannot be read is the err of its
 // unit alone.
-func (s *Service) units(ctx context.Context) (out map[string]unit, there []string, err error) {
+func (s *Service) units(ctx context.Context) (out map[string]unit, there bool, err error) {
 	out = map[string]unit{}
 	for _, lane := range bookLanes {
 		found, err := s.lane(ctx, lane, out)
 		if err != nil {
-			return nil, nil, err
+			return nil, false, err
 		}
-		if found {
-			there = append(there, lane)
-		}
+		there = there || found
 	}
 	for folder, one := range out {
 		if one.err == nil && !sounds(one.files) {
@@ -285,7 +283,7 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 	}
 	units, there, err := s.units(ctx)
 	s.keepUnseen(ctx, units, err)
-	if err != nil || len(there) == 0 {
+	if err != nil || !there {
 		return none, err
 	}
 	waiting, err := s.in.Waiting.All()
@@ -317,7 +315,8 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 				units[book.Folder] = unit{err: fs.ErrNotExist} // not read, so the next pass bars it
 			}
 		}
-		if here || unknowable(units, there, book.Folder) {
+		// Nobody knows what lies in the folder of a library that cannot be read.
+		if here || units[path.Dir(book.Folder)].err != nil {
 			continue
 		}
 		done, err := s.gone(look, book, now)
@@ -333,12 +332,6 @@ func (s *Service) pass(ctx context.Context, now time.Time) (left, error) {
 		}
 	}
 	return out, errors.Join(append(errs, s.tidy())...)
-}
-
-// unknowable says whether nobody knows what lies where a book was: in the folder
-// of a library that cannot be read, or in a lane that is not there.
-func unknowable(units map[string]unit, there []string, folder string) bool {
-	return units[path.Dir(folder)].err != nil || !slices.Contains(there, laneOf(folder))
 }
 
 // gone takes a book off the list whose folder is not there. It may be back, here or in

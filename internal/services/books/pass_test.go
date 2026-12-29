@@ -268,8 +268,8 @@ func TestPassHidden(t *testing.T) {
 }
 
 // Without auto in the inbox the books in preview are listed all the same, as after
-// a first upload there (#373). Those of auto are not forgotten meanwhile: its disk
-// may only not be mounted.
+// a first upload there (#373). A lane that is missing beside another is a folder
+// that is gone: its books are no longer listed, and come back with it.
 func TestPassWithoutAuto(t *testing.T) {
 	const rain = "preview/Audiobooks/Rain"
 	w := newIntake(t)
@@ -283,7 +283,13 @@ func TestPassWithoutAuto(t *testing.T) {
 	if found, err := w.Arrival(rain); err != nil || found.Audio != 1 {
 		t.Errorf("in preview: %d files, %v", found.Audio, err)
 	}
+	if _, err := w.Arrival(fogFolder); !errors.Is(err, ErrNoBook) {
+		t.Errorf("of the missing auto: %v", err)
+	}
+
+	must(t, os.Rename(away, auto))
+	w.pass(t)
 	if _, err := w.Arrival(fogFolder); err != nil {
-		t.Errorf("of auto: %v", err)
+		t.Errorf("auto is back: %v", err)
 	}
 }
