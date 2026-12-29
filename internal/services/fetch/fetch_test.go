@@ -511,6 +511,10 @@ func TestReadOnly(t *testing.T) {
 	if !v.ReadOnly || len(v.Queue) != 1 || v.Queue[0].State != model.DownloadWaiting {
 		t.Fatalf("%+v", v)
 	}
+	// Read-only no download starts: none counts as work.
+	if open, err := r.s.Active(); err != nil || len(open) != 0 {
+		t.Errorf("active: %v %v", open, err)
+	}
 }
 
 func TestWithoutKey(t *testing.T) {

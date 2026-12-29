@@ -25,6 +25,13 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
   html:not(.js) .filter-toggle{display:none}
 }
 @media(max-width:640px){.nav-links,.keys{display:none}}
+/* The header of a phone stays one line: signing out is under "more" there. */
+.bottom-nav .menu form{display:contents}
+@media(max-width:640px){
+  .nav-inner.is-wrap{column-gap:.6rem}
+  .nav-inner.is-wrap .nav-tools{flex-wrap:nowrap;column-gap:.4rem}
+  .nav-out{display:none}
+}
 @media(min-width:641px) and (max-width:1000px){.nav-inner.is-wrap>.nav-links{order:1;flex:1 0 100%}}
 [data-item]{scroll-margin-top:5rem}
 /* What a key scrolls to stays above the menu of a phone. */

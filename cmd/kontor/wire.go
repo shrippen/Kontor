@@ -137,6 +137,7 @@ type app struct {
 	rescans  chan struct{}  // has the libraries read again before their time
 	running  sync.WaitGroup // what serve has started and waits for
 	repaired chan struct{}  // closed once the music is repaired; nil: nothing was
+	chores   chores         // the runs Kontor does by itself that are at work
 }
 
 // bookQueues hold what is asked for of the audiobooks; none waits for another.
@@ -212,6 +213,7 @@ func open() (*app, error) {
 
 	out := &app{
 		libraries:    libraries,
+		chores:       chores{hold: shortChore},
 		pictureLooks: wirePictures(d, lib, set, covers),
 		trashLooks:   countTrash(changeLog),
 
@@ -362,7 +364,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	return web.Handler(web.Parts{
 		Library: a.library, AlbumCare: a.albumCare, Books: a.books, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
 		Fetch: a.fetch, Waiting: a.entries, Lyrics: a.lyrics, Auth: a.auth, Counts: counts, Health: a.health,
-		Finds: a.finds, Trusted: a.set.Proxies(), Runs: runs,
+		Finds: a.finds, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
 	})
 }
 

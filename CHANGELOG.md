@@ -21,6 +21,7 @@ The first version. Kontor takes in new music and audiobooks, tags and files them
 - Search from every page (`Ctrl`+`K`) for pages, albums, artists, books and actions.
 - "Origin" on the album page: why this release was chosen and where each field comes from.
 - History with undo for every change. After a crash Kontor repairs what it had begun.
+- A sign in the header says whether Kontor is at work; a click shows what runs, how far, and what waits.
 - Health page, regular report, daily copy of the database, on request to a second disk.
 - Sign in by password or OpenID Connect. HTTP API that reads, starts searches and scans, and with a writing token stores previews and takes changes back.
 - Takes over date added, source and the instrumental mark from beets: [UMSTIEG.md](https://github.com/shrippen/Kontor/blob/main/UMSTIEG.md) (German).

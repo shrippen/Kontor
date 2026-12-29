@@ -33,6 +33,8 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
       stop(strip.dataset.lost, "yellow");
       return;
     }
+    // The sign in the header takes its numbers from here (activity.js).
+    if (state.activity) dispatchEvent(new CustomEvent("kontor:stand", { detail: state }));
     if (state.err) {
       stop(strip.dataset.failed.replace("%s", function () { return state.err; }), "red");
       return;

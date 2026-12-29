@@ -1,0 +1,23 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "activity.title"}}</h1></div></div>
+<div class="stack" data-activity-list>
+{{if or .Running .Waiting}}
+{{if .Running}}<h2 class="h-label">{{t $l "activity.now"}}</h2>
+<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "activity.what"}}</th><th>{{t $l "activity.about"}}</th><th>{{t $l "activity.progress"}}</th></tr></thead>
+  <tbody>{{range .Running}}<tr>
+    <td data-label="{{t $l "activity.what"}}"><a href="{{.Link}}">{{t $l .What}}</a></td>
+    <td data-label="{{t $l "activity.about"}}" class="break">{{.About}}</td>
+    <td data-label="{{t $l "activity.progress"}}"><div class="progress">{{if .Total}}<div class="progress-head"><span>{{t $l "activity.percent" (percent .Done .Total)}}</span></div>{{end}}<div class="progress-bar{{if not .Total}} is-indeterminate{{end}}" role="progressbar" aria-label="{{t $l .What}}"{{if .Total}} aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{percent .Done .Total}}"{{end}}><i style="--p:{{percent .Done .Total}}%"></i></div></div></td></tr>{{end}}</tbody>
+</table></div>{{end}}
+{{if .Waiting}}<h2 class="h-label">{{t $l "activity.waiting"}} <span class="count">{{num $l .Waits}}</span></h2>
+{{range .Waiting}}<div class="table-wrap"><table class="table cards-sm">
+  <thead><tr><th>{{t $l "activity.what"}}</th><th>{{t $l "activity.about"}}</th></tr></thead>
+  <tbody>{{range .Tasks}}<tr>
+    <td data-label="{{t $l "activity.what"}}"><a href="{{.Link}}">{{t $l .What}}</a></td>
+    <td data-label="{{t $l "activity.about"}}" class="break">{{.About}}</td></tr>{{end}}</tbody>
+</table></div>{{if .More}}<p class="sub">{{t $l "activity.more" (num $l .More)}}</p>{{end}}{{end}}{{end}}
+{{else}}{{template "empty" (list (t $l "activity.empty") "/" (t $l "nav.shelf"))}}{{end}}
+</div>
+<div class="toast-stack">{{template "live-notes" $l}}</div>
+{{end}}{{end}}

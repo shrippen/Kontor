@@ -66,7 +66,8 @@ type server struct {
 	health    *healthsrv.Service
 	finds     *discover.Service // nothing the library lacks is looked for by others
 	runs      Runs
-	trusted   []netip.Prefix // proxies whose X-Forwarded-For counts
+	chores    func() []model.Chore // at work now
+	trusted   []netip.Prefix       // proxies whose X-Forwarded-For counts
 	pages     map[string]*template.Template
 }
 
@@ -89,11 +90,12 @@ type Parts struct {
 	Finds     *discover.Service
 	Trusted   []netip.Prefix // proxies that may name the sender of a request
 	Runs      Runs
+	Chores    func() []model.Chore // the runs of Kontor itself that are at work
 }
 
 // Handler returns all routes.
 func Handler(p Parts) http.Handler {
-	s := &server{library: p.Library, albumCare: p.AlbumCare, books: p.Books, care: p.Care, backup: p.Originals, inbox: p.Inbox, history: p.History, artists: p.Artists, fetch: p.Fetch, waiting: p.Waiting, lyrics: p.Lyrics, auth: p.Auth, counts: p.Counts, health: p.Health, finds: p.Finds, trusted: p.Trusted, runs: p.Runs, pages: parse()}
+	s := &server{library: p.Library, albumCare: p.AlbumCare, books: p.Books, care: p.Care, backup: p.Originals, inbox: p.Inbox, history: p.History, artists: p.Artists, fetch: p.Fetch, waiting: p.Waiting, lyrics: p.Lyrics, auth: p.Auth, counts: p.Counts, health: p.Health, finds: p.Finds, trusted: p.Trusted, runs: p.Runs, chores: p.Chores, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -134,6 +136,7 @@ func Handler(p Parts) http.Handler {
 	mux.HandleFunc("GET "+oidcReturnPath, s.oidcReturn)
 	mux.HandleFunc("POST /abmelden", s.signOut)
 	mux.HandleFunc("GET "+statePath, s.scanState)
+	mux.HandleFunc("GET "+activityPath, s.activityPage)
 	s.lyricsRoutes(mux)
 	s.bookRoutes(mux)
 	s.pictureRoutes(mux)
@@ -233,7 +236,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}
@@ -251,6 +254,8 @@ type view struct {
 	Shelf string     // the one of them the page is about, or ""
 	Shut  model.Shut // the folders of its library, or of the music, that nobody may look into
 	Menu  menu.Counts
+	// Activity is what Kontor does, for the sign in the header.
+	Activity load
 
 	Counted bool // Menu holds the numbers; they can be missing
 }
@@ -286,6 +291,9 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 	}
 	v.Shut = shut.Told()
 	s.count(&v)
+	if v.Page != signInView {
+		v.Activity = s.doing().load(v.Lang)
+	}
 	var out strings.Builder
 	err = s.pages[v.Page].Execute(&out, v)
 	if err != nil {

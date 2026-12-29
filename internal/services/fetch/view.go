@@ -76,6 +76,19 @@ type Progress struct {
 	Total int   `json:"total"`
 }
 
+// Active lists the downloads that run or are in line: read-only, none starts.
+func (s *Service) Active() ([]model.Download, error) {
+	open, err := s.downloads.Open()
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.DeleteFunc(open, func(d model.Download) bool {
+		return d.State == model.DownloadWaiting && s.mode == ReadOnly
+	}), nil
+}
+
 // View reads the page from the database and memory; no plugin is asked.
 func (s *Service) View() (View, error) {
 	all, err := s.downloads.All()
