@@ -27,6 +27,13 @@ func (r *Changes) supersede(tx *sql.Tx, id int64, change model.Change) error {
 	case model.ChangePicture:
 		older = "folder = ?5"
 		args = append(args, change.Folder)
+	case model.ChangeEdit:
+		// A book that gets a cover with its fields; of the music, tags are small.
+		if r.library == model.MusicLibrary {
+			return nil
+		}
+		older = "folder = ?5"
+		args = append(args, change.Folder)
 	default: // texts and tags are small
 		return nil
 	}

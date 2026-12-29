@@ -68,6 +68,8 @@ func (s *Care) resume() {
 	fixes, _ := s.books.Queues()
 	jobs.ResumeData(fixes, askFix, s.fixWork)
 	jobs.ResumeData(fixes, askRetireAll, s.retireAllWork)
+	jobs.ResumeData(fixes, askEdit, s.editWork)
+	jobs.ResumeData(fixes, askWrite, s.writeWork)
 }
 
 // keptOf is what a restart needs of a run that is about to start: the books

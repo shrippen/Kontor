@@ -82,6 +82,7 @@ var funcs = template.FuncMap{
 	"shelfURL":     shelfPath,
 	"careURL":      carePath,
 	"bookURL":      bookPath,
+	"bookEditURL":  bookEditPath,
 	"thumbURL":     thumbPath,
 	"inboxListURL": inboxListURL, "bookListURL": bookListURL, "arrivalListURL": arrivalListURL,
 	"stateURL":    stateURL,

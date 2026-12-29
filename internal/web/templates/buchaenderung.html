@@ -1,0 +1,45 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$v := .}}{{$b := .Book}}{{$page := bookEditURL .Library .Folder}}{{$free := and .Can (not .Why) (not .Busy) (not .Reading)}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "bookedit.title"}}</h1>
+<p class="sub"><a href="{{bookURL .Library .Folder}}">{{$b.Title}}</a> · <code>{{.Folder}}</code></p></div></div>
+<div class="stack">
+{{if .Refused}}<p class="callout callout-warn" role="alert">{{t $l (print "bookedit.refused." .Refused)}}</p>{{end}}
+{{with .Failed}}{{if $v.Why}}<p class="callout callout-warn" role="alert">{{t $l (print "bookedit.failed." $v.Why)}}</p>{{else}}{{template "problem" (list $l (plainErr $l .))}}{{end}}{{end}}
+{{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{else if .Why}}<p class="callout callout-warn">{{t $l (print "bookedit.unfit." .Why)}}</p>{{end}}
+{{if or .Busy .Reading}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/await.js" defer></script><p class="callout" aria-live="polite" data-await>{{if .Busy}}{{t $l "edit.waiting"}}{{else}}{{t $l "bookedit.reading"}}{{end}} <a href="{{$page}}">{{t $l "edit.reload"}}</a></p>{{end}}
+{{if and .Written (not .Busy)}}<p class="callout" role="status">{{t $l "bookedit.written"}} <a href="/verlauf/{{.Written}}">{{t $l "bookedit.written.undo"}}</a></p>{{end}}
+{{if and .Misplaced (not .Busy) (not .Reading)}}<p class="callout callout-warn">{{t $l "bookedit.misplaced"}} <a href="{{careURL .Library}}?art=book.folder&amp;buch={{.Folder}}#liste">{{t $l "bookedit.misplaced.move"}}</a></p>{{end}}
+
+{{if and .Planned $free}}<section id="vorschau" aria-labelledby="vorschau-titel"><h2 class="h-label" id="vorschau-titel">{{t $l "bookedit.preview"}}</h2>
+  {{if .NewCover}}<div class="arrival-cover"><span class="cover-art"><img src="{{shelfURL .Library}}/vorschau/{{.Planned.ID}}" alt="{{t $l "bookedit.cover.new"}}"></span></div>{{end}}
+  {{if .DropsImages}}<p class="sub">{{t $l "bookedit.cover.inside"}}</p>{{end}}
+  <div class="stack reasons">{{template "steps" (list $l .Steps)}}</div>
+  <p class="sub">{{if .Originals}}{{t $l "bookedit.originals"}} {{end}}{{t $l "edit.undo"}}</p>
+  <form class="btn-row" method="post" action="{{.Write}}"><input type="hidden" name="change" value="{{.Planned.ID}}">
+    <button class="btn btn-accent">{{t $l "bookedit.write"}}</button></form></section>{{end}}
+
+<form class="stack" method="post" action="{{$page}}" enctype="multipart/form-data"><input type="hidden" name="gesehen" value="{{.Seen}}">
+  <p class="sub">{{t $l "bookedit.hint"}}</p>{{with .Inputs}}
+  <div class="panel-grid">
+    <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel"{{if not $free}} disabled{{end}} value="{{.titel}}" maxlength="500" autocomplete="off" required></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.authors"}}</span><input class="input" name="autoren"{{if not $free}} disabled{{end}} value="{{.autoren}}" maxlength="1000" autocomplete="off" required></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.narrators"}}</span><input class="input" name="sprecher"{{if not $free}} disabled{{end}} value="{{.sprecher}}" maxlength="1000" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "books.sort.series"}}</span><input class="input" name="reihe"{{if not $free}} disabled{{end}} value="{{.reihe}}" maxlength="500" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.part"}}</span><input class="input" name="teil"{{if not $free}} disabled{{end}} value="{{.teil}}" maxlength="20" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "col.year"}}</span><input class="input" name="jahr"{{if not $free}} disabled{{end}} value="{{.jahr}}" pattern="[1-9]\d{3}" inputmode="numeric" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.language"}}</span><input class="input" name="sprache"{{if not $free}} disabled{{end}} value="{{.sprache}}" maxlength="50" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "arrival.data.field.asin"}}</span><input class="input" name="asin"{{if not $free}} disabled{{end}} value="{{.asin}}" pattern="[A-Za-z0-9]{10}" autocomplete="off"></label>
+  </div>
+  <label class="field"><span class="field-label">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if not $free}} disabled{{end}} rows="8">
+{{.beschreibung}}</textarea></label>{{end}}
+
+  <fieldset class="plain"><legend class="h-label">{{t $l "arrival.cover"}}</legend>
+    <div class="entry-options">
+      <label class="entry-option"><span class="entry-from"><input type="radio" name="bild" value=""{{if not .Cover}} checked{{end}}{{if not $free}} disabled{{end}}> {{t $l "bookedit.cover.keep"}}</span>{{if $b.Color}}<span class="arrival-cover">{{template "picture" (list $b.Color (thumbURL .Library .Folder))}}</span>{{else}}<span class="arrival-said">–</span>{{end}}</label>
+      <label class="entry-option"><span class="entry-from"><input type="radio" name="bild" value="upload"{{if eq .Cover "upload"}} checked{{end}}{{if not $free}} disabled{{end}}> {{t $l "bookedit.cover.upload"}}</span></label>
+      <label class="entry-option"><span class="entry-from"><input type="radio" name="bild" value="audible"{{if eq .Cover "audible"}} checked{{end}}{{if not $free}} disabled{{end}}> {{t $l "bookedit.cover.audible"}}</span></label>
+    </div>
+    <label class="field"><span class="field-label">{{t $l "bookedit.cover.file"}}</span><input class="input" type="file" name="datei" accept="image/jpeg,image/png,image/webp"{{if not $free}} disabled{{end}}></label></fieldset>
+  {{if $free}}<div class="btn-row"><button class="btn{{if .Planned}} btn-outline btn-sm{{else}} btn-accent{{end}}">{{if .Planned}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>{{end}}
+</form>
+</div>
+{{end}}{{end}}

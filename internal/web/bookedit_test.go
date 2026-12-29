@@ -1,0 +1,135 @@
+package web_test
+
+import (
+	"bytes"
+	"html"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+const (
+	editShelf = "/hoerbuecher/Novels%20&%20Plays"
+	editFog   = editShelf + "/bearbeiten/Ann/Fog"
+	writeFog  = editShelf + "/schreiben/Ann/Fog"
+)
+
+// bookFormOf are the fields of the edit page as a browser would send them.
+func bookFormOf(body string) url.Values {
+	out := url.Values{}
+	for _, m := range regexp.MustCompile(`name="(gesehen|titel|autoren|sprecher|reihe|teil|jahr|sprache|asin)"[^>]*? value="([^"]*)"`).FindAllStringSubmatch(body, -1) {
+		out.Set(m[1], html.UnescapeString(m[2]))
+	}
+	about := regexp.MustCompile(`(?s)name="beschreibung"[^>]*>\n(.*?)</textarea>`).FindStringSubmatch(body)
+	if about != nil {
+		out.Set("beschreibung", html.UnescapeString(about[1]))
+	}
+	return out
+}
+
+// sendBookEdit posts the form as the page does, with a picture if there is one, and
+// returns the status and where it leads.
+func sendBookEdit(t *testing.T, server string, cookie string, form url.Values, picture []byte) (int, string) {
+	t.Helper()
+	var body bytes.Buffer
+	parts := multipart.NewWriter(&body)
+	for name := range form {
+		parts.WriteField(name, form.Get(name))
+	}
+	if picture != nil {
+		file, err := parts.CreateFormFile("datei", "new.jpg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		file.Write(picture)
+	}
+	parts.Close()
+	req, _ := http.NewRequest(http.MethodPost, server+editFog, &body)
+	req.Header.Set("Content-Type", parts.FormDataContentType())
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	req.AddCookie(&http.Cookie{Name: "kontor_session", Value: cookie})
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	return res.StatusCode, res.Header.Get("Location")
+}
+
+// awaitEdit reloads the edit page until it shows all of these.
+func awaitEdit(t *testing.T, server *httptest.Server, want ...string) string {
+	t.Helper()
+	for end := time.Now().Add(30 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		status, body := get(t, server, editFog, "de")
+		missing := slices.ContainsFunc(want, func(text string) bool { return !strings.Contains(body, text) })
+		if status == http.StatusOK && !missing && !strings.Contains(body, "data-await") {
+			return body
+		}
+		if time.Now().After(end) {
+			t.Fatalf("no %q: %d %s", want, status, body)
+		}
+	}
+}
+
+// From the page of a book to the written change: form, preview, write.
+func TestBookEditPage(t *testing.T) {
+	server, _, begin, root := fixing(t, map[string]string{"Ann/Fog": "Old."})
+	begin()
+	says(t, server, editShelf+"/buch/Ann/Fog", `/bearbeiten/Ann/Fog"`, "Bearbeiten")
+
+	form := bookFormOf(says(t, server, editFog, "Hörbuch bearbeiten", `value="Fog"`, "Old."))
+	form.Set("titel", "Mist")
+	form.Set("jahr", "2001")
+	status, to := sendBookEdit(t, server.URL, tokens[server], form, nil)
+	if status != http.StatusSeeOther || to != editFog {
+		t.Fatal(status, to)
+	}
+	body := awaitEdit(t, server, `id="vorschau"`)
+	if !strings.Contains(body, `value="Mist"`) || !strings.Contains(body, "Mist") {
+		t.Error("the typed title is gone")
+	}
+
+	change := regexp.MustCompile(`name="change" value="(\d+)"`).FindStringSubmatch(body)
+	if status, to := postLocation(t, server, writeFog, url.Values{"change": {change[1]}}); status != http.StatusSeeOther || to != editFog {
+		t.Fatal(status, to)
+	}
+	// The folder is named after the old title.
+	for end := time.Now().Add(30 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, body := get(t, server, editFog, "de"); strings.Contains(body, "/verlauf/"+change[1]) {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("not written")
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "Ann/Fog/a.m4b")); err != nil {
+		t.Error(err)
+	}
+}
+
+// What cannot be done is said on the page.
+func TestBookEditPageRefused(t *testing.T) {
+	server, _, begin, _ := fixing(t, map[string]string{"Ann/Fog": "Old."})
+	begin()
+	form := bookFormOf(says(t, server, editFog))
+
+	if status, _ := sendBookEdit(t, server.URL, tokens[server], url.Values{"titel": {"x"}}, nil); status != http.StatusBadRequest {
+		t.Error("a form without fields:", status)
+	}
+	sendBookEdit(t, server.URL, tokens[server], form, nil)
+	awaitEdit(t, server, "Es gibt nichts zu schreiben")
+	sendBookEdit(t, server.URL, tokens[server], form, []byte("no picture"))
+	awaitEdit(t, server, "Das ist kein JPEG")
+	form.Set("gesehen", "old")
+	_, to := sendBookEdit(t, server.URL, tokens[server], form, nil)
+	says(t, server, to, "Das Buch hat sich geändert")
+}

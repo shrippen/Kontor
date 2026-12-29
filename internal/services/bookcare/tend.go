@@ -1,6 +1,7 @@
 package bookcare
 
 import (
+	"sync"
 	"sync/atomic"
 
 	"kontor/internal/services/books"
@@ -33,6 +34,7 @@ type tended struct {
 	begun   atomic.Bool // a run of putting right is at work, see AwaitFix
 	scanned atomic.Bool // a scan has ended since the start
 	seen    looked
+	edits   sync.Map // folder → asked, see Editing
 }
 
 // New returns the care for the libraries of shelves. It has to be there before
