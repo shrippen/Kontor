@@ -236,7 +236,7 @@ edit, cover, lyrics, moving folders, undo):
 - A preview MusicBrainz was too busy for waits in `services/inbox` (`retry.go`) for a timer of its
   own, not in `jobs`, which has no later: a waiting job would count as busy and hold a place of
   the queue. The wait is kept in the table `jobs` under the name `again`; when it is over, the
-  preview goes into the queue like a click.
+  preview goes into the queue like a click, one retry at a time.
 - `services/fetch` runs plugins, searches and sign-ins itself, not through `jobs`: a download takes
   minutes, must be stopped alone and goes on after a restart, which the queue in memory cannot. It
   writes only below its staging folder until `services/change` takes the files into the inbox.

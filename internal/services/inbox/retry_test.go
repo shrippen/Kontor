@@ -2,9 +2,11 @@ package inbox
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -19,14 +21,16 @@ import (
 )
 
 // alarms is a clock the test turns: what waits runs when its time is reached.
+// ran is the time the machine was awake, by which timers go.
 type alarms struct {
 	mu   sync.Mutex
 	time time.Time
+	ran  time.Duration
 	list []*alarm
 }
 
 type alarm struct {
-	at   time.Time
+	at   time.Duration
 	run  func()
 	over bool
 }
@@ -40,7 +44,7 @@ func (c *alarms) now() time.Time {
 func (c *alarms) after(wait time.Duration, run func()) func() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	one := &alarm{at: c.time.Add(wait), run: run}
+	one := &alarm{at: c.ran + wait, run: run}
 	c.list = append(c.list, one)
 	return func() {
 		c.mu.Lock()
@@ -49,12 +53,19 @@ func (c *alarms) after(wait time.Duration, run func()) func() {
 	}
 }
 
+// sleep is a standby: the time of day moves, no timer does.
+func (c *alarms) sleep(by time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.time = c.time.Add(by)
+}
+
 func (c *alarms) advance(by time.Duration) {
 	c.mu.Lock()
-	c.time = c.time.Add(by)
+	c.time, c.ran = c.time.Add(by), c.ran+by
 	var due []func()
 	for _, one := range c.list {
-		if !one.over && !one.at.After(c.time) {
+		if !one.over && one.at <= c.ran {
 			one.over = true
 			due = append(due, one.run)
 		}
@@ -360,12 +371,89 @@ func TestRetryQueuedAtEnd(t *testing.T) {
 // With the queue full the same try comes a minute later.
 func TestRetryQueueFull(t *testing.T) {
 	r := failing(t)
-	free, held := make(chan struct{}), make(chan struct{})
-	defer close(free)
-	first := func(context.Context) error { close(held); <-free; return nil }
-	must(t, r.queue.Add(jobs.Job{Kind: "test.first", Run: first}))
-	<-held // it left its place in the queue
-	hold := jobs.Job{Kind: "test.hold", Run: func(context.Context) error { <-free; return nil }}
+	defer r.fill(t)()
+
+	r.clock.advance(5 * time.Minute)
+
+	r.waits(t, fog, 1, time.Minute)
+}
+
+// spied is a journal that tells what is done with it.
+type spied struct {
+	jobs.Journal
+	added   func(data []byte)
+	dropped func()
+}
+
+func (j spied) Add(queue, kind, key string, data []byte) (int64, error) {
+	if j.added != nil {
+		j.added(data)
+	}
+	return j.Journal.Add(queue, kind, key, data)
+}
+
+func (j spied) Drop(queue string, seq int64) error {
+	err := j.Journal.Drop(queue, seq)
+	if j.dropped != nil {
+		j.dropped()
+	}
+	return err
+}
+
+// A wait that is over while a click for the folder is being saved must not
+// queue its preview behind the click: the older choice would be the newest
+// preview.
+func TestRetryDuringClick(t *testing.T) {
+	r := failing(t)
+	var mu sync.Mutex
+	var tries []int
+	due := make(chan struct{})
+	saving := sync.OnceFunc(func() {
+		go func() { r.clock.advance(5 * time.Minute); close(due) }()
+		select {
+		case <-due:
+		case <-time.After(200 * time.Millisecond): // it waits for the click
+		}
+	})
+	r.queue.Keep(keptQueue, spied{Journal: repos.NewJobs(r.w.db), added: func(data []byte) {
+		var asked wish
+		must(t, json.Unmarshal(data, &asked))
+		mu.Lock()
+		tries = append(tries, asked.Try)
+		mu.Unlock()
+		saving()
+	}})
+	r.w.busy.Store(false)
+
+	must(t, r.AskPreview(fog, foggy, prepare.PreviewAdd, ""))
+	<-due
+	r.settle(t)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Equal(tries, []int{0}) {
+		t.Errorf("queued, by try: %v, want the click alone", tries)
+	}
+}
+
+// A click the full queue refuses leaves the wait as it was.
+func TestRetryClickRefused(t *testing.T) {
+	r := failing(t)
+	defer r.fill(t)()
+
+	if err := r.AskPreview(fog, foggy, prepare.PreviewAdd, ""); !errors.Is(err, ErrFull) {
+		t.Fatalf("click: %v", err)
+	}
+	r.waits(t, fog, 1, 5*time.Minute)
+}
+
+// fill holds the worker and takes every place of the queue until the returned
+// function is called.
+func (r *retrying) fill(t *testing.T) (free func()) {
+	t.Helper()
+	release := r.hold(t)
+	wait := make(chan struct{})
+	hold := jobs.Job{Kind: "test.hold", Run: func(context.Context) error { <-wait; return nil }}
 	var err error
 	for err == nil {
 		err = r.queue.Add(hold)
@@ -373,8 +461,130 @@ func TestRetryQueueFull(t *testing.T) {
 	if !errors.Is(err, jobs.ErrFull) {
 		t.Fatal(err)
 	}
+	return func() { close(wait); release() }
+}
 
+// hold keeps the worker busy until the returned function is called.
+func (r *retrying) hold(t *testing.T) (free func()) {
+	t.Helper()
+	wait, held := make(chan struct{}), make(chan struct{})
+	first := func(context.Context) error { close(held); <-wait; return nil }
+	must(t, r.queue.Add(jobs.Job{Kind: "test.first", Run: first}))
+	<-held // it left its place in the queue
+	return func() { close(wait) }
+}
+
+var fogs = []string{fog, "preview/Haze", "preview/Mist"}
+
+// failingAll is failing with three folders that wait.
+func failingAll(t *testing.T) *retrying {
+	t.Helper()
+	w := fogWorld(t, fog, true)
+	for _, folder := range fogs[1:] {
+		testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], folder, "01.flac"),
+			model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}, "TRACKNUMBER": {"1"}})
+	}
+	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
+	r := w.starting(t, time.Now())
+	w.busy.Store(true)
+	for _, folder := range fogs {
+		must(t, r.AskPreview(folder, foggy, prepare.PreviewAdd, ""))
+		r.settle(t)
+	}
+	w.busy.Store(false)
+	return r
+}
+
+// oneByOne wants one retry in the queue at a time, and each done in the end.
+func (r *retrying) oneByOne(t *testing.T, by time.Duration) {
+	t.Helper()
+	free := r.hold(t)
+	r.clock.advance(by)
+	r.clock.advance(0)
+	queued := 0
+	for _, one := range r.queue.List() {
+		if one.Kind == askPreview {
+			queued++
+		}
+	}
+	if queued != 1 {
+		t.Errorf("%d retries in the queue", queued)
+	}
+	free()
+
+	for range fogs {
+		r.settle(t)
+		r.clock.advance(0)
+	}
+	r.settle(t)
+	for _, folder := range fogs {
+		if r.planned(t, folder).ID == 0 {
+			t.Errorf("no preview of %s", folder)
+		}
+	}
+}
+
+func TestRetryOneQueued(t *testing.T) {
+	failingAll(t).oneByOne(t, 5*time.Minute)
+}
+
+func TestRetryOneQueuedLate(t *testing.T) {
+	r := failingAll(t)
+	r.end()
+	r.w.starting(t, r.clock.now().Add(time.Hour)).oneByOne(t, 0)
+}
+
+// A retry the end of the program cuts short stays the one in the queue: the
+// next does not join it.
+func TestRetryCutByEnd(t *testing.T) {
+	r := failingAll(t)
+	asked, release := make(chan struct{}), make(chan struct{})
+	defer close(release)
+	first := sync.OnceFunc(func() { close(asked); <-release })
+	r.w.onSearch = first
 	r.clock.advance(5 * time.Minute)
+	<-asked
 
-	r.waits(t, fog, 1, time.Minute)
+	r.end()
+	r.clock.advance(0)
+
+	rows, err := repos.NewJobs(r.w.db).List(retryQueue)
+	must(t, err)
+	if len(rows) != len(fogs)-1 {
+		t.Errorf("%d waits, want %d", len(rows), len(fogs)-1)
+	}
+}
+
+// The time shown is that of the wall clock, so the wait goes by it: after a
+// standby it is over at the next look.
+func TestRetryAfterStandby(t *testing.T) {
+	r := failing(t)
+	if at := r.result(t, fog).Retry.At; at != at.Round(0) {
+		t.Error("the time still goes by the monotonic clock, which stands in a standby")
+	}
+	r.clock.sleep(time.Hour)
+	r.pass(t, time.Minute)
+
+	r.waits(t, fog, 2, 15*time.Minute)
+}
+
+// With the queue full the row of the wait is never gone.
+func TestRetryFullKeepsRow(t *testing.T) {
+	r := failing(t)
+	r.end()
+	next := r.w.starting(t, r.clock.now())
+	rows := repos.NewJobs(r.w.db)
+	// Set directly: taking the rows up again would drop them itself.
+	next.retries.journal = spied{Journal: rows, dropped: func() {
+		left, err := rows.List(retryQueue)
+		must(t, err)
+		if len(left) == 0 {
+			t.Error("the row was dropped before a new one stood")
+		}
+	}}
+	defer next.fill(t)()
+
+	next.clock.advance(5 * time.Minute)
+
+	next.waits(t, fog, 1, time.Minute)
 }

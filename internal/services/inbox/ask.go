@@ -166,8 +166,27 @@ func previewOf(planned model.Change) model.Preview {
 	return model.Preview{ID: planned.ID, Created: planned.Created, Cleared: plan.Cleared(planned)}
 }
 
-// enqueue hands the ask to the queue; a failure is handled as in a pass.
+// enqueue hands the owner's ask to the queue; it ends the wait for a retry of
+// the folder, unless the queue refuses it. Reading the folder to assign its
+// files by hand changes nothing.
 func (s *Service) enqueue(a ask) error {
+	if a.kind == askPair {
+		return s.add(a)
+	}
+	s.retries.asking.Lock()
+	defer s.retries.asking.Unlock()
+
+	waiting := s.claim(a.folder)
+	if err := s.add(a); err != nil {
+		s.putBack(a.folder, waiting)
+		return err
+	}
+	s.unkeep(waiting)
+	return nil
+}
+
+// add puts the ask into the queue; a failure is handled as in a pass.
+func (s *Service) add(a ask) error {
 	since, err := s.clicked(a)
 	if err != nil {
 		return err
@@ -177,18 +196,9 @@ func (s *Service) enqueue(a ask) error {
 	if err != nil {
 		return err
 	}
-	// Whatever is asked for the folder ends its wait; reading it to assign its
-	// files by hand changes nothing.
-	var waiting *pending
-	if a.kind != askPair {
-		waiting = s.waitingRetry(a.folder)
-	}
 	err = s.queue.Add(jobs.Job{Kind: a.kind, Key: a.folder, Data: data, Run: s.runOf(a)})
 	if errors.Is(err, jobs.ErrFull) {
 		return ErrFull
-	}
-	if err == nil {
-		s.endRetry(a.folder, waiting)
 	}
 	return err
 }
