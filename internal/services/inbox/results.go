@@ -46,6 +46,7 @@ type Result struct {
 	Next       time.Time       // when it is searched again by itself (W-01); zero: never
 	Failed     bool            // the last search failed; it is tried again
 	GivenUp    bool            // what the owner asked for was given up after restarts
+	Retry      *Retry          // the next try of a preview MusicBrainz was too busy for; nil: none
 	Importing  bool            // a pass imports it just now
 	Blocked    Block           // why it is not imported by itself, though it is in auto and sure
 	onward     bool            // without a job, Kontor gets on with it by itself
@@ -189,6 +190,9 @@ func (s *Service) resultOf(f model.Found, state model.ChangeState, block Block, 
 func (s *Service) stand(r *Result, planned model.Preview) {
 	if r.Askable {
 		s.hang(r, planned)
+	}
+	if r.Askable && !r.Computing {
+		r.Retry = s.retryOf(r.Found)
 	}
 	r.onward = s.onward(*r)
 }

@@ -218,6 +218,9 @@ func (s *Service) imported() string {
 // first time, or searches it again before that turns weekly (the last of Again).
 // In doubt it does not: the folder is the owner's.
 func (s *Service) onward(r Result) bool {
+	if r.Retry != nil {
+		return true
+	}
 	unsure := len(r.Candidates) > 0 && !r.Sure
 	if !askable(r.Import) || r.Problem != "" || unsure || mixed(r.Found) || len(r.Damaged) > 0 || r.Bootleg || s.barred(r.Folder) || s.Stalled() != "" {
 		return false

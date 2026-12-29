@@ -50,6 +50,7 @@ type ask struct {
 	seen            string              // of askSplit: Splitting.Seen
 	old             string              // of PreviewReplace and PreviewJoin: the album the owner saw
 	since           *stamp              // of a kept guardedAsks: the folder at the click; else nil
+	try             int                 // of askPreview: which retry this is; 0: the owner's click
 }
 
 // Writes says whether albums can be stored now: the queue is served, which
@@ -176,9 +177,18 @@ func (s *Service) enqueue(a ask) error {
 	if err != nil {
 		return err
 	}
+	// Whatever is asked for the folder ends its wait; reading it to assign its
+	// files by hand changes nothing.
+	var waiting *pending
+	if a.kind != askPair {
+		waiting = s.waitingRetry(a.folder)
+	}
 	err = s.queue.Add(jobs.Job{Kind: a.kind, Key: a.folder, Data: data, Run: s.runOf(a)})
 	if errors.Is(err, jobs.ErrFull) {
 		return ErrFull
+	}
+	if err == nil {
+		s.endRetry(a.folder, waiting)
 	}
 	return err
 }
@@ -208,7 +218,7 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 	}
 	switch a.kind {
 	case askPreview:
-		return s.previewLocked(ctx, f, a.release, a.mode, a.old)
+		return s.previewLocked(ctx, f, a)
 	case askStore:
 		return s.storeLocked(ctx, f, a.change)
 	case askSplit:
@@ -224,8 +234,10 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 }
 
 // previewLocked plans an import and keeps the plan, unless an import
-// holds the folder. What fails on the album is stored as its problem.
-func (s *Service) previewLocked(ctx context.Context, f model.Found, release string, mode prepare.PreviewMode, old string) error {
+// holds the folder. What fails on the album is stored as its problem; what
+// fails as MusicBrainz is busy is tried again, see retry.go.
+func (s *Service) previewLocked(ctx context.Context, f model.Found, a ask) error {
+	release, mode, old := a.release, a.mode, a.old
 	_, state, err := s.changes.Tried(f.Folder)
 	if err != nil || !askable(state) {
 		return err
@@ -242,7 +254,11 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, release stri
 		s.recheck() // else the new preview is not ready to be stored
 	}
 	if err != nil || f.Problem == "" {
-		return s.outcome(ctx, f, workPreview, err, retryNever)
+		failed := s.outcome(ctx, f, workPreview, err, retryNever)
+		if failed != nil || !errors.Is(err, musicbrainz.ErrBusy) {
+			return failed
+		}
+		return s.retryLaterOn(a)
 	}
 
 	// A plan that works lifts the problem an earlier try left.
