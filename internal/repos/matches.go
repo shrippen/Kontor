@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"kontor/internal/db"
 	"kontor/internal/model"
 )
 
@@ -167,19 +168,15 @@ func (r *Matches) All() (map[string]model.Found, error) {
 
 // Drop forgets the folders that left the inbox.
 func (r *Matches) Drop(folders []string) error {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	for _, folder := range folders {
-		if _, err := tx.Exec("DELETE FROM matches WHERE folder = ?", folder); err != nil {
-			return err
+	return db.Tx(r.db, func(tx *sql.Tx) error {
+		for _, folder := range folders {
+			if _, err := tx.Exec("DELETE FROM matches WHERE folder = ?", folder); err != nil {
+				return err
+			}
+			if _, err := tx.Exec("DELETE FROM pairings WHERE folder = ?", folder); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.Exec("DELETE FROM pairings WHERE folder = ?", folder); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
