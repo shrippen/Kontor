@@ -30,7 +30,7 @@ func own(err error) string {
 	if known := plugin.Known(err); known != nil {
 		return known.Error()
 	}
-	for _, known := range []error{errNoFiles, change.ErrOccupied, change.ErrUsed, change.ErrLibrary} {
+	for _, known := range []error{errNoFiles, change.ErrOccupied, change.ErrUsed, change.ErrLibrary, change.ErrInbox} {
 		if errors.Is(err, known) {
 			return known.Error()
 		}

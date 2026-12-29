@@ -341,6 +341,9 @@ func TestClearOtherFileSystem(t *testing.T) {
 	defer os.RemoveAll(other)
 	w := newWorld(t)
 	w.folders[model.RootInbox] = other
+	if err := w.adopt(); err != nil { // another folder is the inbox now
+		t.Fatal(err)
+	}
 	planned := w.plannedWith(t, ".flac", "auto/new", newFolder, true)
 	before := w.snapshot(t)
 

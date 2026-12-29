@@ -13,6 +13,9 @@ import (
 // libraries are "library:name".
 const metaLibrary = "library"
 
+// metaInbox names the mark of the inbox in meta.
+const metaInbox = "inbox"
+
 // ofLibraries picks the marks in meta; its two arguments are metaLibrary.
 const ofLibraries = "(name = ? OR name LIKE ? || ':%')"
 
@@ -33,6 +36,9 @@ func (r *Mark) Of(library string) *Mark {
 	}
 	return &Mark{db: r.db, name: metaLibrary + ":" + library}
 }
+
+// Inbox returns the same store for the inbox, which all libraries share.
+func (r *Mark) Inbox() *Mark { return &Mark{db: r.db, name: metaInbox} }
 
 // Get returns the mark of the library, or "" before the first.
 func (r *Mark) Get() (string, error) {

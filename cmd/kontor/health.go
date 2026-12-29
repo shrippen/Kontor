@@ -147,7 +147,9 @@ func placesOf(dir string, set settings.Settings, libraries change.Libraries) []h
 	music, gone := set.Folders(), away(model.MusicLibrary)
 	out := []health.Place{
 		{Kind: health.KindLibrary, Path: music[model.RootLibrary], Away: gone},
-		{Kind: health.KindInbox, Path: music[model.RootInbox]},
+		{Kind: health.KindInbox, Path: music[model.RootInbox], Away: func() bool {
+			return errors.Is(libraries[model.MusicLibrary].PresentInbox(), change.ErrInbox)
+		}},
 		{Kind: health.KindTrash, Path: music[model.RootTrash], Away: gone},
 	}
 	for _, library := range set.Libraries {

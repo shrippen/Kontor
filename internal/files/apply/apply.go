@@ -200,6 +200,22 @@ func (w *Writer) SetMark(mark string) error {
 	return os.WriteFile(filepath.Join(w.folders[model.RootLibrary], scan.MarkName), []byte(mark+"\n"), fileMode)
 }
 
+// InboxMark reads the inbox's mark; "" if it has none.
+func (w *Writer) InboxMark() (string, error) { return scan.InboxMark(w.folders) }
+
+// SetInboxMark writes the mark of the inbox, whose folder has to be there.
+func (w *Writer) SetInboxMark(mark string) error {
+	if w.mode == ReadOnly {
+		return ErrReadOnly
+	}
+	inbox := w.folders[model.RootInbox]
+	err := os.WriteFile(filepath.Join(inbox, scan.InboxMarkName), []byte(mark+"\n"), fileMode)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: %s (%s)", ErrFolder, inbox, model.RootInbox)
+	}
+	return err
+}
+
 // Status compares the files of a step with what it expects.
 func (w *Writer) Status(step model.Step) (Status, error) {
 	if step.Kind == model.StepWrite {

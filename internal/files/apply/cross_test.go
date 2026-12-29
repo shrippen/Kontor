@@ -302,7 +302,7 @@ func (w crossWorld) tidy(what string) {
 	w.t.Helper()
 	for _, dir := range w.folders {
 		w.must(filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-			own := strings.HasPrefix(entry.Name(), model.OwnPrefix) && entry.Name() != scan.MarkName
+			own := strings.HasPrefix(entry.Name(), model.OwnPrefix) && entry.Name() != scan.MarkName && entry.Name() != scan.InboxMarkName
 			if own && path != filepath.Join(w.folders[model.RootBackup], lastingMark) {
 				w.t.Errorf("%s: %s is left", what, path)
 			}
