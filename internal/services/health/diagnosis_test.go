@@ -227,3 +227,19 @@ func TestRounded(t *testing.T) {
 		}
 	}
 }
+
+// A service whose address is none is named so, without the address.
+func TestDiagnoseTellsMisset(t *testing.T) {
+	service := secretWorld(t)
+	service.Outside = append(service.Outside, model.ServiceNotify)
+	service.Misset = []model.OutsideService{model.ServiceNotify}
+
+	text, err := service.Diagnose()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, notify, _ := strings.Cut(string(text), "service: notify")
+	if !strings.Contains(notify, "misset: true") || strings.Count(string(text), "misset:") != 1 {
+		t.Errorf("notify is not named as misset alone:\n%s", text)
+	}
+}

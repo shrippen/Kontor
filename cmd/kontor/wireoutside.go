@@ -32,7 +32,7 @@ import (
 
 // outsideServices are the services of model that the wiring set up, with the
 // addresses of the owner. The page on health and the transport (outside.go)
-// read it.
+// read it, once all is wired.
 type outsideServices struct {
 	// at holds each service set up, with its address; "" for those whose hosts
 	// are fixed.
@@ -66,31 +66,12 @@ func (o *outsideServices) names() []model.OutsideService {
 	})
 }
 
-// noteOutside notes the services that the settings and the clients of open
-// decide about; wireEntries and newWatch note their own.
-func (a *app) noteOutside(fm *lastfm.Client, ac *acoustid.Client) {
-	set, out := a.set, a.outside
-	out.use(model.ServiceMusicBrainz, set.MusicBrainz.URL)
-	out.use(model.ServiceCoverArt, "")
-	out.use(model.ServiceDeezer, "")
-	if len(set.LyricsSources) > 0 {
-		out.use(model.ServiceLyrics, "")
-	}
-	if set.Discover {
-		out.use(model.ServiceListenBrainz, "")
-	}
-	if fm != nil && (set.Genres || set.Discover) {
-		out.use(model.ServiceLastfm, "")
-	}
-	if ac != nil && (set.Fingerprint || set.CheckSound) {
-		out.use(model.ServiceAcoustID, "")
-	}
-	if len(set.Libraries) > 0 {
-		out.use(model.ServiceAudible, "")
-	}
-	if newNavidrome(set) != nil {
-		out.use(model.ServiceNavidrome, set.Navidrome)
-	}
+// noteBuiltIn notes the services no setting turns off; all others are noted
+// where they are wired.
+func (a *app) noteBuiltIn() {
+	a.outside.use(model.ServiceMusicBrainz, a.set.MusicBrainz.URL)
+	a.outside.use(model.ServiceCoverArt, "")
+	a.outside.use(model.ServiceDeezer, "")
 }
 
 // newAuth wires the sign-in; it asks the provider nothing yet.
@@ -139,12 +120,14 @@ func (a *app) wireDiscover(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.L
 	if a.set.Discover {
 		related := deezer.New(nil, version)
 		related.Pace(deezerPace) // the covers ask Deezer too
+		a.outside.use(model.ServiceListenBrainz, "")
 		parts.Sources = []discover.Named{
 			{Name: model.ServiceListenBrainz, Source: listenbrainz.New(nil, version)},
 			{Name: model.ServiceDeezer, Source: related},
 		}
 		if fm != nil {
 			parts.Sources = append(parts.Sources, discover.Named{Name: model.ServiceLastfm, Source: fm})
+			a.outside.use(model.ServiceLastfm, "")
 		}
 		if client := newNavidrome(a.set); client != nil {
 			parts.Player = client
@@ -167,11 +150,12 @@ func newLastfm() *lastfm.Client {
 
 // useGenres has the planner ask Last.fm for genres, as far as the settings ask
 // for them and there is a key.
-func useGenres(prep *prepare.Planner, set settings.Settings, fm *lastfm.Client) {
+func useGenres(prep *prepare.Planner, set settings.Settings, fm *lastfm.Client, outside *outsideServices) {
 	if !set.Genres || fm == nil {
 		return
 	}
 	prep.UseGenres(fm)
+	outside.use(model.ServiceLastfm, "")
 }
 
 // newWatch watches artists and sends the messages, also about what the inbox

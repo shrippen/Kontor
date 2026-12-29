@@ -15,6 +15,7 @@ import (
 	"kontor/internal/drivers/rsync"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
+	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/fetch"
@@ -125,12 +126,15 @@ func lyricsTasks(words *lyricsrv.Service) func(folder string, data []byte) func(
 
 // wireLyrics wires the lyrics of the music; they have a queue of their own,
 // as asking the sources takes long.
-func wireLyrics(d *sql.DB, set settings.Settings, folders files.Folders, client *lyrics.Client, changes *change.Service, queue, sweeps *jobs.Queue) *lyricsrv.Service {
+func wireLyrics(d *sql.DB, set settings.Settings, folders files.Folders, client *lyrics.Client, changes *change.Service, queue, sweeps *jobs.Queue, outside *outsideServices) *lyricsrv.Service {
 	mode := lyricsrv.Writable
 	if set.ReadOnly {
 		mode = lyricsrv.ReadOnly
 	}
 	order := set.LyricsSources
+	if len(order) > 0 {
+		outside.use(model.ServiceLyrics, "")
+	}
 	return lyricsrv.New(lyricsrv.Parts{Albums: repos.NewAlbums(d), Store: repos.NewLyrics(d), Changes: changes, Folders: folders,
 		Queue: queue, Sweeps: sweeps, Songs: func() lyricsrv.Songs { return client.Start(order) }, Mode: mode})
 }
