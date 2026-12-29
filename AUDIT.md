@@ -37,6 +37,8 @@ Auswahl (Eigentümer, 29.12.2026): alle 17 vor 0.1.0. Plan und Stand: Issue #401
 - **Beleg:** Test `internal/web/plain_pages_test.go:256-279`; ohne Satz `internal/files/apply/cross.go:40-41`, `internal/services/change/change.go:58-61`, `internal/services/fetch/deliver.go:31`; Anzeige `internal/web/plain.go:289-293`, `internal/web/history.go:219`, `internal/web/fetch.go:193`.
 
 ### 4. Die Datei mit den gemeinsamen Begriffen ist voll.
+Behoben: #404
+
 Sie hat 798 von 800 erlaubten Zeilen, beim letzten Audit waren es 753. In ihr stehen Album, Titel, Suche im Eingang und Wartungshinweise beieinander. Teurer wird jeder neue Begriff: Er erzwingt das Aufteilen mitten in anderer Arbeit. Vorschlag: die Begriffe der Eingangssuche und der Wartung in zwei eigene Dateien desselben Pakets verschieben. Aufwand klein, Risiko sehr gering (reines Verschieben, der Compiler prüft es). Beleg: `internal/model/model.go:286-410` (Suche), `internal/model/model.go:660-798` (Wartung), Grenze in `RULES.md:43`.
 
 ### 5. Der Fortschritt eines Auftrags hängt an abgeschriebenen Namen.
