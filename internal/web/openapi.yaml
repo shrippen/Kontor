@@ -120,7 +120,9 @@ paths:
       summary: How the search for music the collection lacks stands
       description: >
         What the page "Entdecken" shows. Reading starts no search. Without
-        a source (on: false) both lists are empty.
+        a source (on: false) both lists are empty. A search asks about a few
+        artists only, so the lists grow over several nights until
+        artists_not_asked is 0.
       responses:
         "200":
           description: OK
@@ -585,8 +587,9 @@ components:
         on: { type: boolean, description: 'false: no source is set up' }
         searching: { type: boolean, description: 'A search waits or runs; the lists may still change' }
         ran: { type: boolean, description: 'A search has asked somebody' }
-        asked: { type: string, format: date-time, description: 'When a source was last asked for an artist; answers are kept for weeks' }
+        asked: { type: string, format: date-time, description: 'When a source was last asked for an artist, except where it refused the key; answers are kept for weeks' }
         no_artist_ids: { type: boolean, description: 'No artist of the music has a MusicBrainz ID, so nothing can be suggested' }
+        artists_not_asked: { type: integer, description: 'Artists of the music not yet asked about, for similar artists or for their albums; 0: the search is complete' }
         albums_not_listed: { type: integer, description: 'Missing albums beyond those in /discover/albums' }
         troubles: { type: array, items: { $ref: "#/components/schemas/Trouble" }, description: 'Sources that failed when last asked' }
     Trouble:

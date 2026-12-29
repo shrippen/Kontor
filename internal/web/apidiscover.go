@@ -14,6 +14,7 @@ type apiDiscoverState struct {
 	Ran       bool         `json:"ran"`
 	Asked     time.Time    `json:"asked,omitzero"`
 	NoIDs     bool         `json:"no_artist_ids"`
+	NotAsked  int          `json:"artists_not_asked"`
 	Fewer     int          `json:"albums_not_listed"`
 	Troubles  []apiTrouble `json:"troubles"`
 }
@@ -54,7 +55,7 @@ func (s *server) apiDiscover(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	out := apiDiscoverState{On: found.On, Searching: found.Searching, Ran: found.Ran, Asked: found.Asked, NoIDs: found.NoIDs,
-		Fewer: found.Fewer, Troubles: []apiTrouble{}}
+		NotAsked: found.NotAsked, Fewer: found.Fewer, Troubles: []apiTrouble{}}
 	for _, t := range found.Troubles {
 		out.Troubles = append(out.Troubles, apiTrouble{Source: string(t.Source), Kind: string(t.Why)})
 	}

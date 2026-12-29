@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/discover"
 )
 
 // read asks an address and wants it answered.
@@ -138,5 +140,64 @@ func TestAPIDiscoverRights(t *testing.T) {
 	}
 	if res, _ := call(t, w, http.MethodGet, "/api/v1/discover/albums?per_page=201", secret, ""); res.StatusCode != http.StatusBadRequest {
 		t.Error(res.StatusCode)
+	}
+}
+
+// A run asks about a few artists only: the state tells how many none of the
+// sources has been asked about.
+func TestAPIDiscoverNotAsked(t *testing.T) {
+	const artists, perRun = 30, 25 // perRun as services/discover has it
+	w, d := discoverWorld(t, annID, deezerOnly, discover.Named{Name: model.ServiceListenBrainz, Source: nobody{err: model.ErrKeyRefused}})
+	secret := tokenOf(t, w)
+	var more []model.Entry
+	for i := 1; i < artists; i++ {
+		name := fmt.Sprintf("Artist %02d", i)
+		more = append(more, credit(name+"/One", name, fmt.Sprintf("aaaaaaaa-0000-0000-0000-%012d", 100+i), groupID(100+i)))
+	}
+	if err := repos.NewAlbums(d).Put(more); err != nil {
+		t.Fatal(err)
+	}
+	notAsked := func(want float64) {
+		t.Helper()
+		if got := read(t, w, "/api/v1/discover", secret)["artists_not_asked"]; got != want {
+			t.Errorf("artists_not_asked: %v, want %v", got, want)
+		}
+	}
+	notAsked(artists)
+
+	postLocation(t, w, "/entdecken/suchen", nil)
+	for range 500 {
+		if read(t, w, "/api/v1/discover", secret)["searching"] == false {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	notAsked(artists - perRun)
+}
+
+// Without a MusicBrainz ID in the library the page lists nothing, and so does
+// the API, whatever was found before.
+func TestAPIDiscoverNoIDs(t *testing.T) {
+	w, d := discoverWorld(t, "", deezerOnly)
+	secret := tokenOf(t, w)
+	if err := repos.NewDiscover(d).SetFound([]model.Similar{{Artist: model.Artist{ID: boID, Name: "Bo"}, Because: []string{"Ann"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if state := read(t, w, "/api/v1/discover", secret); state["no_artist_ids"] != true {
+		t.Errorf("state: %v", state)
+	}
+	lists(t, w, "/api/v1/discover/artists", secret)
+	lists(t, w, "/api/v1/discover/albums", secret)
+}
+
+// An artist whose albums were never asked for is not done.
+func TestAPIDiscoverAlbumsNotAsked(t *testing.T) {
+	w, d := discoverWorld(t, annID, deezerOnly)
+	secret := tokenOf(t, w)
+	if err := repos.NewDiscover(d).SetTried(model.ServiceDeezer, annID, repos.Tried{At: time.Now(), OK: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, w, "/api/v1/discover", secret)["artists_not_asked"]; got != 1.0 {
+		t.Errorf("artists_not_asked: %v, want 1", got)
 	}
 }
