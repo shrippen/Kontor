@@ -91,7 +91,7 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 	run := s.care.Retiring()
 	review, err := s.backup.Review()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -99,7 +99,7 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 	data := originalsData{Review: review, Why: params.Get(refusedField), Run: run, None: params.Get(tickField) == tickNone}
 	if !data.Run.Running && data.CanMove {
 		if data.Stand, err = s.care.RetiredIn(data.Run.Run); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
@@ -135,7 +135,7 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) checkAll(w http.ResponseWriter, r *http.Request) {
 	if err := s.backup.AskOriginals(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, originalsPath, http.StatusSeeOther)
@@ -151,12 +151,12 @@ func (s *server) stopCheck(w http.ResponseWriter, r *http.Request) {
 func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
 	review, err := s.backup.Review()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if r.URL.Query().Has(retireRun) {
 		now := s.care.Retiring()
-		answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: now.Err})
+		answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: noteSaid(now.Err).in(i18n.Pick(r.Header.Get("Accept-Language")))})
 		return
 	}
 	out := scanState{Running: review.Reading || len(review.Moving) > 0}
@@ -165,7 +165,7 @@ func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Query().Has(checkRun) {
 		p := review.Checking
-		out = scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: p.Err}
+		out = scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: noteSaid(p.Err).in(i18n.Pick(r.Header.Get("Accept-Language")))}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -176,7 +176,7 @@ func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
 func failedSaid(lang i18n.Lang, review originals.Review) string {
 	switch {
 	case review.ReadErr != "":
-		return review.ReadErr
+		return noteSaid(review.ReadErr).in(lang)
 	case review.Refused != nil:
 		return i18n.T(lang, "originals.kept", review.Refused.Name) + " " + refusedText(lang, *review.Refused)
 	}
@@ -218,7 +218,7 @@ func (s *server) toOriginals(w http.ResponseWriter, r *http.Request, err error) 
 		}
 	}
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, to, http.StatusSeeOther)
@@ -258,7 +258,7 @@ func whyKept(lang i18n.Lang, m originals.Match) string {
 // refusedText is why the last original was not moved, for the callout.
 func refusedText(lang i18n.Lang, one originals.Refusal) string {
 	if one.Err != "" {
-		return one.Err
+		return noteSaid(one.Err).in(lang)
 	}
 	return i18n.T(lang, "originals.refused."+string(one.Why))
 }

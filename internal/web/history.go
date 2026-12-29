@@ -60,12 +60,12 @@ func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 	}
 	lines, more, err := list(page)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	rows, err := s.rows(lines)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -118,17 +118,17 @@ func (s *server) changePage(w http.ResponseWriter, r *http.Request) {
 	}
 	row, err := s.rowOf(id)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := changeData{historyRow: *row, Digest: digestOf(row.Change, row.View), ReadOnly: !s.history.Writes()}
 	if data.Run, err = s.runOf(row.Library, row.Change.Run); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if row.Other != 0 {
 		if data.Cause, err = s.rowOf(row.Other); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
@@ -160,11 +160,11 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 	}
 	row, err := s.rowOf(id)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if row.Action != action {
-		http.Error(w, history.ErrNotNow.Error(), http.StatusConflict)
+		refuse(w, r, http.StatusConflict, history.ErrNotNow)
 		return
 	}
 
@@ -186,7 +186,7 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 			ask.Newer, err = s.rowOf(newer)
 		}
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
@@ -238,7 +238,7 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 		return
 	}
 	if err := ask(id); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, changePath(id), http.StatusSeeOther)
@@ -248,7 +248,7 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 func changeID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return 0, false
 	}
 	return id, true

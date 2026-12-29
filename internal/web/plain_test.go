@@ -132,7 +132,7 @@ func searchCases(t *testing.T) []saidAs {
 		{planErr(t, fog, 1, http.StatusNotFound, "", model.OriginOwner), "MusicBrainz kennt diese Ausgabe nicht."},
 		{planErr(t, fog, 1, http.StatusBadRequest, "", model.OriginOwner), "MusicBrainz hat die Anfrage abgelehnt."},
 		{fmt.Errorf("release x: %w", &fs.PathError{Op: "dial tcp", Path: "host", Err: syscall.ECONNREFUSED}), "erreicht den Dienst nicht"},
-		{fmt.Errorf("release x: %w", context.DeadlineExceeded), "erreicht den Dienst nicht"},
+		{fmt.Errorf("release x: %w", context.DeadlineExceeded), "zu lange gedauert"},
 		{fmt.Errorf("%w: %q", musicbrainz.ErrID, "abc"), "keine MusicBrainz-ID"},
 		{fmt.Errorf("%w: %w", musicbrainz.ErrAnswer, errors.New("x")), "nicht lesbar"},
 	}
@@ -247,7 +247,7 @@ func ruleCases() []saidAs {
 // owner's language; the words are those of the error itself, so a changed
 // wording turns this red.
 func TestPlainErrors(t *testing.T) {
-	checkSaid(t, slices.Concat(searchCases(t), networkCases(t), assignCases(t), prepareCases(t), changeCases(), applyCases(), ruleCases()))
+	checkSaid(t, slices.Concat(searchCases(t), networkCases(t), assignCases(t), prepareCases(t), changeCases(), applyCases(), ruleCases()), storedWordings)
 	if got := plainText(i18n.German, "preview: something new"); got.Said != "Das hat nicht geklappt." {
 		t.Errorf("unknown: %q", got.Said)
 	}
@@ -255,7 +255,7 @@ func TestPlainErrors(t *testing.T) {
 
 // checkSaid wants each case said, as stored with and without the work it was,
 // and each wording met by a case: one without would break unseen.
-func checkSaid(t *testing.T, cases []saidAs) {
+func checkSaid(t *testing.T, cases []saidAs, want []wording) {
 	t.Helper()
 	hit := map[string]bool{}
 	for _, c := range cases {
@@ -278,7 +278,7 @@ func checkSaid(t *testing.T, cases []saidAs) {
 	// The two of the automatic import are made by a pass, see TestPlainThere.
 	// Those of a library of audiobooks, see TestPlainAdopt.
 	elsewhere := []string{"problem.there", "problem.named", "problem.adopt", "problem.adopt.empty", "problem.other", "problem.unused"}
-	for _, w := range wordings {
+	for _, w := range want {
 		if !slices.Contains(elsewhere, w.key) && !hit[w.words.String()] {
 			t.Errorf("no case for %s: %s", w.key, w.words)
 		}

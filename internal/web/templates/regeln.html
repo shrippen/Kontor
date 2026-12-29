@@ -12,7 +12,7 @@
   {{if .Rule}}<dt>{{t $l "rules.by"}}</dt><dd>{{t $l "rules.number" .Rule}} · {{if .When}}<code>{{.When}}</code>{{else}}{{t $l "rules.always"}}{{end}}</dd>{{end}}</dl></div></section>{{end}}
 {{range .Idle}}{{if .By}}<p class="callout callout-warn">{{t $l "rules.shadowed" .Rule .When .By}}</p>{{else}}<p class="sub">{{if .When}}{{t $l "rules.idle" .Rule .When (num $l $.Data.Counted)}}{{else}}{{t $l "rules.idle.last" .Rule (num $l $.Data.Counted)}}{{end}}</p>{{end}}{{end}}{{end}}
 
-{{if .Wrong}}<div class="callout callout-warn" id="ergebnis">{{if .Edited}}<p>{{t $l "rules.edited"}}</p>{{end}}<p>{{t $l "rules.wrong"}}</p><p><code>{{.Wrong}}</code></p></div>{{end}}
+{{if .Wrong}}<div class="callout callout-warn" id="ergebnis">{{if .Edited}}<p>{{t $l "rules.edited"}}</p>{{end}}<p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .Wrong)}}</div>{{end}}
 
 {{if .Done}}<section id="ergebnis" class="stack"><h2 class="h-label">{{t $l "rules.result"}}</h2>
   {{if .Edited}}<p class="callout callout-warn">{{t $l "rules.edited"}}</p>{{end}}

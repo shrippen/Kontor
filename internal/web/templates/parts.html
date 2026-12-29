@@ -3,6 +3,15 @@
 {{/* problem-lines is problem without a box of its own, for one that is there. */}}
 {{define "problem-lines"}}{{$l := index . 0}}{{with index . 1}}<p>{{with .Lead}}{{t $l .}} {{end}}{{.Said}}</p>{{with .Original}}<details><summary class="sub">{{t $l "problem.original"}}</summary><code class="break">{{.}}</code></details>{{end}}{{end}}{{end}}
 
+{{/* flaw is why something is held, said in words if known, else as it is: (language, words).
+     Inside a <p> use flaw-code there and flaw-said after it. */}}
+{{define "flaw"}}{{$l := index . 0}}{{if (plainText $l (index . 1)).Known}}{{template "flaw-said" .}}{{else}}{{template "flaw-code" .}}{{end}}{{end}}
+{{define "flaw-code"}}{{$p := plainText (index . 0) (index . 1)}}{{if not $p.Known}} <code>{{$p.Original}}</code>{{end}}{{end}}
+{{define "flaw-said"}}{{$p := plainText (index . 0) (index . 1)}}{{if $p.Known}}{{template "problem-lines" (list (index . 0) $p)}}{{end}}{{end}}
+
+{{/* problem-item is problem-lines in a list, bare where there is only the sentence. */}}
+{{define "problem-item"}}{{$p := index . 1}}{{if $p.Original}}{{template "problem-lines" .}}{{else}}{{$p.Said}}{{end}}{{end}}
+
 {{define "art"}}{{template "picture" (list .Color (coverURL .Folder))}}{{end}}
 
 {{/* titled is a cover, or the title where there is none: (its colour or "", address, title). */}}
@@ -19,7 +28,7 @@
 </div>
 <script src="/static/kontor.js" defer></script>
 {{else if .Err}}
-<div class="scan-strip"><div class="callout callout-warn">{{t $.Lang "scan.failed" .Err}}</div></div>
+<div class="scan-strip">{{template "problem" (list $.Lang (led "scan.failed.lead" (plainText $.Lang .Err)))}}</div>
 {{end}}{{end}}{{if and .Shut (ne .Page "wartung") (ne .Page "buchwartung") (ne .Page "eingang")}}
 <div class="scan-strip"><div class="callout callout-warn">{{t .Lang "shut.strip" (num .Lang (len .Shut))}} <a href="{{if .Shelf}}{{careURL .Shelf}}{{else}}/wartung{{end}}">{{t .Lang "nav.upkeep"}}</a></div></div>
 {{end}}{{end}}
@@ -64,7 +73,7 @@
 {{/* care-head heads the maintenance, of the music and of each library of audiobooks: (view, what holds up on any of them, what went wrong). */}}
 {{define "care-head"}}{{$v := index . 0}}{{$held := index . 1}}{{$wrong := index . 2}}{{$l := $v.Lang}}<div class="page-head"><div><h1 class="page-title">{{t $l "nav.upkeep"}}</h1>
 {{with $v.CareTotal}}<p class="sub">{{.}}{{if not (or $held $wrong.Any)}} {{t $l "care.calm"}}{{end}}</p>{{end}}{{with $held}}<p class="sub">{{t $l "care.held"}} {{range $i, $h := .}}{{if $i}}, {{end}}<a href="{{.Link}}">{{if not .Name}}{{t $l "nav.library"}}{{else if eq (len $v.Books) 1}}{{t $l "nav.books"}}{{else}}{{.Name}}{{end}}</a>{{end}}</p>{{end}}
-{{range $wrong.Failing}}<p class="sub reasons">{{if gt (len $v.Books) 1}}{{.Library}}: {{end}}<a href="/eingang#hoerbuecher">{{many $l "care.failing" .Count}}</a>{{if .Flaw}}{{if gt .Count 1}}{{t $l "care.failing.such"}}{{end}}: <code>{{.Flaw}}</code>{{end}}</p>
+{{range $wrong.Failing}}<p class="sub reasons">{{if gt (len $v.Books) 1}}{{.Library}}: {{end}}<a href="/eingang#hoerbuecher">{{many $l "care.failing" .Count}}</a>{{if .Flaw}}{{if gt .Count 1}}{{t $l "care.failing.such"}}{{end}}:{{template "flaw-code" (list $l .Flaw)}}{{end}}</p>{{with .Flaw}}{{template "flaw-said" (list $l .)}}{{end}}
 {{end}}{{with $wrong.Unmoved}}<p class="sub"><a href="/eingang">{{many $l "care.unmoved" .}}</a></p>{{end}}
 {{range $wrong.Unmade}}<p class="sub">{{if and .Library (gt (len $v.Books) 1)}}{{.Library}}: {{end}}<a href="/verlauf/{{.Oldest}}">{{if .Library}}{{many $l "care.unmade.book" .Count}}{{else}}{{many $l "care.unmade" .Count}}{{end}}</a></p>
 {{end}}

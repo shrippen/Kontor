@@ -64,5 +64,6 @@ type SourceTrouble string
 const (
 	TroubleNone   SourceTrouble = ""
 	TroubleKey    SourceTrouble = "key" // the service refuses the key
+	TroublePro    SourceTrouble = "pro" // it asks for a paid account
 	TroubleAnswer SourceTrouble = "answer"
 )

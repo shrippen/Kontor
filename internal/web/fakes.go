@@ -16,7 +16,7 @@ const (
 
 func (s *server) hideFake(w http.ResponseWriter, r *http.Request) {
 	if err := s.library.HideFake(r.PostFormValue("folder")); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, fakesList, http.StatusSeeOther)
@@ -24,7 +24,7 @@ func (s *server) hideFake(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) showFakes(w http.ResponseWriter, r *http.Request) {
 	if err := s.library.ShowFakes(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, fakesList, http.StatusSeeOther)

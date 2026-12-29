@@ -40,7 +40,7 @@ func (s *server) takeRun(w http.ResponseWriter, r *http.Request, how runBack) {
 	}
 	run, err := strconv.ParseInt(r.PostFormValue(runField), 10, 64)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
 	if r.PostFormValue("confirm") == confirmed {
@@ -66,7 +66,7 @@ func (s *server) undoRun(w http.ResponseWriter, r *http.Request) {
 	if run, err := strconv.ParseInt(r.PostFormValue(runField), 10, 64); err == nil {
 		stand, err := s.care.RetiredIn(run)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		if len(stand) > 0 {

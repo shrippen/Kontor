@@ -156,7 +156,7 @@ func (s *Service) askSearch(folder string) error {
 		return err
 	}
 	if prepare.IsBootleg(folder) {
-		return ErrNoRelease
+		return ErrBootleg
 	}
 	_, state, err := s.changes.Tried(folder)
 	if err != nil {

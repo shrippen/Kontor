@@ -64,6 +64,14 @@ func (o overheard) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
+// heardPro tells the page on health why Last.fm refused: its status, heard
+// above, does not say.
+func heardPro() {
+	if heard := ears.Load(); heard != nil {
+		heard.to.Heard(model.ServiceLastfm, model.OutsidePro, http.StatusForbidden)
+	}
+}
+
 // failedStatus: the service did not serve. "Not found" is an answer.
 func failedStatus(status int) bool {
 	switch status {

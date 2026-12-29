@@ -363,7 +363,7 @@ func TestOriginalsStateFailed(t *testing.T) {
 	post(t, s.server, originalsPage+"/pruefen", nil, "")
 	until(t, func() bool {
 		_, body := get(t, s.server, originalsPage+"/stand", "de")
-		return strings.Contains(body, "is it mounted?")
+		return strings.Contains(body, "Ist es eingehängt?")
 	})
 }
 
