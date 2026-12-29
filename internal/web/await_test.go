@@ -93,7 +93,8 @@ func TestAwaitFoldsToldApart(t *testing.T) {
 		want []string
 	}{
 		{"liedtexte", lyricsData{Found: []lyrics.Row{found("a.flac"), found("b.flac")}}, []string{`data-row="a.flac"`, `data-row="b.flac"`}},
-		{"papierkorb", trashData{TrashList: history.TrashList{Total: 2}, Items: []trashItem{trashed(1), trashed(2)}}, []string{`data-row="1"`, `data-row="2"`}},
+		{"papierkorb", trashData{TrashList: history.TrashList{Total: 2, Bins: []history.TrashBin{{Dir: "/a"}, {Dir: "/b"}}}, Items: []trashItem{trashed(1), trashed(2)}},
+			[]string{`data-row="1"`, `data-row="2"`, `<li data-row="/a">`, `<li data-row="/b">`}},
 	} {
 		var out strings.Builder
 		if err := pages[c.page].ExecuteTemplate(&out, "page", view{Lang: i18n.German, Data: c.data}); err != nil {
@@ -110,7 +111,8 @@ func TestAwaitFoldsToldApart(t *testing.T) {
 // Series on one page, and what Audible parts one into, fold by themselves.
 func TestAwaitVolumesToldApart(t *testing.T) {
 	bundle := []model.ShopVolume{{Title: "All", Part: "1-3"}}
-	state := volumes.State{Known: true, Rows: []model.SeriesState{{Name: "Ebb", Bundles: bundle}, {Name: "Flood", Bundles: bundle}}}
+	many := make([]model.ShopVolume, 7) // more than are told in the line
+	state := volumes.State{Known: true, Rows: []model.SeriesState{{Name: "Ebb", Missing: many, Bundles: bundle}, {Name: "Flood", Missing: many, Bundles: bundle}}}
 	keys := map[string]bool{}
 	for _, series := range []string{"Water", "Fire"} {
 		var out strings.Builder
@@ -121,7 +123,7 @@ func TestAwaitVolumesToldApart(t *testing.T) {
 			keys[found[1]] = true
 		}
 	}
-	if len(keys) != 4 {
-		t.Errorf("4 folds, told apart: %v", keys)
+	if len(keys) != 8 {
+		t.Errorf("8 folds, told apart: %v", keys)
 	}
 }
