@@ -173,6 +173,10 @@ func hadNumbers(rows []model.ShopRow, ours []ShelfBook) []map[float64]bool {
 //
 //	rows {5, 6}, {55, 56}   "56" ─► second
 func rowOf(rows []model.ShopRow, part string) int {
+	// Asked of every book of the library, most of which name no number.
+	if len(rows) == 1 || !numbered(part) {
+		return 0
+	}
 	ours := map[float64]bool{}
 	covered(ours, part)
 

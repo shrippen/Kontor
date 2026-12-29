@@ -1,8 +1,10 @@
 package checks
 
 import (
+	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 )
@@ -139,5 +141,24 @@ func TestRowOfItsNumber(t *testing.T) {
 		if !slices.Equal(asins(got[0].Missing), c.first) || !slices.Equal(asins(got[1].Missing), c.second) {
 			t.Errorf("%s: missing %v and %v", name, asins(got[0].Missing), asins(got[1].Missing))
 		}
+	}
+}
+
+// Most books of a library are of other series; they must cost next to nothing.
+func TestVolumesQuick(t *testing.T) {
+	const budget = 200 * time.Millisecond
+	row := model.ShopRow{Name: "Sea"}
+	for n := range 300 {
+		row.Volumes = append(row.Volumes, model.ShopVolume{ASIN: fmt.Sprint("S", n), Part: fmt.Sprint(n + 1), Title: "Sea", Date: "2020-01-01"})
+	}
+	var ours []ShelfBook
+	for n := range 5000 {
+		ours = append(ours, ShelfBook{ASIN: fmt.Sprint("O", n)})
+	}
+
+	started := time.Now()
+	Volumes(model.SeriesAnswer{Rows: []model.ShopRow{row, row}}, ours, "2026-12-29")
+	if took := time.Since(started); took > budget {
+		t.Errorf("%s, allowed are %s", took, budget)
 	}
 }
