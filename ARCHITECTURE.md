@@ -183,7 +183,7 @@ edit, cover, lyrics, moving folders, undo):
 | Something done to many albums of the music at once | A run in `services/albumcare`; what one album needs stays in `services/library` |
 | A new setting | A line in `reported` (`services/health/diagnosis_settings.go`): how much the diagnosis report tells of it, or that it is left out; a test fails without |
 | A new health check | A function in `checks/`, its texts in both catalogs, a test; data that needs disk or network is gathered by `services/library` (the damage check is not yet in `services/health`) |
-| A new outside service to show on `/gesundheit` | A constant in `model`, its hosts in `cmd/kontor/outside.go`, whether it is set up in `health.go` there, its name in both catalogs |
+| A new outside service to show on `/gesundheit` | A constant in `model`, its fixed hosts in `cmd/kontor/outside.go`, `use` of `outsideServices` where it is wired and its place in `names` (`wireoutside.go`), its name in both catalogs; an address the settings do not check: `useWrong` and `health.misset.<name>` |
 | A further source of similar artists | A driver with `Similar`, a constant in `model`, added in `cmd/kontor` (`wireDiscover`), its host and name as for any outside service |
 | Keeping the answers of an outside service | `repos.Kept.Answered` (from memory, else ask and keep); a driver names it as an interface of its own, as `drivers/lyrics` does |
 | A new maintenance proposal | A kind in `model` (`HintKinds`), a case in `checks/hints.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/library` |

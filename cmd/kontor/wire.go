@@ -24,6 +24,7 @@ import (
 	"kontor/internal/drivers/lyrics"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
+	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
@@ -104,6 +105,8 @@ type app struct {
 	originals *originals.Service
 	history   *history.Service
 	health    *health.Service
+	// outside are the services that are set up.
+	outside *outsideServices
 	// backedUp tells measure that backup has looked.
 	backedUp chan struct{}
 	machine  atomic.Pointer[health.Machine] // nil: askMachine has not ended
@@ -196,15 +199,15 @@ func open() (*app, error) {
 	}
 
 	// By topic. Each gets what it uses, so none can be wired too early.
-	folders, queue, covers := set.Folders(), jobs.New(), coverart.New(nil, version)
+	folders, queue, covers, outside := set.Folders(), jobs.New(), coverart.New(nil, version), &outsideServices{}
 	mb := musicbrainz.New(set.MusicBrainz.URL, version)
 	mb.PerSecond(int(set.MusicBrainz.PerSecond))
 	changes, libraries, refresh, changeLog := wireChanges(d, dir, set, folders, queue)
 	client, fm, ac := newLyrics(d, set, nil), newLastfm(), newAcoustID()
 	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client, fm, ac, covers)
 	words, sweeps := jobs.New(), jobs.New()
-	supply, artists := wireArtists(d, dir, set, rules.Paths.Name, mb, changes, in)
-	entries := wireEntries(d, folders, mb, queue)
+	supply, artists := wireArtists(d, dir, set, rules.Paths.Name, mb, changes, in, outside)
+	entries := wireEntries(d, folders, mb, queue, outside)
 	lib := wireLibrary(d, dir, folders, rules.Paths, changes, queue)
 	lib.UseReleases(mb, set.ArtistLanguage, rules.Tags)
 	lib.UseTags(set.Tags)
@@ -253,6 +256,7 @@ func open() (*app, error) {
 		artists:    artists,
 		entries:    entries,
 		auth:       newAuth(d, set.OIDC),
+		outside:    outside,
 		refresh:    refresh,
 		source:     mb,
 	}
@@ -260,7 +264,7 @@ func open() (*app, error) {
 	care.UseTasks(albumcare.ForWords, lyricsTasks(out.lyrics))
 	out.wireDiscover(d, mb, covers.DeezerPace(), fm)
 	out.wireVolumes(d, audiobooks) // before the reports, which watch every queue
-	out.wireReports(d, dir, changeLog)
+	out.wireReports(d, dir, changeLog, fm, ac)
 	return out, nil
 }
 
@@ -289,9 +293,9 @@ func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules pr
 }
 
 // wireArtists wires the watched artists and the plugins that get their albums.
-func wireArtists(d *sql.DB, dir string, set settings.Settings, name fetch.Namer, mb *musicbrainz.Client, changes *change.Service, in *inbox.Service) (*fetch.Service, *watch.Service) {
+func wireArtists(d *sql.DB, dir string, set settings.Settings, name fetch.Namer, mb *musicbrainz.Client, changes *change.Service, in *inbox.Service, outside *outsideServices) (*fetch.Service, *watch.Service) {
 	supply := newFetch(d, dir, set, changes, name)
-	artists := newWatch(d, mb, in, supply)
+	artists := newWatch(d, mb, in, supply, outside)
 	if client := newNavidrome(set); client != nil {
 		artists.UseFavourites(client)
 	}
@@ -299,10 +303,11 @@ func wireArtists(d *sql.DB, dir string, set settings.Settings, name fetch.Namer,
 }
 
 // wireEntries wires the entries the owner makes for what no release fits.
-func wireEntries(d *sql.DB, folders files.Folders, mb *musicbrainz.Client, queue *jobs.Queue) *waiting.Service {
+func wireEntries(d *sql.DB, folders files.Folders, mb *musicbrainz.Client, queue *jobs.Queue, outside *outsideServices) *waiting.Service {
 	entries := waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue)
 	if token := os.Getenv(discogsEnv); token != "" {
 		entries.UseDiscogs(discogs.New(nil, token))
+		outside.use(model.ServiceDiscogs, "")
 	}
 	return entries
 }

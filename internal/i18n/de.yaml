@@ -2110,6 +2110,8 @@ health.service.deezer: Deezer
 health.service.audible: Audible und Audnexus
 health.service.navidrome: Navidrome
 health.service.notify: Apprise
+health.misset: falsch eingestellt
+health.misset.notify: Die Adresse ist keine http- oder https-Adresse, deshalb verschickt Kontor keine Meldungen. Setze KONTOR_NOTIFY_URL richtig und starte Kontor neu.
 health.problem.status: "Antwort %d"
 health.problem.timeout: keine Antwort in der Zeit
 health.problem.refused: Verbindung abgelehnt

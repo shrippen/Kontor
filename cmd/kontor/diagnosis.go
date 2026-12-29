@@ -9,9 +9,11 @@ import (
 	"os"
 	"os/exec"
 
+	"kontor/internal/drivers/acoustid"
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/drivers/fpcalc"
 	"kontor/internal/drivers/keyfinder"
+	"kontor/internal/drivers/lastfm"
 	"kontor/internal/drivers/rsync"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
@@ -33,7 +35,8 @@ var containerMarks = []string{"/.dockerenv", "/run/.containerenv"}
 
 // wireReports wires what tells whether all is well, and hands the diagnosis
 // report what it cannot know itself.
-func (a *app) wireReports(d *sql.DB, dir string, past *history.Service) {
+func (a *app) wireReports(d *sql.DB, dir string, past *history.Service, fm *lastfm.Client, ac *acoustid.Client) {
+	a.noteOutside(fm, ac) // before health reads them
 	a.health = a.wireHealth(d, dir, past)
 	env := map[string]bool{}
 	for _, name := range envNames {

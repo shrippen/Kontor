@@ -44,7 +44,7 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 	}
 	out := health.New(health.Parts{
 		Every: set.Report, Send: send,
-		Store: repos.NewHealth(d), Places: placesOf(dir, set, a.libraries), Libraries: a.books.Names(), Outside: outsideOf(set),
+		Store: repos.NewHealth(d), Places: placesOf(dir, set, a.libraries), Libraries: a.books.Names(), Outside: a.outside.names(), Misset: a.outside.misset,
 		From: health.Sources{
 			Shut: func(library string) (model.Shut, error) {
 				if library == model.MusicLibrary {
@@ -165,25 +165,6 @@ func placesOf(dir string, set settings.Settings, libraries change.Libraries) []h
 		out = append(out, health.Place{Kind: health.KindCopy, Path: set.DatabaseCopy, Away: unmarked})
 	}
 	return append(out, health.Place{Kind: health.KindConfig, Path: dir})
-}
-
-// outsideOf are the services Kontor is set up to ask.
-func outsideOf(set settings.Settings) []model.OutsideService {
-	out := []model.OutsideService{model.ServiceMusicBrainz, model.ServiceCoverArt, model.ServiceDeezer}
-	add := func(is bool, name model.OutsideService) {
-		if is {
-			out = append(out, name)
-		}
-	}
-	add(len(set.LyricsSources) > 0, model.ServiceLyrics)
-	add(set.Discover, model.ServiceListenBrainz)
-	add((set.Genres || set.Discover) && os.Getenv(lastfmKeyEnv) != "", model.ServiceLastfm)
-	add((set.Fingerprint || set.CheckSound) && os.Getenv(acoustidKeyEnv) != "" && os.Getenv(acoustidUserEnv) != "", model.ServiceAcoustID)
-	add(os.Getenv(discogsEnv) != "", model.ServiceDiscogs)
-	add(len(set.Libraries) > 0, model.ServiceAudible)
-	add(newNavidrome(set) != nil, model.ServiceNavidrome)
-	add(os.Getenv(notifyEnv) != "", model.ServiceNotify)
-	return out
 }
 
 // beginOf is how requests to an address of the settings begin, "home.lan/music/";

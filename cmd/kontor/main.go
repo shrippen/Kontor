@@ -94,7 +94,7 @@ func (a *app) serve(ctx context.Context) error {
 	// Converted tracks end at once, and with them their ffmpeg.
 	server.RegisterOnShutdown(a.library.Hush)
 	a.restoreJobs()
-	ears.Store(&ear{to: a.health, hosts: hostsOf(a.set)})
+	ears.Store(&ear{to: a.health, hosts: hostsOf(a)})
 	defer ears.Store(nil)
 
 	tell := a.tellNavidrome(ctx)
