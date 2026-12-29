@@ -37,12 +37,12 @@ func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 	// Asked first: a scan that ends meanwhile must not vouch for older rows.
 	gaps, err := s.library.Gaps()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	all, err := s.library.Revised()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := revisedData{All: len(all)}
@@ -51,11 +51,11 @@ func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 		data.Rows = append(data.Rows, revisedRow{Revised: album, Shown: album.Changes[:at], Folded: album.Changes[at:]})
 	}
 	if data.Asked, data.Known, err = s.library.AskedRevised(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if data.Hidden, err = s.library.HiddenRevised(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data.Sure = gaps.Known()
@@ -67,7 +67,7 @@ func (s *server) hideRevised(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.library.HideRevised(r.PostFormValue(folderField)); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, revisedPath, http.StatusSeeOther)
@@ -75,7 +75,7 @@ func (s *server) hideRevised(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) showRevised(w http.ResponseWriter, r *http.Request) {
 	if err := s.library.ShowRevised(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, revisedPath, http.StatusSeeOther)

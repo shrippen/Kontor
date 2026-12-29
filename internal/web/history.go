@@ -30,6 +30,7 @@ type historyData struct {
 	Of   *historyRow // the run listed alone, by one of its changes, or nil
 
 	Newer, Older string // addresses of the pages beside this one, or ""
+	ReadOnly     bool   // nothing can be taken back now
 }
 
 // changeData is the page of one change; Ask is what it asks about, or nil.
@@ -39,6 +40,8 @@ type changeData struct {
 	Ask    *question
 	Run    backData    // the run it was made in
 	Cause  *historyRow // the change its Why speaks of, or nil
+
+	ReadOnly bool // nothing can be taken back now
 }
 
 // historyPage lists the changes, latest first (A-02), or those of one run.
@@ -57,16 +60,16 @@ func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 	}
 	lines, more, err := list(page)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	rows, err := s.rows(lines)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
-	data := historyData{Days: days(rows)}
+	data := historyData{Days: days(rows), ReadOnly: !s.history.Writes()}
 	if run > 0 && len(rows) > 0 {
 		data.Of = &rows[0]
 	}
@@ -115,17 +118,17 @@ func (s *server) changePage(w http.ResponseWriter, r *http.Request) {
 	}
 	row, err := s.rowOf(id)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
-	data := changeData{historyRow: *row, Digest: digestOf(row.Change, row.View)}
+	data := changeData{historyRow: *row, Digest: digestOf(row.Change, row.View), ReadOnly: !s.history.Writes()}
 	if data.Run, err = s.runOf(row.Library, row.Change.Run); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if row.Other != 0 {
 		if data.Cause, err = s.rowOf(row.Other); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
@@ -157,11 +160,11 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 	}
 	row, err := s.rowOf(id)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if row.Action != action {
-		http.Error(w, history.ErrNotNow.Error(), http.StatusConflict)
+		refuse(w, r, http.StatusConflict, history.ErrNotNow)
 		return
 	}
 
@@ -183,7 +186,7 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 			ask.Newer, err = s.rowOf(newer)
 		}
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
@@ -235,7 +238,7 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 		return
 	}
 	if err := ask(id); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, changePath(id), http.StatusSeeOther)
@@ -245,7 +248,7 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 func changeID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return 0, false
 	}
 	return id, true

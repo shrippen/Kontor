@@ -94,6 +94,9 @@ func New(libraries change.Libraries, log *repos.Changes, queue *jobs.Queue) *Ser
 	return s
 }
 
+// Writes says whether changes can be taken back now.
+func (s *Service) Writes() bool { return s.queue.Serving() }
+
 // Of lists the changes of a folder of the music, latest end first.
 func (s *Service) Of(folder string) ([]Line, error) {
 	ids, err := s.log.OfFolder(folder)

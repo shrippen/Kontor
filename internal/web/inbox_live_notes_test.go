@@ -314,3 +314,32 @@ func TestInboxLiveNotesLow(t *testing.T) {
 	}
 	b.noErrors()
 }
+
+// Music that starts to play lifts the bar of the ticked; the notes go with it.
+func TestInboxLiveNotesPlay(t *testing.T) {
+	demand(t)
+	server, in := manyInbox(t)
+	watching(t, in)
+	b := signedIn(t, server, "/eingang")
+	b.window(360, 640)
+	b.ready()
+	b.eval(`document.querySelector("input[name=pick]").click()`)
+	post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/F00"}}, "same-origin")
+	pageHas(t, server, `name="folder" value="bootleg/F00"><input type="hidden" name="change"`)
+	b.eval(look)
+	b.wait(`!document.querySelector("[data-inbox-stale]").hidden`)
+	time.Sleep(shownIn)
+
+	b.eval(`document.getElementById("player").hidden = false`)
+	time.Sleep(shownIn)
+
+	const on = `[...document.querySelectorAll(".toast-stack>.toast")].filter((n) => n.offsetHeight).flatMap((n) => {
+		const a = n.getBoundingClientRect();
+		return [...document.querySelectorAll("#many button")].filter((c) => { const b = c.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; })
+			.map((c) => n.textContent.trim().slice(0, 12) + " on " + c.textContent.trim().slice(0, 12));
+	}).join("; ")`
+	if got := b.eval(on); got != "" {
+		t.Errorf("covered: %v", got)
+	}
+	b.noErrors()
+}

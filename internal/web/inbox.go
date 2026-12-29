@@ -76,16 +76,16 @@ func planCoverAt(id int64, sum string) string {
 func (s *server) planCover(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.URL.Query().Get(planKey), 10, 64)
 	if err != nil {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
 	data, err := s.inbox.PlannedCover(id)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if len(data) == 0 {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", http.DetectContentType(data))
@@ -98,7 +98,7 @@ func (s *server) planCover(w http.ResponseWriter, r *http.Request) {
 func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 	view, err := s.inboxStamped(r)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.inbox.AskRecheck() // for the next look: the cause may be gone
@@ -182,7 +182,7 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 		mode, old = prepare.PreviewJoin, join
 	}
 	if err := s.inbox.AskPreview(r.PostFormValue("folder"), release, mode, old); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
@@ -196,11 +196,11 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
 	if err := s.inbox.AskStore(r.PostFormValue("folder"), id); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
@@ -263,7 +263,7 @@ func (s *server) searchAll(w http.ResponseWriter, r *http.Request) {
 // endRest lets sure albums and books be taken in by themselves again.
 func (s *server) endRest(w http.ResponseWriter, r *http.Request) {
 	if err := s.inbox.EndRest(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
@@ -276,7 +276,7 @@ func (s *server) source(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.inbox.SetSource(r.PostFormValue("folder"), r.PostFormValue("source")); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
@@ -329,14 +329,14 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 	if r.PostFormValue("confirm") != confirmed {
 		shown, err := s.inbox.ShowSplit(folder)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{question: askSplit(shown), Stays: shown.Stays})
 		return
 	}
 	if err := s.inbox.AskSplit(folder, r.PostFormValue("seen")); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
@@ -352,7 +352,7 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 	if r.PostFormValue("confirm") != confirmed {
 		rows, err := form.show(folders)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		view := confirmView{question: askShelve(form.kind, rows)}
@@ -367,7 +367,7 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 	fulls := s.inbox.Fulls()
 	taken, skipped, err := form.ask(folders)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.showTaken(w, r, taken, skipped+broken, fulls)
@@ -401,7 +401,7 @@ func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox
 	fulls := s.inbox.Fulls()
 	taken, skipped, err := ask(plans)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.showTaken(w, r, taken, skipped+broken, fulls)
@@ -415,7 +415,7 @@ func chosen(w http.ResponseWriter, r *http.Request) (picks []string, plans []inb
 	}
 	picks = r.PostForm["pick"]
 	if len(picks) == 0 {
-		http.Error(w, errNoChoice.Error(), http.StatusBadRequest)
+		refuse(w, r, http.StatusBadRequest, errNoChoice)
 		return nil, nil, 0, false
 	}
 	plans, broken = parsePicks(picks)

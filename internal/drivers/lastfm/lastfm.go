@@ -36,7 +36,7 @@ const (
 	codeInvalidKey   = 10
 	codeSuspendedKey = 26
 	codeTooMany      = 29
-	codeNoAccess     = 33 // the account may no longer use the key
+	codeNoAccess     = 33 // the method asks for a Pro subscription
 )
 
 var (
@@ -47,7 +47,12 @@ var (
 type Client struct {
 	ask *outside.Client
 	key string // secret: never part of an error
+	// pro hears that the account of the key lacks the paid plan; may be nil.
+	pro func()
 }
+
+// OnPro has heard called when Last.fm asks for a Pro account.
+func (c *Client) OnPro(heard func()) { c.pro = heard }
 
 // New returns a client with the API key. A nil http is a plain one with a
 // timeout.
@@ -74,9 +79,16 @@ func (c *Client) topTags(ctx context.Context, method string, query url.Values) (
 	}
 	tags, err := read(data, status)
 	if err != nil {
+		c.note(err)
 		return nil, fmt.Errorf("last.fm %s: %w", method, err)
 	}
 	return genresOf(tags), nil
+}
+
+func (c *Client) note(err error) {
+	if c.pro != nil && errors.Is(err, model.ErrProRequired) {
+		c.pro()
+	}
 }
 
 // get sends one request. No error names the address: it holds the key.
@@ -150,6 +162,8 @@ func parse(data []byte, status int, into any) (known bool, err error) {
 	switch {
 	case failed.Error == codeUnknown:
 		return false, nil
+	case failed.Error == codeNoAccess:
+		return false, model.ErrProRequired
 	case refusesKey(failed.Error, status):
 		return false, model.ErrKeyRefused
 	case failed.Error == codeTooMany:
@@ -167,7 +181,7 @@ func parse(data []byte, status int, into any) (known bool, err error) {
 // refusesKey: by the code, or by the status alone where there is none.
 func refusesKey(code, status int) bool {
 	switch code {
-	case codeAuthFailed, codeInvalidKey, codeSuspendedKey, codeNoAccess:
+	case codeAuthFailed, codeInvalidKey, codeSuspendedKey:
 		return true
 	}
 	return code == 0 && (status == http.StatusUnauthorized || status == http.StatusForbidden)

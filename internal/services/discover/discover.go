@@ -207,8 +207,12 @@ func (s *Service) askEach(ctx context.Context, service model.OutsideService, pic
 			return ctx.Err()
 		}
 		if errors.Is(err, model.ErrKeyRefused) {
-			slog.Warn("the key of a source is refused", "source", service)
-			return s.parts.Store.SetTrouble(service, model.TroubleKey)
+			slog.Warn("the key of a source is refused", "source", service, "err", err)
+			why := model.TroubleKey
+			if errors.Is(err, model.ErrProRequired) {
+				why = model.TroublePro
+			}
+			return s.parts.Store.SetTrouble(service, why)
 		}
 		if err != nil {
 			slog.Warn("ask about an artist", "source", service, "artist", seed.Name, "err", err)

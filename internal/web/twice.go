@@ -105,7 +105,7 @@ func (s *server) removeTwice(w http.ResponseWriter, r *http.Request) {
 		err = albumcare.ErrNonePicked
 	}
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	ask := question{Title: say{Key: "twice.confirm.title"}, Text: many("twice.confirm.count", len(removals)),

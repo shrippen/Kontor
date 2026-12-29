@@ -23,6 +23,7 @@ var errNoList = errors.New("an answer without the list")
 func (c *Client) Similar(ctx context.Context, artist model.Artist) ([]model.Artist, error) {
 	out, err := c.similar(ctx, artist.Name)
 	if err != nil {
+		c.note(err)
 		return nil, fmt.Errorf("last.fm %s: %w", methodSimilar, err)
 	}
 	return out, nil

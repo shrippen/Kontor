@@ -95,7 +95,7 @@ func TestCalmScanFailed(t *testing.T) {
 		_, body := get(t, server, c.at, "de")
 		_, reasons, _ := strings.Cut(body, `<section id="grund">`)
 		reasons, _, _ = strings.Cut(reasons, "</section>")
-		if !strings.Contains(html.UnescapeString(reasons), c.says) || !strings.Contains(body, "Einlesen gescheitert: gone") {
+		if !strings.Contains(html.UnescapeString(reasons), c.says) || !strings.Contains(body, "Einlesen gescheitert:") || !strings.Contains(body, `>gone</code>`) {
 			t.Errorf("%s: the link leads to no reason\n%s", c.name, body)
 		}
 	}
