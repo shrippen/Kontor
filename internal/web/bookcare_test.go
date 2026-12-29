@@ -97,7 +97,7 @@ func TestBookCare(t *testing.T) {
 			t.Errorf("%s: no text for %s", lang, missing)
 		}
 		_, plain := get(t, server, care+"?art=book.asin", lang)
-		if n := strings.Count(plain, "<form"); n > 1 { // to sign out
+		if n := strings.Count(plain, "<form"); n > 2 { // to sign out: in the header, under "more"
 			t.Errorf("%s: %d forms", lang, n)
 		}
 	}

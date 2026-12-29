@@ -86,8 +86,8 @@ func TestMenuCounts(t *testing.T) {
 	form("/kuenstler/ausblenden", url.Values{"id": {groupID(4)}}, http.StatusSeeOther)
 	counts(t, server, entry("/neues", "Neues", "1"))
 	if body := shows("/hoerbuecher/Plays", `<a href="/hoerbuecher/Plays" aria-current="page">Plays</a>`, `<a href="/hoerbuecher/Novels">Novels</a>`,
-		`aria-current="page"><span>Hörbücher</span></a>`); strings.Count(body, "Abmelden") != 1 {
-		t.Error("the way out stands on the page more or less than once")
+		`aria-current="page"><span>Hörbücher</span></a>`); strings.Count(body, "Abmelden") != 2 {
+		t.Error("the way out stands not once in the header and once under more")
 	}
 }
 
