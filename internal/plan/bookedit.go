@@ -73,7 +73,7 @@ func retagged(b BookEditing, tags model.Tags, now time.Time) (steps []model.Step
 	for _, wish := range b.Tracks {
 		has := wish.Track.Tags
 		wish.Tags = maps.Clone(tags)
-		keepOthers(wish.Tags, has, b.Was, b.Now)
+		keepOthers(wish.Tags, has, b.Was, b.Now, allOthers)
 		wished[wish.Track.Place] = wish
 		folder := path.Dir(wish.Track.Place.Rel)
 		folders[folder] = append(folders[folder], wish)
@@ -192,22 +192,28 @@ type otherName struct {
 	field func(model.Book) string
 }
 
-var otherNames = []otherName{
-	{[]string{tagDescription, tagComment}, func(b model.Book) string { return b.Description }},
-	{[]string{tagSubtitleFrame}, func(b model.Book) string { return b.Subtitle }},
-	{[]string{tagPublisherFrame, model.TagLabel}, func(b model.Book) string { return b.Publisher }},
-}
+// houseOthers are spared by an import too, allOthers by an edit: an import
+// replaces the description under all its names.
+var (
+	houseOthers = []otherName{
+		{[]string{tagSubtitleFrame}, func(b model.Book) string { return b.Subtitle }},
+		{[]string{tagPublisherFrame, model.TagLabel}, func(b model.Book) string { return b.Publisher }},
+	}
+	allOthers = append([]otherName{
+		{[]string{tagDescription, tagComment}, func(b model.Book) string { return b.Description }},
+	}, houseOthers...)
+)
 
 // keepOthers spares a tag of another name that does not say what the field
 // said, unless there is to be nothing at all: then it would be read.
 //
 //	PODCASTDESC "Old." ─► "New."; COMMENT "Ripped by me." stays
-func keepOthers(out, has model.Tags, was, now model.Book) {
+func keepOthers(out, has model.Tags, was, now model.Book, others []otherName) {
 	clean := func(f otherName, text string) string {
 		return f.field(model.Book{Description: text, Subtitle: text, Publisher: text}.Clean())
 	}
 	read := ReadBook(has)
-	for _, f := range otherNames {
+	for _, f := range others {
 		if f.field(now) == "" {
 			continue
 		}

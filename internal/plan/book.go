@@ -71,6 +71,7 @@ func Book(book model.Book, from BookFiles, now time.Time) (model.Change, error) 
 
 	wish := Wish{Track: from.Track, Sum: from.Sum, Path: from.Path, Tags: BookTags(book)}
 	maps.Copy(wish.Tags, emptied(from.Was, book))
+	keepOthers(wish.Tags, from.Track.Tags, from.Was, book, houseOthers)
 	written := slices.Concat(from.Written, bookTexts(book, path.Dir(from.Path)))
 	change, err := Import(book.Title, []Wish{wish}, from.Sides, written, model.ImagesKeep)
 	if err != nil {

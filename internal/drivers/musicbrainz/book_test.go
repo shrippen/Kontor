@@ -131,8 +131,6 @@ func TestBook(t *testing.T) {
 	}
 }
 
-// A release without a series on its group may have one itself; a track
-// without length leaves no chapters. After a merge the answer has a new ID.
 // The publisher of a release is its label, which has to be asked for.
 func TestBookAsksLabels(t *testing.T) {
 	var asked []*http.Request
@@ -144,6 +142,8 @@ func TestBookAsksLabels(t *testing.T) {
 	}
 }
 
+// A release without a series on its group may have one itself; a track
+// without length leaves no chapters. After a merge the answer has a new ID.
 func TestBookSparse(t *testing.T) {
 	body := `{"id":"new","title":"Sea","text-representation":{"language":"mul"},
 "relations":[` + series("Tides", "") + `],"release-group":{"relations":[]},
