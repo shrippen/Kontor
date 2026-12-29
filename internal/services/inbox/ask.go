@@ -45,15 +45,9 @@ const (
 // ask is the owner's request: a preview of a folder as a release (empty:
 // as it is, from bootleg), or the storing of a planned change.
 type ask struct {
-	kind            jobs.Kind
-	folder, release string
-	change          int64
-	lane            string              // of askMove
-	mode            prepare.PreviewMode // of askPreview
-	seen            string              // of askSplit: Splitting.Seen
-	old             string              // of PreviewReplace and PreviewJoin: the album the owner saw
-	since           *stamp              // of a kept guardedAsks: the folder at the click; else nil
-	try             int                 // of askPreview: which retry this is; 0: the owner's click
+	kind   jobs.Kind
+	folder string
+	wish
 }
 
 // Writes says whether albums can be stored now: the queue is served, which
@@ -100,7 +94,8 @@ func (s *Service) AskPreview(folder, release string, mode prepare.PreviewMode, o
 		}
 	}
 
-	return s.enqueue(ask{kind: askPreview, folder: folder, release: release, mode: mode, old: old})
+	w := wish{previewWish: previewWish{Release: release, Old: []byte(old), Mode: mode}}
+	return s.enqueue(ask{kind: askPreview, folder: folder, wish: w})
 }
 
 // computing says whether a preview of the folder waits or runs.
@@ -133,7 +128,7 @@ func (s *Service) AskStore(folder string, id int64) error {
 	if !askable(state) || id == 0 || planned.ID != id || stale(f, planned) || void {
 		return ErrNoPlan
 	}
-	return s.enqueue(ask{kind: askStore, folder: folder, change: id})
+	return s.enqueue(ask{kind: askStore, folder: folder, wish: wish{Change: id}})
 }
 
 // askable says whether the owner may import a folder whose import is in this
@@ -236,13 +231,13 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 	case askPreview:
 		return s.previewLocked(ctx, f, a)
 	case askStore:
-		return s.storeLocked(ctx, f, a.change)
+		return s.storeLocked(ctx, f, a.Change)
 	case askSplit:
-		return s.splitLocked(ctx, f, a.seen)
+		return s.splitLocked(ctx, f, a.Seen)
 	case askSearch:
 		return s.searchLocked(ctx, f)
 	case askPair:
-		return s.pairLocked(ctx, f, a.release)
+		return s.pairLocked(ctx, f, a.Release)
 	case askVoid:
 		return s.voidPreviews(f.Folder)
 	}
@@ -253,7 +248,7 @@ func (s *Service) takeAsked(ctx context.Context, a ask) error {
 // holds the folder. What fails on the album is stored as its problem; what
 // fails as MusicBrainz is busy is tried again, see retry.go.
 func (s *Service) previewLocked(ctx context.Context, f model.Found, a ask) error {
-	release, mode, old := a.release, a.mode, a.old
+	release, mode, old := a.Release, a.Mode, string(a.Old)
 	_, state, err := s.changes.Tried(f.Folder)
 	if err != nil || !askable(state) {
 		return err

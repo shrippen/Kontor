@@ -424,7 +424,7 @@ func TestAwaitFixBegun(t *testing.T) {
 	begun, finish := make(chan struct{}), make(chan struct{})
 	lib := w.care.tended[novels]
 	block := task{pick: Pick{Folder: "x"}, do: func(context.Context) error { close(begun); <-finish; return nil }}
-	if err := w.care.start(lib, Fixing{Total: 1}, []task{block}); err != nil {
+	if err := w.care.start(lib, Fixing{Total: 1}, keptRun{}, []task{block}); err != nil {
 		t.Fatal(err)
 	}
 	<-begun

@@ -266,15 +266,21 @@ func (s *Care) askFixes(library string, picks []Pick, how repair) error {
 	}
 
 	picks = slices.Compact(slices.SortedFunc(slices.Values(picks), func(a, b Pick) int { return strings.Compare(a.Folder+a.Seen, b.Folder+b.Seen) }))
-	now, tasks := Fixing{Kind: how.kind, Total: len(picks), Run: run}, []task{}
+	now := Fixing{Kind: how.kind, Total: len(picks), Run: run}
+	kept, out := keptRun{Kind: how.kind, Run: run}, []keptPick{}
 	for _, pick := range picks {
+		one := keptPick{Folder: []byte(pick.Folder), Seen: pick.Seen}
 		if err := stays(pick, offered, left); err != nil {
 			now.skip(pick, err)
+			out = append(out, one)
 			continue
 		}
-		tasks = append(tasks, s.fixTask(lib, how, run, pick))
+		kept.Picks = append(kept.Picks, one)
 	}
-	return s.start(lib, now, tasks)
+
+	tasks := s.tasksOf(lib, kept)
+	kept.Picks = append(kept.Picks, out...) // looked at again after a restart
+	return s.start(lib, now, kept, tasks)
 }
 
 // fixable says why no run of a library may start now, or nil.
@@ -288,9 +294,9 @@ func (s *Care) fixable(library string) error {
 	return nil
 }
 
-// start queues a run, whose count begins with now.
-func (s *Care) start(lib *tended, now Fixing, tasks []task) error {
-	data, err := json.Marshal(keptOf(now, tasks))
+// start queues a run, whose count begins with now; a restart makes it from kept.
+func (s *Care) start(lib *tended, now Fixing, kept keptRun, tasks []task) error {
+	data, err := json.Marshal(kept)
 	if err != nil {
 		return err
 	}

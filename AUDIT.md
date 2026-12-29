@@ -55,12 +55,16 @@ Behoben: #407
 - **Beleg:** `internal/web/activity.go:195-227`, `internal/web/activitytexts.go:48-110`, Test `internal/web/activity_test.go:32-56`; festgelegt zum Beispiel in `internal/services/albumcare/many.go:35`, `internal/services/bookcare/originals_run.go:28`.
 
 ### 6. „Liegen die Dateien des Buchs noch so da wie bekannt?“ ist zweimal gebaut.
+Behoben: #413
+
 Das Bearbeiten und das Umziehen eines Hörbuchs prüfen es fast wortgleich. Der gewollte Unterschied ist klein: Beim Bearbeiten dürfen andere Bücher im Ordner darunter liegen, beim Umziehen nicht. Teurer wird jede Änderung daran, was als fremde Audiodatei zählt. Vorschlag: eine gemeinsame Prüfung, der man sagt, welche Dateien zu anderen Büchern gehören. Aufwand klein, Risiko gering (beide Wege haben Tests). Beleg: `internal/services/bookcare/edit.go:538-577`, `internal/services/bookcare/move.go:243-271`.
 
 ### 7. Welche Felder ein Hörbuch hat, steht an mindestens acht Stellen von Hand.
 Formular, Vergleich, Übernahme von Audible, Säubern, Schreiben und Entwurf führen je eine eigene Liste. Teurer wird jedes neue Feld: Untertitel und Verlag (PR #397) änderten 43 Dateien, Tests und Texte eingerechnet. Wird eine Stelle vergessen, meldet der Compiler nichts. Vorschlag: eine Tabelle der Felder in `books`, aus der Formular, Vergleich und Übernahme lesen, und eine zweite in `plan` für die Tag-Namen je Feld. Aufwand mittel (zwei PRs), Risiko gering (Tests für Formular, Schreiben und Entwurf vorhanden). Beleg: `internal/services/books/edits.go:18-77`, `internal/services/books/data.go:303-314`, `internal/services/books/data.go:361-363`, `internal/services/bookcare/edit.go:254-262`, `internal/plan/book.go:118-145`, `internal/plan/book.go:160-162`, `internal/plan/bookedit.go:174-205`, `internal/plan/readbook.go:26-27`, `internal/model/bookclean.go:39-40`, `internal/repos/waitingbooks.go:363-379`.
 
 ### 8. Läufe über Hörbücher werden beim Klick anders zusammengesetzt als nach einem Neustart.
+Behoben: #413
+
 Ein Lauf entsteht einmal aus dem, was angeklickt wurde, und ein zweites Mal aus dem, was gespeichert ist. Das gilt für das Aufräumen, das Wegräumen der Originale und das Zurückholen. Teurer wird jede neue Regel für einen Lauf: Fehlt sie im zweiten Weg, zeigt sich das erst nach einem Neustart mitten im Lauf. Die Läufe über viele Alben machen es für das Gespeicherte schon mit einem Weg. Vorschlag: auch bei den Hörbüchern zuerst das Gespeicherte bilden und die Aufgaben immer daraus bauen. Aufwand mittel, Risiko gering (Neustart-Tests vorhanden: `restart_test.go`, `restart_undone_test.go`). Beleg: Klick `internal/services/bookcare/originals_run.go:37-62`, `internal/services/bookcare/originals_run.go:207-229`, `internal/services/bookcare/fix.go:248-278`; Neustart `internal/services/bookcare/restart.go:111-146`, `internal/services/bookcare/restart.go:165-229`; Vorbild `internal/services/albumcare/run_kept.go:111-205`.
 
 ### 9. Welche fremden Dienste eingerichtet sind, wird mehrfach entschieden.
@@ -85,9 +89,13 @@ Behoben: #405
 Reste, verwaiste Liedtexte, einfache Liedtexte und Wunschordner öffnen, füllen und schließen die Datenbank je von Hand. Für den Rahmen gibt es eine gemeinsame Funktion, die an 42 anderen Stellen benutzt wird. Teurer wird die nächste solche Tabelle, weil sie eine der vier Fassungen kopiert. Vorschlag: eine kleine Funktion „ersetze den Inhalt der Tabelle“ auf Basis der vorhandenen; auch das Vergessen von Eingangsordnern nutzt dann den gemeinsamen Rahmen. Aufwand klein, Risiko gering (für das Ersetzen fehlen eigene Tests in `repos`; zuerst einen schreiben). Beleg: `internal/repos/leftovers.go:6-23`, `internal/repos/leftovers.go:30-48`, `internal/repos/leftovers.go:60-77`, `internal/repos/wanted.go:33-50`, `internal/repos/matches.go:169-185`; gemeinsam `internal/db/db.go:80-92`.
 
 ### 12. Ein Auftrag im Eingang wird Feld für Feld umkopiert.
+Behoben: #411
+
 Damit er einen Neustart übersteht, wird er in eine zweite Form übertragen und später zurück; wartet eine Vorschau auf einen neuen Versuch, kommt eine dritte Form dazu. Teurer wird jede neue Angabe an einem Auftrag: Wird sie beim Kopieren vergessen, fehlt sie erst nach einem Neustart. Auch der Vergleich „hat sich der Ordner seit dem Klick geändert?“ baut dieselben drei Werte zweimal zusammen. Vorschlag: die gespeicherte Form als Teil des Auftrags führen und den Vergleich an den Stempel hängen. Aufwand klein bis mittel, Risiko gering (Neustart-Tests vorhanden; alte gespeicherte Aufträge müssen lesbar bleiben). Beleg: `internal/services/inbox/ask.go:47-57`, `internal/services/inbox/restart.go:34-43`, `internal/services/inbox/restart.go:59`, `internal/services/inbox/restart.go:83`, `internal/services/inbox/retry.go:52-64`, `internal/services/inbox/retry.go:135`, `internal/services/inbox/retry.go:300`; Vergleich `internal/services/inbox/restart.go:106`, `internal/services/inbox/retry.go:82`.
 
 ### 13. „Gezeigte Vorschau schreiben“ steht in der Musikbibliothek dreimal.
+Behoben: #411
+
 Tags, Bilder und Dateiendungen prüfen je selbst, ob noch die gezeigte Vorschau gilt, ob sie schon geschrieben ist, und schreiben dann. Teurer wird jede neue Prüfung vor dem Schreiben: Man muss jedes Mal entscheiden, ob sie überall hingehört. Heute haben nur die Tags die Schutzprüfungen schon beim Klick; beim Schreiben selbst prüft der gemeinsame Weg geschützte Felder für alle. Vorschlag: eine Funktion „schreibe diese Vorschau, falls nicht geschehen“ mit einem Schritt danach. Aufwand klein, Risiko gering (Tests für Tags und Endungen; für die Bilder vorher prüfen). Beleg: `internal/services/library/edit.go:416-453`, `internal/services/library/covers.go:288-319`, `internal/services/library/ending.go:97-120`; gemeinsame Prüfung `internal/services/change/change.go:502-513`.
 
 ### 14. Die nächtlichen Messungen am Klang haben dreimal denselben Rahmen.

@@ -11,7 +11,6 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/services/jobs"
-	"kontor/internal/services/prepare"
 )
 
 // A preview the owner asked for that failed as MusicBrainz was busy or not
@@ -50,15 +49,13 @@ type Retry struct {
 // pending is one waiting preview: what was asked, and the row it failed on.
 // Folder names are bytes: they need not be UTF-8.
 type pending struct {
-	Release  string              `json:"release,omitempty"`
-	Old      []byte              `json:"old,omitempty"`
-	Mode     prepare.PreviewMode `json:"mode,omitempty"`
-	Since    stamp               `json:"since"`
-	Searched time.Time           `json:"searched"`
-	Problem  []byte              `json:"problem"`
-	Planned  int64               `json:"planned,omitempty"` // the newest preview then
-	Try      int                 `json:"try"`               // the one that comes, from 1
-	At       time.Time           `json:"at"`
+	previewWish
+	Since    stamp     `json:"since"`
+	Searched time.Time `json:"searched"`
+	Problem  []byte    `json:"problem"`
+	Planned  int64     `json:"planned,omitempty"` // the newest preview then
+	Try      int       `json:"try"`               // the one that comes, from 1
+	At       time.Time `json:"at"`
 
 	seq int64 // of its row, 0: none
 }
@@ -79,8 +76,7 @@ type retries struct {
 // holds says whether f is still the row the preview failed on: any new search
 // or try changes it.
 func (p *pending) holds(f model.Found) bool {
-	was := model.Found{Changed: p.Since.Changed, Files: p.Since.Files, Bytes: p.Since.Bytes}
-	return same(was, f) && p.Searched.Equal(f.Searched) && string(p.Problem) == f.Problem
+	return p.Since.holds(f) && p.Searched.Equal(f.Searched) && string(p.Problem) == f.Problem
 }
 
 // KeepRetries has the waiting previews kept in journal, and takes up those a
@@ -114,7 +110,7 @@ func (s *Service) KeepRetries(journal jobs.Journal) error {
 // retryLaterOn has the preview a asked for, which failed on MusicBrainz, come
 // again, unless it had all its tries or another ask for the folder waits.
 func (s *Service) retryLaterOn(a ask) error {
-	if a.try >= len(retryWaits) {
+	if a.Try >= len(retryWaits) {
 		return nil
 	}
 	s.retries.asking.Lock()
@@ -131,9 +127,9 @@ func (s *Service) retryLaterOn(a ask) error {
 		return err
 	}
 	// Without the monotonic clock: At is a time of day.
-	at := s.now().Add(retryWaits[a.try]).Round(0)
-	p := &pending{Release: a.release, Old: []byte(a.old), Mode: a.mode, Since: stamp{f.Changed, f.Files, f.Bytes},
-		Searched: f.Searched, Problem: []byte(f.Problem), Planned: planned.ID, Try: a.try + 1, At: at}
+	at := s.now().Add(retryWaits[a.Try]).Round(0)
+	p := &pending{previewWish: a.previewWish, Since: stampOf(f),
+		Searched: f.Searched, Problem: []byte(f.Problem), Planned: planned.ID, Try: a.Try + 1, At: at}
 	s.keepRetry(a.folder, p)
 	s.await(a.folder, p)
 	return nil
@@ -297,7 +293,8 @@ func (s *Service) retryNow(folder string) (done bool) {
 	}
 	if err = errors.Join(err, failed); err == nil {
 		s.setQueued(true) // before the job can end
-		err = s.add(ask{kind: askPreview, folder: folder, release: p.Release, mode: p.Mode, old: string(p.Old), try: p.Try})
+		w := wish{previewWish: p.previewWish, Try: p.Try}
+		err = s.add(ask{kind: askPreview, folder: folder, wish: w})
 	}
 	if err == nil {
 		s.unkeep(p)

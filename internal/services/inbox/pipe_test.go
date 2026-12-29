@@ -32,7 +32,7 @@ func (w *waitWorld) listing(t *testing.T) (out string) {
 
 // A folder with a pipe is neither moved nor thrown away: nothing of it goes.
 func TestShelvePipe(t *testing.T) {
-	for _, a := range []ask{{kind: askTrash}, {kind: askMove, lane: "preview"}} {
+	for _, a := range []ask{{kind: askTrash}, {kind: askMove, wish: wish{Lane: "preview"}}} {
 		w := newWait(t, "auto/A")
 		must(t, change.Libraries{model.MusicLibrary: w.changes}.Adopt(model.MusicLibrary))
 		testkit.Within(t, func() { w.pass(t, quietNow()) })
