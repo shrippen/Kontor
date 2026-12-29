@@ -8,7 +8,7 @@
   <div class="stack">
   <form class="btn-row" method="post" action="/kuenstler/suchen">{{$what := .What}}<label><span class="sr-only">{{t $l "watch.what"}}</span><select class="select" name="was">{{range .Whats}}<option value="{{.}}"{{if eq . $what}} selected{{end}}>{{t $l (print "watch.what." .)}}</option>{{end}}</select></label><label><span class="sr-only">{{t $l "watch.search"}}</span><input class="input" type="search" name="suche" value="{{.Query}}" required></label><button class="btn btn-accent btn-sm">{{t $l "watch.find"}}</button></form>
   {{if .Search.Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Search.Failed)))}}{{end}}
-  {{if .Search.Waiting}}<p class="callout" aria-live="polite">{{t $l "watch.waiting"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}
+  {{if .Search.Waiting}}{{template "await" (list $l (t $l "watch.waiting") "")}}{{end}}
   {{if .Search.Done}}{{if .Search.Found}}<div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l (print "watch.what." .What)}}</th><th>{{t $l "watch.comment"}}</th><th>{{t $l "watch.country"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
     <tbody>{{range .Search.Found}}<tr><td data-label="{{t $l (print "watch.what." $what)}}">{{if eq $what "artist"}}<a href="/kuenstler/{{.ID}}">{{.Name}}</a>{{else}}<a href="https://musicbrainz.org/{{$what}}/{{.ID}}" rel="noreferrer">{{.Name}}</a>{{end}}</td><td data-label="{{t $l "watch.comment"}}">{{.Comment}}</td><td data-label="{{t $l "watch.country"}}">{{.Country}}</td>
@@ -17,8 +17,9 @@
   </div></section>
 
 <section><h2 class="h-label">{{t $l "watch.watched"}}</h2>
+  {{if .Asking}}{{template "await-js" $l}}{{end}}
   {{/* Up to 500 rows: texts are looked up once, the boxes are "check" written out. */}}{{$discography := t $l "watch.discography"}}{{$releases := t $l "watch.releases"}}{{$since := t $l "watch.since"}}{{$mode := t $l "watch.mode"}}{{$want := t $l "watch.want"}}{{$modeHint := t $l "watch.mode.hint"}}{{$save := t $l "watch.save"}}{{$ask := t $l "watch.ask"}}{{$stop := t $l "watch.stop"}}
-  {{range .Watched}}<details class="fold"><summary>{{.Name}}{{if ne .Kind "artist"}} <span class="pill" data-state="off">{{t $l (print "watch.what." .Kind)}}</span>{{end}}{{if .Asking}} <span class="pill" data-state="run">{{t $l "history.waiting"}}</span>{{else if .Lack}} <span class="pill" data-state="{{if eq .Lack "failed"}}failed{{else}}warn{{end}}">{{t $l (print "watch.lack." .Lack)}}</span>{{end}}</summary>
+  {{range .Watched}}<details class="fold" id="w-{{.ID}}"><summary>{{.Name}}{{if ne .Kind "artist"}} <span class="pill" data-state="off">{{t $l (print "watch.what." .Kind)}}</span>{{end}}{{if .Asking}} <span class="pill" data-state="run" data-await="{{.ID}}">{{t $l "history.waiting"}}</span>{{else if .Lack}} <span class="pill" data-state="{{if eq .Lack "failed"}}failed{{else}}warn{{end}}">{{t $l (print "watch.lack." .Lack)}}</span>{{end}}</summary>
     <div class="stack">
     <p><a href="/kuenstler/{{.ID}}">{{if eq .Kind "artist"}}{{$discography}}{{else}}{{$releases}}{{end}}</a></p>
     <form class="stack" method="post" action="/kuenstler/{{.ID}}/profil">

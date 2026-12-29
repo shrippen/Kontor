@@ -749,3 +749,27 @@ func TestWatchedNameNotAsked(t *testing.T) {
 		t.Error(err) // the source does not know the name
 	}
 }
+
+// Each pass of Run is told, when it begins and when it is over (#370).
+func TestOnPass(t *testing.T) {
+	w := newWorld(t)
+	var begun, over atomic.Int32
+	w.OnPass(func() func() {
+		begun.Add(1)
+		return func() { over.Add(1) }
+	})
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { w.Run(ctx); close(done) }()
+	defer func() { stop(); <-done }()
+
+	w.poke()
+	for deadline := time.Now().Add(30 * time.Second); over.Load() == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no pass told")
+		}
+	}
+	if begun.Load() == 0 {
+		t.Error("over, but never begun")
+	}
+}

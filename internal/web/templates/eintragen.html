@@ -7,13 +7,13 @@
   {{if $v.Pictures}}<a class="btn btn-outline btn-sm" href="https://musicbrainz.org/release/{{.}}/add-cover-art" target="_blank" rel="noopener noreferrer">{{t $l "entry.cover"}}</a>{{end}}</form>
   {{if $v.Pictures}}<p class="sub">{{t $l "entry.pictures"}} {{range $i, $p := $v.Pictures}}{{if $i}}, {{end}}<code>{{$p}}</code>{{end}}</p>{{end}}</div>{{end}}
 {{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
-{{if .Working}}<p class="callout" aria-live="polite">{{t $l "entry.reading"}} <a href="{{entryURL .Folder}}">{{t $l "watch.reload"}}</a></p>{{end}}
+{{if .Working}}{{template "await" (list $l (t $l "entry.reading") (entryURL .Folder))}}{{end}}
 
 {{if .There}}
 <ol class="steps is-row">{{range .Steps}}<li{{if eq .State "done"}} class="is-done"{{else if eq .State "now"}} aria-current="step"{{end}}><a href="{{.Link}}">{{t $l .Text}}{{if .Count}} ({{num $l .Count}}){{end}}</a></li>{{end}}</ol>
 <div class="entry-layout"><div class="stack">
 {{if not .Stale}}<section><h2 class="h-label">{{t $l "entry.known"}}</h2>
-  {{if .Checking}}<p class="callout" aria-live="polite">{{t $l "entry.checking"}} <a href="{{entryURL .Folder}}">{{t $l "watch.reload"}}</a></p>
+  {{if .Checking}}{{template "await" (list $l (t $l "entry.checking") (entryURL .Folder))}}
   {{else if .Checked.IsZero}}<p class="sub">{{t $l "entry.unchecked"}}</p>
   {{else if .Known}}<p class="sub">{{t $l "entry.known.hint"}}</p>
   <div class="table-wrap"><table class="table cards-sm">
@@ -34,7 +34,7 @@
   <p class="sub">{{t $l "entry.sources.links"}}</p>
   {{if .Places}}<ul class="entry-sources">{{range .Places}}<li><a href="{{.Address}}" target="_blank" rel="noopener noreferrer">{{.Name}}</a> <span class="sub">{{t $l "entry.sources.tracks" (num $l .Tracks) (num $l $v.Tracks)}}</span>
     <form method="post" action="/eingang/eintragen/vergessen"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="ort" value="{{.Name}}"><button class="btn btn-quiet btn-sm">{{t $l "entry.sources.drop"}}</button></form></li>{{end}}</ul>{{end}}
-  {{if .Asking}}<p class="callout" aria-live="polite">{{t $l "entry.discogs.asking"}} <a href="{{entryURL .Folder}}">{{t $l "watch.reload"}}</a></p>
+  {{if .Asking}}{{template "await" (list $l (t $l "entry.discogs.asking") (entryURL .Folder))}}
   {{else if .Discogs}}<form class="btn-row" method="post" action="/eingang/eintragen/discogs"><input type="hidden" name="folder" value="{{.Folder}}">
     <label class="field"><span class="field-label">{{t $l "entry.discogs.address"}}</span><input class="input" type="url" name="adresse" placeholder="https://www.discogs.com/release/…" required></label>
     <button class="btn btn-outline btn-sm">{{t $l "entry.discogs.read"}}</button></form>

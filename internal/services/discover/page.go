@@ -34,12 +34,14 @@ type Trouble struct {
 	Why    model.SourceTrouble
 }
 
-// Overview is what the page shows.
+// Overview is what the page shows, and when it was asked.
 type Overview struct {
 	On        bool
 	Searching bool
-	Ran       bool // a search has asked somebody
-	NoIDs     bool // no artist of the library has a MusicBrainz ID
+	Ran       bool      // a search has asked somebody
+	Asked     time.Time // when a source was last asked, zero if never
+	NoIDs     bool      // no artist of the library has a MusicBrainz ID
+	NotAsked  int       // artists of the library nobody was asked about yet, see notAsked
 	Artists   []model.Similar
 	Albums    []Album
 	Fewer     int // albums not listed
@@ -70,11 +72,47 @@ func (s *Service) Overview() (Overview, error) {
 	if out.Ran, out.Troubles, err = s.troubles(); err != nil {
 		return out, err
 	}
-	if out.Artists, err = s.similar(credits, out.Hidden); err != nil {
+	if out.Asked, err = s.parts.Store.LastTried(); err != nil {
 		return out, err
+	}
+	if out.NotAsked, err = s.notAsked(seeds, time.Now()); err != nil {
+		return out, err
+	}
+	// Without an ID the page lists nothing, whatever was found before.
+	if !out.NoIDs {
+		if out.Artists, err = s.similar(credits, out.Hidden); err != nil {
+			return out, err
+		}
 	}
 	out.Albums, out.Fewer, err = s.missing(seeds, credits, out.Hidden, time.Now())
 	return out, err
+}
+
+// notAsked counts the seeds that lack an ask for similar artists or for their
+// releases: a run takes only perRun of them.
+func (s *Service) notAsked(seeds []model.Seed, now time.Time) (int, error) {
+	asked := map[string]bool{}
+	for _, source := range s.parts.Sources {
+		tried, err := s.parts.Store.Tried(source.Name)
+		if err != nil {
+			return 0, err
+		}
+		for seed := range tried {
+			asked[seed] = true
+		}
+	}
+
+	listed, err := s.listed(now)
+	if err != nil {
+		return 0, err
+	}
+	left := 0
+	for _, seed := range seeds {
+		if _, ok := listed[seed.ID]; !ok || !asked[seed.ID] {
+			left++
+		}
+	}
+	return left, nil
 }
 
 func (s *Service) troubles() (ran bool, out []Trouble, err error) {
