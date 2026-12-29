@@ -69,6 +69,8 @@ Ein Lauf entsteht einmal aus dem, was angeklickt wurde, und ein zweites Mal aus 
 - **Beleg:** `cmd/kontor/health.go:168-185`, `cmd/kontor/outside.go:136-158`, `cmd/kontor/wireoutside.go:47-53`, `:72-90` und `:116-131`, `cmd/kontor/wire.go:304`.
 
 ### 10. Vier Anbindungen an fremde Dienste bauen die Anfrage noch selbst.
+Behoben: #410
+
 - **Was ist:** Neun Anbindungen benutzen inzwischen den gemeinsamen Baustein ganz oder teilweise. MusicBrainz nimmt davon nur das Lesen der Antwort, die Bilder nur einen Teil, Navidrome und der Versand von Meldungen nichts. Umleitungen regeln alle vier selbst, das Tempo alle außer Navidrome, die Größengrenze Navidrome und die Bilder. Navidrome schneidet eine zu große Antwort weiterhin still ab und meldet sie als unlesbar; dasselbe Verhalten bemängelte das letzte Audit bei anderen Diensten.
 - **Was es kostet:** Eine neue Regel für Anfragen nach außen trifft diese vier nicht.
 - **Vorschlag:** Zuerst Navidrome und die Meldungen umstellen, dann MusicBrainz mit seinen Wiederholungen auf den Baustein setzen; bei den Bildern nur das Lesen teilen, weil ihre Regeln für Umleitungen eigene Gründe haben. Die Meldungen behalten, was sie besonders macht: Sie erkennen, ob eine Meldung trotz Fehler ankam, und halten ihre geheime Adresse aus Fehlertexten heraus. Nachtrag: Die Meldungen bleiben eigenständig, weil sie keiner Umleitung folgen und die Antwort bewusst nicht lesen.
