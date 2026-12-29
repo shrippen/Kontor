@@ -42,7 +42,7 @@ func TestBooksAreNoMusic(t *testing.T) {
 	}
 	served(t, s)
 
-	if why, err := s.refusal(ask{kind: askMove, folder: "preview/Audiobooks", lane: autoLane}); why != skipTaken || err != nil {
+	if why, err := s.refusal(ask{kind: askMove, folder: "preview/Audiobooks", wish: wish{Lane: autoLane}}); why != skipTaken || err != nil {
 		t.Errorf("move there: %q, %v", why, err)
 	}
 	if err := s.Pass(context.Background(), time.Now().Add(time.Hour), AlsoImport); err != nil {

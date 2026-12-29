@@ -212,7 +212,7 @@ func (s state) passes(t *testing.T) bool {
 func (s state) stores(t *testing.T) bool {
 	t.Helper()
 	w := s.world(t)
-	must(t, w.previewLocked(context.Background(), w.row(t, s.folder), ask{release: s.release}))
+	must(t, w.previewLocked(context.Background(), w.row(t, s.folder), ask{wish: wish{previewWish: previewWish{Release: s.release}}}))
 	planned, err := w.changes.Planned(s.folder)
 	must(t, err)
 	if planned.ID == 0 {
@@ -243,7 +243,7 @@ func TestButtonAsPass(t *testing.T) {
 	// A preview of the owner holds the folder from a pass, and is what the button stores.
 	t.Run("previewed", func(t *testing.T) {
 		w := fogWorld(t, "auto/Fog", true)
-		must(t, w.previewLocked(context.Background(), w.row(t, "auto/Fog"), ask{release: foggy}))
+		must(t, w.previewLocked(context.Background(), w.row(t, "auto/Fog"), ask{wish: wish{previewWish: previewWish{Release: foggy}}}))
 		must(t, w.Pass(context.Background(), quietNow(), AlsoImport))
 		if w.audioIn(t) != 0 || excused[doubtPreviewed] == "" {
 			t.Error("a pass imports a previewed folder")
@@ -255,7 +255,7 @@ func TestButtonAsPass(t *testing.T) {
 // für Gewählte" makes a new one.
 func TestPreviewManyAfterWrite(t *testing.T) {
 	w := fogWorld(t, "preview/Fog", true)
-	must(t, w.previewLocked(context.Background(), w.row(t, "preview/Fog"), ask{release: foggy}))
+	must(t, w.previewLocked(context.Background(), w.row(t, "preview/Fog"), ask{wish: wish{previewWish: previewWish{Release: foggy}}}))
 	planned, err := w.changes.Planned("preview/Fog")
 	must(t, err)
 	if taken, _, err := w.AskPreviews([]string{"preview/Fog"}); err != nil || taken != 0 {

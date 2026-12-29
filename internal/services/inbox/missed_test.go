@@ -226,7 +226,7 @@ func TestFailingMovedBack(t *testing.T) {
 	if _, ok := w.lastMiss("prepare/Fer"); !ok {
 		t.Fatal("the search did not fail")
 	}
-	for _, move := range []ask{{kind: askMove, folder: "prepare/Fer", lane: previewLane}, {kind: askMove, folder: "preview/Fer", lane: waitLane}} {
+	for _, move := range []ask{{kind: askMove, folder: "prepare/Fer", wish: wish{Lane: previewLane}}, {kind: askMove, folder: "preview/Fer", wish: wish{Lane: waitLane}}} {
 		must(t, w.takeAsked(ctx, move))
 	}
 	row, _ := w.shown(t, "prepare/Fer")

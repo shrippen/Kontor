@@ -61,17 +61,17 @@ func TestPassInboxAway(t *testing.T) {
 // The same for what the owner asks: the preview he has stays good.
 func TestStoreInboxAway(t *testing.T) {
 	w := fogWorld(t, "preview/Fog", true)
-	must(t, w.takeAsked(context.Background(), ask{kind: askPreview, folder: "preview/Fog", release: foggy}))
+	must(t, w.takeAsked(context.Background(), ask{kind: askPreview, folder: "preview/Fog", wish: wish{previewWish: previewWish{Release: foggy}}}))
 	planned, err := w.changes.Planned("preview/Fog")
 	must(t, err)
-	store := ask{kind: askStore, folder: "preview/Fog", change: planned.ID}
+	store := ask{kind: askStore, folder: "preview/Fog", wish: wish{Change: planned.ID}}
 
 	back := w.loseMark(t)
 	if err := w.takeAsked(context.Background(), store); err == nil {
 		t.Error("store: no error")
 	}
 	w.waits(t, "preview/Fog", "store", 1)
-	move := ask{kind: askMove, folder: "preview/Fog", lane: "bootleg"}
+	move := ask{kind: askMove, folder: "preview/Fog", wish: wish{Lane: "bootleg"}}
 	if err := w.shelveLocked(context.Background(), w.row(t, "preview/Fog"), move); err == nil {
 		t.Error("move: no error")
 	}
