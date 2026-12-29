@@ -23,6 +23,10 @@ const (
 	tagMovement    = "MVNM"
 	tagMovementNo  = "MVIN"
 	tagPart        = "PART"
+	// Other names for subtitle and publisher that audiobookshelf reads
+	// (server/utils/prober.js). TagLib calls the ID3 frame TPUB "LABEL".
+	tagSubtitleFrame  = "TIT3"
+	tagPublisherFrame = "TPUB"
 )
 
 // Where audiobookshelf looks for the series of a book and its part, the first
@@ -117,6 +121,8 @@ func BookTags(book model.Book) model.Tags {
 		model.TagDate:        bookYear(book.Date),
 		model.TagASIN:        book.ASIN,
 		model.TagLanguage:    book.Language,
+		model.TagSubtitle:    book.Subtitle,
+		model.TagPublisher:   book.Publisher,
 		tagDescItem:          book.Description,
 	} {
 		if value != "" {
@@ -126,6 +132,12 @@ func BookTags(book model.Book) model.Tags {
 	// Both are "description" to audiobookshelf.
 	if book.Description != "" {
 		out[tagDescription] = nil
+	}
+	if book.Subtitle != "" {
+		out[tagSubtitleFrame] = nil
+	}
+	if book.Publisher != "" {
+		out[tagPublisherFrame], out[model.TagLabel] = nil, nil
 	}
 
 	// Read as series or part where those are missing.
@@ -145,7 +157,8 @@ func BookTags(book model.Book) model.Tags {
 // emptied removes the tags of the fields a book had and shall not have, and
 // those ReadBook would read in their place.
 func emptied(was, now model.Book) model.Tags {
-	instead := map[string][]string{model.TagASIN: {tagAudibleASIN}, tagDescItem: {tagDescription, tagComment}}
+	instead := map[string][]string{model.TagASIN: {tagAudibleASIN}, tagDescItem: {tagDescription, tagComment},
+		model.TagSubtitle: {tagSubtitleFrame}, model.TagPublisher: {tagPublisherFrame, model.TagLabel}}
 	out, tags := model.Tags{}, BookTags(now)
 	for name := range BookTags(was) {
 		if _, stays := tags[name]; stays {

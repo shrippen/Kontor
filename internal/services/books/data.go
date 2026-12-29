@@ -302,11 +302,13 @@ type field struct {
 
 var dataFields = []field{
 	{FieldTitle, func(b model.Book) string { return b.Title }, func(to *model.Book, from model.Book) { to.Title = from.Title }},
+	{FieldSubtitle, func(b model.Book) string { return b.Subtitle }, func(to *model.Book, from model.Book) { to.Subtitle = from.Subtitle }},
 	{FieldAuthors, func(b model.Book) string { return joined(b.Authors) }, func(to *model.Book, from model.Book) { to.Authors = from.Authors }},
 	{FieldNarrators, func(b model.Book) string { return joined(b.Narrators) }, func(to *model.Book, from model.Book) { to.Narrators = from.Narrators }},
 	{FieldSeries, seriesOf, func(to *model.Book, from model.Book) { to.Series = from.Series }},
 	{FieldYear, func(b model.Book) string { return b.Date }, func(to *model.Book, from model.Book) { to.Date = from.Date }},
 	{FieldASIN, func(b model.Book) string { return b.ASIN }, func(to *model.Book, from model.Book) { to.ASIN = from.ASIN }},
+	{FieldPublisher, func(b model.Book) string { return b.Publisher }, func(to *model.Book, from model.Book) { to.Publisher = from.Publisher }},
 	{FieldLanguage, func(b model.Book) string { return b.Language }, func(to *model.Book, from model.Book) { to.Language = from.Language }},
 	{FieldAbout, func(b model.Book) string { return b.Description }, func(to *model.Book, from model.Book) { to.Description = from.Description }},
 }
@@ -358,7 +360,7 @@ var paragraphs = regexp.MustCompile(`\n{3,}`)
 // the form and length these take.
 func cleanBook(b model.Book) model.Book {
 	out := model.Book{ASIN: line(b.ASIN), Title: line(b.Title), Subtitle: line(b.Subtitle), Authors: people(b.Authors),
-		Narrators: people(b.Narrators), Language: line(b.Language), Date: b.Date, Length: max(b.Length, 0)}
+		Narrators: people(b.Narrators), Language: line(b.Language), Publisher: line(b.Publisher), Date: b.Date, Length: max(b.Length, 0)}
 	if len(b.Series) > 0 && line(b.Series[0].Name) != "" {
 		out.Series = []model.BookSeries{{Name: line(b.Series[0].Name), Part: line(b.Series[0].Part)}}
 	}

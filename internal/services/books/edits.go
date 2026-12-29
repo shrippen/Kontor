@@ -16,11 +16,13 @@ type Edits map[BookField]string
 // The fields of the form. A choice of the series takes its part along.
 const (
 	FieldTitle     BookField = "title"
+	FieldSubtitle  BookField = "subtitle"
 	FieldAuthors   BookField = "authors"
 	FieldNarrators BookField = "narrators"
 	FieldSeries    BookField = "series"
 	FieldPart      BookField = "part"
 	FieldYear      BookField = "year"
+	FieldPublisher BookField = "publisher"
 	FieldASIN      BookField = "asin"
 	FieldLanguage  BookField = "language"
 	FieldAbout     BookField = "about"
@@ -36,6 +38,10 @@ func (e Edits) On(b model.Book) model.Book {
 		switch name {
 		case FieldTitle:
 			b.Title = text
+		case FieldSubtitle:
+			b.Subtitle = text
+		case FieldPublisher:
+			b.Publisher = text
 		case FieldAuthors:
 			b.Authors = []string{text}
 		case FieldNarrators:
@@ -61,7 +67,7 @@ func (e Edits) On(b model.Book) model.Book {
 // Texts are the fields of a book as a form has them. Those of what the page
 // showed tell whether something else is stored by now.
 func Texts(b model.Book) map[BookField]string {
-	out := map[BookField]string{FieldTitle: b.Title, FieldAuthors: joined(b.Authors), FieldNarrators: joined(b.Narrators), FieldYear: b.Date,
+	out := map[BookField]string{FieldTitle: b.Title, FieldSubtitle: b.Subtitle, FieldPublisher: b.Publisher, FieldAuthors: joined(b.Authors), FieldNarrators: joined(b.Narrators), FieldYear: b.Date,
 		FieldASIN: b.ASIN, FieldLanguage: b.Language, FieldAbout: b.Description, FieldSeries: "", FieldPart: ""}
 	if len(b.Series) > 0 {
 		out[FieldSeries], out[FieldPart] = b.Series[0].Name, b.Series[0].Part

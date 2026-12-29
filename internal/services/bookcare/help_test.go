@@ -330,7 +330,7 @@ func (j *joiner) Join(ctx context.Context, parts []ffmpeg.Part, chapters []model
 // typed is a book entered by hand, each field.
 func typed(b model.Book) books.Edits {
 	out := books.Edits{books.FieldTitle: b.Title, books.FieldAuthors: strings.Join(b.Authors, model.PeopleSep), books.FieldNarrators: strings.Join(b.Narrators, model.PeopleSep), books.FieldSeries: "", books.FieldPart: "",
-		books.FieldYear: b.Date, books.FieldASIN: b.ASIN, books.FieldLanguage: b.Language, books.FieldAbout: b.Description}
+		books.FieldYear: b.Date, books.FieldSubtitle: b.Subtitle, books.FieldPublisher: b.Publisher, books.FieldASIN: b.ASIN, books.FieldLanguage: b.Language, books.FieldAbout: b.Description}
 	if len(b.Series) > 0 {
 		out[books.FieldSeries], out[books.FieldPart] = b.Series[0].Name, b.Series[0].Part
 	}

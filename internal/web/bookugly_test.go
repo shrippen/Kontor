@@ -153,7 +153,7 @@ func TestArrivalLocked(t *testing.T) {
 	if _, err := a.db.Exec("UPDATE changes SET state = ? WHERE id = ?", model.StateStuck, found.Change.ID); err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(a.page(t, arrivalAt("", fogArrival), "noch nicht zu Ende"), " disabled"); n != 9 {
+	if n := strings.Count(a.page(t, arrivalAt("", fogArrival), "noch nicht zu Ende"), " disabled"); n != 11 {
 		t.Errorf("%d fields locked", n)
 	}
 }

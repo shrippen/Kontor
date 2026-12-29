@@ -333,7 +333,18 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	if gone > 0 {
 		out.Gone = time.Unix(gone, 0)
 	}
-	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen), optional(auto, &out.Auto))
+	return out, errors.Join(draftOf(draft, &out), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen), optional(auto, &out.Auto))
+}
+
+// draftOf reads the draft of a book. One stored before subtitle and publisher
+// were fields says nothing of them, so those of the files count.
+func draftOf(text string, book *model.WaitingBook) error {
+	if text == "" {
+		return nil
+	}
+	files := book.Book.Clean()
+	book.Draft = &model.Book{Subtitle: files.Subtitle, Publisher: files.Publisher}
+	return json.Unmarshal([]byte(text), book.Draft)
 }
 
 // optional reads a JSON column where "" is nil.

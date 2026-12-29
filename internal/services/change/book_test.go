@@ -34,7 +34,7 @@ var (
 	bookPlaces = map[string]model.Place{"joined": joinedBook, "ready": readyBook}
 )
 
-var fog = model.Book{Title: "Fog", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob Ray"}, Date: "2020-05-01", Description: "It is dark.\n\nVery."}
+var fog = model.Book{Title: "Fog", Subtitle: "A Novel", Publisher: "House", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob Ray"}, Date: "2020-05-01", Description: "It is dark.\n\nVery."}
 
 // newShelf is a library of books with a work folder that is not there yet,
 // beside a music library.
@@ -110,7 +110,8 @@ func (w world) checkBook(t *testing.T, what string, before snapshot) {
 		t.Errorf("%s: library %q", what, got)
 	}
 	tags, err := scan.Tags(w.path(model.Place{Root: model.RootLibrary, Rel: bookFile}))
-	if err != nil || tags["ALBUM"][0] != "Fog" || tags["COMPOSER"][0] != "Bob Ray" || tags["DATE"][0] != "2020" || tags["MOOD"][0] != "mine" || len(tags["SERIES"]) != 0 {
+	if err != nil || tags["ALBUM"][0] != "Fog" || tags["COMPOSER"][0] != "Bob Ray" || tags["DATE"][0] != "2020" || tags["MOOD"][0] != "mine" || len(tags["SERIES"]) != 0 ||
+		plan.ReadBook(tags).Subtitle != "A Novel" || plan.ReadBook(tags).Publisher != "House" {
 		t.Errorf("%s: tags %v %v", what, tags, err)
 	}
 

@@ -23,6 +23,8 @@ func ReadBook(tags model.Tags) model.Book {
 		Narrators:   SplitPeople(wrkit.Values(tags, model.TagComposer)),
 		ASIN:        firstTag(tags, model.TagASIN, tagAudibleASIN),
 		Language:    firstTag(tags, model.TagLanguage),
+		Subtitle:    firstTag(tags, model.TagSubtitle, tagSubtitleFrame),
+		Publisher:   firstTag(tags, model.TagPublisher, tagPublisherFrame, model.TagLabel),
 		Description: firstTag(tags, tagDescItem, tagDescription, tagComment),
 	}
 	if year := wrkit.Year(tags, model.TagDate); year > 0 {

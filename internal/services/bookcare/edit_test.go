@@ -106,7 +106,8 @@ func TestEditBook(t *testing.T) {
 	w := shelved(t, "a.m4b")
 	before := testkit.Tree(t, w.library())
 
-	want := w.wanted(t, books.Edits{books.FieldTitle: "Mist", books.FieldNarrators: "Bob", books.FieldAbout: "New."})
+	want := w.wanted(t, books.Edits{books.FieldTitle: "Mist", books.FieldNarrators: "Bob", books.FieldAbout: "New.",
+		books.FieldSubtitle: "A Tale", books.FieldPublisher: "Home"})
 	want.Cover, want.Picture = CoverUploaded, jpegData(t, 1)
 	now := w.previewed(t, want)
 	if now.Failed != nil || now.Planned == nil || now.Planned.Kind != model.ChangeEdit {
@@ -137,8 +138,11 @@ func TestEditBook(t *testing.T) {
 func (w intake) saysMist(t *testing.T, picture []byte) {
 	t.Helper()
 	tags := w.tagsOf(t, "a.m4b")
-	if tags["ALBUM"][0] != "Mist" || tags["TITLE"][0] != "Mist" || tags["COMPOSER"][0] != "Bob" || tags["MOOD"][0] != "mine" {
-		t.Errorf("tags: %v", tags)
+	for name, want := range map[string]string{"ALBUM": "Mist", "TITLE": "Mist", "SUBTITLE": "A Tale", "COMPOSER": "Bob",
+		"PUBLISHER": "Home", "MOOD": "mine"} {
+		if !slices.Equal(tags[name], []string{want}) {
+			t.Errorf("%s = %q, want %q", name, tags[name], want)
+		}
 	}
 	for name, content := range map[string]string{"desc.txt": "New.\n", "reader.txt": "Bob\n", "cover.jpg": string(picture)} {
 		if got, err := os.ReadFile(w.annPath("Fog/" + name)); err != nil || string(got) != content {
@@ -148,7 +152,8 @@ func (w intake) saysMist(t *testing.T, picture []byte) {
 
 	w.rescan(t)
 	got := book(t, w.Service, editedFog)
-	if got.Title != "Mist" || got.Description != "New." || !slices.Equal(got.Narrators, []string{"Bob"}) || got.Color == "" {
+	if got.Title != "Mist" || got.Description != "New." || !slices.Equal(got.Narrators, []string{"Bob"}) || got.Color == "" ||
+		got.Subtitle != "A Tale" || got.Publisher != "Home" {
 		t.Errorf("catalogue: %+v", got)
 	}
 }

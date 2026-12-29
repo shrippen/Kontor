@@ -73,6 +73,7 @@ trash: /srv/media/.kontor-trash
 # end of this file; the file gets .m4b by itself.
 # Fields:    $asin $author (all: "Ann, Bob") $haspart (1 if there is a part)
 #            $inseries (1 for a book of a series) $language $narrator (all)
+#            $publisher $subtitle
 #            $part ("1", "2.5", "1-3") $series $title $year
 # Functions: those of the music but %aunique; %if{$part,...} takes a part 0
 #            for none, so ask $haspart

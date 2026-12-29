@@ -22,7 +22,7 @@ const shownField = "war."
 
 // bookInputs are the inputs of the form and what they are to the service.
 var bookInputs = map[string]books.BookField{
-	"titel": books.FieldTitle, "autoren": books.FieldAuthors, "sprecher": books.FieldNarrators, "reihe": books.FieldSeries,
+	"titel": books.FieldTitle, "untertitel": books.FieldSubtitle, "verlag": books.FieldPublisher, "autoren": books.FieldAuthors, "sprecher": books.FieldNarrators, "reihe": books.FieldSeries,
 	"teil": books.FieldPart, "jahr": books.FieldYear, "asin": books.FieldASIN, "sprache": books.FieldLanguage, "beschreibung": books.FieldAbout,
 }
 

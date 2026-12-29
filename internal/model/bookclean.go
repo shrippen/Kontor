@@ -37,6 +37,7 @@ func SplitSeries(text string) (name, number string) {
 // number in its name is its part, unless there is another: that stays to be seen.
 func (b Book) Clean() Book {
 	b.Title, b.Subtitle, b.Language, b.Date = OneLine(b.Title), OneLine(b.Subtitle), OneLine(b.Language), OneLine(b.Date)
+	b.Publisher = OneLine(b.Publisher)
 	b.ASIN = strings.ToUpper(OneLine(b.ASIN))
 	if found := fullDate.FindStringSubmatch(b.Date); found != nil {
 		b.Date = found[1]

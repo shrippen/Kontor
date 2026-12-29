@@ -16,9 +16,11 @@ func TestReadAgain(t *testing.T) {
 		keeps  bool
 	}{
 		"nothing new": {`json_set(entry, '$.Again', json('true'))`, true},
-		"desc.txt":    {`json_set(entry, '$.Again', json('true'), '$.Description', '')`, false},
-		"cover.jpg":   {`json_set(entry, '$.Again', json('true'), '$.CoverFrom', '')`, false},
-		"chapters":    {`json_set(entry, '$.Again', json('true'), '$.Chapters', json('[]'))`, false},
+		// As migration 0086 leaves a book, to have it read once more.
+		"not heard": {`json_remove(entry, '$.Files[0].Said')`, true},
+		"desc.txt":  {`json_set(entry, '$.Again', json('true'), '$.Description', '')`, false},
+		"cover.jpg": {`json_set(entry, '$.Again', json('true'), '$.CoverFrom', '')`, false},
+		"chapters":  {`json_set(entry, '$.Again', json('true'), '$.Chapters', json('[]'))`, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newIntake(t)
@@ -41,6 +43,9 @@ func TestReadAgain(t *testing.T) {
 			}
 			w.pass(t)
 			after := w.arrival(t, fogFolder)
+			if after.Files[0].Said == nil {
+				t.Error("not read anew")
+			}
 			if (after.Change != nil) != one.keeps || after.Work != before.Work {
 				t.Errorf("preview %v, joined in %q", after.Change != nil, after.Work)
 			}
