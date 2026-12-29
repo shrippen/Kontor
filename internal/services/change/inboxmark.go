@@ -122,6 +122,29 @@ const (
 	InboxAbsent                      // there is no such folder, and none was known
 )
 
+// waitingForInbox are the changes of all libraries that are not over and need
+// the inbox: the next repair goes on with them in the folder that is adopted.
+func (l Libraries) waitingForInbox() ([]int64, error) {
+	var out []int64
+	for _, s := range l {
+		open, err := s.changes.Open()
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range open {
+			change, err := s.changes.Get(id)
+			if err != nil {
+				return nil, err
+			}
+			if usesInbox(change) {
+				out = append(out, id)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
 // adoptInbox takes what the owner says is the inbox: the mark it has, else a
 // new one. The known one is never written again: the empty mount point would
 // carry it, and pass for the disk from then on.

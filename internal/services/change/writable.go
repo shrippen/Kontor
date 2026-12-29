@@ -51,8 +51,23 @@ func (s *Service) Writable() error {
 	return nil
 }
 
+// InboxWritable is Writable for what takes from the inbox or writes there: its
+// disk has to be there too. Asked before the work, no album is blamed for it,
+// and no preview is left behind.
+func (s *Service) InboxWritable() error {
+	if err := s.Writable(); err != nil {
+		return err
+	}
+	if err := s.PresentInbox(); err != nil {
+		s.Refuse(err)
+		return err
+	}
+	return nil
+}
+
 // TryWritable is Writable that waits for no other writer: ErrBusy while one
-// holds the lock. For what only a page asks.
+// holds the lock. For what only the pages of the inbox ask, so the inbox has to
+// be there as well.
 func (s *Service) TryWritable() (err error) {
 	defer func() { s.keep(err) }()
 
@@ -67,5 +82,5 @@ func (s *Service) TryWritable() (err error) {
 	if err := s.identify(); err != nil {
 		return s.named(err)
 	}
-	return nil
+	return s.PresentInbox()
 }

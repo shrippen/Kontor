@@ -396,3 +396,27 @@ func TestUndoNeedsTheInbox(t *testing.T) {
 		t.Errorf("mounted again: %v", err)
 	}
 }
+
+// The inbox away is nothing about one album: work that takes from it asks first
+// and waits, what only concerns the library goes on.
+func TestInboxWritable(t *testing.T) {
+	w := newWorld(t)
+	if err := w.good().InboxWritable(); err != nil {
+		t.Fatal(err)
+	}
+	back := w.away(t)
+	s := w.good()
+	if err := s.InboxWritable(); !errors.Is(err, change.ErrInbox) || !change.Unwritable(err) {
+		t.Errorf("asked: %v, unwritable %v", err, change.Unwritable(err))
+	}
+	if err := s.TryWritable(); !errors.Is(err, change.ErrInbox) || !errors.Is(s.Known().Err, change.ErrInbox) {
+		t.Errorf("for a page: %v, %v", err, s.Known().Err)
+	}
+	if err := s.Writable(); err != nil {
+		t.Errorf("the library: %v", err)
+	}
+	back()
+	if err := s.InboxWritable(); err != nil || s.Known().Err != nil {
+		t.Errorf("back: %v, %v", err, s.Known().Err)
+	}
+}

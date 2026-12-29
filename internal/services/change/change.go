@@ -213,9 +213,9 @@ func (s *Service) once(change model.Change) error {
 }
 
 // Unwritable says whether err is about the library as a whole (not the
-// known one, not mounted, read-only), not about one album.
+// known one, not mounted, read-only) or the inbox, not about one album.
 func Unwritable(err error) bool {
-	return errors.Is(err, ErrLibrary) || errors.Is(err, ErrNewLibrary) || errors.Is(err, errNoMark) ||
+	return errors.Is(err, ErrLibrary) || errors.Is(err, ErrNewLibrary) || errors.Is(err, errNoMark) || errors.Is(err, ErrInbox) ||
 		errors.Is(err, apply.ErrFolder) || errors.Is(err, apply.ErrReadOnly) ||
 		errors.Is(err, errUnmarked) || errors.Is(err, errBackupAway)
 }

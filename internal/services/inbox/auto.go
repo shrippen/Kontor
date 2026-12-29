@@ -130,9 +130,9 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 		return s.matches.Set(f)
 	}
 
-	// Before each album: the library not mounted is no album's
+	// Before each album: the library or the inbox not mounted is no album's
 	// fault, and a preview made then would be left behind.
-	if err := s.changes.Writable(); err != nil {
+	if err := s.changes.InboxWritable(); err != nil {
 		return err
 	}
 	s.importing.Store(&f.Folder)

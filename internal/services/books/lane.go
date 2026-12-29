@@ -117,6 +117,9 @@ func (s *Service) toLane(ctx context.Context, folder, to string) error {
 	if err != nil {
 		return err
 	}
+	if err := lib.Changes.InboxWritable(); err != nil {
+		return err
+	}
 	b := build{s: s, lib: lib, book: book}
 	if err := b.unchanged(ctx); err != nil {
 		return err

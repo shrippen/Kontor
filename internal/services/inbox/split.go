@@ -150,7 +150,7 @@ func (s *Service) splitLocked(ctx context.Context, f model.Found, seen string) e
 		slog.Warn("ask dropped: the folder is not what was shown", "folder", f.Folder)
 		return nil
 	}
-	if err := s.changes.Writable(); err != nil {
+	if err := s.changes.InboxWritable(); err != nil {
 		return err
 	}
 

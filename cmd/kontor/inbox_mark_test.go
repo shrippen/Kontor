@@ -14,6 +14,7 @@ import (
 	"kontor/internal/db"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/health"
 	"kontor/internal/testkit"
@@ -114,4 +115,25 @@ func TestAdoptSaysInbox(t *testing.T) {
 			t.Errorf("shut: %v", err)
 		}
 	})
+}
+
+// adopt that gives the inbox another mark tells of the changes that wait for it.
+func TestAdoptTellsWaiting(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, false)
+	onDatabase(t, func(d *sql.DB) {
+		step := model.Step{Kind: model.StepMove, From: model.Place{Root: model.RootInbox, Rel: "auto/Fog/1.mp3"}, To: model.Place{Root: model.RootTrash, Rel: "t/1.mp3"}}
+		change := model.Change{Kind: model.ChangeImport, Title: "Fog", Folder: "auto/Fog", State: model.StateRunning, Steps: []model.Step{step}}
+		if _, err := repos.NewChanges(d).Add(change); err != nil {
+			t.Fatal(err)
+		}
+	})
+	const hint = "changes [1] wait for the inbox"
+	if out := kontor(t, "adopt"); strings.Contains(out, hint) {
+		t.Errorf("nothing new: %q", out)
+	}
+	unmounted(t, folders[model.RootInbox])
+	if out := kontor(t, "adopt"); !strings.Contains(out, hint) {
+		t.Errorf("a new mark: %q", out)
+	}
 }

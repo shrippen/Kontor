@@ -41,8 +41,8 @@ type sight struct {
 // a folder that has it may be a copy.
 //
 // With the music the inbox of all libraries is adopted too; told gets what was
-// done with it.
-func (l Libraries) Adopt(name string, told ...func(InboxAdoption)) error {
+// done with it and, if it has another mark now, which changes wait for it.
+func (l Libraries) Adopt(name string, told ...func(InboxAdoption, []int64)) error {
 	s := l[name]
 	unlock, err := s.writer.Lock()
 	if err != nil {
@@ -82,8 +82,14 @@ func (l Libraries) Adopt(name string, told ...func(InboxAdoption)) error {
 	if err != nil {
 		return fmt.Errorf("%s is adopted; only the mark of the inbox is missing: %w", called(name), err)
 	}
+	var waiting []int64
+	if did == InboxMarked || did == InboxTaken {
+		if waiting, err = l.waitingForInbox(); err != nil {
+			return err
+		}
+	}
 	for _, tell := range told {
-		tell(did)
+		tell(did, waiting)
 	}
 	return nil
 }

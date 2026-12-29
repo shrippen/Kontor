@@ -175,7 +175,12 @@ func (a *app) adopt(out io.Writer, name string) error {
 		return fmt.Errorf("%s names no library %q", settings.FileName, name)
 	}
 	inbox := a.set.Folders()[model.RootInbox]
-	tell := func(did change.InboxAdoption) { fmt.Fprintf(out, inboxAdopted[did]+"\n", inbox) }
+	tell := func(did change.InboxAdoption, waiting []int64) {
+		fmt.Fprintf(out, inboxAdopted[did]+"\n", inbox)
+		if len(waiting) > 0 {
+			fmt.Fprintf(out, inboxWaiting+"\n", waiting)
+		}
+	}
 	if err := a.libraries.Adopt(name, tell); err != nil {
 		return err
 	}
@@ -186,6 +191,11 @@ func (a *app) adopt(out io.Writer, name string) error {
 	fmt.Fprintf(out, "the library %q is adopted\n", name)
 	return nil
 }
+
+// inboxWaiting warns of a wrong adopt: there is no refusal, as a change that
+// waits could never end if the inbox is new indeed.
+const inboxWaiting = "changes %v wait for the inbox: Kontor goes on with them in this folder. " +
+	"If it is not their disk, mount that one and run \"kontor adopt\" again"
 
 // inboxAdopted says what adopt did with the inbox.
 var inboxAdopted = map[change.InboxAdoption]string{

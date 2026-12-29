@@ -125,7 +125,7 @@ func (b build) ready() error {
 
 // target is where the m4b goes in the library, which must have room for it.
 func (b build) target() (string, error) {
-	if err := b.lib.Changes.Writable(); err != nil {
+	if err := b.lib.Changes.InboxWritable(); err != nil {
 		return "", err
 	}
 	to, err := b.lib.Place(b.book.Wanted())
