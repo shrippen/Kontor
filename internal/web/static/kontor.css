@@ -29,7 +29,7 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 [data-item]{scroll-margin-top:5rem}
 /* What a key scrolls to stays above the menu of a phone. */
 @media(max-width:640px){html{scroll-padding-bottom:calc(var(--h-l) + 1rem + env(safe-area-inset-bottom,0px))}}
-tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
+tr[data-item]:focus,li[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .signin{max-width:22rem;margin:4rem auto}
 .scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0;overflow-wrap:anywhere}
 #liste{scroll-margin-top:5rem;margin-top:2rem}
@@ -58,6 +58,8 @@ tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .series-shelf{display:flex;flex-wrap:wrap;gap:1.8rem 2.4rem}
 .series-shelf>section{max-width:100%}
 .series-shelf h2{width:0;min-width:100%;overflow-wrap:anywhere}
+.volumes{display:flex;flex-direction:column;align-items:flex-start;gap:.6rem;margin-bottom:1rem}
+.series-shelf .volumes{width:0;min-width:100%;overflow-wrap:anywhere}
 .series-shelf .cover-wall{display:flex;flex-wrap:wrap}
 .series-shelf .cover{width:10.5rem}
 @media(max-width:640px){.series-shelf>section{width:100%}.series-shelf .cover{width:calc(50% - .5rem)}}

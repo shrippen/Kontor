@@ -352,3 +352,19 @@ func TestTypingThenPick(t *testing.T) {
 	b.wait(`document.querySelectorAll("[aria-pressed=true]").length === 1`)
 	b.noErrors()
 }
+
+// A pick from a later page of the old list comes to the first of the new one.
+func TestTypingThenPickPage(t *testing.T) {
+	demand(t)
+	server, _ := wallSite(t, 400)
+	asked, _ := holdFirst(t, server, searching("alpha"))
+	b := signedIn(t, server, "/bibliothek?auswahl=1&seite=3")
+	b.focusSearch()
+
+	b.typeText("alpha")
+	awaited(t, asked)
+	b.eval(`window.old = true; document.querySelector("button[name=wie]").click()`)
+	b.wait(`!window.old && ` + searchBox + `?.value === "alpha"`)
+	b.wait(`!new URL(location.href).searchParams.has("seite") && !location.hash`)
+	b.noErrors()
+}

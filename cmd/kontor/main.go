@@ -97,7 +97,7 @@ func (a *app) serve(ctx context.Context) error {
 	tell := a.tellNavidrome(ctx)
 	for _, work := range []func(context.Context){
 		a.fetch.Serve, a.noteCut, a.backup, a.measure, a.rescan, a.checkSound, a.findDoubles, a.findFakes, a.checkTags, a.checkRevised,
-		a.watchInbox, a.books.Watch, a.artists.Run, a.suggest, a.askMachine, a.report,
+		a.watchInbox, a.books.Watch, a.artists.Run, a.suggest, a.renewVolumes, a.askMachine, a.report,
 	} {
 		a.start(ctx, work)
 	}

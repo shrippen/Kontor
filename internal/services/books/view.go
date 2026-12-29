@@ -110,7 +110,7 @@ type Query struct {
 
 // Find returns the books that fit q, in its order.
 func Find(books []model.BookEntry, q Query) []model.BookEntry {
-	text, series := fold(q.Text), seriesKey(q.Text)
+	text, series := fold(q.Text), model.SeriesKey(q.Text)
 	var found []keyed
 	for _, book := range books {
 		k := keyOf(book)
@@ -136,7 +136,7 @@ type keyed struct {
 func keyOf(book model.BookEntry) keyed {
 	k := keyed{BookEntry: book, author: fold(strings.Join(book.Authors, " ")), title: fold(book.Title)}
 	if len(book.Series) > 0 {
-		k.series, k.part = seriesKey(book.Series[0].Name), book.Series[0].Part
+		k.series, k.part = model.SeriesKey(book.Series[0].Name), book.Series[0].Part
 	}
 	return k
 }
@@ -156,10 +156,6 @@ func compare(a, b keyed, order Order) int {
 // fold is a name as it is searched and sorted: "Mo\u0308we", typed as two signs,
 // is "möwe".
 func fold(name string) string { return strings.ToLower(norm.NFC.String(name)) }
-
-// seriesKey is what the volumes of one series share, however its name is
-// typed: "Möwe " and "möwe" are one.
-func seriesKey(name string) string { return model.AnyCaseForm(strings.TrimSpace(name)) }
 
 // leading is the number a part starts with: "1.25" of "1.25-2".
 var leading = regexp.MustCompile(`^\d+(\.\d+)?`)

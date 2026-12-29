@@ -60,12 +60,17 @@
     }
   }
 
-  // carry has a pick come back to the text in box; false for other forms.
-  function carry(picking, box) {
+  // carry has a pick come back to the text in box, for another text than listed
+  // to the top of its list; false for other forms.
+  function carry(picking, box, listed) {
     const action = new URL(picking.getAttribute("action"), location.href);
     if (action.pathname !== "/auswahl") return false;
     if (box.value) action.searchParams.set(box.name, box.value);
     else action.searchParams.delete(box.name);
+    if (box.value !== listed) {
+      action.searchParams.delete("seite");
+      picking.querySelector("[name=stelle]")?.remove();
+    }
     picking.setAttribute("action", action.pathname + action.search);
     return true;
   }
@@ -147,9 +152,11 @@
   });
 
   // A pick sent before the answer comes back to the text as typed. On view,
-  // so that it runs before swap.js reads the address of the form.
+  // so before swap.js reads the address. If the pick fails, the search goes on.
   view.addEventListener("submit", (event) => {
-    if (window.kontorTyped.carry(event.target, box)) stop();
+    if (!window.kontorTyped.carry(event.target, box, listed)) return;
+    stop();
+    timer = setTimeout(search, RETRY);
   }, { signal: window.pageSignal });
 
   form.addEventListener("submit", stop);

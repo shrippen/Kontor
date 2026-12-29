@@ -10,6 +10,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/library"
+	"kontor/internal/services/volumes"
 )
 
 // booksPath leads to the libraries of audiobooks, each below its name.
@@ -27,6 +28,7 @@ func (s *server) bookRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+booksPath+"/{library}/wartung/nachsehen", s.lookState)
 	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/nachsehen", s.look)
 	mux.HandleFunc("GET "+booksPath+"/{library}/cover/{folder...}", s.bookCover)
+	mux.HandleFunc("POST "+booksPath+"/{library}/reihen", s.askVolumes)
 }
 
 func shelfPath(library string) string { return booksPath + "/" + url.PathEscape(library) }
@@ -82,6 +84,10 @@ type booksData struct {
 	Groups     []books.Group // bySeries, else Books
 	Books      []model.BookEntry
 	More, Back string // links to the pages beside this one, or ""
+
+	Volumes map[string]volumes.State // of the series of Groups, by name
+	Asking  bool                     // some of them are being asked
+	Address string                   // the query of this page, to come back
 }
 
 // bySeries is the look that puts the volumes of a series together.
@@ -109,6 +115,11 @@ func (s *server) booksPage(w http.ResponseWriter, r *http.Request) {
 		if len(pages) > 0 {
 			data.Groups = pages[page]
 		}
+		data.Address = params.Encode()
+		if data.Volumes, data.Asking, err = s.volumesOf(name, data.Groups); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 		s.showBooks(w, r, "buecher", name, data)
 		return
 	}
@@ -130,6 +141,7 @@ type bookData struct {
 
 	Volumes    books.Row // others of its series
 	AllVolumes string    // the query that lists them all, if not all are shown; or ""
+	State      volumes.State
 }
 
 // manyChapters is from how many on the chapters of a book are folded.
@@ -161,6 +173,14 @@ func (s *server) bookPage(w http.ResponseWriter, r *http.Request) {
 	if data.Volumes, err = s.books.Volumes(name, book, volumesShown); err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	if data.Volumes.Series != "" {
+		known, err := s.volumes.Of(name, []string{data.Volumes.Series}, time.Now())
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		data.State = known[data.Volumes.Series]
 	}
 	if data.Volumes.All > len(data.Volumes.Near) {
 		data.AllVolumes = "?" + url.Values{lookParam: {bySeries}, "q": {data.Volumes.Series}}.Encode()

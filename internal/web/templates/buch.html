@@ -1,4 +1,4 @@
-{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$b := .Book}}{{$cover := thumbURL .Library $b.Folder}}
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{if .State.Waiting}}{{template "volumes-wait" (list $l (bookURL .Library .Book.Folder))}}{{end}}{{$b := .Book}}{{$cover := thumbURL .Library $b.Folder}}
 <header class="hero-album">
   <div class="hero-glow" aria-hidden="true">{{template "picture" (list .Color $cover)}}</div>
   <div class="hero-body">{{template "picture" (list .Color $cover)}}
@@ -18,8 +18,9 @@
   {{if $b.Unchaptered}}<p>{{t $l "book.unchaptered"}}</p>{{end}}
   <div data-plain>{{if .Folded}}<details class="fold"><summary>{{t $l "book.chapters.all" (num $l (len .Chapters))}}</summary>{{template "chapters" (list $l .Chapters)}}</details>{{else if .Chapters}}{{template "chapters" (list $l .Chapters)}}{{else if $b.Again}}<p>{{t $l "book.unread"}}</p>{{else if not $b.Unchaptered}}<p>{{t $l "book.nochapters"}}</p>{{end}}</div></section>
 
-  {{if .Volumes.Near}}<section><h2 class="h-label">{{t $l "book.volumes" .Volumes.Series}}</h2>
-  <div class="strip-covers is-wide">{{range .Volumes.Near}}<a class="cover" href="{{bookURL $.Data.Library .Folder}}">{{template "titled" (list .Color (thumbURL $.Data.Library .Folder) .Title)}}<b>{{.Title}}</b>{{with (index .Series 0).Part}}<small>{{t $l "book.volume" .}}</small>{{end}}</a>{{end}}</div>
+  {{if .Volumes.Series}}<section><h2 class="h-label">{{t $l "book.volumes" .Volumes.Series}}</h2>
+  {{template "volumes" (list $l .State .Library .Volumes.Series $b.Folder "")}}
+  {{if .Volumes.Near}}<div class="strip-covers is-wide">{{range .Volumes.Near}}<a class="cover" href="{{bookURL $.Data.Library .Folder}}">{{template "titled" (list .Color (thumbURL $.Data.Library .Folder) .Title)}}<b>{{.Title}}</b>{{with (index .Series 0).Part}}<small>{{t $l "book.volume" .}}</small>{{end}}</a>{{end}}</div>{{end}}
   {{if .AllVolumes}}<p><a href="{{shelfURL .Library}}{{.AllVolumes}}">{{t $l "book.volumes.all"}}</a></p>{{end}}</section>{{end}}
 
   <section><h2 class="h-label">{{t $l "tab.dateien"}}</h2>
