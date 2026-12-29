@@ -662,7 +662,7 @@ inbox.said.store.failed.many: "%s folders not stored"
 inbox.said.new.many: "%s new folders in the inbox"
 inbox.stalled: "Kontor cannot look through the inbox:"
 inbox.blocked.shut: "Not by itself: folders of the library cannot be read (see upkeep)."
-inbox.blocked.refused: "Not by itself: Kontor cannot write the library, see the note about it."
+inbox.blocked.refused: "Not by itself: Kontor cannot store anything now, see the note about it."
 inbox.newlibrary: "The library is empty and not confirmed yet: Kontor stores nothing. If the empty folder is right, run once:"
 inbox.refused: "Kontor cannot store anything:"
 inbox.action: Action

@@ -29,16 +29,20 @@ func (s *Service) Known() Writability {
 func (s *Service) Refuse(err error) { s.known.Store(&Writability{Asked: true, Err: err}) }
 
 // keep keeps what the library answered. Another writer says nothing of it, nor
-// does the read-only switch.
+// does the read-only switch. That it can be written says nothing of an inbox
+// that is away: only who asked the inbox may forget that (allow).
 func (s *Service) keep(err error) {
 	switch {
 	case errors.Is(err, ErrBusy), errors.Is(err, apply.ErrReadOnly):
 	case err != nil:
 		s.Refuse(err)
-	default:
-		s.known.Store(&Writability{Asked: true})
+	case !errors.Is(s.Known().Err, ErrInbox):
+		s.allow()
 	}
 }
+
+// allow keeps that nothing stands in the way.
+func (s *Service) allow() { s.known.Store(&Writability{Asked: true}) }
 
 // Writable says whether a change may run now: the library is the known
 // one and no other writer holds it long.
@@ -62,6 +66,7 @@ func (s *Service) InboxWritable() error {
 		s.Refuse(err)
 		return err
 	}
+	s.allow()
 	return nil
 }
 
@@ -82,5 +87,9 @@ func (s *Service) TryWritable() (err error) {
 	if err := s.identify(); err != nil {
 		return s.named(err)
 	}
-	return s.PresentInbox()
+	if err := s.PresentInbox(); err != nil {
+		return err
+	}
+	s.allow()
+	return nil
 }

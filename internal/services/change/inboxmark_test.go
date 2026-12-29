@@ -415,6 +415,9 @@ func TestInboxWritable(t *testing.T) {
 	if err := s.Writable(); err != nil {
 		t.Errorf("the library: %v", err)
 	}
+	if !errors.Is(s.Known().Err, change.ErrInbox) {
+		t.Errorf("forgotten after the library answered: %v", s.Known().Err)
+	}
 	back()
 	if err := s.InboxWritable(); err != nil || s.Known().Err != nil {
 		t.Errorf("back: %v, %v", err, s.Known().Err)
