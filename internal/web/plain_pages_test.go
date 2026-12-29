@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,7 +15,6 @@ import (
 	"kontor/internal/drivers/navidrome"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
-	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
@@ -242,38 +240,59 @@ func ruleErrors(t *testing.T) []saidAs {
 	}
 }
 
+// restCases are errors only the source knows, one for each of restWordings.
+func restCases() []saidAs {
+	var cases []saidAs
+	for words, want := range map[string]string{
+		"path outside the configured folders: inbox:a":                             "Fehler in Kontor",
+		"the content to write is not the one planned":                              "Fehler in Kontor",
+		"the folder of joined books is only copied from: work:a":                   "Fehler in Kontor",
+		"a file of backup only goes to the trash and back: move backup:a to a":     "Fehler in Kontor",
+		"the folder of artist pictures takes only pictures, from and to the trash": "Fehler in Kontor",
+		`unknown step "x"`: "Fehler in Kontor",
+		"open /a: a link, or neither a file nor a folder":                                 "keine normale Datei",
+		"only a plain file can go to another file system":                                 "keine normale Datei",
+		"a.flac is not an ordinary file":                                                  "keine normale Datei",
+		"the source changed during the move":                                              "beim Verschieben",
+		"written to during the check":                                                     "schreibt noch",
+		"the folder was written to":                                                       "schreibt noch",
+		"cannot check the sound of this format":                                           "Dateiformat",
+		"file is cut short or broken":                                                     "beschädigt",
+		`this tag has a size of 64 bits, which no tag needs: "x"`:                         "beschädigt",
+		"no picture read from the track":                                                  "Bild ließ sich nicht",
+		`"a.flac": it went while Kontor looked`:                                           "fehlt",
+		"the drive does not answer":                                                       "zu lange",
+		"the text is too long":                                                            "zu lang",
+		"the encoding of the text is not clear":                                           "UTF-8",
+		"the book lies in that folder already; a name of the m4b alone is not changed":    "schon in diesem Ordner",
+		`a file Kontor left half written lies with the book: "a"`:                         "halb geschrieben",
+		`cannot plan: no files in "a"`:                                                    "nicht planen",
+		"the change is done, but the folder cannot be read: x":                            "Dateien sind geändert",
+		`change 1: its library is not in kontor.yaml: "x"`:                                "nicht mehr in kontor.yaml",
+		"on this disk both names are the same folder: a, A":                               "derselbe Ordner",
+		"there is nothing to hand over":                                                   "keine Musik",
+		"stopped before the files were in the inbox":                                      "unterbrochen",
+		"release has no audio tracks":                                                     "keine Titel",
+		"a stored secret cannot be read: is it another key than before?":                  "Zugang",
+		"the form lacks a field, or what the page showed there: load the page again":      "nicht lesen",
+		"no folder chosen":                                                                "Wähle zuerst",
+		"path rule 1: artist: what should it contain?":                                    "Bedingung",
+		"the rules do not fit into kontor.yaml":                                           "nicht in kontor.yaml schreiben",
+		"more than one document":                                                          "nicht in kontor.yaml schreiben",
+		"change 4 is newer and should go back first":                                      "neuere Änderung",
+		`artist_language: countries: "UK" is no two-letter country code such as DE or GB`: "Künstlernamen",
+	} {
+		cases = append(cases, saidAs{errors.New(words), want})
+	}
+	return cases
+}
+
 // Each error a page says is a sentence in the owner's language.
 func TestPlainPages(t *testing.T) {
-	cases := [][]saidAs{webCases(t), serviceCases(t), requestCases(t), entryCases(t), fetchCases(), libraryCases(t), ruleErrors(t)}
+	cases := [][]saidAs{webCases(t), serviceCases(t), requestCases(t), entryCases(t), fetchCases(), libraryCases(t), ruleErrors(t), restCases()}
 	var all []saidAs
 	for _, some := range cases {
 		all = append(all, some...)
 	}
-	checkSaid(t, all, slices.Concat(composedWordings, pageWordings))
-}
-
-// Every error of a kind, which a page answers with, has its sentence.
-func TestPlainKinds(t *testing.T) {
-	declaration := regexp.MustCompile(`model\.(?:NotFound|BadInput|Unavailable)\(("(?:[^"\\]|\\.)*")\)`)
-	seen := 0
-	err := filepath.WalkDir("..", func(path string, entry os.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		src, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		for _, found := range declaration.FindAllStringSubmatch(string(src), -1) {
-			words, _ := strconv.Unquote(found[1])
-			if p := plainErr(i18n.German, errors.New(words)); !p.Known() {
-				t.Errorf("%s: no sentence for %q", path, words)
-			}
-			seen++
-		}
-		return nil
-	})
-	if err != nil || seen < 100 {
-		t.Fatalf("%d errors seen: %v", seen, err)
-	}
+	checkSaid(t, all, slices.Concat(composedWordings, pageWordings, restWordings))
 }

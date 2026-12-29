@@ -63,10 +63,10 @@ const (
 )
 
 // wordings are tried in turn: an error that wraps another comes before it,
-// but not before a cause of the system. Those of the pages come before the
+// but not before a cause of the system; the general ones come last. Those of the pages come before the
 // stored ones, as some say more of them ("path rule 2 …: unknown field x"
 // before "path rule").
-var wordings = slices.Concat(composedWordings, causeWordings, pageWordings, storedWordings)
+var wordings = slices.Concat(composedWordings, causeWordings, pageWordings, storedWordings, restWordings)
 
 // composedWordings hold the sentence of their cause in their own.
 var composedWordings = []wording{
@@ -173,6 +173,50 @@ var storedWordings = []wording{
 	says("problem.network", `unexpected EOF`),
 	says("problem.network", `(?:net/http: )?TLS handshake`),
 	says("problem.gone", `no such file or directory`),
+}
+
+// restWordings come after all others, so that the general ones ("cannot plan")
+// take only what no closer one says.
+var restWordings = []wording{
+	says("problem.internal", `path outside the configured folders`),
+	says("problem.internal", `the content to write is not the one planned`),
+	says("problem.internal", `the folder of joined books is only copied from`),
+	says("problem.internal", `a file of backup only goes to the trash and back`),
+	says("problem.internal", `the folder of artist pictures takes only pictures`),
+	says("problem.internal", `unknown step `+quoted),
+
+	says("problem.special", `a link, or neither a file nor a folder`),
+	says("problem.special", `only a plain file can go to another file system`),
+	causes("problem.special", `[^\n]+ is not an ordinary file`),
+	says("problem.replaced", `the source changed during the move`),
+	says("problem.writing", `written to during the check`),
+	says("problem.writing", `the folder was written to`),
+	says("problem.format", `cannot check the sound of this format`),
+	says("problem.damaged", `file is cut short or broken`),
+	says("problem.damaged", `this tag has a size of 64 bits`),
+	says("problem.picture.unread", `no picture read from the track`),
+	says("problem.gone", `it went while Kontor looked`),
+	says("problem.timeout", `the drive does not answer`),
+	says("problem.text.long", `the text is too long`),
+	says("problem.text.encoding", `the encoding of the text is not clear`),
+
+	says("problem.book.there", `the book lies in that folder already`),
+	says("problem.book.half", `a file Kontor left half written lies with the book`),
+	says("problem.plan", `cannot plan`),
+	says("problem.catalogue", `the change is done, but the folder cannot be read`),
+	says("problem.nolibrary", `its library is not in kontor\.yaml`),
+	says("problem.onefolder", `on this disk both names are the same folder`),
+	says("problem.fetch.nomusic", `there is nothing to hand over`),
+	says("problem.fetch.cut", `stopped before the files were in the inbox`),
+	says("problem.release.notracks", `release has no audio tracks`),
+	says("problem.secret", `a stored secret cannot be read`),
+
+	says("problem.form.unreadable", `the form lacks a field`),
+	says("problem.nopick", `no folder chosen`),
+	says("problem.rules.section", `the rules do not fit into kontor\.yaml`),
+	says("problem.rules.section", `more than one document`),
+	says("problem.newer", `change \d+ is newer and should go back first`),
+	says("problem.rules.artists", `artist_language`),
 }
 
 // wordingOf is the first wording text has and what fills its sentence, nil if
