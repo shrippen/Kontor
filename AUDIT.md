@@ -53,12 +53,16 @@ Behoben: #407
 - **Beleg:** `internal/web/activity.go:195-227`, `internal/web/activitytexts.go:48-110`, Test `internal/web/activity_test.go:32-56`; festgelegt zum Beispiel in `internal/services/albumcare/many.go:35`, `internal/services/bookcare/originals_run.go:28`.
 
 ### 6. „Liegen die Dateien des Buchs noch so da wie bekannt?“ ist zweimal gebaut.
+Behoben: #413
+
 Das Bearbeiten und das Umziehen eines Hörbuchs prüfen es fast wortgleich. Der gewollte Unterschied ist klein: Beim Bearbeiten dürfen andere Bücher im Ordner darunter liegen, beim Umziehen nicht. Teurer wird jede Änderung daran, was als fremde Audiodatei zählt. Vorschlag: eine gemeinsame Prüfung, der man sagt, welche Dateien zu anderen Büchern gehören. Aufwand klein, Risiko gering (beide Wege haben Tests). Beleg: `internal/services/bookcare/edit.go:538-577`, `internal/services/bookcare/move.go:243-271`.
 
 ### 7. Welche Felder ein Hörbuch hat, steht an mindestens acht Stellen von Hand.
 Formular, Vergleich, Übernahme von Audible, Säubern, Schreiben und Entwurf führen je eine eigene Liste. Teurer wird jedes neue Feld: Untertitel und Verlag (PR #397) änderten 43 Dateien, Tests und Texte eingerechnet. Wird eine Stelle vergessen, meldet der Compiler nichts. Vorschlag: eine Tabelle der Felder in `books`, aus der Formular, Vergleich und Übernahme lesen, und eine zweite in `plan` für die Tag-Namen je Feld. Aufwand mittel (zwei PRs), Risiko gering (Tests für Formular, Schreiben und Entwurf vorhanden). Beleg: `internal/services/books/edits.go:18-77`, `internal/services/books/data.go:303-314`, `internal/services/books/data.go:361-363`, `internal/services/bookcare/edit.go:254-262`, `internal/plan/book.go:118-145`, `internal/plan/book.go:160-162`, `internal/plan/bookedit.go:174-205`, `internal/plan/readbook.go:26-27`, `internal/model/bookclean.go:39-40`, `internal/repos/waitingbooks.go:363-379`.
 
 ### 8. Läufe über Hörbücher werden beim Klick anders zusammengesetzt als nach einem Neustart.
+Behoben: #413
+
 Ein Lauf entsteht einmal aus dem, was angeklickt wurde, und ein zweites Mal aus dem, was gespeichert ist. Das gilt für das Aufräumen, das Wegräumen der Originale und das Zurückholen. Teurer wird jede neue Regel für einen Lauf: Fehlt sie im zweiten Weg, zeigt sich das erst nach einem Neustart mitten im Lauf. Die Läufe über viele Alben machen es für das Gespeicherte schon mit einem Weg. Vorschlag: auch bei den Hörbüchern zuerst das Gespeicherte bilden und die Aufgaben immer daraus bauen. Aufwand mittel, Risiko gering (Neustart-Tests vorhanden: `restart_test.go`, `restart_undone_test.go`). Beleg: Klick `internal/services/bookcare/originals_run.go:37-62`, `internal/services/bookcare/originals_run.go:207-229`, `internal/services/bookcare/fix.go:248-278`; Neustart `internal/services/bookcare/restart.go:111-146`, `internal/services/bookcare/restart.go:165-229`; Vorbild `internal/services/albumcare/run_kept.go:111-205`.
 
 ### 9. Welche fremden Dienste eingerichtet sind, wird mehrfach entschieden.
