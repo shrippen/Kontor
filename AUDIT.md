@@ -87,6 +87,8 @@ Damit er einen Neustart übersteht, wird er in eine zweite Form übertragen und 
 Tags, Bilder und Dateiendungen prüfen je selbst, ob noch die gezeigte Vorschau gilt, ob sie schon geschrieben ist, und schreiben dann. Teurer wird jede neue Prüfung vor dem Schreiben: Man muss jedes Mal entscheiden, ob sie überall hingehört. Heute haben nur die Tags die Schutzprüfungen schon beim Klick; beim Schreiben selbst prüft der gemeinsame Weg geschützte Felder für alle. Vorschlag: eine Funktion „schreibe diese Vorschau, falls nicht geschehen“ mit einem Schritt danach. Aufwand klein, Risiko gering (Tests für Tags und Endungen; für die Bilder vorher prüfen). Beleg: `internal/services/library/edit.go:416-453`, `internal/services/library/covers.go:288-319`, `internal/services/library/ending.go:97-120`; gemeinsame Prüfung `internal/services/change/change.go:502-513`.
 
 ### 14. Die nächtlichen Messungen am Klang haben dreimal denselben Rahmen.
+Behoben: #412
+
 Schadensprüfung, Klangabdruck und Höhenmessung gehen je selbst Datei für Datei durch, mit eigenem Abbruch, Fehlerprotokoll und Zählen. Sie weichen schon ab: Zwei prüfen nach dem Messen, ob die Datei noch dieselbe ist, der Klangabdruck nicht. Die Folge ist klein, denn beim nächsten Einlesen wird ein solcher Abdruck verworfen. Teurer wird die nächste Messung. Vorschlag: ein gemeinsamer Durchgang, dem man nur das Messen und das Speichern gibt; er prüft immer, ob die Datei noch dieselbe ist. Aufwand klein bis mittel, Risiko gering (alle drei haben Tests). Beleg: `internal/services/library/sound.go:16-47`, `internal/services/library/doubles.go:27-62`, `internal/services/library/fakes.go:28-83`; Verwerfen `internal/repos/prints.go:14-22`.
 
 ### 15. Mehrere kleine Abläufe der Weboberfläche stehen doppelt da.
