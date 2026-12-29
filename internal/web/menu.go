@@ -43,6 +43,7 @@ var menuOf = map[string]menuEntry{
 	"auswertung":    menuMusic,
 	"buecher":       menuBooks,
 	"buch":          menuBooks,
+	"buchaenderung": menuBooks,
 	"eingang":       menuInbox,
 	"hoerbuch":      menuInbox,
 	"bestaetigen":   menuInbox,

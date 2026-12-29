@@ -13,6 +13,7 @@ const (
 	keyFolder                     // a folder: its name
 	keyAlbum                      // a folder of the music library: its title
 	keyLibrary                    // a library of audiobooks, to be put right
+	keyBook                       // a library and the folder of a book in it
 	keyShelf                      // a library, "" the music
 	keyChange                     // a change of the history
 	keyDownload                   // a download
@@ -73,6 +74,8 @@ var jobTexts = map[jobs.Kind]jobText{
 	"musicbrainz": {"ask", "/eingang", keyFolder},
 
 	"fix":                  {"fix", "/wartung", keyLibrary},
+	"edit":                 {"book.plan", "/wartung", keyBook},
+	"edit.write":           {"book.write", "/wartung", keyBook},
 	"look":                 {"look", "/wartung", keyLibrary},
 	"originals":            {"originals.check", originalsPath, keyNone},
 	"originals.read":       {"originals.read", originalsPath, keyNone},

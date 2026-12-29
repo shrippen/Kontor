@@ -269,7 +269,7 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 		err = found.free()
 	}
 	if err == nil {
-		err = complete(found.Wanted())
+		err = Complete(found.Wanted())
 	}
 	if err == nil {
 		err = s.in.Waiting.SetPlan(folder, found.Work, 0)
@@ -280,8 +280,8 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 	return jobs.AddData(s.in.Queue, askPreview, folder, struct{}{}, s.previewWork)
 }
 
-// complete checks what the owner entered. Nothing is corrected or guessed.
-func complete(book model.Book) error {
+// Complete checks what the owner entered. Nothing is corrected or guessed.
+func Complete(book model.Book) error {
 	switch {
 	case book.Title == "", len(book.Authors) == 0:
 		return ErrDraft
