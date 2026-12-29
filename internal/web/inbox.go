@@ -165,18 +165,17 @@ func goneSaid(q url.Values) string {
 	return ""
 }
 
-// heldOf are the held rows of the query, those gone with where they were stored.
+// heldOf are the held rows of the query, those gone with what took them.
 func (s *server) heldOf(q url.Values, results []inbox.Result) (map[string]heldRow, error) {
 	held := heldRows(q)
 	for folder, row := range held {
 		if slices.ContainsFunc(results, func(r inbox.Result) bool { return r.Folder == folder }) {
 			continue
 		}
-		into, err := s.inbox.Stored(folder)
-		if err != nil {
+		var err error
+		if row.left, row.into, err = s.inbox.Left(folder, row.change); err != nil {
 			return nil, err
 		}
-		row.into = into
 		held[folder] = row
 	}
 	return held, nil

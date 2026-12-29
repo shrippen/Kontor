@@ -39,17 +39,20 @@ const (
 
 // heldKey names, as held.js sends it, a row that stays in its block though
 // its turn passed on, so that it does not move while the owner is at it. The
-// time is that of the row (Since, in nanoseconds), which orders its block:
+// time is that of the row (Since, in nanoseconds), which orders its block; the
+// number is that of the preview the row showed, 0 if it showed none:
 //
-//	halten=deins@1790000000000000000:preview/Fog
+//	halten=deins@1790000000000000000@12:preview/Fog
 const heldKey = "halten"
 
-// heldRow is where a held row was. into is the library folder of one that was
-// stored meanwhile and is gone from the inbox, else "".
+// heldRow is where a held row was. left says what took one that is gone from
+// the inbox, into where to if it was stored.
 type heldRow struct {
-	block inboxBlock
-	since time.Time
-	into  string
+	block  inboxBlock
+	since  time.Time
+	change int64
+	left   model.Left
+	into   string
 }
 
 // heldRows are the folders the query holds.
@@ -57,25 +60,27 @@ func heldRows(q url.Values) map[string]heldRow {
 	held := map[string]heldRow{}
 	for _, one := range q[heldKey] {
 		place, folder, _ := strings.Cut(one, ":")
-		block, since, _ := strings.Cut(place, "@")
-		nanos, err := strconv.ParseInt(since, 10, 64)
-		if err != nil {
+		block, numbers, _ := strings.Cut(place, "@")
+		since, change, _ := strings.Cut(numbers, "@")
+		nanos, errSince := strconv.ParseInt(since, 10, 64)
+		id, errChange := strconv.ParseInt(change, 10, 64)
+		if errSince != nil || errChange != nil {
 			continue
 		}
 		switch b := inboxBlock(block); b {
 		case blockReady, blockYours, blockWorking:
-			held[folder] = heldRow{block: b, since: time.Unix(0, nanos)}
+			held[folder] = heldRow{block: b, since: time.Unix(0, nanos), change: id}
 		}
 	}
 	return held
 }
 
-// withStored adds to the results the held folders that were stored and are gone.
-func withStored(results []inbox.Result, held map[string]heldRow) []inbox.Result {
+// withLeft adds to the results the held folders that are gone from the inbox.
+func withLeft(results []inbox.Result, held map[string]heldRow) []inbox.Result {
 	out := slices.Clone(results)
 	for folder, row := range held {
-		if row.into != "" {
-			out = append(out, inbox.Result{Found: model.Found{Folder: folder, Changed: row.since}, Import: model.StateApplied})
+		if row.left != "" {
+			out = append(out, inbox.Result{Found: model.Found{Folder: folder, Changed: row.since}})
 		}
 	}
 	slices.SortFunc(out, func(a, b inbox.Result) int { return strings.Compare(a.Folder, b.Folder) })
@@ -98,7 +103,9 @@ type inboxRow struct {
 	Music *inbox.Result
 	Book  *books.Arrival
 	Twin  bool // another row has its title: the folder tells them apart
-	// Into is the library folder a stored row that is gone leads to.
+	// Left is what took the folder of a held row that is gone, "" for one
+	// that is there; Into is the library folder a stored one leads to.
+	Left model.Left
 	Into string
 }
 
@@ -137,7 +144,7 @@ type inboxList struct {
 
 // List is what the page shows, in its blocks.
 func (v inboxView) List() inboxList {
-	return listOf(withStored(v.Results, v.Held), v.Books, v.Art, v.Held)
+	return listOf(withLeft(v.Results, v.Held), v.Books, v.Art, v.Held)
 }
 
 // Theirs is how many of the listed ones wait for the owner.
@@ -148,8 +155,8 @@ func (l inboxList) Theirs() int { return l.Turns.All - l.Turns.Ready - l.Turns.W
 func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt, held map[string]heldRow) inboxList {
 	out := inboxList{Art: art}
 	for _, r := range results {
-		row := inboxRow{Music: &r, Into: held[r.Folder].into}
-		if r.Import == model.StateApplied {
+		row := inboxRow{Music: &r, Left: held[r.Folder].left, Into: held[r.Folder].into}
+		if r.Import == model.StateApplied || row.Left != "" {
 			if art != artBooks {
 				out.put(cmp.Or(held[r.Folder].block, blockStored), row)
 			}
@@ -387,6 +394,7 @@ const (
 	doingPlanned doing = "planned" // it has a preview to store
 	doingStored  doing = "stored"
 	doingFailed  doing = "failed"
+	doingLeft    doing = "gone" // trashed, moved or removed
 	doingNothing doing = ""
 )
 
@@ -394,6 +402,12 @@ const (
 func (r inboxRow) Doing() doing {
 	if r.Music == nil {
 		return bookDoing(*r.Book)
+	}
+	if r.Left == model.LeftStored {
+		return doingStored
+	}
+	if r.Left != "" {
+		return doingLeft
 	}
 	m := r.Music
 	switch {

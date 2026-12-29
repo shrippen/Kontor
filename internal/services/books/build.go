@@ -116,7 +116,7 @@ func (b build) ready() error {
 	if joins(b.book) && b.s.in.Joiner == nil {
 		return errNoJoiner
 	}
-	return complete(b.book.Wanted())
+	return Complete(b.book.Wanted())
 }
 
 // target is where the m4b goes in the library, which must have room for it.

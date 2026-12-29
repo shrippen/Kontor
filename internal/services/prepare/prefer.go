@@ -163,7 +163,7 @@ func (p *Planner) alike(tracks []model.Track, a, b model.Release) bool {
 // written are the tags the files would have as this release, after the owner's
 // tag rules and without the IDs of MusicBrainz. Paths are made from these.
 func (p *Planner) written(tracks []model.Track, release model.Release) []model.Tags {
-	files := assigned(tracks, release)
+	files, _ := assigned(tracks, release)
 	out := make([]model.Tags, min(len(files), len(release.Tracks)))
 	for i := range out {
 		want := p.rules.Tags.Wish(files[i], p.rules.Tags.OfferGenres(release.Tracks[i].Tags, ""))

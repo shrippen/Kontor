@@ -490,3 +490,26 @@ func TestActivityVolumes(t *testing.T) {
 		t.Errorf("%d of 2 lead to the shelf:\n%s", n, body)
 	}
 }
+
+// A job for one book leads to its form and says its folder, no more.
+func TestActivityBookEdit(t *testing.T) {
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	defer serveQueue(t, queues[in])("edit", "Novels/Ann/Fog")()
+	if err := queues[in].Add(jobs.Job{Kind: "edit.write", Key: "Novels/Ann/Sea", Run: func(context.Context) error { return nil }}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := get(t, server, "/laeuft", "de")
+	for _, want := range []string{
+		`href="/hoerbuecher/Novels/bearbeiten/Ann/Fog">Buchänderung vorbereiten</a>`,
+		`href="/hoerbuecher/Novels/bearbeiten/Ann/Sea">Buch ändern</a>`, "Fog", "Sea",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %s", want)
+		}
+	}
+	if strings.Contains(body, "Novels/Ann/Fog<") {
+		t.Error("the page shows the key")
+	}
+}
