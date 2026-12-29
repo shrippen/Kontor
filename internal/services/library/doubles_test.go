@@ -245,3 +245,27 @@ func TestPrintsAfterTagChange(t *testing.T) {
 		t.Errorf("changed elsewhere: %d", n)
 	}
 }
+
+// rewriting writes to the file while its print is taken.
+type rewriting struct{ does func(file string) }
+
+func (r rewriting) Raw(_ context.Context, file string) ([]uint32, time.Duration, error) {
+	r.does(file)
+	return []uint32{1}, time.Second, nil
+}
+
+// A print is only kept of a file that is still there as it was.
+func TestPrintsGone(t *testing.T) {
+	for name, does := range map[string]func(string){
+		"gone":    func(file string) { os.Remove(file) },
+		"changed": func(file string) { os.WriteFile(file, []byte("other"), 0o644) },
+	} {
+		w := newWorld(t)
+		w.audio(t, "Ann/Fog/1.flac", model.Tags{"ALBUM": {"Fog"}})
+		w.scan(t, library.Result{Albums: 1, Read: 1})
+		w.library.UsePrinter(rewriting{does})
+		if n := w.printed(t); n != 0 {
+			t.Error(name, n)
+		}
+	}
+}
