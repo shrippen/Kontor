@@ -142,13 +142,7 @@ func (s *server) sentBookEdit(w http.ResponseWriter, r *http.Request, page strin
 	body := r.Body
 	r.Body = http.MaxBytesReader(w, body, pictureLimit+bookEditLimit)
 	if err := r.ParseMultipartForm(pictureLimit + bookEditLimit); err != nil {
-		if _, big := errors.AsType[*http.MaxBytesError](err); !big {
-			refuseForm(w, r, err)
-			return want, false
-		}
-		// The browser reads no answer before it has sent everything.
-		_, _ = io.Copy(io.Discard, body)
-		http.Redirect(w, r, page+"?"+whyField+"=bild", http.StatusSeeOther)
+		refuseUpload(w, r, body, page+"?"+whyField+"=bild", err)
 		return want, false
 	}
 
