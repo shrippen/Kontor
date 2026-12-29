@@ -113,6 +113,32 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 	return id, state, nil
 }
 
+// Left says what took an inbox folder away, and for an import which. Only a
+// change numbered from or above counts: an older one took another folder of
+// the name. from 0 means no number is known.
+func (r *Changes) Left(folder string, from int64) (model.Left, int64, error) {
+	events, err := r.events([]string{folder})
+	if err != nil {
+		return "", 0, err
+	}
+
+	// The newest change that took files decides.
+	for _, e := range events[folder] {
+		if !e.out || !e.happened() {
+			continue
+		}
+		switch {
+		case from == 0 || e.id < from:
+		case e.kind == model.ChangeImport && e.state == model.StateApplied:
+			return model.LeftStored, e.id, nil
+		case e.kind != model.ChangeImport && e.trash:
+			return model.LeftTrashed, 0, nil
+		}
+		break
+	}
+	return model.LeftGone, 0, nil
+}
+
 // TriedStates is the state Tried gives, for many folders in one query; a
 // folder with a new album is missing.
 func (r *Changes) TriedStates(folders []string) (map[string]model.ChangeState, error) {

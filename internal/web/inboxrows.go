@@ -1,9 +1,13 @@
 package web
 
 import (
+	"cmp"
+	"net/url"
 	"path"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
@@ -23,11 +27,86 @@ const (
 	onlyClean            = "warnlos" // the value of the one button for all
 )
 
+// inboxBlock names a block of the page, as its section does.
+type inboxBlock string
+
+const (
+	blockReady   inboxBlock = "bereit"
+	blockYours   inboxBlock = "deins"
+	blockWorking inboxBlock = "arbeit"
+	blockStored  inboxBlock = "" // folded away, without an anchor
+)
+
+// heldKey names, as held.js sends it, a row that stays in its block though
+// its turn passed on, so that it does not move while the owner is at it. The
+// time is that of the row (Since, in nanoseconds), which orders its block; the
+// number is that of the preview the row showed, 0 if it showed none:
+//
+//	halten=deins@1790000000000000000@12:preview/Fog
+const heldKey = "halten"
+
+// heldRow is where a held row was. left says what took one that is gone from
+// the inbox, into where to if it was stored.
+type heldRow struct {
+	block  inboxBlock
+	since  time.Time
+	change int64
+	left   model.Left
+	into   string
+}
+
+// heldRows are the folders the query holds.
+func heldRows(q url.Values) map[string]heldRow {
+	held := map[string]heldRow{}
+	for _, one := range q[heldKey] {
+		place, folder, _ := strings.Cut(one, ":")
+		block, numbers, _ := strings.Cut(place, "@")
+		since, change, _ := strings.Cut(numbers, "@")
+		nanos, errSince := strconv.ParseInt(since, 10, 64)
+		id, errChange := strconv.ParseInt(change, 10, 64)
+		if errSince != nil || errChange != nil {
+			continue
+		}
+		switch b := inboxBlock(block); b {
+		case blockReady, blockYours, blockWorking:
+			held[folder] = heldRow{block: b, since: time.Unix(0, nanos), change: id}
+		}
+	}
+	return held
+}
+
+// withLeft adds to the results the held folders that are gone from the inbox.
+func withLeft(results []inbox.Result, held map[string]heldRow) []inbox.Result {
+	out := slices.Clone(results)
+	for folder, row := range held {
+		if row.left != "" {
+			out = append(out, inbox.Result{Found: model.Found{Folder: folder, Changed: row.since}})
+		}
+	}
+	slices.SortFunc(out, func(a, b inbox.Result) int { return strings.Compare(a.Folder, b.Folder) })
+	return out
+}
+
+// blockFor is where a row belongs by whose turn it is.
+func blockFor(stage model.Stage) inboxBlock {
+	switch stage {
+	case model.StageReady:
+		return blockReady
+	case model.StageWorking:
+		return blockWorking
+	}
+	return blockYours
+}
+
 // inboxRow is a folder of the music or a book, one of both.
 type inboxRow struct {
 	Music *inbox.Result
 	Book  *books.Arrival
 	Twin  bool // another row has its title: the folder tells them apart
+	// Left is what took the folder of a held row that is gone, "" for one
+	// that is there; Into is the library folder a stored one leads to.
+	Left model.Left
+	Into string
 }
 
 // Title names the row: the title of a book, else the name of the folder.
@@ -54,36 +133,46 @@ func (r inboxRow) Path() bool {
 //	working  Kontor is at it          ─┘
 //	stored   stored, files lie there still
 type inboxList struct {
-	Art                   inboxArt
-	All, Music, Books     int // how many wait, for the tabs
+	Art               inboxArt
+	All, Music, Books int // how many wait, for the tabs
+	// Turns are the listed ones by whose turn it is, wherever a row is held.
+	Turns                 model.Count
 	Ready, Yours, Working []inboxRow
 	Stored                []inboxRow
 	Picks                 []string // the ready albums nothing is wrong with, as their boxes name them
 }
 
 // List is what the page shows, in its blocks.
-func (v inboxView) List() inboxList { return listOf(v.Results, v.Books, v.Art) }
+func (v inboxView) List() inboxList {
+	return listOf(withLeft(v.Results, v.Held), v.Books, v.Art, v.Held)
+}
 
-// listOf sorts what waits into the blocks of the page.
-func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt) inboxList {
+// Theirs is how many of the listed ones wait for the owner.
+func (l inboxList) Theirs() int { return l.Turns.All - l.Turns.Ready - l.Turns.Working }
+
+// listOf sorts what waits into the blocks of the page; held folders go into
+// the block named for them.
+func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt, held map[string]heldRow) inboxList {
 	out := inboxList{Art: art}
 	for _, r := range results {
-		row := inboxRow{Music: &r}
-		if r.Import == model.StateApplied {
+		row := inboxRow{Music: &r, Left: held[r.Folder].left, Into: held[r.Folder].into}
+		if r.Import == model.StateApplied || row.Left != "" {
 			if art != artBooks {
-				out.Stored = append(out.Stored, row)
+				out.put(cmp.Or(held[r.Folder].block, blockStored), row)
 			}
 			continue
 		}
 		out.Music++
 		if art != artBooks {
-			out.add(r.Stage(), row)
+			out.Turns.Waits(r.Stage())
+			out.put(cmp.Or(held[r.Folder].block, blockFor(r.Stage())), row)
 		}
 	}
 	for _, a := range arrivals {
 		out.Books++
 		if art != artMusic {
-			out.add(a.Stage(), inboxRow{Book: &a})
+			out.Turns.Waits(a.Stage())
+			out.put(blockFor(a.Stage()), inboxRow{Book: &a})
 		}
 	}
 	out.All = out.Music + out.Books
@@ -110,15 +199,17 @@ func (l *inboxList) markTwins() {
 	}
 }
 
-func (l *inboxList) add(stage model.Stage, row inboxRow) {
-	switch stage {
-	case model.StageReady:
+func (l *inboxList) put(block inboxBlock, row inboxRow) {
+	switch block {
+	case blockReady:
 		l.Ready = append(l.Ready, row)
 		if row.Music != nil && atOnce(*row.Music) {
 			l.Picks = append(l.Picks, strconv.FormatInt(row.Music.Seen(), 10)+":"+row.Music.Folder)
 		}
-	case model.StageWorking:
+	case blockWorking:
 		l.Working = append(l.Working, row)
+	case blockStored:
+		l.Stored = append(l.Stored, row)
 	default:
 		l.Yours = append(l.Yours, row)
 	}
@@ -194,6 +285,15 @@ func (r inboxRow) plain() rowLabel {
 	case m.Sure:
 		return rowLabel{"inbox.sure", "ok"}
 	}
+	return r.doubted()
+}
+
+// doubted is the label of a release that is not sure: one is only to be
+// checked, of several one is to be chosen.
+func (r inboxRow) doubted() rowLabel {
+	if len(r.Music.Candidates) == 1 {
+		return rowLabel{"inbox.unsure", "warn"}
+	}
 	return rowLabel{"inbox.choose", "warn"}
 }
 
@@ -260,12 +360,12 @@ func working(r inbox.Result) rowLabel {
 // not: the key of a text and the state of its pill.
 func (r inboxRow) Matched() rowLabel {
 	switch label := r.Label().Key; {
-	case label == "inbox.sure", label == "inbox.choose":
+	case label == "inbox.sure", label == "inbox.choose", label == "inbox.unsure":
 		return rowLabel{}
 	case r.Music.Sure:
 		return rowLabel{"inbox.sure", "ok"}
 	}
-	return rowLabel{"inbox.choose", "warn"}
+	return r.doubted()
 }
 
 // Button names what opens a folder of the music: what there is to do with it.
@@ -275,6 +375,9 @@ func (r inboxRow) Button() string {
 	case m.There != nil:
 		return "inbox.compare"
 	case m.Stage() == model.StageYours && m.Askable && !m.Bootleg && !(m.Sure && len(m.Candidates) > 0):
+		if len(m.Candidates) == 1 {
+			return "inbox.check.one"
+		}
 		return "inbox.assign"
 	}
 	return "inbox.view"
@@ -291,6 +394,7 @@ const (
 	doingPlanned doing = "planned" // it has a preview to store
 	doingStored  doing = "stored"
 	doingFailed  doing = "failed"
+	doingLeft    doing = "gone" // trashed, moved or removed
 	doingNothing doing = ""
 )
 
@@ -298,6 +402,12 @@ const (
 func (r inboxRow) Doing() doing {
 	if r.Music == nil {
 		return bookDoing(*r.Book)
+	}
+	if r.Left == model.LeftStored {
+		return doingStored
+	}
+	if r.Left != "" {
+		return doingLeft
 	}
 	m := r.Music
 	switch {

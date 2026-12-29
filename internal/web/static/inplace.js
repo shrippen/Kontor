@@ -51,27 +51,33 @@
     document.body.append(Object.assign(document.createElement("script"), { src: "/static/bar.js" }));
   }
 
-  // apply puts the parts of next into view.
-  function apply(view, next) {
+  // keeping runs swap; open folds, fetched lists, scroll and focus stay.
+  function keeping(view, swap) {
     const at = place(view);
     const folds = new Map([...view.querySelectorAll("[data-inbox-part] details")].map((f) => [foldKey(f), f.open]));
     const lists = [...view.querySelectorAll("[data-row] [data-loader]")].filter((l) => l.querySelector("[data-loaded]").hasChildNodes()).map((l) => [rowOf(l), l]);
-
-    for (const part of parts(view)) {
-      part.replaceChildren(...next.querySelector(`[data-inbox-part="${part.dataset.inboxPart}"]`).childNodes);
-    }
-    bulk(view, next);
+    swap();
     for (const fold of view.querySelectorAll("[data-inbox-part] details")) {
       fold.open = folds.get(foldKey(fold)) ?? fold.open;
     }
     for (const [folder, list] of lists) rowNamed(view, folder)?.querySelector("[data-loader]")?.replaceWith(list);
-    view.dataset.inbox = next.dataset.inbox;
     dispatchEvent(new PageTransitionEvent("pageshow")); // the player marks the rows
     restore(view, at);
+  }
+
+  // apply puts the parts of next into view.
+  function apply(view, next) {
+    keeping(view, () => {
+      for (const part of parts(view)) {
+        part.replaceChildren(...next.querySelector(`[data-inbox-part="${part.dataset.inboxPart}"]`).childNodes);
+      }
+      bulk(view, next);
+      view.dataset.inbox = next.dataset.inbox;
+    });
   }
 
   // edited says whether something in the list would be lost.
   const edited = (view) => [...parts(view), view.querySelector("#many")].some((part) => part && window.kontorLive.dirty(part));
 
-  window.kontorInPlace = { apply, edited };
+  window.kontorInPlace = { apply, keeping, edited };
 })();

@@ -86,7 +86,7 @@ func turns() []turn {
 	}
 	damaged := func(f *model.Found) { f.Damaged = []model.Damaged{{File: "1.flac", What: "short"}} }
 
-	const hint, hung = "Nenne die Ausgabe bei MusicBrainz oder trage das Album selbst ein.", "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran,"
+	const hint, hung = "Kontor sucht mit Album und Künstler aus den Dateien", "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran,"
 	return []turn{
 		{name: "preview, first search to come", row: found("preview/x", tries(0)), says: saysWorking},
 		{name: "preview, nothing found", row: found("preview/x"), says: saysOpen, has: []string{"Nichts gefunden", hint}},
@@ -96,7 +96,7 @@ func turns() []turn {
 			set: func(s turnSides) { s.change("preview/x", model.StatePlanned) }},
 
 		{name: "auto, sure", row: found("auto/x", matches(99)), says: saysWorking, has: []string{">sicher</span>"}},
-		{name: "auto, unsure", row: found("auto/x", matches(80)), says: saysOpen, has: []string{">wählen</span>"}},
+		{name: "auto, unsure", row: found("auto/x", matches(80)), says: saysOpen, has: []string{">prüfen</span>"}},
 		{name: "auto, sure and damaged", row: found("auto/x", matches(99), damaged), says: saysOpen, has: []string{"1.flac"}},
 		{name: "auto, sure and several albums", row: found("auto/x", matches(99), mixed), says: saysOpen, has: []string{"Mehrere Alben"}},
 		{name: "auto, sure, the library not readable", row: found("auto/x", matches(99)), says: saysOpen,

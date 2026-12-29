@@ -74,6 +74,12 @@ func (r Result) Hit() bool {
 	return waits(r.Folder) && (r.Sure || r.Tied) && r.Askable && r.Import == "" && r.Problem == "" && !previewed
 }
 
+// Left says what took a folder out of the inbox since the change numbered from,
+// and where it was stored.
+func (s *Service) Left(folder string, from int64) (model.Left, string, error) {
+	return s.changes.Left(folder, from)
+}
+
 // Resting says whether nothing is taken in by itself, as a copy of the database
 // was put back; EndRest ends that, for the audiobooks too.
 func (s *Service) Resting() (bool, error) { return s.changes.Resting() }

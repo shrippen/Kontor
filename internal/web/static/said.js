@@ -11,7 +11,7 @@
 
   // verdict is the kind of sentence for a row that was so and is now, or "".
   function verdict(was, is) {
-    if (working.includes(is)) return "";
+    if (working.includes(is) || is === "gone") return "";
     if (was === "store") return is === undefined || is === "stored" ? "stored" : "storeFailed";
     if (is === undefined) return "";
     if (was === "preview") return is === "planned" || is === "stored" ? "previewDone" : "previewFailed";

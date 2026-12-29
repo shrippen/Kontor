@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -63,6 +64,19 @@ func (r inboxRow) Target() string {
 		}
 	}
 	return ""
+}
+
+// mbSearch is where an owner looks for a release by hand.
+const mbSearch = "https://musicbrainz.org/search?"
+
+// SearchURL searches MusicBrainz for the album: by the name in the tags, else
+// by that of the folder.
+func (r inboxRow) SearchURL() string {
+	name := path.Base(r.Music.Folder)
+	if len(r.Music.Albums) > 0 && r.Music.Albums[0].Name != "" {
+		name = r.Music.Albums[0].Name
+	}
+	return mbSearch + url.Values{"type": {"release"}, "query": {name}}.Encode()
 }
 
 // DroppedTags is how many tags, by name, the preview takes off the files.
