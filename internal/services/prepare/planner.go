@@ -177,7 +177,7 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 		return Preview{}, err
 	}
 
-	planned, err := plan.Import(filepath.Base(folder), wishes, sides, made.written, made.images)
+	planned, err := plan.Import(titled(folder, wishes), wishes, sides, made.written, made.images)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -196,6 +196,20 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 		wishes: wishes, terms: by, sides: sides, made: made, album: album})
 	left = append(left, got.excluded...)
 	return p.keep(planned, origin, wishes, append(left, album.staying(folder)...))
+}
+
+// titled is what the history calls an import: album and artist as its tags will
+// say ("Fog – Ann"), as for an edit; without an album the folder's name.
+func titled(folder string, wishes []plan.Wish) string {
+	if len(wishes) == 0 {
+		return filepath.Base(folder)
+	}
+	tags := plan.Merge(wishes[0].Track.Tags, wishes[0].Tags)
+	album := model.Album{Title: strings.Join(wrkit.Values(tags, model.TagAlbum), "; "), Artist: strings.Join(wrkit.Values(tags, model.TagAlbumArtist), "; ")}
+	if album.Title == "" {
+		return filepath.Base(folder)
+	}
+	return album.HistoryName()
 }
 
 // album reads an inbox folder that holds music.

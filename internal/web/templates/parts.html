@@ -1,3 +1,8 @@
+{{/* problem is an error in the owner's words, its own folded: (language, problem). */}}
+{{define "problem"}}<div class="callout callout-warn">{{template "problem-lines" .}}</div>{{end}}
+{{/* problem-lines is problem without a box of its own, for one that is there. */}}
+{{define "problem-lines"}}{{$l := index . 0}}{{with index . 1}}<p>{{with .Lead}}{{t $l .}} {{end}}{{.Said}}</p>{{with .Original}}<details><summary class="sub">{{t $l "problem.original"}}</summary><code class="break">{{.}}</code></details>{{end}}{{end}}{{end}}
+
 {{define "art"}}{{template "picture" (list .Color (coverURL .Folder))}}{{end}}
 
 {{/* titled is a cover, or the title where there is none: (its colour or "", address, title). */}}
@@ -32,7 +37,7 @@
 <ul class="history-list">{{range $row := .Rows}}<li><span class="cover-art is-row"{{with .Face.Color}} style="--c:{{css .}}"{{end}}>{{if .Face.Color}}<img src="{{.Cover}}" alt="" loading="lazy" decoding="async">{{else}}<span class="cover-title" aria-hidden="true">{{.Called}}</span>{{end}}</span>
   <div>{{if .Run}}{{template "run" (list $l .)}}{{else}}<a href="/verlauf/{{.ID}}">{{line $l .}}</a>{{end}}
     <small>{{if .Ended.IsZero}}{{t $l "history.preview.at"}} {{end}}{{hour .When}}{{if not .Run}}{{with .By}} · {{.}}{{end}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}}</small>
-    {{if not .Run}}{{with .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .}}</p>{{end}}{{end}}
+    {{if not .Run}}{{with .Failed}}{{template "problem" (list $l (led "problem.failed" (plainText $l .)))}}{{end}}{{end}}
     {{with .First}}<p class="sub">{{t $l (print "history.first." $row.Why)}} <a href="/verlauf/{{.ID}}" data-first>{{line $l .}}</a></p>{{end}}{{if and (eq .Why "library") (not .Run) (not .Waiting)}}<p class="sub">{{t $l "history.why.library" .Library}}</p>{{end}}</div>
   <div class="history-end">{{range offs $l .}}<span class="pill" data-state="{{pill .State}}">{{.Text}}</span>{{end}}{{if not .Run}}{{template "change-action" (list $l . "btn btn-quiet btn-sm")}}{{end}}</div></li>{{end}}</ul></section>{{end}}{{end}}
 

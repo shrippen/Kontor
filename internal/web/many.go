@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/albumcare"
 	"kontor/internal/services/library"
@@ -276,9 +277,9 @@ func (s *server) manyRoutes(mux *http.ServeMux) {
 }
 
 // manyProgress is what the page of a run asks while it goes on.
-func (s *server) manyProgress(w http.ResponseWriter, _ *http.Request) {
+func (s *server) manyProgress(w http.ResponseWriter, r *http.Request) {
 	now := s.albumCare.Many()
-	state := scanState{Running: now.Stage == albumcare.StagePlanning || now.Stage == albumcare.StageRunning, Err: now.Err}
+	state := scanState{Running: now.Stage == albumcare.StagePlanning || now.Stage == albumcare.StageRunning, Err: noteSaid(now.Err).in(i18n.Pick(r.Header.Get("Accept-Language")))}
 	if now.Stage == albumcare.StageRunning {
 		state.Read, state.Total = now.Done+len(now.Skipped), now.Total
 	}
