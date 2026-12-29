@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"kontor/internal/i18n"
 	"kontor/internal/services/albumcare"
 	"kontor/internal/services/library"
 )
@@ -84,7 +85,7 @@ func (s *server) askLoudness(w http.ResponseWriter, r *http.Request) {
 	if r.PostForm.Has(pickedAlbums) {
 		picked, err := s.library.Picked()
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		folders = picked
@@ -118,19 +119,17 @@ func (s *server) stopLoudness(w http.ResponseWriter, r *http.Request) {
 // nothing is left to write.
 func (s *server) toLoud(w http.ResponseWriter, r *http.Request, err error) {
 	if err != nil && !errors.Is(err, albumcare.ErrLoudBusy) && !errors.Is(err, albumcare.ErrNoLoud) {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, loudPath, http.StatusSeeOther)
 }
 
 // loudState is how far the run is, for the progress bar.
-func (s *server) loudState(w http.ResponseWriter, _ *http.Request) {
+func (s *server) loudState(w http.ResponseWriter, r *http.Request) {
 	run := s.albumCare.LoudStatus()
 	out := scanState{Running: run.Measuring || run.Writing, Read: run.Done, Total: run.Total}
-	if run.Err != nil {
-		out.Err = run.Err.Error()
-	}
+	out.Err = told(i18n.Pick(r.Header.Get("Accept-Language")), run.Err)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(out)

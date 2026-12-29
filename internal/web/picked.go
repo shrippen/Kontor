@@ -107,7 +107,7 @@ func (s *server) pickAlbums(w http.ResponseWriter, r *http.Request) {
 	}
 	params := r.URL.Query()
 	if err := s.keepPick(r.PostForm, params); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 

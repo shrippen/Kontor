@@ -222,7 +222,7 @@ func TestFormHangs(t *testing.T) {
 			}
 			got, err := io.ReadAll(resp.Body)
 			resp.Body.Close()
-			if resp.StatusCode != http.StatusBadRequest || string(got) != "the form did not arrive whole\n" || err != nil {
+			if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(got), `<code class="break">the form did not arrive whole</code>`) || err != nil {
 				t.Errorf("%d %q %v", resp.StatusCode, got, err)
 			}
 		})

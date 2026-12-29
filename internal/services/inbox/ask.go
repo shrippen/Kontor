@@ -17,8 +17,11 @@ import (
 var (
 	// ErrNoFolder means no search of the folder is stored.
 	ErrNoFolder = model.BadInput("no such folder in auto, preview, prepare or bootleg")
-	// ErrNoRelease means no release was given, or one for a bootleg.
-	ErrNoRelease = model.BadInput("a release is needed, and none for a bootleg")
+	// ErrNoRelease means no release was given, or one that cannot be read.
+	ErrNoRelease = model.BadInput("a release is needed")
+	// ErrBootleg means a release, source or search was asked for a folder in
+	// bootleg.
+	ErrBootleg = model.BadInput("a bootleg takes no release, source or search")
 	// ErrNoPlan means the change is not the folder's newest preview, the
 	// folder changed since, or it was stored before.
 	ErrNoPlan = model.Unavailable("not the latest preview of this folder, or stored already")
@@ -73,7 +76,10 @@ func (s *Service) AskPreview(folder, release string, mode prepare.PreviewMode, o
 	if _, err := s.known(folder); err != nil {
 		return err
 	}
-	if prepare.IsBootleg(folder) != (release == "") {
+	if prepare.IsBootleg(folder) && release != "" {
+		return ErrBootleg
+	}
+	if !prepare.IsBootleg(folder) && release == "" {
 		return ErrNoRelease
 	}
 	if release != "" {

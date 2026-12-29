@@ -43,7 +43,7 @@ func oidcName(r *http.Request) string {
 func (s *server) oidcStart(w http.ResponseWriter, r *http.Request) {
 	in, err := s.signedIn(r)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if in {
@@ -53,7 +53,7 @@ func (s *server) oidcStart(w http.ResponseWriter, r *http.Request) {
 
 	// A picture or frame on another site must not use up the owner's tries.
 	if dest := r.Header.Get("Sec-Fetch-Dest"); dest != "" && dest != "document" {
-		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		refuse(w, r, http.StatusForbidden, errors.New(http.StatusText(http.StatusForbidden)))
 		return
 	}
 	if !s.auth.MayBegin(s.sender(r)) {
@@ -100,7 +100,7 @@ func (s *server) oidcProblem(w http.ResponseWriter, r *http.Request, err error) 
 	var text string
 	switch {
 	case errors.Is(err, auth.ErrNoProvider):
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	case errors.Is(err, auth.ErrAttempt):
 		status, text = http.StatusBadRequest, oidcStale
@@ -112,13 +112,13 @@ func (s *server) oidcProblem(w http.ResponseWriter, r *http.Request, err error) 
 		slog.Warn("sign-in at the provider", "err", err)
 		status, text = http.StatusBadGateway, oidcFailed
 	default:
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
 	has, err := s.auth.HasPassword()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.showSignIn(w, r, status, signInData{NoPassword: !has, Problem: text})

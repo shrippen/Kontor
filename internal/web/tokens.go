@@ -32,7 +32,7 @@ func (s *server) tokensPage(w http.ResponseWriter, r *http.Request) {
 func (s *server) showTokens(w http.ResponseWriter, r *http.Request, secret string) {
 	tokens, err := s.auth.Tokens()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -47,7 +47,7 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) {
 	}
 	session, err := s.session(r)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if session == "" { // signed out since the request began
@@ -56,7 +56,7 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) {
 	}
 	secret, err := s.auth.NewToken(r.PostFormValue("name"), rightOf(r.PostFormValue(writesField)), session)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.showTokens(w, r, secret)
@@ -68,11 +68,11 @@ func (s *server) revokeToken(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(r.PostFormValue("id"), 10, 64)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
 	if err := s.auth.RevokeToken(id); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, tokensPath, http.StatusSeeOther)

@@ -111,7 +111,7 @@ type watchedData struct {
 func (s *server) watchedPage(w http.ResponseWriter, r *http.Request) {
 	found, err := s.artists.Overview()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -147,7 +147,7 @@ type discographyData struct {
 func (s *server) artistPage(w http.ResponseWriter, r *http.Request) {
 	found, err := s.artists.Discography(r.PathValue(idField))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	params := r.URL.Query()
@@ -158,7 +158,7 @@ func (s *server) artistPage(w http.ResponseWriter, r *http.Request) {
 	if found.Kind == model.WatchArtist {
 		data.Portrait, err = s.library.Portrayable(found.ID)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
@@ -316,7 +316,7 @@ func (s *server) unwatch(w http.ResponseWriter, r *http.Request) {
 // goOn leads to a page after a form.
 func (s *server) goOn(w http.ResponseWriter, r *http.Request, back string, err error) {
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, back, http.StatusSeeOther)

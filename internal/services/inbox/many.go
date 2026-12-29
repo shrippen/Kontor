@@ -10,7 +10,7 @@ import (
 // skips says whether an ask for one folder of many is left out instead of
 // failing the rest.
 func skips(err error) bool {
-	for _, e := range []error{ErrNoFolder, ErrNoRelease, ErrNoPlan, ErrNoShelve, ErrFull} {
+	for _, e := range []error{ErrNoFolder, ErrNoRelease, ErrBootleg, ErrNoPlan, ErrNoShelve, ErrFull} {
 		if errors.Is(err, e) {
 			return true
 		}

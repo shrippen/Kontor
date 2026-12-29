@@ -90,7 +90,16 @@ async function visit(url, how) {
 
   // Not to be swapped in: loaded the normal way, if that sends no POST.
   if (!post || got.moved) return load(got.url);
-  sorry(got.res.headers.get("Content-Type")?.startsWith("text/plain") ? got.text : "");
+  sorry(whyRefused(got));
+}
+
+// whyRefused is what a refused form says: the sentence of an error page of
+// Kontor, or an answer of plain text.
+function whyRefused(got) {
+  const type = got.res.headers.get("Content-Type") ?? "";
+  if (type.startsWith("text/plain")) return got.text;
+  const page = new DOMParser().parseFromString(got.text, "text/html");
+  return page.querySelector("[data-problem] p")?.textContent ?? "";
 }
 
 // sorry says in the page that the answer to a form cannot be shown: sending

@@ -3,11 +3,13 @@ package web
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"kontor/internal/i18n"
+	"kontor/internal/model"
 	"kontor/internal/services/inbox"
 )
 
@@ -44,6 +46,12 @@ func says(key, words string) wording {
 	return wording{key, regexp.MustCompile(`(?:^|: )(?:` + words + `)`)}
 }
 
+// causes is says for words that a name may have too: nothing of a name may
+// follow, as in "…: Permission Denied/Live".
+func causes(key, words string) wording {
+	return says(key, `(?:`+words+`)(?:$|[\n;,]|: | \()`)
+}
+
 const (
 	unknownProblem = "problem.unknown"
 	failedLead     = "problem.failed"
@@ -54,8 +62,32 @@ const (
 	unknowns = `this is not the library Kontor knows; is it mounted\? If `
 )
 
-// wordings are tried in turn: an error that wraps another comes before it.
-var wordings = []wording{
+// wordings are tried in turn: an error that wraps another comes before it,
+// but not before a cause of the system. Those of the pages come before the
+// stored ones, as some say more of them ("path rule 2 …: unknown field x"
+// before "path rule").
+var wordings = slices.Concat(composedWordings, causeWordings, pageWordings, storedWordings)
+
+// composedWordings hold the sentence of their cause in their own.
+var composedWordings = []wording{
+	// The music holds up what the books do.
+	says("problem.music.away", `no book is stored or taken back while the music is not there: (?P<cause>.+)`),
+}
+
+// causeWordings are what the system says, also in the log of a program. They
+// say more than what wraps them: "ffmpeg failed: …: No space left on device"
+// is a full disk.
+var causeWordings = []wording{
+	causes("problem.full", `(?i:no space left on device|disk quota exceeded|database or disk is full)`),
+	causes("problem.denied", `(?i:permission denied|operation not permitted)`),
+	causes("problem.rofs", `(?i:read-only file system)`),
+	causes("problem.io", `(?i:input/output error|disk I/O error)`),
+	causes("problem.timeout", `(?i:(?:context )?deadline exceeded|connection timed out)`),
+	causes("problem.network", `i/o timeout`),
+}
+
+// storedWordings are of the inbox, the history and the writer.
+var storedWordings = []wording{
 	says("problem.unlike", `the tracks of the album in the library cannot be told apart`),
 	says("problem.count", `number of tracks differs: folder (\d+), release (\d+)`),
 	says("problem.count", `cannot tell which file is which track: (\d+) files, (\d+) tracks`),
@@ -132,18 +164,10 @@ var wordings = []wording{
 	says("problem.twofiles", `cannot plan: two files for (?P<file>`+quoted+`)`),
 	says("problem.same", `the tags are like that already`),
 
-	says("problem.full", `no space left on device`),
-	says("problem.full", `disk quota exceeded`),
-	says("problem.denied", `permission denied`),
-	says("problem.denied", `operation not permitted`),
-	says("problem.rofs", `read-only file system`),
-	says("problem.io", `input/output error`),
 	says("problem.network", `dial tcp`),
 	says("problem.network", `no such host`),
 	says("problem.network", `connection refused`),
 	says("problem.network", `connection reset`),
-	says("problem.network", `i/o timeout`),
-	says("problem.network", `(?:context )?deadline exceeded`),
 	says("problem.network", `net/http: request canceled`),
 	says("problem.network", `unexpected EOF`),
 	says("problem.network", `(?:net/http: )?TLS handshake`),
@@ -184,13 +208,30 @@ func retrySaid(lang i18n.Lang, next *inbox.Retry, problem string) problemText {
 	return problemText{Said: said, Original: problem}
 }
 
-// plainErr is plainText for an error at hand; what editError knows of an edit
-// comes first and says all.
+// plainErr is plainText for an error at hand; what a page knows by the error
+// itself (an edit, a picture, lyrics) comes first and says all.
 func plainErr(lang i18n.Lang, err error) problemText {
-	if said := editError(lang, err); said != err.Error() {
-		return problemText{Said: said}
+	for _, told := range []func(i18n.Lang, error) string{pictureError, lyricsError} {
+		if said := told(lang, err); said != err.Error() {
+			return problemText{Said: said}
+		}
 	}
 	return plainText(lang, err.Error())
+}
+
+// Known says whether the sentence tells more than that it did not work.
+func (p problemText) Known() bool { return !p.unknown }
+
+// told is an error for a script, which shows it behind "Hat nicht geklappt:"
+// and has no room to fold: words that are not known stay as they are.
+func told(lang i18n.Lang, err error) string {
+	if err == nil {
+		return ""
+	}
+	if p := plainErr(lang, err); p.Known() {
+		return p.Said
+	}
+	return err.Error()
 }
 
 // filling is one group of the words as the sentence shows it.
@@ -204,22 +245,38 @@ func filling(lang i18n.Lang, group, value string) string {
 
 	switch {
 	case group == "file": // "inbox:preview/Fog/01.flac" -> "01.flac"
-		return path.Base(value[strings.Index(value, ":")+1:])
+		return path.Base(unrooted(value))
 	case strings.HasPrefix(group, "span"):
 		if d, err := time.ParseDuration(value); err == nil {
 			return clock(d)
 		}
+	case group == "cause":
+		return plainText(lang, value).Said
 	case group == "tag":
 		return tagLabel(lang, value)
 	}
 	return value
 }
 
+// unrooted drops the root of a place, "inbox:a/b" -> "a/b"; any other colon is
+// the name's: "a/01 Re: Stacks.flac".
+func unrooted(value string) string {
+	for _, root := range []model.Root{model.RootInbox, model.RootLibrary, model.RootTrash, model.RootStaging, model.RootWork, model.RootBackup, model.RootArtists} {
+		if rest, ok := strings.CutPrefix(value, string(root)+":"); ok {
+			return rest
+		}
+	}
+	return value
+}
+
 // led puts a lead before a problem: "Kontor kann nichts einlagern:". That it
-// did not work is not said twice.
+// did not work is not said twice: an unknown error has the lead alone.
 func led(key string, p problemText) problemText {
-	if key == failedLead && p.unknown {
-		return p
+	if p.unknown {
+		if key == failedLead {
+			return p
+		}
+		p.Said = ""
 	}
 	p.Lead = key
 	return p

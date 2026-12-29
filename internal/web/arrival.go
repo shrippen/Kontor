@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 
+	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
@@ -82,7 +83,7 @@ func (d arrivalData) Odd() bool {
 func (s *server) arrivalPage(w http.ResponseWriter, r *http.Request) {
 	data, err := s.arrivalOf(r.URL.Query().Get(folderField))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	why := r.URL.Query().Get(whyField)
@@ -134,12 +135,12 @@ func (s *server) arrivalCover(w http.ResponseWriter, r *http.Request) {
 func (s *server) arrivalState(w http.ResponseWriter, r *http.Request) {
 	now, err := s.books.Joining(r.URL.Query().Get(folderField))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(scanState{Running: now.Running, Read: now.Read, Total: now.Total, Err: now.Err})
+	json.NewEncoder(w).Encode(scanState{Running: now.Running, Read: now.Read, Total: now.Total, Err: noteSaid(now.Err).in(i18n.Pick(r.Header.Get("Accept-Language")))})
 }
 
 // previewBook keeps what the owner entered and queues the preview.
@@ -168,7 +169,7 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
 	if r.PostFormValue("confirm") == confirmed {
