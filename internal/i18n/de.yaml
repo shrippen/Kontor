@@ -770,6 +770,7 @@ revised.tag.ARTIST: Künstler
 keys.album: "nächster, voriger Eintrag"
 keys.choose: "Treffer wählen"
 keys.preview: "aufklappen, Vorschau"
+keys.book: "Hörbuch öffnen"
 keys.pick: "auswählen"
 folders.title: Ordner der Bibliothek
 folders.sub: "Stand der letzten Durchsicht. Hier wird nur gezeigt, nichts geändert. Versteckte Ordner (mit Punkt am Anfang) fehlen."

@@ -258,6 +258,8 @@ func TestTwiceFromAnyDisc(t *testing.T) {
 	w.printed(t)
 	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
 	w.stage(t, albumcare.StagePlanned)
+	_, all := get(t, w.server, "/durchgang", "de")
+	inOrder(t, all, `<details class="fold" open><summary>Ohne Vorschlag: 1`)
 
 	for _, folder := range []string{"Bo/Sea/CD1", "Bo/Sea/CD2", "Cy/Sea/CD1", "Cy/Sea/CD2"} {
 		_, one := get(t, w.server, "/durchgang?"+url.Values{"album": {folder}}.Encode(), "de")

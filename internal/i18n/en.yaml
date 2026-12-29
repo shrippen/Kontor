@@ -769,6 +769,7 @@ revised.tag.ARTIST: Artist
 keys.album: "next, previous entry"
 keys.choose: "choose a release"
 keys.preview: "open, preview"
+keys.book: "open an audiobook"
 keys.pick: "select"
 folders.title: Folders of the library
 folders.sub: "As the last scan found them. This only shows, nothing is changed. Hidden folders (starting with a dot) are left out."

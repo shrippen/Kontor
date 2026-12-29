@@ -130,7 +130,7 @@
 </form>
 {{template "beside-pages" (list $l (dict "Parts" .Parts "Back" .Before "More" .After))}}
 {{else}}{{if not (or .Err .Unsure)}}<p class="callout">{{if .Only}}{{t $l "twice.focus.none" .Only}}{{else}}{{t $l "twice.none"}}{{end}}</p>{{end}}{{end}}
-{{if .Unsure}}<details class="fold"{{if .BarredOpen}} open{{end}}><summary>{{t $l "twice.unsure" (num $l (len .Unsure))}}</summary><ul class="reasons">{{range .Barred}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a> · <a href="{{albumURL .Other}}">{{.Other}}</a>: {{t $l (print "twice.bar." .Why)}}</li>{{end}}</ul>
+{{if .Unsure}}<details class="fold"{{if or .BarredOpen (not .Pairs)}} open{{end}}><summary>{{t $l "twice.unsure" (num $l (len .Unsure))}}</summary><ul class="reasons">{{range .Barred}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a> · <a href="{{albumURL .Other}}">{{.Other}}</a>: {{t $l (print "twice.bar." .Why)}}</li>{{end}}</ul>
   {{template "beside-pages" (list $l (dict "Parts" .BarredParts "Back" .Earlier "More" .Later))}}</details>{{end}}
 {{end}}{{end}}
 
