@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -96,13 +97,18 @@ func TestPickedView(t *testing.T) {
 	}
 
 	_, body = get(t, server, "/bibliothek?nur=1", "de")
-	for _, want := range []string{`<a href="?" aria-current="true">Ausgewählt`, "Alle abwählen", "3 Alben ausgewählt</span>"} {
+	for _, want := range []string{`<a href="?" aria-current="true">Ausgewählt`, "Auswahl aufheben", "3 Alben ausgewählt</span>"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q in the view:\n%s", want, body)
 		}
 	}
 	if n := strings.Count(body, `aria-pressed="true"`); n != 3 || strings.Contains(body, `name="alle"`) {
 		t.Errorf("%d buttons to drop: %s", n, body)
+	}
+
+	// Each album has its button there: the head offers none for them.
+	if strings.Contains(body, ">Auswählen</a>") || strings.Contains(body, ">Auswählen beenden</a>") {
+		t.Error("a button without effect:", body)
 	}
 
 	// The view stays while something is in it, and ends with the last.
@@ -209,5 +215,140 @@ func TestTypingLateAnswer(t *testing.T) {
 	b.wait(`document.querySelector("[data-part=found]").textContent.trim() === "0 Alben"`)
 	time.Sleep(settle)
 	b.wait(`document.querySelector("[data-part=found]").textContent.trim() === "0 Alben" && ` + searchBox + `.value === "alpha t001"`)
+	b.noErrors()
+}
+
+// holdFirst keeps the first request that fits back until release is called;
+// asked is closed when it has come.
+func holdFirst(t *testing.T, server *httptest.Server, fits func(*http.Request) bool) (asked chan struct{}, release func()) {
+	t.Helper()
+	asked, gate := make(chan struct{}), make(chan struct{})
+	release = sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(release)
+	var taken atomic.Bool
+	inner := server.Config.Handler
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if fits(r) && taken.CompareAndSwap(false, true) {
+			close(asked)
+			<-gate
+		}
+		inner.ServeHTTP(w, r)
+	})
+	return asked, release
+}
+
+func searching(text string) func(*http.Request) bool {
+	return func(r *http.Request) bool { return r.URL.Path == "/bibliothek" && r.URL.Query().Get("q") == text }
+}
+
+func awaited(t *testing.T, asked chan struct{}) {
+	t.Helper()
+	select {
+	case <-asked:
+	case <-time.After(browserWait):
+		t.Fatal("not asked")
+	}
+}
+
+const (
+	foundNow   = `document.querySelector("[data-part=found]").textContent.trim()`
+	allLocked  = `[...document.querySelectorAll("button[name=alle]")].map((b) => b.disabled).join()`
+	lostHidden = `document.querySelector("#view [data-live-lost]")?.hidden`
+	outHidden  = `document.querySelector("#view [data-live-out]")?.hidden`
+)
+
+// A search that fails is told and asked again by itself; until the list fits
+// the text, nobody can pick "all" of it.
+func TestTypingFails(t *testing.T) {
+	demand(t)
+	server, _ := wallSite(t, 8)
+	var down atomic.Bool
+	inner := server.Config.Handler
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down.Load() && r.URL.Path == "/bibliothek" {
+			http.Error(w, "down", http.StatusInternalServerError)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
+	b := signedIn(t, server, "/bibliothek?auswahl=1")
+	b.focusSearch()
+
+	down.Store(true)
+	b.typeText("alpha")
+	b.wait(allLocked + ` === "true,true"`)
+	b.wait(lostHidden + ` === false`)
+	down.Store(false)
+	b.wait(foundNow + ` === "4 Alben" && ` + lostHidden + ` === true && ` + allLocked + ` === "false,false"`)
+
+	// Signed out, and in again.
+	b.call("Network.clearBrowserCookies", nil)
+	b.typeText(" t000")
+	b.wait(outHidden + ` === false && ` + allLocked + ` === "true,true"`)
+	b.call("Network.setCookie", map[string]any{"name": "kontor_session", "value": tokens[server], "url": server.URL})
+	b.wait(foundNow + ` === "1 Alben" && ` + outHidden + ` === true`)
+}
+
+// Back before the answer: it does not take the address of the page gone to.
+func TestTypingThenBack(t *testing.T) {
+	demand(t)
+	server, _, _ := soundSite(t)
+	var leaving atomic.Bool
+	page, showPage := holdFirst(t, server, func(r *http.Request) bool { return leaving.Load() && strings.HasPrefix(r.URL.Path, "/album/") })
+	search, answer := holdFirst(t, server, searching("ton"))
+	b := signedIn(t, server, "/album/Cy/Tones%20&%20more")
+	b.wait(`document.querySelector("[data-queue]") && !document.querySelector("[data-queue]").hidden`)
+	b.eval(`document.querySelector("[data-queue]").click()`)
+	b.plays()
+	b.eval(`document.querySelector(".nav-links a[href='/bibliothek']").click()`)
+	b.wait(`location.pathname === "/bibliothek" && document.querySelector(".cover-wall")`)
+	b.focusSearch()
+
+	b.typeText("ton")
+	awaited(t, search)
+	leaving.Store(true)
+	b.eval(`history.back()`)
+	awaited(t, page)
+	answer()
+	time.Sleep(settle)
+	if got := b.eval(`location.pathname`); !strings.HasPrefix(got.(string), "/album/") {
+		t.Errorf("the address is %v", got)
+	}
+	showPage()
+	b.wait(`document.querySelector("[data-queue]") && location.pathname.startsWith("/album/")`)
+	b.noErrors()
+}
+
+// The focus on a filter stays on it when the answer comes.
+func TestTypingKeepsFocus(t *testing.T) {
+	demand(t)
+	server, _ := wallSite(t, 8)
+	asked, release := holdFirst(t, server, searching("alpha"))
+	b := signedIn(t, server, "/bibliothek")
+	b.focusSearch()
+
+	const missing = `[...document.querySelectorAll("#filter a")].find((a) => a.textContent.startsWith("Fehlen"))`
+	b.typeText("alpha")
+	awaited(t, asked)
+	b.eval(missing + `.focus()`)
+	release()
+	b.wait(foundNow + ` === "4 Alben"`)
+	b.wait(`document.activeElement === ` + missing)
+	b.noErrors()
+}
+
+// An album picked before the answer takes the typed text along.
+func TestTypingThenPick(t *testing.T) {
+	demand(t)
+	server, _ := wallSite(t, 8)
+	asked, _ := holdFirst(t, server, searching("alpha"))
+	b := signedIn(t, server, "/bibliothek?auswahl=1")
+	b.focusSearch()
+
+	b.typeText("alpha")
+	awaited(t, asked)
+	b.eval(`window.old = true; document.querySelector("button[name=wie]").click()`)
+	b.wait(`!window.old && ` + searchBox + `?.value === "alpha" && ` + foundNow + ` === "4 Alben"`)
+	b.wait(`document.querySelectorAll("[aria-pressed=true]").length === 1`)
 	b.noErrors()
 }

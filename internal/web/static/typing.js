@@ -5,23 +5,42 @@
 // scripts Enter sends the form.
 //
 //	typing ─ pause ─► GET /bibliothek?q=… ─► parts swapped, address replaced
+//	                        └─ failed: told (live-notes), asked again
 (function () {
-  const PAUSE = 300;
-  const form = document.querySelector("form[data-typing]");
-  const box = form?.querySelector("input[type=search]");
-  if (!box) return;
-  const view = document.getElementById("view");
-  let listed = box.defaultValue; // the text of what is shown
-  let timer = 0;
-  let asking = null; // aborts the request under way
-  // stop drops what is waited for: its answer is for an older text.
-  function stop() {
-    clearTimeout(timer);
-    asking?.abort();
+  const FOCUSABLE = "a[href], button";
+  const UNAUTHORIZED = 401;
+
+  // The filters and the head have the same controls in the same order whatever
+  // is typed, so there the place tells them; in the list what a control is.
+  function keep(view, parts) {
+    const active = document.activeElement;
+    const part = parts.find((one) => one.contains(active));
+    if (!part) return () => {};
+    if (part.dataset.part !== "list") {
+      const place = [...part.querySelectorAll(FOCUSABLE)].indexOf(active);
+      return () => part.querySelectorAll(FOCUSABLE)[place]?.focus({ preventScroll: true });
+    }
+    const nature = window.kontorFocus.nature(active);
+    view.tabIndex = -1; // where the focus goes if the control is gone
+    return () => window.kontorFocus.refocus(view, { el: active, row: "", nature });
+  }
+
+  // apply puts the parts of next into the page. Links of the looks are only
+  // readdressed: sofort.js listens to them.
+  function apply(view, form, next) {
+    const parts = [...view.querySelectorAll("[data-part], #filter")];
+    const giveBack = keep(view, parts);
+    for (const part of parts) {
+      const same = part.id ? `#${part.id}` : `[data-part="${part.dataset.part}"]`;
+      part.replaceChildren(...next.querySelector(same).childNodes);
+    }
+    const looks = next.querySelectorAll("form[data-typing] .seg a");
+    form.querySelectorAll(".seg a").forEach((a, i) => a.setAttribute("href", looks[i].getAttribute("href")));
+    giveBack();
   }
 
   // address is where the form would lead; an empty search is left out.
-  function address() {
+  function address(form, box) {
     const url = new URL(form.action);
     const fields = new URLSearchParams(new FormData(form));
     if (!box.value) fields.delete(box.name);
@@ -29,49 +48,94 @@
     return url;
   }
 
-  // search shows what the text finds; false if that could not be fetched.
-  async function search() {
-    stop();
-    const text = box.value;
-    if (text === listed) return true;
-    asking = new AbortController();
-    const { signal } = asking;
-    const url = address();
-
-    let next;
+  // fetched is the page of url, or what went wrong.
+  async function fetched(url, signal) {
     try {
       const res = await fetch(url, { signal, cache: "no-store" });
-      next = new DOMParser().parseFromString(await res.text(), "text/html");
-      if (!res.ok || !next.querySelector("form[data-typing]")) return false;
+      if (res.redirected || res.status === UNAUTHORIZED) return { wrong: "out" };
+      const page = new DOMParser().parseFromString(await res.text(), "text/html");
+      return res.ok && page.querySelector("form[data-typing]") ? { page } : { wrong: "lost" };
     } catch (e) {
-      return signal.aborted;
+      return { wrong: "lost" };
     }
-    if (signal.aborted || !form.isConnected) return true;
+  }
 
-    apply(next);
-    listed = text;
-    history.replaceState(history.state, "", url);
+  // carry has a pick come back to the text in box; false for other forms.
+  function carry(picking, box) {
+    const action = new URL(picking.getAttribute("action"), location.href);
+    if (action.pathname !== "/auswahl") return false;
+    if (box.value) action.searchParams.set(box.name, box.value);
+    else action.searchParams.delete(box.name);
+    picking.setAttribute("action", action.pathname + action.search);
     return true;
   }
 
-  // apply puts the parts of next into the page. Links of the looks are only
-  // readdressed: sofort.js listens to them.
-  function apply(next) {
-    const parts = [...view.querySelectorAll("[data-part], #filter")];
-    const active = document.activeElement;
-    const held = parts.some((part) => part.contains(active)) && { el: active, row: "", nature: window.kontorFocus.nature(active) };
+  // told shows what went wrong: "lost", "out", or "" for nothing.
+  function told(view, wrong) {
+    for (const name of ["lost", "out"]) view.querySelector(`[data-live-${name}]`).hidden = name !== wrong;
+  }
 
-    for (const part of parts) {
-      const same = part.id ? `#${part.id}` : `[data-part="${part.dataset.part}"]`;
-      part.replaceChildren(...next.querySelector(same).childNodes);
+  window.kontorTyped = { apply, address, fetched, carry, told };
+})();
+
+(function () {
+  const PAUSE = 300, RETRY = 2000, RETRY_MAX = 30000;
+  const form = document.querySelector("form[data-typing]");
+  const box = form?.querySelector("input[type=search]");
+  if (!box) return;
+  const view = document.getElementById("view");
+
+  let listed = box.defaultValue; // the text of what is shown
+  let here = location.href; // the address of this page
+  let timer = 0, failed = 0;
+  let asking = null; // aborts the request under way
+
+  // stop drops what is waited for: its answer is for an older text or page.
+  function stop() {
+    clearTimeout(timer);
+    asking?.abort();
+  }
+
+  // lock keeps "all" from being picked while the list is for another text.
+  function lock() {
+    for (const button of view.querySelectorAll('button[name="alle"]')) button.disabled = box.value !== listed;
+  }
+
+  // search shows what the text finds; false if that could not be fetched,
+  // which it then tries again, ever more seldom.
+  async function search() {
+    stop();
+    const text = box.value;
+    if (text === listed) {
+      window.kontorTyped.told(view, "");
+      return true;
     }
-    const looks = next.querySelectorAll("form[data-typing] .seg a");
-    form.querySelectorAll(".seg a").forEach((a, i) => a.setAttribute("href", looks[i].getAttribute("href")));
-    if (held) window.kontorFocus.refocus(view, held);
+    asking = new AbortController();
+    const { signal } = asking;
+    const url = window.kontorTyped.address(form, box);
+
+    const { page, wrong } = await window.kontorTyped.fetched(url, signal);
+    // Back may have left the page, with its content not yet swapped.
+    if (signal.aborted || !form.isConnected || location.href !== here) return true;
+    if (wrong) {
+      window.kontorTyped.told(view, wrong);
+      timer = setTimeout(search, Math.min(RETRY * 2 ** failed++, RETRY_MAX));
+      return false;
+    }
+
+    window.kontorTyped.apply(view, form, page);
+    listed = text;
+    failed = 0;
+    window.kontorTyped.told(view, "");
+    history.replaceState(history.state, "", url);
+    here = location.href;
+    return true;
   }
 
   box.addEventListener("input", () => {
     stop();
+    lock();
+    failed = 0;
     timer = setTimeout(search, PAUSE);
   });
 
@@ -82,6 +146,13 @@
     if (!(await search())) form.requestSubmit();
   });
 
+  // A pick sent before the answer comes back to the text as typed. On view,
+  // so that it runs before swap.js reads the address of the form.
+  view.addEventListener("submit", (event) => {
+    if (window.kontorTyped.carry(event.target, box)) stop();
+  }, { signal: window.pageSignal });
+
   form.addEventListener("submit", stop);
+  addEventListener("popstate", stop, { signal: window.pageSignal });
   window.pageSignal?.addEventListener("abort", stop);
 })();
