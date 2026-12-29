@@ -50,7 +50,7 @@ type soundPrint struct {
 
 // printFile takes the print of a file.
 func (s *Service) printFile(ctx context.Context, file model.AlbumFile) (soundPrint, error) {
-	path, err := s.folders.Abs(placeOf(file))
+	path, err := s.measurable(file)
 	if err != nil {
 		return soundPrint{}, err
 	}

@@ -52,8 +52,7 @@ func (s *Service) cutoffOf(ctx context.Context, file model.SongFile) (model.Cuto
 	if !checks.MayBeFaked(file.Codec, file.SampleRate) {
 		return model.Cutoff{}, errLater
 	}
-	place := placeOf(songFile(file))
-	path, err := s.folders.Abs(place)
+	path, err := s.measurable(songFile(file))
 	if err != nil {
 		return model.Cutoff{}, err
 	}
@@ -70,7 +69,7 @@ func (s *Service) cutoffOf(ctx context.Context, file model.SongFile) (model.Cuto
 	if err == nil && found.Hz != 0 {
 		return found, nil
 	}
-	if err := scan.ReadThrough(ctx, s.folders, place); err != nil {
+	if err := scan.ReadThrough(ctx, s.folders, placeOf(songFile(file))); err != nil {
 		slog.Warn("measure the highs", "folder", file.Folder, "file", file.Name, "err", err)
 		return found, errLater // a disk that does not answer: another time
 	}
