@@ -9,7 +9,7 @@
   const button = form.querySelector("button");
 
   // The sentence about the chosen lane shows, the others not. The browser keeps
-  // the choice; coming back to the page it may put one in without a change.
+  // the choice, but not that Kontor stores by itself; coming back to the page it may put one in without a change.
   const KEPT = "kontor-upload-lane";
   const lane = form.querySelector("[data-lane]");
   const kept = localStorage.getItem(KEPT);
@@ -19,7 +19,7 @@
   }
   say();
   lane.addEventListener("change", () => {
-    localStorage.setItem(KEPT, lane.value);
+    if (lane.value !== "auto") localStorage.setItem(KEPT, lane.value);
     say();
   });
   window.addEventListener("pageshow", say, { signal: window.pageSignal });

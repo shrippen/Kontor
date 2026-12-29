@@ -294,7 +294,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 		return
 	}
 	v.Shut = shut.Told()
-	v.Keys = pageKeys(v.Data)
+	v.Keys = pageKeys()
 	s.count(&v)
 	if v.Page != signInView {
 		v.Activity = s.doing().load(v.Lang)

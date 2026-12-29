@@ -93,7 +93,7 @@
 {{define "inbox-row"}}{{$v := index . 0}}{{with index . 1}}{{if .Music}}{{template "inbox-album" (list $v . .Music)}}{{else}}{{template "inbox-book" (list $v . .Book)}}{{end}}{{end}}{{end}}
 
 {{/* inbox-book is a book that waits; its page has all there is to do: (view, row, arrival). */}}
-{{define "inbox-book"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}<li class="hint-card is-row" data-item="{{.Folder}}" data-row="{{.Folder}}" data-doing="{{$row.Doing}}" tabindex="-1">
+{{define "inbox-book"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}<li class="hint-card is-row" data-book data-item="{{.Folder}}" data-row="{{.Folder}}" data-doing="{{$row.Doing}}" tabindex="-1">
   {{template "row-cover" (list .Color (arrivalURL "/cover" .Folder))}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
     <span class="meta">{{with .Wanted.Authors}}{{people .}} · {{end}}{{if gt (len $v.Data.Libraries) 1}}{{t $l "arrival.for" .Library}}{{else}}{{t $l "inbox.book"}}{{end}}{{if .Length}} · {{clock .Length}}{{end}}{{if eq .Lane "preview"}} · {{laneName $l .Lane}}{{end}}{{if $row.Path}} · {{t $l "inbox.folder"}} <code>{{.Folder}}</code>{{end}}{{if .Change}}{{with .Unready}} · {{t $l (print "inbox.blocked." .)}}{{end}}{{end}}{{with since $l $row.Since}} · {{.}}{{end}}</span></div>

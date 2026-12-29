@@ -273,6 +273,7 @@ func TestArrivalStopped(t *testing.T) {
 // Without music the line of the keys names what works for audiobooks.
 func TestArrivalKeysNamed(t *testing.T) {
 	body := newArrivals(t).page(t, "/eingang", "<kbd>J</kbd>", "<kbd>↵</kbd> Hörbuch öffnen</p>")
+	body, _, _ = strings.Cut(body, `<dialog class="dialog" id="keys"`) // lists all, see kontor.css
 	if strings.Contains(body, "<kbd>9</kbd>") {
 		t.Error("names keys of the music")
 	}

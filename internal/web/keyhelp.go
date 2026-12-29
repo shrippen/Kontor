@@ -1,7 +1,6 @@
 package web
 
 import (
-	"slices"
 	"strings"
 
 	"kontor/internal/i18n"
@@ -12,13 +11,13 @@ import (
 type keyHint struct {
 	caps  []string // what stands on the keys; "keys.cap.…" is translated
 	join  string   // between the caps: " ", "+" or "–"
-	words []string // texts of what they do
+	words string   // the text of what they do
 	// Needs is what a page must show for the keys to work there, as
 	// kontor.css knows it; "" every page.
 	Needs string
 }
 
-// Caps and Join are what the keys read.
+// Caps are what the keys read.
 func (k keyHint) Caps(lang i18n.Lang) []string {
 	out := make([]string, len(k.caps))
 	for i, key := range k.caps {
@@ -34,20 +33,20 @@ func (k keyHint) Join() string { return k.join }
 
 // Does says what the keys do.
 func (k keyHint) Does(lang i18n.Lang) string {
-	out := make([]string, len(k.words))
-	for i, key := range k.words {
-		out[i] = i18n.T(lang, key)
-	}
-	return strings.Join(out, ", ")
+	return i18n.T(lang, k.words)
 }
 
 func hint(needs, join, words string, caps ...string) keyHint {
-	return keyHint{Needs: needs, join: join, words: []string{words}, caps: caps}
+	return keyHint{Needs: needs, join: join, words: words, caps: caps}
 }
 
 // What a page must show for a key to work.
 const (
 	needsItem   = "item"   // something J and K go to
+	needsAlbum  = "album"  // an album of the inbox
+	needsBook   = "book"   // a book of the inbox
+	needsHits   = "hits"   // releases to choose from
+	needsPick   = "pick"   // albums to tick
 	needsSearch = "search" // a search field
 	needsPlayer = "player" // something that plays
 	needsStamp  = "stamp"  // the editor of lyrics with times
@@ -56,54 +55,49 @@ const (
 var (
 	albumKeys = hint(needsItem, " ", "keys.album", "J", "K")
 	playKey   = hint(needsPlayer, " ", "keys.play", "P")
+	bookKey   = hint(needsBook, " ", "keys.book", "↵")
+	// What the keys do with an album of the inbox.
+	musicKeys = []keyHint{
+		hint(needsAlbum, " ", "keys.preview", "↵"),
+		hint(needsHits, "–", "keys.choose", "1", "9"),
+		hint(needsPick, " ", "keys.pick", "X", "keys.cap.space"),
+		hint(needsPick, "+", "inbox.previewmany", "keys.cap.shift", "↵"),
+	}
 )
 
-// Keys are those of the inbox, by what waits in it.
+// Keys are those of the inbox, by what waits under the tab shown.
 func (v inboxView) Keys() []keyHint {
-	music, books := len(v.Results) > 0, len(v.Books) > 0
+	music, books := len(v.Results) > 0 && v.Art != artBooks, len(v.Books) > 0 && v.Art != artMusic
 	if !music && !books {
 		return nil
 	}
 
-	enter := hint("", " ", "keys.book", "↵")
+	out := []keyHint{albumKeys}
 	if music {
-		enter.words = []string{"keys.preview"}
-		if books {
-			enter.words = append(enter.words, "keys.book")
+		for _, key := range musicKeys {
+			if key.Needs != needsPick || v.Pick {
+				out = append(out, key)
+			}
 		}
 	}
-	out := []keyHint{albumKeys, enter}
-	if !music {
-		return out
+	if books {
+		out = append(out, bookKey)
 	}
-
-	out = append(out, hint("", "–", "keys.choose", "1", "9"))
-	if v.Pick {
-		out = append(out, hint("", " ", "keys.pick", "X", "keys.cap.space"),
-			hint("", "+", "inbox.previewmany", "keys.cap.shift", "↵"))
+	if music {
+		out = append(out, playKey)
 	}
-	return append(out, playKey)
+	return out
 }
 
-// pageKeys are the lines of the list "?" opens on a page with this data.
-func pageKeys(data any) []keyHint {
+// pageKeys are the lines of the list "?" opens. All pages have all: what is
+// shown there may come and go without a new page, so kontor.css hides the rest.
+func pageKeys() []keyHint {
 	out := []keyHint{
 		hint("", " ", "keys.quick", "keys.cap.ctrl", "K"),
 		hint("", " ", "keys.help", "?"),
 		hint(needsSearch, " ", "keys.search", "/"),
+		albumKeys,
 	}
-	if v, ok := data.(inboxView); ok {
-		out = append(out, v.Keys()...)
-	}
-
-	has := func(cap string) bool {
-		return slices.ContainsFunc(out, func(k keyHint) bool { return k.caps[0] == cap })
-	}
-	if !has("J") {
-		out = append(out, albumKeys)
-	}
-	if !has("P") {
-		out = append(out, playKey)
-	}
-	return append(out, hint(needsStamp, "+", "lyrics.settime", "keys.cap.ctrl", "↵"))
+	out = append(out, musicKeys...)
+	return append(out, bookKey, playKey, hint(needsStamp, "+", "lyrics.settime", "keys.cap.ctrl", "↵"))
 }
