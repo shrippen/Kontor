@@ -166,6 +166,7 @@ edit, cover, lyrics, moving folders, undo):
 |---|---|
 | A new page or form | Route and template in `web/`, the logic in the service of its topic |
 | A long list on a page | `cutList` in `web/paging.go`; if a service cuts it, `window` or `beside` there for the links |
+| A search that filters while typed in | `data-typing` on its form and `{{template "typing"}}` after it; what follows from the text is a `data-part` (`static/typing.js`) |
 | A new address of the API | A route in `web/api.go`, with the right it needs, its answer type in `web/apidata.go` or beside its handler, both in `web/openapi.yaml` (a test compares them); a further write needs the owner's yes |
 | A new error of a service that a page answers | Declared with its kind: `model.NotFound`, `BadInput` or `Unavailable`; the page needs no change. Without a kind it is a 500 |
 | A new error a page shows | A wording in `web/plain.go` (stored: a folder's problem, a change's note) or `web/plainpages.go`, `problem.*` in both catalogs, the error itself in `web/plain_test.go` or `plain_pages_test.go` |

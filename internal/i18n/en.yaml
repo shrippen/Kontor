@@ -1693,6 +1693,9 @@ pick.count.one: "1 album selected"
 pick.only: Show selected only
 pick.all: Show all
 pick.clear: Clear selection
+pick.hidden: "%s of them not shown here"
+pick.hidden.one: "1 of them not shown here"
+pick.view: Selected
 pick.found: "Select all %s"
 pick.found.one: "Select 1 album"
 pick.unfound: "Deselect all %s"

@@ -149,9 +149,7 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .ask-safe{margin-top:1.6rem}.ask-safe+.btn-row{margin-top:.7rem}
 .tag-line small{display:inline-block}
 /* The bar for many folders shows once one is ticked; it wraps on a phone. */
-.inbox-many{display:none;flex-wrap:wrap}
-/* So does the bar of the albums picked in the library. */
-.pick-many{flex-wrap:wrap}
+.inbox-many{display:none}
 main:has(input[name=pick]:checked) .inbox-many{display:flex}
 /* A row of the inbox keeps its button where it is when opened: what it opens
    is beside the details, below the row. The buttons stand on one line. */
