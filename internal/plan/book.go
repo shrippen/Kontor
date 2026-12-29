@@ -71,7 +71,7 @@ func Book(book model.Book, from BookFiles, now time.Time) (model.Change, error) 
 
 	wish := Wish{Track: from.Track, Sum: from.Sum, Path: from.Path, Tags: BookTags(book)}
 	maps.Copy(wish.Tags, emptied(from.Was, book))
-	keepOthers(wish.Tags, from.Track.Tags, from.Was, book, houseOthers)
+	keepOthers(wish.Tags, from.Track.Tags, from.Was, book, byImport)
 	written := slices.Concat(from.Written, bookTexts(book, path.Dir(from.Path)))
 	change, err := Import(book.Title, []Wish{wish}, from.Sides, written, model.ImagesKeep)
 	if err != nil {
@@ -120,25 +120,19 @@ func BookTags(book model.Book) model.Tags {
 		model.TagAlbumArtist: authors,
 		model.TagComposer:    strings.Join(book.Narrators, model.PeopleSep),
 		model.TagDate:        bookYear(book.Date),
-		model.TagASIN:        book.ASIN,
-		model.TagLanguage:    book.Language,
-		model.TagSubtitle:    book.Subtitle,
-		model.TagPublisher:   book.Publisher,
-		tagDescItem:          book.Description,
 	} {
 		if value != "" {
 			out[name] = []string{value}
 		}
 	}
-	// Both are "description" to audiobookshelf.
-	if book.Description != "" {
-		out[tagDescription] = nil
-	}
-	if book.Subtitle != "" {
-		out[tagSubtitleFrame] = nil
-	}
-	if book.Publisher != "" {
-		out[tagPublisherFrame], out[model.TagLabel] = nil, nil
+	for _, t := range textTags {
+		if t.of(book) == "" {
+			continue
+		}
+		out[t.name] = []string{t.of(book)}
+		for _, twin := range t.twins {
+			out[twin] = nil
+		}
 	}
 
 	// Read as series or part where those are missing.
@@ -158,15 +152,19 @@ func BookTags(book model.Book) model.Tags {
 // emptied removes the tags of the fields a book had and shall not have, and
 // those ReadBook would read in their place.
 func emptied(was, now model.Book) model.Tags {
-	instead := map[string][]string{model.TagASIN: {tagAudibleASIN}, tagDescItem: {tagDescription, tagComment},
-		model.TagSubtitle: {tagSubtitleFrame}, model.TagPublisher: {tagPublisherFrame, model.TagLabel}}
 	out, tags := model.Tags{}, BookTags(now)
 	for name := range BookTags(was) {
 		if _, stays := tags[name]; stays {
 			continue
 		}
-		for _, gone := range append(instead[name], name) {
-			out[gone] = nil
+		out[name] = nil
+		for _, t := range textTags {
+			if t.name != name {
+				continue
+			}
+			for _, gone := range t.names() {
+				out[gone] = nil
+			}
 		}
 	}
 	return out

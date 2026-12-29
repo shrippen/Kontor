@@ -18,14 +18,12 @@ const tagAudibleASIN = "AUDIBLE_ASIN"
 // show, movement or grouping. The title is that of the album; Date is a year.
 func ReadBook(tags model.Tags) model.Book {
 	book := model.Book{
-		Title:       firstTag(tags, model.TagAlbum),
-		Authors:     SplitPeople(anyTag(tags, model.TagArtist, model.TagAlbumArtist)),
-		Narrators:   SplitPeople(wrkit.Values(tags, model.TagComposer)),
-		ASIN:        firstTag(tags, model.TagASIN, tagAudibleASIN),
-		Language:    firstTag(tags, model.TagLanguage),
-		Subtitle:    firstTag(tags, model.TagSubtitle, tagSubtitleFrame),
-		Publisher:   firstTag(tags, model.TagPublisher, tagPublisherFrame, model.TagLabel),
-		Description: firstTag(tags, tagDescItem, tagDescription, tagComment),
+		Title:     firstTag(tags, model.TagAlbum),
+		Authors:   SplitPeople(anyTag(tags, model.TagArtist, model.TagAlbumArtist)),
+		Narrators: SplitPeople(wrkit.Values(tags, model.TagComposer)),
+	}
+	for _, t := range textTags {
+		*t.at(&book) = firstTag(tags, t.names()...)
 	}
 	if year := wrkit.Year(tags, model.TagDate); year > 0 {
 		book.Date = strconv.Itoa(year)
