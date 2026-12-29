@@ -165,7 +165,7 @@ edit, cover, lyrics, moving folders, undo):
 | Change | Touch |
 |---|---|
 | A new page or form | Route and template in `web/`, the logic in the service of its topic |
-| A new kind of job | A row in `web/activitytexts.go` and `activity.job.*` in both catalogs, so the page of what runs can say it (a test finds one that lacks); a run that keeps count gets a case in `progressOf` (`web/activity.go`) |
+| A new kind of job | A row in `web/activitytexts.go` and `activity.job.*` in both catalogs, so the page of what runs can say it (a test finds one that lacks); a run that keeps count names in its row how far it is (`progress`, its method in `web/activity.go`) |
 | A long list on a page | `cutList` in `web/paging.go`; if a service cuts it, `window` or `beside` there for the links |
 | A search that filters while typed in | `data-typing` on its form and `{{template "typing"}}` after it; what follows from the text is a `data-part` (`static/typing.js`) |
 | A new address of the API | A route in `web/api.go`, with the right it needs, its answer type in `web/apidata.go` or beside its handler, both in `web/openapi.yaml` (a test compares them); a further write needs the owner's yes |

@@ -53,6 +53,16 @@ func TestActivityNoSpareKinds(t *testing.T) {
 	}
 }
 
+// The progress of a run hangs on its row of words, which the tests above hold
+// to the services: no second list of names that a renamed job would miss.
+func TestActivityProgressKinds(t *testing.T) {
+	want := []jobs.Kind{"download", "fix", "library.loudness", "library.many.run", "originals",
+		"originals.retire-all", "preview", "scan"}
+	if got := slices.Sorted(slices.Values(web.CountingKinds())); !slices.Equal(got, want) {
+		t.Errorf("counting %v, want %v", got, want)
+	}
+}
+
 // declaredKinds are the kinds of jobs the services declare.
 func declaredKinds(t *testing.T) []jobs.Kind {
 	t.Helper()

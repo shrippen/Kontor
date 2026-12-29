@@ -196,37 +196,53 @@ func (s *server) activityPage(w http.ResponseWriter, r *http.Request) {
 
 // progressOf is how far a running job is, where its run keeps count.
 func (s *server) progressOf(one work) (done, total int) {
-	switch one.kind {
-	case kindScan:
-		return s.scanProgress(one.key)
-	case kindDownload:
-		return one.download.Done, one.download.Total
-	case "library.loudness":
-		run := s.albumCare.LoudStatus()
-		return run.Done, run.Total
-	case "library.many.run":
-		run := s.albumCare.Many()
-		return run.Done, run.Total
-	case "originals":
-		run := s.backup.Checking()
-		return run.Read, run.Total
-	case "originals.retire-all":
-		run := s.care.Retiring()
-		return run.Seen(), run.Total
-	case "fix":
-		run, err := s.care.Fixing(one.key)
-		if err != nil {
-			return 0, 0
-		}
-		return run.Seen(), run.Total
-	case "preview":
-		now, err := s.books.Joining(one.key)
-		if err != nil {
-			return 0, 0
-		}
-		return now.Read, now.Total
+	count := jobTexts[one.kind].progress
+	if count == nil {
+		return 0, 0
 	}
-	return 0, 0
+	return count(s, one)
+}
+
+func (s *server) scanning(one work) (done, total int) { return s.scanProgress(one.key) }
+
+func (s *server) downloading(one work) (done, total int) {
+	return one.download.Done, one.download.Total
+}
+
+func (s *server) measuring(work) (done, total int) {
+	run := s.albumCare.LoudStatus()
+	return run.Done, run.Total
+}
+
+func (s *server) runningMany(work) (done, total int) {
+	run := s.albumCare.Many()
+	return run.Done, run.Total
+}
+
+func (s *server) checking(work) (done, total int) {
+	run := s.backup.Checking()
+	return run.Read, run.Total
+}
+
+func (s *server) retiring(work) (done, total int) {
+	run := s.care.Retiring()
+	return run.Seen(), run.Total
+}
+
+func (s *server) fixing(one work) (done, total int) {
+	run, err := s.care.Fixing(one.key)
+	if err != nil {
+		return 0, 0
+	}
+	return run.Seen(), run.Total
+}
+
+func (s *server) joining(one work) (done, total int) {
+	now, err := s.books.Joining(one.key)
+	if err != nil {
+		return 0, 0
+	}
+	return now.Read, now.Total
 }
 
 func (s *server) scanProgress(library string) (done, total int) {
