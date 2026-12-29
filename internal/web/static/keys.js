@@ -41,7 +41,7 @@
   function choose(row, n) {
     const list = row.querySelector("select[name=release]");
     if (!list || n > list.options.length) return false;
-    list.selectedIndex = n - 1;
+    Object.assign(list, { selectedIndex: n - 1 }).dataset.typed = "1";
     row.querySelector("details.actions").open = true; // the choice is seen
     return true;
   }
@@ -68,9 +68,9 @@
     return false;
   }
 
-  // The page loads anew after it; the album then gets the focus back.
+  // The page loads anew after it. A release chosen by digit asks in its form.
   function preview(row) {
-    const button = row.querySelector("[data-preview]");
+    const button = (row.querySelector("select[data-typed]")?.form || row).querySelector("[data-preview]");
     if (button) sessionStorage.setItem(LAST, row.dataset.item);
     return press(button);
   }

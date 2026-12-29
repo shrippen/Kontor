@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -42,6 +43,12 @@ func (b *chromeTab) ready() {
 // preview as ferryRelease adds buttons above some of them.
 func bareInbox(t *testing.T) (*httptest.Server, *inbox.Service) {
 	t.Helper()
+	return bareTagged(t, nil)
+}
+
+// bareTagged is bareInbox with further tags on each file.
+func bareTagged(t *testing.T, more model.Tags) (*httptest.Server, *inbox.Service) {
+	t.Helper()
 	data, err := os.ReadFile("../wrkit/testdata/enhanced.json")
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +63,9 @@ func bareInbox(t *testing.T) (*httptest.Server, *inbox.Service) {
 	t.Cleanup(mb.Close)
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	for i, title := range []string{"Harbour", "Open Sea"} {
-		testkit.Audio(t, folders[model.RootInbox]+"/preview/Bare/"+title+".flac", model.Tags{"TITLE": {title}, "TRACKNUMBER": {strconv.Itoa(i + 1)}})
+		tags := model.Tags{"TITLE": {title}, "TRACKNUMBER": {strconv.Itoa(i + 1)}}
+		maps.Copy(tags, more)
+		testkit.Audio(t, folders[model.RootInbox]+"/preview/Bare/"+title+".flac", tags)
 	}
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
 	server, in := serveAsking(t, d, lib, folders, nil, testkit.Unpaced(musicbrainz.New(mb.URL, "test")))

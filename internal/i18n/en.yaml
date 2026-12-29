@@ -543,6 +543,7 @@ inbox.label.failed: search failed
 inbox.label.bootleg: Bootleg
 inbox.label.searching: being searched
 inbox.label.next: comes next
+inbox.label.retry: will try again
 inbox.book: Audiobook
 inbox.sum: "%s folders in the inbox; “Bootlegs” (bootleg) are not searched."
 inbox.stored: "Still in the inbox, but stored already: %s"
@@ -556,6 +557,10 @@ inbox.searching: "Will be searched again shortly."
 inbox.next: "Next search: %s"
 inbox.failed: "Search failed; Kontor keeps trying."
 inbox.failed.next: "Search failed; next search: %s"
+inbox.retry: "MusicBrainz was busy or not reachable. Kontor tries again at %s (%d of %d)."
+inbox.retry.soon: "MusicBrainz was busy or not reachable. Kontor tries again shortly (%d of %d)."
+inbox.retry.short: "Next try at %s (%d of %d)"
+inbox.retry.short.soon: "Next try shortly (%d of %d)"
 inbox.unlisted: "Folders whose search fails: %s"
 inbox.hits: "Found under “Search again” (prepare), ready for the preview:"
 inbox.source: Source
@@ -596,6 +601,12 @@ inbox.refused: "Kontor cannot store anything:"
 inbox.action: Action
 inbox.preview: "Create preview"
 inbox.preview.again: "Create preview again"
+inbox.preview.add: "Preview as an album of its own"
+inbox.drops: "Will be removed:"
+inbox.drops.tags: "%s tags"
+inbox.drops.tags.one: "1 tag"
+inbox.drops.images: "embedded pictures from %s files"
+inbox.drops.images.one: "embedded pictures from 1 file"
 inbox.preview.then: "Then you see what will change, and can store."
 inbox.other: "MusicBrainz address or number"
 inbox.plan: "Show %s tracks, their tags and file names"
@@ -1319,7 +1330,7 @@ arrival.building: Preview is being prepared
 arrival.storing: Being stored
 arrival.moving: Being moved
 arrival.preview.lane: "Under “With preview” (preview) Kontor stores nothing by itself."
-arrival.lane.move: "Move to %s"
+arrival.lane.move: "Move to “%s”"
 arrival.busy: in the works
 arrival.failed: did not work
 arrival.open: storing is stuck
