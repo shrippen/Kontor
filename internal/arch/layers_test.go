@@ -83,7 +83,7 @@ var allowed = map[string][]string{
 	"internal/drivers/lyrics":       {},
 	"internal/drivers/notify":       {},
 	"internal/drivers/ffmpeg":       {"internal/drivers/program"},
-	"internal/drivers/navidrome":    {},
+	"internal/drivers/navidrome":    {"internal/drivers/outside"},
 	"internal/drivers/plugin":       {},
 	"internal/drivers/keyfinder":    {"internal/drivers/program"},
 	"internal/drivers/lastfm":       {"internal/drivers/outside"},

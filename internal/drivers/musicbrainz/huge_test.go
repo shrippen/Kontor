@@ -32,10 +32,10 @@ func (e *endless) RoundTrip(*http.Request) (*http.Response, error) {
 // A broken or foreign server must not fill the memory.
 func TestHugeAnswer(t *testing.T) {
 	c := New("http://mirror.example", "test")
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 	c.pause = time.Millisecond
 	body := &endless{}
-	c.http.Transport = body
+	through(t, body)
 	if _, err := c.get(context.Background(), "http://mirror.example/x"); err == nil {
 		t.Error("no error")
 	}

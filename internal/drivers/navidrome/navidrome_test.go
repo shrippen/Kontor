@@ -5,15 +5,18 @@ import (
 	"crypto/md5"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 )
 
@@ -148,6 +151,16 @@ func TestFailures(t *testing.T) {
 	}
 }
 
+// Cut off, an answer over the limit would only be unreadable.
+func TestTooLong(t *testing.T) {
+	srv := serve(t, answer(`{"subsonic-response":{"status":"ok","version":"`+strings.Repeat("1", maxAnswer)+`"}}`))
+	err := New(srv.URL, "admin", password, 1).StartScan(context.Background(), nil)
+	if err == nil || !strings.Contains(err.Error(), "too long") {
+		t.Fatalf("%v", err)
+	}
+	srv.clean(t, err)
+}
+
 func TestRedirects(t *testing.T) {
 	other := serve(t, func(http.ResponseWriter, *http.Request) { t.Error("followed to another host") })
 	to := func(address string, status int) http.HandlerFunc {
@@ -183,11 +196,27 @@ func TestRedirects(t *testing.T) {
 }
 
 func TestNoDowngrade(t *testing.T) {
-	first := httptest.NewRequest(http.MethodPost, "https://navi/rest/startScan", nil)
-	for address, followed := range map[string]bool{"https://navi/x": true, "http://navi/x": false} {
-		next := httptest.NewRequest(http.MethodPost, address, nil)
-		if err := checkRedirect(next, []*http.Request{first}); (err == nil) != followed {
-			t.Errorf("%s: %v", address, err)
+	before := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = before })
+
+	for _, c := range []struct {
+		from, to string
+		followed bool
+	}{
+		{"https://navi", "https://navi/x", true},
+		{"https://navi", "http://navi/x", false},
+		{"http://navi", "https://navi/x", true},
+	} {
+		http.DefaultTransport = transport(func(req *http.Request) (*http.Response, error) {
+			if req.URL.Path == "/x" {
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(ok)), Header: http.Header{}}, nil
+			}
+			header := http.Header{"Location": {c.to}}
+			return &http.Response{StatusCode: http.StatusTemporaryRedirect, Body: http.NoBody, Header: header}, nil
+		})
+		err := New(c.from, "admin", password, 1).StartScan(context.Background(), nil)
+		if (err == nil) != c.followed {
+			t.Errorf("%s to %s: %v", c.from, c.to, err)
 		}
 	}
 }
@@ -205,7 +234,7 @@ func TestNetworkErrors(t *testing.T) {
 	slow := serve(t, func(http.ResponseWriter, *http.Request) { <-release })
 	defer close(release)
 	client := New(slow.URL, "admin", password, 1)
-	client.http.Timeout = 50 * time.Millisecond
+	client.service = outside.New(&http.Client{Timeout: 50 * time.Millisecond}, rules)
 	if err = client.StartScan(context.Background(), nil); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("timeout: %v", err)
 	}
@@ -231,3 +260,43 @@ func TestFavourites(t *testing.T) {
 		t.Errorf("%+v %v", got, err)
 	}
 }
+
+// Neither the login in the address nor that in the form is in an error, also
+// if the address cannot be read or the network fails.
+func TestNoLoginInErrors(t *testing.T) {
+	const inAddress = "adress-pw"
+	var sent []string
+	before := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = before })
+	http.DefaultTransport = transport(func(req *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(req.Body)
+		form, err := url.ParseQuery(string(body))
+		if err != nil {
+			t.Error(err)
+		}
+		sent = []string{form.Get("t"), form.Get("s")}
+		return nil, fmt.Errorf("broke at %s with %s", req.URL, body)
+	})
+
+	for _, address := range []string{
+		"http://admin:" + inAddress + "@navi.invalid",
+		"http://admin:" + inAddress + "@a b",
+		"http://admin:" + inAddress + "@%zz",
+		"http://admin:" + inAddress + "/x@navi.invalid",
+	} {
+		sent = nil
+		err := New(address, "admin", password, 1).StartScan(context.Background(), nil)
+		if err == nil {
+			t.Fatalf("%s: accepted", address)
+		}
+		for _, secret := range append(sent, password, inAddress) {
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("%s: %v", address, err)
+			}
+		}
+	}
+}
+
+type transport func(*http.Request) (*http.Response, error)
+
+func (f transport) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
