@@ -34,6 +34,8 @@ Behoben: #407
 - **Beleg:** `internal/web/activity.go:65-122`, `internal/web/apidata.go:259-288`, `internal/web/openapi.yaml:96-98`.
 
 ### 3. Neue Fehler können ohne verständlichen Satz auf die Seite kommen, und kein Test merkt es.
+Behoben: #416
+
 - **Was ist:** Kontor erkennt Fehler an ihrem englischen Wortlaut, über gut 220 Textmuster. Ein Test sucht Fehler ohne Satz, sieht aber nur drei Arten von Fehlern. Einfach angelegte Fehler übersieht er. Ändert sich zum Beispiel eine Datei, während sie auf eine andere Platte verschoben wird, steht im deutschen Verlauf der englische Text. Bei einem unterbrochenen Download heißt es nur „Das hat nicht geklappt.“, der englische Grund ist eingeklappt.
 - **Was es kostet:** Wer einen Fehler ergänzt oder umformuliert, muss selbst an das Muster denken.
 - **Vorschlag:** Den Test auf alle Fehler ausweiten, mit einer kurzen Liste derer, die nie auf eine Seite kommen, und die fehlenden Sätze ergänzen.
