@@ -29,7 +29,7 @@ const (
 // bookFormOf are the fields of the edit page as a browser would send them.
 func bookFormOf(body string) url.Values {
 	out := url.Values{}
-	for _, m := range regexp.MustCompile(`name="(gesehen|titel|autoren|sprecher|reihe|teil|jahr|sprache|asin)"[^>]*? value="([^"]*)"`).FindAllStringSubmatch(body, -1) {
+	for _, m := range regexp.MustCompile(`name="(gesehen|titel|untertitel|autoren|sprecher|reihe|teil|jahr|verlag|sprache|asin)"[^>]*? value="([^"]*)"`).FindAllStringSubmatch(body, -1) {
 		out.Set(m[1], html.UnescapeString(m[2]))
 	}
 	about := regexp.MustCompile(`(?s)name="beschreibung"[^>]*>\n(.*?)</textarea>`).FindStringSubmatch(body)
@@ -266,4 +266,22 @@ func TestBookEditPageUnread(t *testing.T) {
 	if strings.Contains(body, "Die Dateien nennen") {
 		t.Error("claims to know the files")
 	}
+}
+
+// Subtitle and publisher show on the page of the book and change like the rest.
+func TestBookEditPagePublisher(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/Fog": "Old."})
+	testkit.Audio(t, filepath.Join(root, "Ann/Fog/a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"},
+		"SUBTITLE": {"A Novel"}, "PUBLISHER": {"Fog House"}})
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	says(t, server, editShelf+"/buch/Ann/Fog", "A Novel", "Fog House")
+
+	form := bookFormOf(says(t, server, editFog, `value="A Novel"`, `value="Fog House"`, "Untertitel", "Verlag"))
+	form.Set("untertitel", "A Tale")
+	form.Set("verlag", "Home")
+	sendBookEdit(t, server.URL, tokens[server], form, nil)
+	awaitEdit(t, server, `id="vorschau"`, "SUBTITLE", "A Tale", "PUBLISHER", "Home")
 }

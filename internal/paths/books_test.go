@@ -105,3 +105,15 @@ func TestNewBooksRefuses(t *testing.T) {
 		t.Errorf("a book's field for the music: %v", err)
 	}
 }
+
+// A rule may name the subtitle and the publisher.
+func TestBookPublisher(t *testing.T) {
+	rules, err := NewBooks(settings.Paths{Rules: []settings.PathRule{{Path: "$publisher/$title - $subtitle"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tags := model.Tags{"ARTIST": {"Ann"}, "ALBUM": {"Fog"}, "SUBTITLE": {"A Novel"}, "PUBLISHER": {"House"}}
+	if got, err := rules.Track(tags, ".m4b"); err != nil || got != "House/Fog - A Novel.m4b" {
+		t.Errorf("%q %v", got, err)
+	}
+}

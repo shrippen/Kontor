@@ -70,7 +70,7 @@ func (s *shop) Chapters(context.Context, string, string) ([]model.Chapter, time.
 	return s.parts, s.sound, s.extra
 }
 
-var audibleFog = model.Book{ASIN: "B000000001", Title: "Fog", Subtitle: "A Novel", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob; Ray", "Eve"},
+var audibleFog = model.Book{ASIN: "B000000001", Title: "Fog", Subtitle: "A Novel", Publisher: "Fog\u200b House", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob; Ray", "Eve"},
 	Series: []model.BookSeries{{Name: "Weather", Part: "2.5"}, {Name: "All"}}, Date: "2021-05-24", Language: "german",
 	Description: "It is\tdark.\n\n\n\nVery <b>dark</b>.\u202e", Cover: "https://m.example/f.jpg", Length: time.Hour}
 
@@ -132,7 +132,7 @@ func (w intake) searched(t *testing.T, draft model.Book) Arrival {
 }
 
 // cleanFog is audibleFog as it is kept.
-var cleanFog = model.Book{ASIN: "B000000001", Title: "Fog", Subtitle: "A Novel", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob, Ray", "Eve"},
+var cleanFog = model.Book{ASIN: "B000000001", Title: "Fog", Subtitle: "A Novel", Publisher: "Fog House", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob, Ray", "Eve"},
 	Series: []model.BookSeries{{Name: "Weather", Part: "2.5"}}, Date: "2021", Language: "german", Description: "It is dark.\n\nVery <b>dark</b>.", Length: time.Hour}
 
 // byHand is fog as the owner enters it.
@@ -162,7 +162,7 @@ func TestAudibleTake(t *testing.T) {
 	if found.Offer == nil || !reflect.DeepEqual(found.Offer.Book, want) {
 		t.Fatalf("offer %+v", found.Offer)
 	}
-	if got := fieldsPreset(found.Choices()); got != "authors:false narrators:true series:true year:true asin:true language:false about:true" {
+	if got := fieldsPreset(found.Choices()); got != "subtitle:true authors:false narrators:true series:true year:true asin:true publisher:true language:false about:true" {
 		t.Error(got)
 	}
 
@@ -170,7 +170,7 @@ func TestAudibleTake(t *testing.T) {
 	if _, err := w.Take(fogFolder, edits, Picks{ID: "B000000002"}); !errors.Is(err, ErrOffer) {
 		t.Errorf("another book: %v", err)
 	}
-	picks := picked(cleanFog.ASIN, "narrators", "series", "year", "asin", "authors", "nonsense")
+	picks := picked(cleanFog.ASIN, "subtitle", "publisher", "narrators", "series", "year", "asin", "authors", "nonsense")
 	picks.Seen = w.arrival(t, fogFolder).Seen()
 	if _, err := w.Take(fogFolder, edits, picks); err != nil {
 		t.Fatal(err)
@@ -179,7 +179,7 @@ func TestAudibleTake(t *testing.T) {
 		t.Errorf("twice: %v", err)
 	}
 	found = w.arrival(t, fogFolder)
-	taken := model.Book{ASIN: cleanFog.ASIN, Title: "Fog", Authors: cleanFog.Authors, Narrators: cleanFog.Narrators, Series: cleanFog.Series, Date: "1999", Language: "deutsch", Length: found.Length}
+	taken := model.Book{ASIN: cleanFog.ASIN, Title: "Fog", Subtitle: "A Novel", Publisher: "Fog House", Authors: cleanFog.Authors, Narrators: cleanFog.Narrators, Series: cleanFog.Series, Date: "1999", Language: "deutsch", Length: found.Length}
 	if !reflect.DeepEqual(*found.Draft, taken) || found.Offer != nil {
 		t.Errorf("draft %+v, offer %v", *found.Draft, found.Offer)
 	}

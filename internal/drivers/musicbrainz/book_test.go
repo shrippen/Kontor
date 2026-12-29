@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,6 +101,7 @@ func series(name, number string) string {
 func TestBook(t *testing.T) {
 	body := `{"id":"` + id + `","title":"The Fog","date":"2004-10-04","asin":"B00004ZID7",
 "text-representation":{"language":"eng"},
+"label-info":[{"label":{"name":"[no label]"}},{"catalog-number":"1"},{"label":{"name":"Fog House"}}],
 "artist-credit":[{"name":"Ann Lee","joinphrase":", Read By "},{"name":"Bob Ray"}],
 "relations":[{"type":"audio director","artist":{"name":"Eve"}},
   {"type":"vocal","attributes":["choir vocals"],"artist":{"name":"Choir"}},` + vocal("Di Fox") + `,` + vocal("Bob Ray") + `,` + series("Other", "7") + `],
@@ -114,7 +117,7 @@ func TestBook(t *testing.T) {
 	}
 
 	want := model.Book{Title: "The Fog", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob Ray", "Di Fox", "Old Gil"},
-		Series: []model.BookSeries{{Name: "Weather", Part: "2"}}, Date: "2004-10-04", Language: "english", Length: 3500 * time.Millisecond}
+		Series: []model.BookSeries{{Name: "Weather", Part: "2"}}, Date: "2004-10-04", Publisher: "Fog House", Language: "english", Length: 3500 * time.Millisecond}
 	if !reflect.DeepEqual(book, want) {
 		t.Errorf("%+v, want %+v", book, want)
 	}
@@ -125,6 +128,17 @@ func TestBook(t *testing.T) {
 	}
 	if asked[0].URL.Path != "/release/"+id || asked[0].URL.Query().Get("inc") != bookIn {
 		t.Errorf("asked %s", asked[0].URL)
+	}
+}
+
+// The publisher of a release is its label, which has to be asked for.
+func TestBookAsksLabels(t *testing.T) {
+	var asked []*http.Request
+	if _, _, _, err := bookServer(t, `{"id":"`+id+`","title":"Fog"}`, &asked).Book(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if inc := asked[0].URL.Query().Get("inc"); !slices.Contains(strings.Fields(inc), "labels") {
+		t.Error(inc)
 	}
 }
 

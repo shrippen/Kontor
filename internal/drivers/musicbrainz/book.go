@@ -22,7 +22,7 @@ const (
 	bookKinds = `(secondarytype:"audio drama" OR secondarytype:audiobook OR secondarytype:spokenword)`
 	// dataTrack is MusicBrainz' title for the data part of an enhanced CD.
 	dataTrack = "[data track]"
-	bookIn    = "artist-credits recordings release-groups artist-rels series-rels recording-level-rels release-group-level-rels"
+	bookIn    = "artist-credits recordings release-groups artist-rels series-rels recording-level-rels release-group-level-rels labels"
 )
 
 // ErrAnswer means an answer about books that cannot be read, or names none.
@@ -85,10 +85,28 @@ type bookFields struct {
 	Text    struct {
 		Language string `json:"language"`
 	} `json:"text-representation"`
+	Labels []struct {
+		Label struct {
+			Name string `json:"name"`
+		} `json:"label"`
+	} `json:"label-info"` // only when asked for, and in a search
+}
+
+// noLabel is MusicBrainz' label for a release without one.
+const noLabel = "[no label]"
+
+// publisher is the first label of a release.
+func (f bookFields) publisher() string {
+	for _, one := range f.Labels {
+		if name := strings.TrimSpace(one.Label.Name); name != "" && name != noLabel {
+			return name
+		}
+	}
+	return ""
 }
 
 func (f bookFields) book() model.Book {
-	out := model.Book{Title: strings.TrimSpace(f.Title), Date: f.Date, Language: audibleLanguages[f.Text.Language]}
+	out := model.Book{Title: strings.TrimSpace(f.Title), Date: f.Date, Language: audibleLanguages[f.Text.Language], Publisher: f.publisher()}
 
 	// Everyone after the hint reads: "A & B, read by C & D".
 	narrating := false

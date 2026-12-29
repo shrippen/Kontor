@@ -268,6 +268,10 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 	if err == nil {
 		err = found.free()
 	}
+	// Tags nobody has read yet would be lost.
+	if err == nil && !heard(found.WaitingBook) {
+		err = ErrNotNow
+	}
 	if err == nil {
 		err = Complete(found.Wanted())
 	}

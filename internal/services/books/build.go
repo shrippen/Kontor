@@ -108,8 +108,12 @@ func (s *Service) preview(ctx context.Context, folder string, origin model.Chang
 
 // ready makes sure the fields are complete, which may have changed since the
 // preview was asked for, that the chapters taken fit the files, and that the
-// program is there.
+// program is there. A preview asked before a restart may run before the book is
+// read again.
 func (b build) ready() error {
+	if !heard(b.book) {
+		return ErrNotNow // the pass reads it again
+	}
 	if joins(b.book) && b.book.Chosen != nil && !chaptersFit(b.book, b.book.Chosen) {
 		return errChapters
 	}

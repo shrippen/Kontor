@@ -11,7 +11,7 @@ import (
 
 // typed is a book entered by hand, each field.
 func typed(b model.Book) Edits {
-	out := Edits{FieldTitle: b.Title, FieldAuthors: joined(b.Authors), FieldNarrators: joined(b.Narrators), FieldSeries: "", FieldPart: "",
+	out := Edits{FieldTitle: b.Title, FieldAuthors: joined(b.Authors), FieldNarrators: joined(b.Narrators), FieldSeries: "", FieldPart: "", FieldSubtitle: b.Subtitle, FieldPublisher: b.Publisher,
 		FieldYear: b.Date, FieldASIN: b.ASIN, FieldLanguage: b.Language, FieldAbout: b.Description}
 	if len(b.Series) > 0 {
 		out[FieldSeries], out[FieldPart] = b.Series[0].Name, b.Series[0].Part

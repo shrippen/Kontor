@@ -30,7 +30,8 @@ const (
 	fogShelf  = "Ann Lee/2020 - Fog {Bob Ray}"
 )
 
-var fogBook = model.Book{Title: "Fog", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob Ray"}, Date: "2020", ASIN: "B000000001", Description: "It is dark."}
+var fogBook = model.Book{Title: "Fog", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob Ray"}, Date: "2020", ASIN: "B000000001", Description: "It is dark.",
+	Subtitle: "A Novel", Publisher: "Fog House"}
 
 // joiner makes an m4b of nothing but notes what it is asked for.
 type joiner struct {
