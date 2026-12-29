@@ -98,7 +98,7 @@ func (s *Service) diagTrouble(out *diagnosis) error {
 		return err
 	}
 	for _, one := range broken {
-		found := diagCount{Kind: oneOf(one.Kind, changeKinds), State: oneOf(one.State, changeStates), Last: hour(one.Created), Count: 1}
+		found := diagCount{Kind: oneOf(one.Kind, changeKinds), State: oneOf(one.State, changeStates), Last: hour(one.When), Count: 1}
 		if one.State != model.StateCut { // its note says no more than that
 			found.Error = namedIn(one.Note, s.diag.Known)
 		}

@@ -3,6 +3,7 @@ package health
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/repos"
 	"kontor/internal/testkit"
@@ -57,6 +58,26 @@ func TestDiagnosisTellsInterrupted(t *testing.T) {
 	}
 	if !strings.Contains(string(text), "state: interrupted") {
 		t.Errorf("not listed:\n%s", text)
+	}
+}
+
+// A failed change is told with the time it failed, not that of its preview: one
+// previewed long ago and failed now is recent.
+func TestDiagnosisTellsFailedWhen(t *testing.T) {
+	service := secretWorld(t)
+	d := testkit.Database(t)
+	failed := time.Now().Truncate(time.Hour)
+	if _, err := d.Exec(`INSERT INTO changes (kind, title, folder, state, note, created, ended)
+		VALUES ('import', 't', 'f', 'failed', '', 0, ?)`, failed.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	service.Store = repos.NewHealth(d)
+	text, err := service.Diagnose()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `last: "` + hour(failed) + `"`; !strings.Contains(string(text), want) {
+		t.Errorf("no %q:\n%s", want, text)
 	}
 }
 
