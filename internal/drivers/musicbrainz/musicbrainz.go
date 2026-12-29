@@ -27,8 +27,7 @@ import (
 const (
 	// interval is one request's share of time unless PerSecond says else: the
 	// public service allows one per second.
-	interval     = time.Second
-	maxRedirects = 10 // as net/http does by itself
+	interval = time.Second
 
 	attempts = 5
 	// longestWait caps a Retry-After, so a wrong one cannot stop Kontor.
@@ -56,38 +55,28 @@ var idFormat = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 // Client asks one MusicBrainz server.
 type Client struct {
 	base    string
-	agent   string
-	http    *http.Client
-	limiter *rate.Limiter
+	service *outside.Client
+	limiter *rate.Limiter // the pace of service
 	pause   time.Duration
 }
 
 // New returns a client; version goes into the User-Agent.
 func New(base, version string) *Client {
+	rules := outside.Rules{Agent: "kontor/" + version, PerSecond: rate.Every(interval), Timeout: timeout, Most: maxAnswer}
 	c := &Client{
 		base:    strings.TrimSuffix(base, "/"),
-		agent:   "kontor/" + version,
-		limiter: rate.NewLimiter(rate.Every(interval), 1),
+		service: outside.New(nil, rules),
+		limiter: rate.NewLimiter(rules.PerSecond, 1),
 		pause:   2 * interval,
 	}
-	c.http = &http.Client{Timeout: timeout, CheckRedirect: c.follow}
+	c.service.Pace(c.limiter)
 	return c
 }
 
 // PerSecond sets how many requests may go out each second, for a mirror;
 // settings refuses more than one for the public service.
 func (c *Client) PerSecond(requests int) {
-	c.limiter = rate.NewLimiter(rate.Limit(requests), 1)
-}
-
-// follow keeps the pace, as each step is a request too. It follows no redirect to another host: the pace is that of the
-// configured one, and a mirror must not send it on to musicbrainz.org. The
-// redirect is then the answer, and refused.
-func (c *Client) follow(req *http.Request, via []*http.Request) error {
-	if len(via) >= maxRedirects || !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
-		return http.ErrUseLastResponse
-	}
-	return c.limiter.Wait(req.Context())
+	c.limiter.SetLimit(rate.Limit(requests))
 }
 
 // ValidID says whether text has the form of a MusicBrainz ID.
@@ -185,47 +174,28 @@ func (c *Client) get(ctx context.Context, address string) ([]byte, error) {
 }
 
 func (c *Client) once(ctx context.Context, address string) ([]byte, error) {
-	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", c.agent)
-
-	resp, err := c.http.Do(req)
-	// The error names the whole request, which may hold the owner's address.
-	if full := (*url.Error)(nil); errors.As(err, &full) {
-		err = full.Err
-	}
-	if err != nil {
+	data, status, header, err := c.service.Fetch(ctx, address)
+	// A redirect the service does not take, e.g. to another host, has a
+	// status: that is the answer, and refused.
+	if err != nil && (status == 0 || ctx.Err() != nil) {
 		return nil, dropped(ctx, err)
 	}
-	defer resp.Body.Close()
 
 	switch {
-	case resp.StatusCode == http.StatusOK:
-		data, err := outside.Read(resp.Body, maxAnswer)
-		if errors.Is(err, outside.ErrTooLong) {
-			return nil, err
-		}
-		if err != nil {
-			return nil, dropped(ctx, err)
-		}
+	case status == http.StatusOK:
 		return data, nil
-	case resp.StatusCode == http.StatusNotFound:
+	case status == http.StatusNotFound:
 		return nil, ErrNotFound
-	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError:
-		return nil, &busyError{err: fmt.Errorf("%w (status %d)", ErrBusy, resp.StatusCode), after: retryAfter(resp)}
+	case status == http.StatusTooManyRequests || status >= http.StatusInternalServerError:
+		return nil, &busyError{err: fmt.Errorf("%w (status %d)", ErrBusy, status), after: retryAfter(header)}
 	default:
-		return nil, fmt.Errorf("%w (status %d)", ErrRefused, resp.StatusCode)
+		return nil, fmt.Errorf("%w (status %d)", ErrRefused, status)
 	}
 }
 
 // retryAfter reads Retry-After in seconds; 0 when absent or not seconds.
-func retryAfter(resp *http.Response) time.Duration {
-	seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
+func retryAfter(header http.Header) time.Duration {
+	seconds, err := strconv.Atoi(header.Get("Retry-After"))
 	if err != nil || seconds < 0 {
 		return 0
 	}

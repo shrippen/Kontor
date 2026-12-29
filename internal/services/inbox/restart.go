@@ -29,17 +29,29 @@ type stamp struct {
 	Bytes   int64     `json:"bytes"`
 }
 
-// wish is what is kept of an ask beside its kind and folder. Folder names are
-// bytes: they need not be UTF-8.
-type wish struct {
+func stampOf(f model.Found) stamp { return stamp{f.Changed, f.Files, f.Bytes} }
+
+// holds says whether the folder still holds what it held then.
+func (at stamp) holds(f model.Found) bool {
+	return same(model.Found{Changed: at.Changed, Files: at.Files, Bytes: at.Bytes}, f)
+}
+
+// previewWish is what a preview is asked with; a retry asks with it again.
+type previewWish struct {
 	Release string              `json:"release,omitempty"`
-	Lane    string              `json:"lane,omitempty"`
-	Seen    string              `json:"seen,omitempty"`
-	Old     []byte              `json:"old,omitempty"`
-	Change  int64               `json:"change,omitempty"`
+	Old     []byte              `json:"old,omitempty"` // of PreviewReplace and PreviewJoin: the album the owner saw
 	Mode    prepare.PreviewMode `json:"mode,omitempty"`
-	Since   *stamp              `json:"since,omitempty"` // of guardedAsks
-	Try     int                 `json:"try,omitempty"`
+}
+
+// wish is what an ask wants beside its kind and folder, as the journal keeps
+// it. Folder names are bytes: they need not be UTF-8.
+type wish struct {
+	previewWish
+	Lane   string `json:"lane,omitempty"` // of askMove
+	Seen   string `json:"seen,omitempty"` // of askSplit: Splitting.Seen
+	Change int64  `json:"change,omitempty"`
+	Since  *stamp `json:"since,omitempty"` // of a kept guardedAsks: the folder at the click; else nil
+	Try    int    `json:"try,omitempty"`   // of askPreview: which retry this is; 0: the owner's click
 }
 
 // gaveUp says whether something asked for this folder was given up after
@@ -56,13 +68,16 @@ func (a ask) data(since *stamp) ([]byte, error) {
 	if !slices.Contains(keptAsks, a.kind) {
 		return nil, nil
 	}
-	return json.Marshal(wish{Release: a.release, Lane: a.lane, Seen: a.seen, Old: []byte(a.old), Change: a.change, Mode: a.mode, Since: since, Try: a.try})
+	// Only the kept copy has the stamp: an ask of this run goes without.
+	w := a.wish
+	w.Since = since
+	return json.Marshal(w)
 }
 
 // runOf does the ask, asked now or before a restart.
 func (s *Service) runOf(a ask) func(context.Context) error {
 	return func(ctx context.Context) error {
-		if a.try > 0 {
+		if a.Try > 0 {
 			defer s.retried(ctx)
 		}
 		return s.takeAsked(ctx, a)
@@ -80,7 +95,7 @@ func (s *Service) resumes() {
 			if w.Try > 0 {
 				s.setQueued(true)
 			}
-			return s.runOf(ask{kind: kind, folder: folder, release: w.Release, lane: w.Lane, seen: w.Seen, old: string(w.Old), change: w.Change, mode: w.Mode, since: w.Since, try: w.Try}), nil
+			return s.runOf(ask{kind: kind, folder: folder, wish: w}), nil
 		})
 	}
 	s.queue.Resume(askStoreAll, s.resumeStores)
@@ -96,18 +111,19 @@ func (s *Service) clicked(a ask) (*stamp, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &stamp{Changed: f.Changed, Files: f.Files, Bytes: f.Bytes}, nil
+	at := stampOf(f)
+	return &at, nil
 }
 
 // replaced says whether a kept ask's folder holds another thing than at the
 // click, and notes it for the page, unless it is a retry nobody waits for. A folder that is gone is not replaced.
 func (s *Service) replaced(a ask, current map[string]model.Found) bool {
 	unit, ok := current[a.folder]
-	if a.since == nil || !ok || same(model.Found{Changed: a.since.Changed, Files: a.since.Files, Bytes: a.since.Bytes}, unit) {
+	if a.Since == nil || !ok || a.Since.holds(unit) {
 		return false
 	}
 	slog.Warn("kept ask dropped: the folder changed since the click", "folder", a.folder)
-	if a.try == 0 {
+	if a.Try == 0 {
 		s.dropped.Store(a.folder, true)
 	}
 	return true

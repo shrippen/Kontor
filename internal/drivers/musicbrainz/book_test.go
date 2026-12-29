@@ -29,7 +29,7 @@ func bookServer(t *testing.T, body string, asked *[]*http.Request) *Client {
 	t.Cleanup(srv.Close)
 
 	c := New(srv.URL, "test")
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 	return c
 }
 

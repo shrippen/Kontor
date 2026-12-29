@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
+
+	"kontor/internal/model"
 )
 
 type described struct {
@@ -24,6 +26,7 @@ type schema struct {
 	Type       string            `yaml:"type"`
 	Properties map[string]schema `yaml:"properties"`
 	Items      *schema           `yaml:"items"`
+	Enum       []string          `yaml:"enum"`
 }
 
 func description(t *testing.T) (out described) {
@@ -64,6 +67,34 @@ func TestDescriptionHasRefusals(t *testing.T) {
 					t.Errorf("%s %s: no answer %d", method, path, status)
 				}
 			}
+		}
+	}
+}
+
+// The kinds of jobs and chores are fixed names, all of them described.
+func TestDescriptionHasKinds(t *testing.T) {
+	var kinds, chores []string
+	for kind := range jobTexts {
+		if kind != kindScan && kind != kindDownload {
+			kinds = append(kinds, string(kind))
+		}
+	}
+	for _, chore := range model.Chores {
+		chores = append(chores, string(chore))
+	}
+	found := description(t).Components.Schemas
+	var named []string
+	if items := found["Jobs"].Properties["chores"].Items; items != nil {
+		named = items.Enum
+	}
+
+	for name, told := range map[string][2][]string{
+		"Job.kind":    {found["Job"].Properties["kind"].Enum, kinds},
+		"Jobs.chores": {named, chores},
+	} {
+		got, want := slices.Sorted(slices.Values(told[0])), slices.Sorted(slices.Values(told[1]))
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: described %v, answered %v", name, got, want)
 		}
 	}
 }

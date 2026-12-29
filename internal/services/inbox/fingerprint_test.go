@@ -244,7 +244,7 @@ func TestFingerprintMoved(t *testing.T) {
 
 	w.deafen()
 	for _, folder := range []string{"prepare/Bare", "prepare/More"} {
-		move := ask{kind: askMove, folder: folder, lane: previewLane}
+		move := ask{kind: askMove, folder: folder, wish: wish{Lane: previewLane}}
 		if err := w.shelveLocked(context.Background(), w.row(t, folder), move); err != nil {
 			t.Fatal(err)
 		}
@@ -287,7 +287,7 @@ func heardSure(t *testing.T) (*waitWorld, time.Time) {
 func movedSure(t *testing.T) (*waitWorld, time.Time) {
 	t.Helper()
 	w, now := heardSure(t)
-	move := ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}
+	move := ask{kind: askMove, folder: "prepare/Fer", wish: wish{Lane: autoLane}}
 	if err := w.takeAsked(context.Background(), move); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestFingerprintRetaggedMoving(t *testing.T) {
 	w, now := heardSure(t)
 	row := w.row(t, "prepare/Fer")
 	retag(t, filepath.Join(w.folders[model.RootInbox], "prepare/Fer"))
-	move := ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}
+	move := ask{kind: askMove, folder: "prepare/Fer", wish: wish{Lane: autoLane}}
 	if err := w.shelveLocked(context.Background(), row, move); err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +401,7 @@ func TestFingerprintMovedUnsearched(t *testing.T) {
 // What the owner asks for right after a move is done.
 func TestFingerprintMovedAsk(t *testing.T) {
 	w, _ := movedSure(t)
-	back := ask{kind: askMove, folder: "auto/Fer", lane: previewLane}
+	back := ask{kind: askMove, folder: "auto/Fer", wish: wish{Lane: previewLane}}
 	if err := w.takeAsked(context.Background(), back); err != nil {
 		t.Fatal(err)
 	}

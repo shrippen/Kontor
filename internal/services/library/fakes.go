@@ -36,50 +36,44 @@ func (s *Service) MeasureCutoffs(ctx context.Context) (measured int, err error) 
 	if err != nil {
 		return 0, err
 	}
-	for _, file := range files {
-		if ctx.Err() != nil {
-			return measured, ctx.Err()
-		}
-		if !checks.MayBeFaked(file.Codec, file.SampleRate) {
-			continue
-		}
-		path, err := s.folders.Abs(model.Place{Root: model.RootLibrary, Rel: file.Folder + "/" + file.Name})
-		if err != nil {
-			return measured, err
-		}
-		found, err := s.spectrum.Cutoff(ctx, path, file.SampleRate, file.Length)
-		switch {
-		case ctx.Err() != nil:
-			return measured, ctx.Err()
-		case errors.Is(err, ffmpeg.ErrMissing), errors.Is(err, ffmpeg.ErrStopped):
-			return measured, err
-		case err != nil && !errors.Is(err, ffmpeg.ErrPartial):
-			slog.Warn("measure the highs", "folder", file.Folder, "file", file.Name, "err", err)
-			continue
-		}
-		if !s.stands(ctx, file, err != nil || found.Hz == 0) {
-			continue // gone, changed or a disk that does not answer: another time
-		}
-		if err := s.albums.SetCutoff(model.AlbumFile{Folder: file.Folder, File: model.File{Name: file.Name, Size: file.Size, Changed: file.Changed}}, found); err != nil {
-			return measured, err
-		}
-		measured++
-	}
-	return measured, nil
+	return measureEach(ctx, s, files, songFile,
+		func(file model.SongFile) (model.Cutoff, error) { return s.cutoffOf(ctx, file) },
+		s.albums.SetCutoff)
 }
 
-// stands says whether a file is still the one that was to be measured. Where
-// the measure failed or told nothing, all of the file must be readable too.
-func (s *Service) stands(ctx context.Context, file model.SongFile, doubtful bool) bool {
-	place := model.Place{Root: model.RootLibrary, Rel: file.Folder + "/" + file.Name}
-	if doubtful {
-		if err := scan.ReadThrough(ctx, s.folders, place); err != nil {
-			slog.Warn("measure the highs", "folder", file.Folder, "file", file.Name, "err", err)
-			return false
-		}
+// songFile is the file of a song, without what its sound is.
+func songFile(song model.SongFile) model.AlbumFile {
+	return model.AlbumFile{Folder: song.Folder, File: model.File{Name: song.Name, Size: song.Size, Changed: song.Changed}}
+}
+
+// cutoffOf measures the highs of a file. Where the measure failed or told
+// nothing, all of the file must be readable too.
+func (s *Service) cutoffOf(ctx context.Context, file model.SongFile) (model.Cutoff, error) {
+	if !checks.MayBeFaked(file.Codec, file.SampleRate) {
+		return model.Cutoff{}, errLater
 	}
-	now, err := scan.Stat(s.folders, place)
-	return err == nil && now.Size == file.Size && now.Changed.Equal(file.Changed)
+	path, err := s.measurable(songFile(file))
+	if err != nil {
+		return model.Cutoff{}, err
+	}
+	found, err := s.spectrum.Cutoff(ctx, path, file.SampleRate, file.Length)
+	switch {
+	case ctx.Err() != nil:
+		return found, ctx.Err()
+	case errors.Is(err, ffmpeg.ErrMissing), errors.Is(err, ffmpeg.ErrStopped):
+		return found, err
+	case err != nil && !errors.Is(err, ffmpeg.ErrPartial):
+		slog.Warn("measure the highs", "folder", file.Folder, "file", file.Name, "err", err)
+		return found, errLater
+	}
+	if err == nil && found.Hz != 0 {
+		return found, nil
+	}
+	if err := scan.ReadThrough(ctx, s.folders, placeOf(songFile(file))); err != nil {
+		slog.Warn("measure the highs", "folder", file.Folder, "file", file.Name, "err", err)
+		return found, errLater // a disk that does not answer: another time
+	}
+	return found, nil
 }
 
 // Cutoffs are the measures by folder, without those of the folders the owner

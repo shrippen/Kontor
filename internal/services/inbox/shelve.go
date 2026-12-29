@@ -34,7 +34,7 @@ func (s *Service) AskMoves(folders []string, lane string) (taken, skipped int, e
 	if !slices.Contains(listed, lane) {
 		return 0, 0, ErrNoLane
 	}
-	return s.askShelves(folders, ask{kind: askMove, lane: lane})
+	return s.askShelves(folders, ask{kind: askMove, wish: wish{Lane: lane}})
 }
 
 // AskTrash queues the folders to be put in the trash (E-11); never gone
@@ -63,7 +63,7 @@ func (s *Service) ShowMoves(folders []string, lane string) ([]Shelving, error) {
 	if !slices.Contains(listed, lane) {
 		return nil, ErrNoLane
 	}
-	return s.show(folders, ask{kind: askMove, lane: lane})
+	return s.show(folders, ask{kind: askMove, wish: wish{Lane: lane}})
 }
 
 // ShowTrash tells what AskTrash would do with the folders.
@@ -84,7 +84,7 @@ func (s *Service) show(folders []string, a ask) ([]Shelving, error) {
 		}
 		row := Shelving{Folder: folder, Skip: why}
 		if a.kind == askMove {
-			row.To = "inbox/" + plan.InLane(folder, a.lane).Rel
+			row.To = "inbox/" + plan.InLane(folder, a.Lane).Rel
 		}
 		out = append(out, row)
 	}
@@ -145,10 +145,10 @@ func (s *Service) refusal(a ask) (string, error) {
 	if a.kind == askTrash {
 		return "", nil
 	}
-	if strings.HasPrefix(a.folder, a.lane+"/") {
+	if strings.HasPrefix(a.folder, a.Lane+"/") {
 		return skipSameLane, nil
 	}
-	to := plan.InLane(a.folder, a.lane).Rel
+	to := plan.InLane(a.folder, a.Lane).Rel
 	if _, ok := found[to]; ok || s.rules.ForBooks(to) {
 		return skipTaken, nil
 	}
@@ -182,7 +182,7 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 		return err
 	}
 
-	what, to := workMove, plan.InLane(f.Folder, a.lane)
+	what, to := workMove, plan.InLane(f.Folder, a.Lane)
 	if a.kind == askTrash {
 		what, to = workDelete, plan.InTrash(f.Folder, time.Now())
 	}

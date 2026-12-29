@@ -89,7 +89,7 @@ func TestEditionsTiedDeaf(t *testing.T) {
 			if _, err := w.db.Exec("DELETE FROM answers"); err != nil {
 				t.Fatal(err)
 			}
-			if err := w.takeAsked(context.Background(), ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}); err != nil {
+			if err := w.takeAsked(context.Background(), ask{kind: askMove, folder: "prepare/Fer", wish: wish{Lane: autoLane}}); err != nil {
 				t.Fatal(err)
 			}
 			w.pass(t, now.Add(time.Hour))
@@ -166,7 +166,7 @@ func TestTieKeptDeaf(t *testing.T) {
 			w.deafen()
 			w.wide = c.wide
 			w.forget(t)
-			if err := w.takeAsked(context.Background(), ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}); err != nil {
+			if err := w.takeAsked(context.Background(), ask{kind: askMove, folder: "prepare/Fer", wish: wish{Lane: autoLane}}); err != nil {
 				t.Fatal(err)
 			}
 			w.pass(t, now.Add(time.Hour))
@@ -191,7 +191,7 @@ func TestGuessInGroup(t *testing.T) {
 // A tie stays when the group cannot be asked again, wherever the folder goes.
 func TestTieKeptWithoutGroup(t *testing.T) {
 	ctx := context.Background()
-	move := ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}
+	move := ask{kind: askMove, folder: "prepare/Fer", wish: wish{Lane: autoLane}}
 
 	for name, c := range map[string]struct {
 		folder string

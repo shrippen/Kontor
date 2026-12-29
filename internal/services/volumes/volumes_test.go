@@ -127,6 +127,17 @@ func TestAsk(t *testing.T) {
 	}
 }
 
+// The API tells the key of a job, so it has to be readable.
+func TestAskKey(t *testing.T) {
+	w := newWorld(t)
+	if err := w.Ask("books", "Weather"); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.queue.List(); len(got) != 1 || got[0].Key != "books/weather" {
+		t.Errorf("queued %+v", got)
+	}
+}
+
 // A book waiting in the inbox of the library is there.
 func TestWaitingCounts(t *testing.T) {
 	w := newWorld(t)

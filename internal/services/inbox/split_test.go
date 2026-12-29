@@ -118,7 +118,7 @@ func (w mixWorld) run(t *testing.T) {
 // runSeen does the split the owner saw as seen.
 func (w mixWorld) runSeen(t *testing.T, seen string) {
 	t.Helper()
-	if err := w.takeAsked(context.Background(), ask{kind: askSplit, folder: mix, seen: seen}); err != nil {
+	if err := w.takeAsked(context.Background(), ask{kind: askSplit, folder: mix, wish: wish{Seen: seen}}); err != nil {
 		t.Fatal(err)
 	}
 }

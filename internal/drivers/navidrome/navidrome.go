@@ -4,6 +4,7 @@
 package navidrome
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5"
 	"crypto/rand"
@@ -12,7 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -20,6 +20,9 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/time/rate"
+
+	"kontor/internal/drivers/outside"
 	"kontor/internal/model"
 )
 
@@ -27,9 +30,8 @@ const (
 	apiVersion = "1.16.1"
 	clientName = "kontor"
 
-	timeout      = 30 * time.Second
-	maxAnswer    = 32 << 20 // some thousand favourites with all their fields
-	maxRedirects = 10
+	timeout   = 30 * time.Second
+	maxAnswer = 32 << 20 // some thousand favourites with all their fields
 
 	statusOK = "ok"
 
@@ -50,13 +52,16 @@ var (
 	errAnswer   = errors.New("the answer is not Subsonic JSON")
 )
 
+// rules: the server is the owner's own and is not paced.
+var rules = outside.Rules{Agent: clientName, PerSecond: rate.Inf, Timeout: timeout, Most: maxAnswer}
+
 // Client asks one Navidrome server.
 type Client struct {
 	base     string
 	user     string
 	password string
 	library  int
-	http     *http.Client
+	service  *outside.Client
 }
 
 // New returns a client. library is Navidrome's number of the music library;
@@ -67,7 +72,7 @@ func New(address, user, password string, library int) *Client {
 		user:     user,
 		password: password,
 		library:  library,
-		http:     &http.Client{Timeout: timeout, CheckRedirect: checkRedirect},
+		service:  outside.New(nil, rules),
 	}
 }
 
@@ -152,30 +157,26 @@ func (c *Client) post(ctx context.Context, method string, form url.Values) (resp
 	form.Set("c", clientName)
 	form.Set("f", "json")
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/rest/"+method, strings.NewReader(form.Encode()))
-	if err != nil {
-		return response{}, errFailed
+	data, status, err := c.service.Post(ctx, c.base+"/rest/"+method, form)
+	// Only a refused redirect has both a status and an error.
+	if err != nil && status != 0 && ctx.Err() == nil {
+		return response{}, errRedirect
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	resp, err := c.http.Do(req)
 	if err != nil {
 		return response{}, cause(err)
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return response{}, fmt.Errorf("answered %d", resp.StatusCode)
+	if status != http.StatusOK {
+		return response{}, fmt.Errorf("answered %d", status)
 	}
-	return read(resp.Body)
+	return read(data)
 }
 
 // read takes the answer apart; Subsonic reports its errors with status 200.
-func read(body io.Reader) (response, error) {
+func read(data []byte) (response, error) {
 	var answer struct {
 		Response response `json:"subsonic-response"`
 	}
-	if err := json.NewDecoder(io.LimitReader(body, maxAnswer)).Decode(&answer); err != nil {
+	if err := json.NewDecoder(bytes.NewReader(data)).Decode(&answer); err != nil {
 		return response{}, errAnswer
 	}
 	found := answer.Response
@@ -203,31 +204,15 @@ func failure(code int) error {
 	return fmt.Errorf("%w: error code %d", ErrRefused, code)
 }
 
-// checkRedirect follows only on the same host, never down to http, and only
-// if the form goes along (307, 308).
-func checkRedirect(next *http.Request, via []*http.Request) error {
-	first := via[0]
-	downgrade := first.URL.Scheme == "https" && next.URL.Scheme != "https"
-	if next.URL.Host != first.URL.Host || downgrade || next.Method != first.Method || len(via) >= maxRedirects {
-		return errRedirect
-	}
-	return nil
-}
-
-// cause keeps of a failed request only what cannot repeat it: net/http's
-// errors name the address, and a broken answer may quote what was sent.
+// cause keeps of a failed request only what cannot repeat it: errors name
+// the address, and a broken answer may quote what was sent.
 func cause(err error) error {
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
-		err = urlErr.Err
-	}
-
 	var opErr *net.OpError
 	var badCert *tls.CertificateVerificationError
 	var netErr net.Error
 	switch {
-	case errors.Is(err, errRedirect):
-		return errRedirect
+	case errors.Is(err, outside.ErrTooLong):
+		return err
 	case errors.Is(err, context.Canceled):
 		return context.Canceled
 	case errors.As(err, &badCert):

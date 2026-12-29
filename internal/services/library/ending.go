@@ -110,12 +110,8 @@ func (s *Service) AskRenameWrite(folder string, id int64) error {
 
 func (s *Service) renameWork(_ string, w writing) func(context.Context) error {
 	return func(context.Context) error {
-		// Done already: a second click, or a job repeated after a restart.
-		done, err := s.edits.changes.Get(w.Change)
-		if err != nil || done.State == model.StateApplied {
-			return err
-		}
-		return s.Written(w.Change, s.edits.changes.Apply(w.Change))
+		// Nothing hangs on a renaming.
+		return s.writeOnce(w.Change, func() error { return nil })
 	}
 }
 

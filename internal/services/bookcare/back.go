@@ -87,7 +87,11 @@ func (s *Care) AskBack(library string, run int64) error {
 	if len(stand) == 0 {
 		return s.NoBack(library)
 	}
-	return s.start(lib, Fixing{Total: len(stand), Run: run, Back: true}, lib.backTasks(stand))
+	kept := keptRun{Run: run}
+	for _, made := range stand {
+		kept.Back = append(kept.Back, keptBack{ID: made.ID, Folder: []byte(made.Folder)})
+	}
+	return s.start(lib, Fixing{Total: len(stand), Run: run, Back: true}, kept, s.tasksOf(lib, kept))
 }
 
 func (l *tended) backTasks(stand []model.Change) (tasks []task) {

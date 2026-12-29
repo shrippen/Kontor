@@ -8,7 +8,6 @@
 //	                        └─ failed: told (live-notes), asked again
 (function () {
   const FOCUSABLE = "a[href], button";
-  const UNAUTHORIZED = 401;
 
   // The filters and the head have the same controls in the same order whatever
   // is typed, so there the place tells them; in the list what a control is.
@@ -51,12 +50,11 @@
   // fetched is the page of url, or what went wrong.
   async function fetched(url, signal) {
     try {
-      const res = await fetch(url, { signal, cache: "no-store" });
-      if (res.redirected || res.status === UNAUTHORIZED) return { wrong: "out" };
+      const res = await window.kontorLive.get(url, signal);
       const page = new DOMParser().parseFromString(await res.text(), "text/html");
-      return res.ok && page.querySelector("form[data-typing]") ? { page } : { wrong: "lost" };
+      return page.querySelector("form[data-typing]") ? { page } : { wrong: "lost" };
     } catch (e) {
-      return { wrong: "lost" };
+      return { wrong: e === window.kontorLive.SIGNED_OUT ? "out" : "lost" };
     }
   }
 

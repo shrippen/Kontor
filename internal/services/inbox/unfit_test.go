@@ -37,7 +37,7 @@ func TestAutoLeavesUnfit(t *testing.T) {
 	w.pass(t, now)
 	w.tidy = true
 	w.deafen()
-	must(t, w.takeAsked(context.Background(), ask{kind: askMove, folder: "prepare/Fer", lane: autoLane}))
+	must(t, w.takeAsked(context.Background(), ask{kind: askMove, folder: "prepare/Fer", wish: wish{Lane: autoLane}}))
 	w.pass(t, now.Add(time.Hour))
 
 	row := w.row(t, "auto/Fer")
