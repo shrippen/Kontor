@@ -1,7 +1,7 @@
 // While a scan runs, ask the server how far it is every two seconds and
 // move the bar; when it is done, offer to reload the page (A-06). A scan
-// that failed says why; when the server cannot be asked (signed out,
-// restarted), the strip says so instead of standing still.
+// that failed says why. The asking is that of live.js: while the server does
+// not answer or after a sign-out, the strip says so instead of standing still.
 document.querySelectorAll("[data-scan]").forEach(function (strip) {
   if (strip.dataset.asked) return; // two strips bring this script twice
   strip.dataset.asked = "1";
@@ -16,15 +16,18 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
   const link = reload.getAttribute("href");
   const result = reload.matches("a") ? link : location.href;
 
-  let timer, asking = false, over = false;
+  let before = null; // the text while the strip says what is wrong
 
-  // Every end of the asking comes here: the sign asks by itself again.
-  function stop(message, tier) {
-    over = true;
+  function say(message, tier) {
     track.classList.remove("is-indeterminate");
     text.textContent = message;
     reload.hidden = false;
     if (tier) bar.dataset.tier = tier;
+  }
+
+  // Every end of the asking comes here: the sign asks by itself again.
+  function stop(message, tier) {
+    say(message, tier);
     dispatchEvent(new Event("kontor:stopped"));
   }
 
@@ -34,49 +37,47 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
     stop(message, tier);
   }
 
-  async function ask() {
-    const res = await fetch(strip.dataset.scan, { cache: "no-store", redirect: "error" });
-    if (!res.ok) throw new Error(res.status);
-    return res.json();
+  function tell(trouble) {
+    if (!trouble) return;
+    before ??= text.textContent;
+    if (trouble === "out") stop(strip.dataset.out, "yellow");
+    else say(strip.dataset.lost, "yellow");
   }
 
-  // Nothing is asked in a hidden tab; back in it, at once.
-  async function look() {
-    clearTimeout(timer);
-    // Not connected: another page was swapped in.
-    if (over || asking || document.hidden || !strip.isConnected) return;
-    asking = true;
-    let state;
-    try {
-      state = await ask();
-    } catch (e) {
-      stop(strip.dataset.lost, "yellow");
-      return;
-    } finally {
-      asking = false;
-    }
-    if (!strip.isConnected) return; // the reader went on meanwhile
+  // heard takes back what was said of a server that answers again.
+  function heard() {
+    if (before === null) return;
+    text.textContent = before;
+    reload.hidden = true;
+    delete bar.dataset.tier;
+    before = null;
+  }
+
+  // see shows how far the run is; false ends the asking.
+  async function see(state) {
+    if (!strip.isConnected) return false; // the reader went on meanwhile
+    heard();
     // The sign in the header takes its numbers from here (activity.js).
     if (state.activity) dispatchEvent(new CustomEvent("kontor:stand", { detail: state }));
     if (state.err) {
       end(strip.dataset.failed.replace("%s", function () { return state.err; }), "red");
-      return;
+      return false;
     }
     if (!state.running) {
       bar.style.setProperty("--p", "100%");
       end(strip.dataset.done);
       // The result comes by itself; over what was typed, the button offers it.
       if (result) await window.kontorRenew.renewFrom(result, strip.closest("#view"));
-      return;
+      return false;
     }
     track.classList.toggle("is-indeterminate", !state.total);
     const p = state.total ? Math.floor(state.read * 100 / state.total) : 0;
     bar.style.setProperty("--p", p + "%");
     if (state.total) text.textContent = strip.dataset.of.replace("%r", function () { return state.read.toLocaleString(lang); }).replace("%t", function () { return state.total.toLocaleString(lang); });
-    timer = setTimeout(look, 2000);
+    return true;
   }
-  document.addEventListener("visibilitychange", look, { signal: window.pageSignal });
-  timer = setTimeout(look, 2000);
+
+  window.kontorLive.poll({ view: strip, url: strip.dataset.scan, see, tell });
 });
 
 // The button of a list of ticks says how many are picked; without this script it

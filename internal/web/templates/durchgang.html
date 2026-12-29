@@ -11,7 +11,7 @@
 {{if eq .Stage ""}}{{if not (or .Unfinished.Waiting .HalfBack)}}{{template "empty" (list (t $l "many.none") "/bibliothek?auswahl=1" (t $l "pick.start"))}}{{end}}
 {{else if .GaveUp}}<p class="callout callout-warn">{{t $l "job.givenup"}}</p>
 {{else if or (eq .Stage "planning") (eq .Stage "running")}}
-<section class="callout" data-scan="/durchgang/stand" aria-live="polite" data-of="{{t $l "many.of" "%r" "%t"}}" data-done="{{t $l "many.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+<section class="callout" data-scan="/durchgang/stand" aria-live="polite" data-of="{{t $l "many.of" "%r" "%t"}}" data-done="{{t $l "many.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}" data-out="{{t $l "player.signedout"}}">
   <div class="detail-progress"><div class="progress-bar{{if eq .Stage "planning"}} is-indeterminate{{end}}"><i style="--p:{{percent .Seen .Total}}%"></i></div>
   <span><span data-scan-text>{{if eq .Stage "planning"}}{{t $l "many.planning"}}{{else}}{{t $l "many.of" (num $l .Seen) (num $l .Total)}}{{end}}</span> <a href="{{.Here}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
   <noscript><p><a href="{{.Here}}">{{t $l "edit.reload"}}</a></p></noscript>

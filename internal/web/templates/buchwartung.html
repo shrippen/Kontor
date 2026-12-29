@@ -25,7 +25,7 @@
 
 {{/* care-run says how far the run is, or how it ended: (language, data). */}}
 {{define "care-run"}}{{$l := index . 0}}{{with index . 1}}{{$lib := .Library}}{{$back := .Back}}{{with .Fix}}{{if .GaveUp}}<p class="callout callout-warn">{{t $l "job.givenup"}}</p>
-{{end}}{{if .Running}}<section class="callout" data-scan="{{careURL $lib}}/stand" aria-live="polite" data-of="{{t $l "care.fix.of" "%r" "%t"}}" data-done="{{t $l "care.fix.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+{{end}}{{if .Running}}<section class="callout" data-scan="{{careURL $lib}}/stand" aria-live="polite" data-of="{{t $l "care.fix.of" "%r" "%t"}}" data-done="{{t $l "care.fix.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}" data-out="{{t $l "player.signedout"}}">
   <div class="detail-progress"><div class="progress-bar"><i style="--p:{{percent .Seen .Total}}%"></i></div>
   <span><span data-scan-text>{{t $l "care.fix.of" (num $l .Seen) (num $l .Total)}}</span> <a href="{{careURL $lib}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
   <noscript><a href="{{careURL $lib}}">{{t $l "scan.reload"}}</a></noscript>
@@ -49,7 +49,7 @@
   {{if .Folders}}<h2>{{many $l "care.move.can" .Picks.Count}}</h2><p class="sub">{{t $l "care.move.sub"}}</p>
   {{else}}<h2 class="h-label">{{t $l (print "hint." .Kind)}}</h2>
   {{if not .Texts}}<details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p></details>{{end}}{{end}}
-  {{if .Looks}}<div class="callout" data-scan="{{careURL $lib}}/nachsehen" aria-live="polite" data-of="" data-done="{{t $l "care.look.done"}}" data-failed="{{t $l "care.look.failed" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+  {{if .Looks}}<div class="callout" data-scan="{{careURL $lib}}/nachsehen" aria-live="polite" data-of="" data-done="{{t $l "care.look.done"}}" data-failed="{{t $l "care.look.failed" "%s"}}" data-lost="{{t $l "scan.lost"}}" data-out="{{t $l "player.signedout"}}">
   <div class="detail-progress"><div class="progress-bar is-indeterminate"><i></i></div>
   <span><span data-scan-text>{{t $l "care.look.runs"}}</span> <a href="{{print (careURL $lib) .Reload}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
   <noscript><a href="{{print (careURL $lib) .Reload}}">{{t $l "scan.reload"}}</a></noscript></div>
