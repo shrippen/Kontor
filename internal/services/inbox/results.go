@@ -12,6 +12,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/prepare"
+	"kontor/internal/wrkit"
 )
 
 // Result is an inbox folder with what its last search found.
@@ -237,6 +238,8 @@ func (s *Service) planOf(r *Result) (model.Change, error) {
 	planned, err := s.changes.Planned(r.Folder)
 	r.Plan, r.Originals = change.Originals(change.View(planned))
 	r.Album = change.Album(planned)
+	// As the steps write it, where they do; the report knows better.
+	r.PlanRelease = wrkit.Get(change.Wanted(planned), model.TagReleaseID)
 	r.Replaces, r.Doubts = planned.Replaces, planned.Doubts
 	if len(planned.Joins) > 0 {
 		r.Joins = planned.Folder

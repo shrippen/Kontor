@@ -89,7 +89,8 @@ type Service struct {
 	awaiting atomic.Bool // a job that came back waits for reading, see bookcare.Care.AwaitFix
 	names    []string    // in the order of kontor.yaml
 	shelves  map[string]*shelf
-	chapters ChapterReader // nil: the program is missing
+	onPass   func() (done func()) // nil: nobody asks, see OnPass
+	chapters ChapterReader        // nil: the program is missing
 	player   files.Converting
 	in       *inbox     // nil: books are only read
 	turn     sync.Mutex // one request of the owner about a waiting book at a time

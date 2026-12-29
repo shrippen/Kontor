@@ -103,6 +103,7 @@ func (a *app) rescanBooks(ctx context.Context, library string, wake <-chan struc
 // (Z-02). It reads every file once, then only what is new or changed.
 func (a *app) checkSound(ctx context.Context) {
 	a.quietly(ctx, func(hours context.Context) {
+		defer a.chores.begin(model.ChoreSound)()
 		checked, damaged, err := a.library.CheckSound(hours)
 		if err != nil && hours.Err() == nil {
 			slog.Error("check the library for damage", "err", err)
@@ -115,6 +116,7 @@ func (a *app) checkSound(ctx context.Context) {
 // compares all (Z-06), also when the hours ended meanwhile.
 func (a *app) findDoubles(ctx context.Context) {
 	a.quietly(ctx, func(hours context.Context) {
+		defer a.chores.begin(model.ChoreDoubles)()
 		printed, err := a.library.PrintSound(hours)
 		if err != nil && hours.Err() == nil {
 			slog.Error("take the fingerprints", "err", err)
@@ -134,6 +136,7 @@ func (a *app) findDoubles(ctx context.Context) {
 // same hours (Z-10).
 func (a *app) findFakes(ctx context.Context) {
 	a.quietly(ctx, func(hours context.Context) {
+		defer a.chores.begin(model.ChoreFakes)()
 		measured, err := a.library.MeasureCutoffs(hours)
 		if err != nil && hours.Err() == nil {
 			slog.Error("measure the highs", "err", err)
@@ -146,6 +149,7 @@ func (a *app) findFakes(ctx context.Context) {
 // its tags say (#290).
 func (a *app) checkTags(ctx context.Context) {
 	a.quietly(ctx, func(hours context.Context) {
+		defer a.chores.begin(model.ChoreTags)()
 		asked, err := a.library.CheckTags(hours, time.Now())
 		if err != nil && hours.Err() == nil {
 			slog.Error("check the tags against the sound", "err", err)
@@ -161,6 +165,17 @@ func (a *app) suggest(ctx context.Context) {
 	a.quietly(ctx, func(context.Context) {
 		if err := a.finds.Ask(); err != nil {
 			slog.Error("look for suggestions", "err", err)
+		}
+	})
+}
+
+// renewVolumes asks again about series asked over a week ago, in the quiet
+// hours (#372).
+func (a *app) renewVolumes(ctx context.Context) {
+	a.quietly(ctx, func(hours context.Context) {
+		defer a.chores.begin(model.ChoreVolumes)()
+		if err := a.volumes.Renew(hours, time.Now()); err != nil && hours.Err() == nil {
+			slog.Error("renew the series", "err", err)
 		}
 	})
 }
@@ -201,7 +216,10 @@ func (a *app) checkRevised(ctx context.Context) {
 			return
 		case <-tick.C:
 		}
-		if err := a.library.CheckRevised(ctx, a.source, a.set.ArtistLanguage, time.Now()); err != nil && ctx.Err() == nil {
+		done := a.chores.begin(model.ChoreRevised)
+		err := a.library.CheckRevised(ctx, a.source, a.set.ArtistLanguage, time.Now())
+		done()
+		if err != nil && ctx.Err() == nil {
 			slog.Error("look for changed entries", "err", err)
 		}
 	}

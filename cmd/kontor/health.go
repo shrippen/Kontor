@@ -124,7 +124,10 @@ func (a *app) report(ctx context.Context) {
 	tick := time.NewTicker(reportLook)
 	defer tick.Stop()
 	for ctx.Err() == nil {
-		if err := a.health.Tell(ctx); err != nil && ctx.Err() == nil {
+		done := a.chores.begin(model.ChoreReport)
+		err := a.health.Tell(ctx)
+		done()
+		if err != nil && ctx.Err() == nil {
 			slog.Warn("send the report", "err", err)
 		}
 		select {
@@ -202,7 +205,10 @@ func (a *app) measure(ctx context.Context) {
 		case <-a.backedUp:
 		case <-time.After(wait):
 		}
-		if err := a.health.Measure(ctx); err != nil && ctx.Err() == nil {
+		done := a.chores.begin(model.ChoreMeasure)
+		err := a.health.Measure(ctx)
+		done()
+		if err != nil && ctx.Err() == nil {
 			slog.Error("measure for the page on health", "err", err)
 		}
 	}

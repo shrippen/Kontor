@@ -4,7 +4,7 @@
 {{if .On}}<div class="btn-row"><form method="post" action="/entdecken/suchen"><button class="btn btn-accent btn-sm"{{if .Searching}} disabled{{end}}>{{t $l "discover.search"}}</button></form></div>{{end}}</div>
 <div class="stack">
 {{if not .On}}<div class="empty"><p>{{t $l "discover.off"}}</p></div>{{else}}
-{{if .Searching}}<p class="callout" aria-live="polite">{{t $l "discover.searching"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}
+{{if .Searching}}{{template "await" (list $l (t $l "discover.searching") "")}}{{end}}
 {{range .Troubles}}<p class="callout callout-warn">{{t $l (print "discover.trouble." .Why) (t $l (print "health.service." .Source))}}</p>{{end}}
 
 {{if .NoIDs}}{{template "empty" (list (t $l "discover.noids") "/bibliothek" (t $l "nav.library"))}}

@@ -16,6 +16,7 @@ import (
 	"kontor/internal/checks"
 	"kontor/internal/db"
 	"kontor/internal/drivers/acoustid"
+	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/coverart"
 	"kontor/internal/drivers/discogs"
 	"kontor/internal/drivers/ffmpeg"
@@ -42,6 +43,7 @@ import (
 	"kontor/internal/services/menu"
 	"kontor/internal/services/originals"
 	"kontor/internal/services/prepare"
+	"kontor/internal/services/volumes"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
@@ -128,6 +130,10 @@ type app struct {
 	due     map[string]chan struct{} // has a library of them read again
 	artists *watch.Service
 	finds   *discover.Service
+	volumes *volumes.Service // of the series of audiobooks
+	// volumeAsks asks Audible about series; it only reads, also while
+	// read-only.
+	volumeAsks *jobs.Queue
 	// searches asks for suggestions; it only reads, also while read-only.
 	searches *jobs.Queue
 	entries  *waiting.Service
@@ -137,6 +143,7 @@ type app struct {
 	rescans  chan struct{}  // has the libraries read again before their time
 	running  sync.WaitGroup // what serve has started and waits for
 	repaired chan struct{}  // closed once the music is repaired; nil: nothing was
+	chores   chores         // the runs Kontor does by itself that are at work
 }
 
 // bookQueues hold what is asked for of the audiobooks; none waits for another.
@@ -207,11 +214,13 @@ func open() (*app, error) {
 	artists.UseJobs(follows)
 	useLoudness(care, set, rules.Tags, measures)
 	useFingerprints(lib, care, set, ac)
-	shelf, backup, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb)
+	audiobooks := audible.New(nil) // one, so all share its pace
+	shelf, backup, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb, audiobooks)
 	useListening(lib, in, shelf)
 
 	out := &app{
 		libraries:    libraries,
+		chores:       chores{hold: shortChore},
 		pictureLooks: wirePictures(d, lib, set, covers),
 		trashLooks:   countTrash(changeLog),
 
@@ -250,6 +259,7 @@ func open() (*app, error) {
 	// Before the jobs are restored: a run of lyrics needs it to come back.
 	care.UseTasks(albumcare.ForWords, lyricsTasks(out.lyrics))
 	out.wireDiscover(d, mb, covers.DeezerPace(), fm)
+	out.wireVolumes(d, audiobooks) // before the reports, which watch every queue
 	out.wireReports(d, dir, changeLog)
 	return out, nil
 }
@@ -360,9 +370,9 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	})
 	runs := web.Runs{Rescan: func() { ring(a.rescans) }, Queues: a.queues()}
 	return web.Handler(web.Parts{
-		Library: a.library, AlbumCare: a.albumCare, Books: a.books, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
+		Library: a.library, AlbumCare: a.albumCare, Books: a.books, Volumes: a.volumes, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
 		Fetch: a.fetch, Waiting: a.entries, Lyrics: a.lyrics, Auth: a.auth, Counts: counts, Health: a.health,
-		Finds: a.finds, Trusted: a.set.Proxies(), Runs: runs,
+		Finds: a.finds, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
 	})
 }
 

@@ -25,11 +25,18 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
   html:not(.js) .filter-toggle{display:none}
 }
 @media(max-width:640px){.nav-links,.keys{display:none}}
+/* The header of a phone stays one line: signing out is under "more" there. */
+.bottom-nav .menu form{display:contents}
+@media(max-width:640px){
+  .nav-inner.is-wrap{column-gap:.6rem}
+  .nav-inner.is-wrap .nav-tools{flex-wrap:nowrap;column-gap:.4rem}
+  .nav-out{display:none}
+}
 @media(min-width:641px) and (max-width:1000px){.nav-inner.is-wrap>.nav-links{order:1;flex:1 0 100%}}
 [data-item]{scroll-margin-top:5rem}
 /* What a key scrolls to stays above the menu of a phone. */
 @media(max-width:640px){html{scroll-padding-bottom:calc(var(--h-l) + 1rem + env(safe-area-inset-bottom,0px))}}
-tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
+tr[data-item]:focus,li[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .signin{max-width:22rem;margin:4rem auto}
 .scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0;overflow-wrap:anywhere}
 #liste{scroll-margin-top:5rem;margin-top:2rem}
@@ -58,6 +65,8 @@ tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .series-shelf{display:flex;flex-wrap:wrap;gap:1.8rem 2.4rem}
 .series-shelf>section{max-width:100%}
 .series-shelf h2{width:0;min-width:100%;overflow-wrap:anywhere}
+.volumes{display:flex;flex-direction:column;align-items:flex-start;gap:.6rem;margin-bottom:1rem}
+.series-shelf .volumes{width:0;min-width:100%;overflow-wrap:anywhere}
 .series-shelf .cover-wall{display:flex;flex-wrap:wrap}
 .series-shelf .cover{width:10.5rem}
 @media(max-width:640px){.series-shelf>section{width:100%}.series-shelf .cover{width:calc(50% - .5rem)}}
@@ -147,9 +156,7 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .ask-safe{margin-top:1.6rem}.ask-safe+.btn-row{margin-top:.7rem}
 .tag-line small{display:inline-block}
 /* The bar for many folders shows once one is ticked; it wraps on a phone. */
-.inbox-many{display:none;flex-wrap:wrap}
-/* So does the bar of the albums picked in the library. */
-.pick-many{flex-wrap:wrap}
+.inbox-many{display:none}
 main:has(input[name=pick]:checked) .inbox-many{display:flex}
 /* A row of the inbox keeps its button where it is when opened: what it opens
    is beside the details, below the row. The buttons stand on one line. */
