@@ -41,7 +41,7 @@
 {{with .Data.Stalled}}{{template "problem" (list $l (led "inbox.stalled" (plainText $l .)))}}{{end}}
 {{if .Data.Empty}}<p class="callout callout-warn">{{t $l "inbox.newlibrary"}} <code>kontor adopt</code></p>
 {{else}}{{with .Data.Refused}}{{template "problem" (list $l (led "inbox.refused" (plainText $l .)))}}{{end}}{{end}}
-{{if $list.Books}}{{range .Data.Unready}}{{template "problem" (list $l (led "inbox.refused" (plainText $l .)))}}{{end}}{{end}}
+{{if $list.Books}}{{range .Data.Unready}}{{template "problem" (list $l (led "inbox.refused" (unreadySaid $l $.Data.Libraries .)))}}{{end}}{{end}}
 {{with .Data.Upload}}<p class="callout{{if ne . "done"}} callout-warn{{end}}" role="status">{{t $l (print "inbox.upload." .)}}</p>{{end}}
 {{if .Data.Asked}}<p class="callout" role="status">{{t $l "inbox.asked" (num $l .Data.Taken) (num $l .Data.Skipped)}}{{if .Data.Full}} {{t $l "inbox.skipped.full" (num $l .Data.QueueLimit)}}{{end}}</p>{{end}}
 {{with .Data.LeftOut}}<p class="callout callout-warn" role="status">{{t $l "inbox.leftout"}} {{range $i, $f := .}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}</p>{{end}}

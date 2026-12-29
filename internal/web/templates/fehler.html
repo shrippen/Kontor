@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{t .Lang "error.title"}} {{.Status}} · Kontor</title>
+{{template "theme"}}
+<link rel="stylesheet" href="/static/kante/fonts.css">
+<link rel="stylesheet" href="/static/kante/shrippen.css">
+<link rel="stylesheet" href="/static/kontor.css">
+</head>
+<body>
+<nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner is-wrap"><a class="nav-brand" href="/">Kontor</a></div></nav>
+<main>
+<div class="page-head"><h1 class="page-title">{{t .Lang "error.title"}} {{.Status}}</h1></div>
+<div data-problem>{{template "problem" (list .Lang .Problem)}}</div>
+<p><a class="btn btn-outline btn-sm" href="/">{{t .Lang "error.home"}}</a></p>
+</main>
+</body>
+</html>

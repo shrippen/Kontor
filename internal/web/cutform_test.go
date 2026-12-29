@@ -26,7 +26,12 @@ func cutOff(server *httptest.Server, path, sent string) *httptest.ResponseRecord
 
 // saysCutOff tells whether the answer is that of a form that did not arrive.
 func saysCutOff(out *httptest.ResponseRecorder) bool {
-	return out.Code == http.StatusBadRequest && out.Body.String() == "the form did not arrive whole\n"
+	return out.Code == http.StatusBadRequest && refusedWith(out.Body.String(), "the form did not arrive whole")
+}
+
+// refusedWith tells whether an error page holds these words as the original.
+func refusedWith(page, words string) bool {
+	return strings.Contains(page, `<code class="break">`+words+`</code>`)
 }
 
 // A form cut off by the deadline is answered with that, not with what its
@@ -155,7 +160,7 @@ func TestFormMultipart(t *testing.T) {
 	kind, body := multipartForm("change", "5")
 	for _, path := range formPaths {
 		out := sendAs(server, path, kind, body)
-		if out.Code != http.StatusUnsupportedMediaType || out.Body.String() != "a multipart form is not taken here\n" {
+		if out.Code != http.StatusUnsupportedMediaType || !refusedWith(out.Body.String(), "a multipart form is not taken here") {
 			t.Errorf("%s: %d %q", path, out.Code, firstLine(out.Body.String()))
 		}
 	}
@@ -177,10 +182,10 @@ func TestSignInRefused(t *testing.T) {
 		status                   int
 		says                     string
 	}{
-		{"multipart", rightKind, right, "", http.StatusUnsupportedMediaType, "a multipart form is not taken here\n"},
-		{"multipart guess", wrongKind, wrong, "", http.StatusUnsupportedMediaType, "a multipart form is not taken here\n"},
-		{"too large", urlencoded, url.Values{"passwort": {password}}.Encode() + long, "passwort=guess" + long, http.StatusRequestEntityTooLarge, "the form is too large\n"},
-		{"garbled", urlencoded, url.Values{"passwort": {password}}.Encode() + "&%zz", "passwort=guess&%zz", http.StatusBadRequest, "the form cannot be read\n"},
+		{"multipart", rightKind, right, "", http.StatusUnsupportedMediaType, "a multipart form is not taken here"},
+		{"multipart guess", wrongKind, wrong, "", http.StatusUnsupportedMediaType, "a multipart form is not taken here"},
+		{"too large", urlencoded, url.Values{"passwort": {password}}.Encode() + long, "passwort=guess" + long, http.StatusRequestEntityTooLarge, "the form is too large"},
+		{"garbled", urlencoded, url.Values{"passwort": {password}}.Encode() + "&%zz", "passwort=guess&%zz", http.StatusBadRequest, "the form cannot be read"},
 	} {
 		// More of them than wrong passwords are allowed.
 		for range 10 {
@@ -189,7 +194,7 @@ func TestSignInRefused(t *testing.T) {
 					continue
 				}
 				out := sendAs(server, "/anmelden", c.kind, body)
-				if out.Code != c.status || out.Body.String() != c.says || out.Header().Get("Set-Cookie") != "" {
+				if out.Code != c.status || !refusedWith(out.Body.String(), c.says) || out.Header().Get("Set-Cookie") != "" {
 					t.Fatalf("%s: %d %q", c.name, out.Code, firstLine(out.Body.String()))
 				}
 			}

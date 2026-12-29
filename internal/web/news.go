@@ -68,7 +68,7 @@ func shownNews(all []model.News) newsData {
 func (s *server) newsPage(w http.ResponseWriter, r *http.Request) {
 	found, err := s.artists.Overview()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := shownNews(found.Fresh)
@@ -84,7 +84,7 @@ func (s *server) newsPage(w http.ResponseWriter, r *http.Request) {
 func (s *server) soonPage(w http.ResponseWriter, r *http.Request) {
 	found, err := s.artists.Overview()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := shownNews(found.Announced)

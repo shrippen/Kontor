@@ -2,7 +2,7 @@
 {{template "care-head" (list $ .Held .Troubles)}}
 {{with .Unfinished.Waiting}}<p class="callout callout-warn" role="status">{{many $l "move.rest" .}} <a href="/durchgang">{{t $l "move.look"}}</a></p>{{end}}
 {{if or (not .Music.Known) .Halts .Lanes}}<section id="grund">{{template "shut" $}}
-{{range .Halts}}<p class="callout callout-warn" role="status">{{t $l "care.halted"}} <code>{{.Flaw}}</code></p>{{end}}
+{{range .Halts}}<div class="callout callout-warn" role="status"><p>{{t $l "care.halted"}}{{template "flaw-code" (list $l .Flaw)}}</p>{{template "flaw-said" (list $l .Flaw)}}</div>{{end}}
 {{range .Lanes}}<p class="callout callout-warn" role="status">{{t $l "inbox.shut" .}}</p>{{end}}
 {{if .Music.Partial}}<p class="callout callout-warn" role="status">{{t $l "upkeep.partial"}}</p>{{end}}
 {{template "unread" (list $l "upkeep.partly" .Music.Unread "" (list "unread.why"))}}</section>{{end}}

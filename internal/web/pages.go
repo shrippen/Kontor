@@ -78,18 +78,18 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 	// not vouch for older numbers.
 	music, err := s.library.Gaps()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	state, err := s.verdict(music)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
 	cards, err := s.library.Cards()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -99,7 +99,7 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 	}
 	latest, novels, err := s.books.Latest(recentCount)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	// Only the news tile hangs on it: the page opens without what it says.
@@ -223,13 +223,13 @@ type wallData struct {
 func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 	cards, err := s.library.Cards()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
 	picked, err := s.pickedSet()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 

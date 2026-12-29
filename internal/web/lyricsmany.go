@@ -40,7 +40,7 @@ type manyWordsData struct {
 func (s *server) manyWordsPage(w http.ResponseWriter, r *http.Request) {
 	picked, err := s.library.Picked()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if len(picked) == 0 {
@@ -50,7 +50,7 @@ func (s *server) manyWordsPage(w http.ResponseWriter, r *http.Request) {
 
 	data := manyWordsData{Count: len(picked)}
 	if data.Many, err = s.lyrics.Many(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	for _, found := range data.Found {
@@ -67,7 +67,7 @@ func (s *server) searchMany(w http.ResponseWriter, r *http.Request) {
 		err = s.lyrics.AskSearchMany(picked)
 	}
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, manyWordsPath, http.StatusSeeOther)
@@ -104,7 +104,7 @@ func (s *server) askWords(w http.ResponseWriter, r *http.Request, do lyrics.Word
 	for _, folder := range slices.Sorted(maps.Keys(chosen)) {
 		data, err := lyrics.TaskData(do, chosen[folder])
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		tasks = append(tasks, albumcare.Task{Folder: folder, Data: data})

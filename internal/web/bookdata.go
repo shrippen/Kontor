@@ -50,7 +50,7 @@ func (s *server) bookForm(w http.ResponseWriter, r *http.Request) (folder string
 	}
 	edits, err := editsOf(r.PostForm)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		refuse(w, r, http.StatusBadRequest, err)
 		return "", nil, false
 	}
 	return r.PostForm.Get(folderField), edits, true

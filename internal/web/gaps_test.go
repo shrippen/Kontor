@@ -199,7 +199,7 @@ func gapCases() []gapCase {
 		{name: "all read", do: musicRead, at: "/wartung"},
 
 		{name: "music never read", do: func(s sides) { s.readBooks(nil) }, at: "/wartung", says: "Die Musik ist noch nicht ganz eingelesen."},
-		{name: "music failed", do: func(s sides) { musicRead(s); s.read(errGone) }, at: "/wartung", says: "Einlesen gescheitert: gone"},
+		{name: "music failed", do: func(s sides) { musicRead(s); s.read(errGone) }, at: "/wartung", says: `<code class="break">gone</code>`},
 		{name: "music shut", do: func(s sides) {
 			musicRead(s)
 			if err := s.albums.SetShut(model.Shut{"Ann/Sea"}); err != nil {
@@ -225,7 +225,7 @@ func gapCases() []gapCase {
 		}, at: "/wartung", says: "Die Musik ist noch nicht ganz eingelesen."},
 
 		{name: "books never read", do: func(s sides) { s.read(nil) }, at: carePage, says: "noch nicht alle Ordner"},
-		{name: "books failed", do: func(s sides) { musicRead(s); s.readBooks(errGone) }, at: carePage, says: "Einlesen gescheitert: gone"},
+		{name: "books failed", do: func(s sides) { musicRead(s); s.readBooks(errGone) }, at: carePage, says: `<code class="break">gone</code>`},
 		{name: "books shut", do: func(s sides) {
 			musicRead(s)
 			if err := s.spines.SetShut(model.Shut{"Ann/Sea"}); err != nil {
