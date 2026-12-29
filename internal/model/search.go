@@ -2,7 +2,6 @@ package model
 
 import (
 	"errors"
-	"fmt"
 	"time"
 )
 
@@ -89,10 +88,6 @@ type Edition struct {
 // ErrKeyRefused means a service takes none of the keys it was given: asking
 // again helps only with others.
 var ErrKeyRefused = errors.New("the key is refused")
-
-// ErrProRequired is ErrKeyRefused for a key whose account lacks the paid plan
-// the call needs.
-var ErrProRequired = fmt.Errorf("%w: Last.fm asks for a Pro account", ErrKeyRefused)
 
 // Heard is what AcoustID knows of the sound of one file (E-16).
 type Heard struct {

@@ -1,6 +1,12 @@
 package model
 
+import "fmt"
+
 // Discover (#285): music that fits the collection and is not in it.
+
+// ErrProRequired is ErrKeyRefused for a key whose account lacks the paid plan
+// the call needs.
+var ErrProRequired = fmt.Errorf("%w: Last.fm asks for a Pro account", ErrKeyRefused)
 
 // AlbumArtist is an artist of an album as the files name them, by ID or name;
 // the other is "".
