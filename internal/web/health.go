@@ -50,13 +50,13 @@ type trend struct {
 }
 
 func (s *server) healthPage(w http.ResponseWriter, r *http.Request) {
-	report, err := s.health.Report()
+	report, err := s.Health.Report()
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 
-	preview, err := s.health.Preview()
+	preview, err := s.Health.Preview()
 	if err != nil {
 		s.fail(w, r, err)
 		return

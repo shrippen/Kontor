@@ -148,7 +148,7 @@ const (
 func seconds(length time.Duration) int { return int(length / time.Second) }
 
 func (s *server) apiAlbums(w http.ResponseWriter, r *http.Request) {
-	cards, err := s.library.Cards()
+	cards, err := s.Library.Cards()
 	if err != nil {
 		apiFail(w, err)
 		return
@@ -162,7 +162,7 @@ func (s *server) apiAlbums(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) apiAlbum(w http.ResponseWriter, r *http.Request) {
-	entry, err := s.library.Album(folderOf(r))
+	entry, err := s.Library.Album(folderOf(r))
 	if err != nil {
 		apiFail(w, err)
 		return
@@ -184,7 +184,7 @@ func (s *server) apiAlbum(w http.ResponseWriter, r *http.Request) {
 
 // apiInbox lists the folders of the music in the inbox and how they stand.
 func (s *server) apiInbox(w http.ResponseWriter, r *http.Request) {
-	results, err := s.inbox.Results()
+	results, err := s.Inbox.Results()
 	if err != nil {
 		apiFail(w, err)
 		return
@@ -217,7 +217,7 @@ func (s *server) apiSearch(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, `need a body such as {"folders": ["auto/Fog"]}`)
 		return
 	}
-	taken, skipped, err := s.inbox.AskSearches(asked.Folders)
+	taken, skipped, err := s.Inbox.AskSearches(asked.Folders)
 	if err != nil {
 		apiFail(w, err)
 		return
@@ -235,7 +235,7 @@ func (s *server) apiHistory(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	lines, more, err := s.history.Page(page)
+	lines, more, err := s.History.Page(page)
 	if err != nil {
 		apiFail(w, err)
 		return
@@ -294,7 +294,7 @@ func (s *server) addWork(out *apiJobs, one work, running bool) {
 }
 
 func (s *server) apiNews(w http.ResponseWriter, r *http.Request) {
-	found, err := s.artists.Overview()
+	found, err := s.Artists.Overview()
 	if err != nil {
 		apiFail(w, err)
 		return
@@ -314,7 +314,7 @@ func (s *server) apiNews(w http.ResponseWriter, r *http.Request) {
 // apiScan has the libraries read again, as the server does by itself every
 // scan_every.
 func (s *server) apiScan(w http.ResponseWriter, _ *http.Request) {
-	s.runs.Rescan()
+	s.Runs.Rescan()
 	apiAnswer(w, http.StatusAccepted, struct {
 		Started bool `json:"started"`
 	}{true})

@@ -89,11 +89,11 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	to := in.lane
 	said := url.Values{uploadKey: {uploadDone}, uploadLane: {in.lane}}
 	if in.library != "" {
-		to = s.books.InboxFolder(in.library, in.lane)
+		to = s.Books.InboxFolder(in.library, in.lane)
 		said.Set(uploadLane, uploadBook)
 		said.Set(artKey, string(artBooks))
 	}
-	folder, failed := s.inbox.Take(to, in.name, next)
+	folder, failed := s.Inbox.Take(to, in.name, next)
 	if failed != nil {
 		why := whyNot(failed)
 		if why == "" {

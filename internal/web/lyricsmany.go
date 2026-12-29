@@ -38,7 +38,7 @@ type manyWordsData struct {
 }
 
 func (s *server) manyWordsPage(w http.ResponseWriter, r *http.Request) {
-	picked, err := s.library.Picked()
+	picked, err := s.Library.Picked()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -49,7 +49,7 @@ func (s *server) manyWordsPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := manyWordsData{Count: len(picked)}
-	if data.Many, err = s.lyrics.Many(); err != nil {
+	if data.Many, err = s.Lyrics.Many(); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -62,9 +62,9 @@ func (s *server) manyWordsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) searchMany(w http.ResponseWriter, r *http.Request) {
-	picked, err := s.library.Picked()
+	picked, err := s.Library.Picked()
 	if err == nil {
-		err = s.lyrics.AskSearchMany(picked)
+		err = s.Lyrics.AskSearchMany(picked)
 	}
 	if err != nil {
 		s.fail(w, r, err)
@@ -74,7 +74,7 @@ func (s *server) searchMany(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) stopSearchMany(w http.ResponseWriter, r *http.Request) {
-	s.lyrics.StopSearchMany()
+	s.Lyrics.StopSearchMany()
 	http.Redirect(w, r, manyWordsPath, http.StatusSeeOther)
 }
 
@@ -109,7 +109,7 @@ func (s *server) askWords(w http.ResponseWriter, r *http.Request, do lyrics.Word
 		}
 		tasks = append(tasks, albumcare.Task{Folder: folder, Data: data})
 	}
-	s.toMany(w, r, s.albumCare.AskTasks(albumcare.ForWords, tasks))
+	s.toMany(w, r, s.AlbumCare.AskTasks(albumcare.ForWords, tasks))
 }
 
 // plains lists a page of the plain lyrics of one album, of the picked ones or
@@ -118,16 +118,16 @@ func (s *server) plains(r *http.Request) (lyrics.Plains, error) {
 	params := r.URL.Query()
 	page, _ := strconv.Atoi(params.Get(pageField))
 	if album := params.Get("album"); album != "" {
-		return s.lyrics.Plains(page, album)
+		return s.Lyrics.Plains(page, album)
 	}
 	if !params.Has(pickedPlain) {
-		return s.lyrics.Plains(page)
+		return s.Lyrics.Plains(page)
 	}
-	picked, err := s.library.Picked()
+	picked, err := s.Library.Picked()
 	if err != nil || len(picked) == 0 {
 		return lyrics.Plains{}, err
 	}
-	return s.lyrics.Plains(page, picked...)
+	return s.Lyrics.Plains(page, picked...)
 }
 
 // convertPlain writes what is ticked through the run over many albums: one

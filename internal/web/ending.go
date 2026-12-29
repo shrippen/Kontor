@@ -50,7 +50,7 @@ func (s *server) endingRoutes(mux *http.ServeMux) {
 
 func (s *server) endingPage(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get("album")
-	ending, err := s.library.Ending(folder)
+	ending, err := s.Library.Ending(folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -72,7 +72,7 @@ func (s *server) askEnding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue("album")
-	s.toEnding(w, r, folder, s.library.AskRename(folder))
+	s.toEnding(w, r, folder, s.Library.AskRename(folder))
 }
 
 // writeEnding queues renaming as the preview showed.
@@ -82,7 +82,7 @@ func (s *server) writeEnding(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := r.PostFormValue("album")
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	err := s.library.AskRenameWrite(folder, id)
+	err := s.Library.AskRenameWrite(folder, id)
 	if errors.Is(err, library.ErrNoEdit) {
 		err = nil // done by a first click, or outdated: the page shows where it stands
 	}

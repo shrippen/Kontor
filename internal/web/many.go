@@ -39,7 +39,7 @@ type manyFormData struct {
 }
 
 func (s *server) manyFormPage(w http.ResponseWriter, r *http.Request) {
-	picked, err := s.library.Picked()
+	picked, err := s.Library.Picked()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -49,8 +49,8 @@ func (s *server) manyFormPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := manyFormData{Count: len(picked), Can: s.albumCare.CanBack(), Same: r.URL.Query().Has(sameKey)}
-	data.ManyForm, err = s.albumCare.ManyForm()
+	data := manyFormData{Count: len(picked), Can: s.AlbumCare.CanBack(), Same: r.URL.Query().Has(sameKey)}
+	data.ManyForm, err = s.AlbumCare.ManyForm()
 	data.Reading = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Reading {
 		s.fail(w, r, err)
@@ -72,7 +72,7 @@ func (s *server) askMany(w http.ResponseWriter, r *http.Request) {
 		shownAs = append(shownAs, library.Field{Name: name, Value: r.PostForm.Get(field), Mixed: r.PostForm.Has(mixedField + name)})
 	}
 
-	err := s.albumCare.AskMany(wantedFrom(r.PostForm), shownAs)
+	err := s.AlbumCare.AskMany(wantedFrom(r.PostForm), shownAs)
 	if errors.Is(err, library.ErrSame) {
 		http.Redirect(w, r, manyFormPath+"?"+sameKey, http.StatusSeeOther)
 		return
@@ -127,8 +127,8 @@ func (s *server) manyPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) manyOf(params url.Values) (manyData, error) {
-	now := s.albumCare.Many()
-	data := manyData{Many: now, Can: s.albumCare.CanBack(), Seen: now.Done + len(now.Skipped), SampleSize: albumcare.SampleSize}
+	now := s.AlbumCare.Many()
+	data := manyData{Many: now, Can: s.AlbumCare.CanBack(), Seen: now.Done + len(now.Skipped), SampleSize: albumcare.SampleSize}
 	data.Top = now.Alike[:min(len(now.Alike), manyRows)]
 	data.MoreAlike = len(now.Alike) - len(data.Top)
 	data.Parts = pagesOf(max(len(now.Albums), len(now.Moves), len(now.Pairs)), manyRows)
@@ -150,7 +150,7 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	data.Left = now.Skipped[:min(len(now.Skipped), manyRows)]
 	data.MoreLeft = len(now.Skipped) - len(data.Left)
 	var err error
-	if data.Unfinished, err = s.albumCare.Unfinished(); err != nil {
+	if data.Unfinished, err = s.AlbumCare.Unfinished(); err != nil {
 		return data, err
 	}
 
@@ -166,14 +166,14 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	if now.Stage != albumcare.StageDone {
 		return data, nil
 	}
-	stand, err := s.albumCare.Standing(now.Run)
+	stand, err := s.AlbumCare.Standing(now.Run)
 	data.StandsCount = len(stand)
 	return data, err
 }
 
 // halfBack offers the rest of a run whose taking back was broken off.
 func (s *server) halfBack(data *manyData) error {
-	run, stand, err := s.albumCare.HalfBack()
+	run, stand, err := s.AlbumCare.HalfBack()
 	if len(stand) > 0 {
 		data.HalfBack, data.Rest = run, len(stand)
 	}
@@ -190,9 +190,9 @@ func (s *server) writeMany(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	write := s.albumCare.AskRun
+	write := s.AlbumCare.AskRun
 	if r.PostForm.Has(sampleField) {
-		write = s.albumCare.AskSample
+		write = s.AlbumCare.AskSample
 	}
 	err := write(id)
 	if errors.Is(err, library.ErrNoEdit) {
@@ -207,7 +207,7 @@ func (s *server) writeRest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	err := s.albumCare.AskRest(id)
+	err := s.AlbumCare.AskRest(id)
 	if errors.Is(err, library.ErrNoEdit) || errors.Is(err, albumcare.ErrLoudBusy) {
 		err = nil // as above
 	}
@@ -215,14 +215,14 @@ func (s *server) writeRest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) stopMany(w http.ResponseWriter, r *http.Request) {
-	s.albumCare.StopRun()
+	s.AlbumCare.StopRun()
 	http.Redirect(w, r, manyPath, http.StatusSeeOther)
 }
 
 // takeMany takes back what stands of a run of the music.
 func (s *server) takeMany(w http.ResponseWriter, r *http.Request) {
 	s.takeRun(w, r, runBack{
-		queue: s.albumCare.AskBack,
+		queue: s.AlbumCare.AskBack,
 		ask:   s.askMusicBack,
 		leave: func(err error) { s.toMany(w, r, err) },
 		show:  func(ask question) { s.render(w, r, "durchgang", "many.title", manyData{Ask: &ask}) },
@@ -231,9 +231,9 @@ func (s *server) takeMany(w http.ResponseWriter, r *http.Request) {
 
 // askMusicBack is the question about what stands of a run, an album each.
 func (s *server) askMusicBack(run int64) (question, error) {
-	stand, err := s.albumCare.Standing(run)
+	stand, err := s.AlbumCare.Standing(run)
 	if err == nil && len(stand) == 0 {
-		err = s.albumCare.NoBack()
+		err = s.AlbumCare.NoBack()
 	}
 	if err != nil {
 		return question{}, err
@@ -251,11 +251,11 @@ func (s *server) askMusicBack(run int64) (question, error) {
 	}
 
 	// All changes, not one per album: each disc may have a newer one.
-	all, err := s.albumCare.Stands(run)
+	all, err := s.AlbumCare.Stands(run)
 	if err != nil {
 		return ask, err
 	}
-	newer, err := s.albumCare.Newer(all)
+	newer, err := s.AlbumCare.Newer(all)
 	if err == nil {
 		ask.Newer, err = s.rowOf(newer)
 	}
@@ -286,7 +286,7 @@ func (s *server) manyRoutes(mux *http.ServeMux) {
 
 // manyProgress is what the page of a run asks while it goes on.
 func (s *server) manyProgress(w http.ResponseWriter, r *http.Request) {
-	now := s.albumCare.Many()
+	now := s.AlbumCare.Many()
 	state := scanState{Running: now.Stage == albumcare.StagePlanning || now.Stage == albumcare.StageRunning, Err: noteSaid(now.Err).in(langOf(r))}
 	if now.Stage == albumcare.StageRunning {
 		state.Read, state.Total = now.Done+len(now.Skipped), now.Total
@@ -296,6 +296,6 @@ func (s *server) manyProgress(w http.ResponseWriter, r *http.Request) {
 
 // musicBack is the run of the music that can be taken back.
 func (s *server) musicBack(run int64) (backData, error) {
-	stand, err := s.albumCare.Stands(run)
+	stand, err := s.AlbumCare.Stands(run)
 	return backData{Library: model.MusicLibrary, Run: run, Changes: stand}, err
 }

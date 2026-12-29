@@ -92,7 +92,7 @@ func (s *server) bookGone(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
 	if err == nil {
-		if entry, err := s.history.Entry(id); err == nil && entry.State == model.StateApplied {
+		if entry, err := s.History.Entry(id); err == nil && entry.State == model.StateApplied {
 			why = goneStored
 		}
 	}

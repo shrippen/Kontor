@@ -84,5 +84,5 @@ func parseForwarded(entry string) (netip.Addr, bool) {
 func plain(addr netip.Addr) netip.Addr { return addr.Unmap().WithZone("") }
 
 func (s *server) isProxy(addr netip.Addr) bool {
-	return slices.ContainsFunc(s.trusted, func(proxies netip.Prefix) bool { return proxies.Contains(addr) })
+	return slices.ContainsFunc(s.Trusted, func(proxies netip.Prefix) bool { return proxies.Contains(addr) })
 }

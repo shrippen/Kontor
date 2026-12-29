@@ -25,8 +25,8 @@ func (s *server) bookRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+booksPath+"/{library}/vorschau/{id}", s.bookEditCover)
 	mux.HandleFunc("GET "+booksPath+"/{library}/wartung", s.carePage)
 	mux.HandleFunc("GET "+booksPath+"/{library}/wartung/stand", s.fixState)
-	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/texte", s.askFixes(model.BookHintDesc, s.care.AskTexts))
-	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/verschieben", s.askFixes(model.BookHintFolder, s.care.AskFolders))
+	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/texte", s.askFixes(model.BookHintDesc, s.Care.AskTexts))
+	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/verschieben", s.askFixes(model.BookHintFolder, s.Care.AskFolders))
 	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/stopp", s.stopFix)
 	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/zuruecknehmen", s.undoRun)
 	mux.HandleFunc("GET "+booksPath+"/{library}/wartung/nachsehen", s.lookState)
@@ -63,7 +63,7 @@ func scanText(library string) string {
 
 // bookScan is the scan of a library of audiobooks, as the strip shows it.
 func (s *server) bookScan(name string) (library.Progress, error) {
-	p, err := s.books.Progress(name)
+	p, err := s.Books.Progress(name)
 	return library.Progress{Running: p.Running, Read: p.Read, Total: p.Total, Err: p.Err}, err
 }
 
@@ -99,7 +99,7 @@ const bySeries = "reihe"
 
 func (s *server) booksPage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("library")
-	all, err := s.books.Cards(name)
+	all, err := s.Books.Cards(name)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -162,7 +162,7 @@ type chapterRow struct {
 
 func (s *server) bookPage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("library")
-	book, err := s.books.Book(name, folderOf(r))
+	book, err := s.Books.Book(name, folderOf(r))
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -170,16 +170,16 @@ func (s *server) bookPage(w http.ResponseWriter, r *http.Request) {
 
 	data := bookData{Library: name, Book: book, Chapters: chapterRows(book)}
 	data.Folded = len(data.Chapters) >= manyChapters
-	if data.Hints, err = s.care.HintsOf(name, book.Folder); err != nil {
+	if data.Hints, err = s.Care.HintsOf(name, book.Folder); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	if data.Volumes, err = s.books.Volumes(name, book, volumesShown); err != nil {
+	if data.Volumes, err = s.Books.Volumes(name, book, volumesShown); err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	if data.Volumes.Series != "" {
-		known, err := s.volumes.Of(name, []string{data.Volumes.Series}, time.Now())
+		known, err := s.Volumes.Of(name, []string{data.Volumes.Series}, time.Now())
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -214,6 +214,6 @@ func chapterRows(book model.BookEntry) []chapterRow {
 }
 
 func (s *server) bookCover(w http.ResponseWriter, r *http.Request) {
-	thumb, err := s.books.Thumb(r.PathValue("library"), folderOf(r))
+	thumb, err := s.Books.Thumb(r.PathValue("library"), folderOf(r))
 	s.picture(w, r, thumb, err)
 }

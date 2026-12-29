@@ -30,7 +30,7 @@ func (s *server) tokensPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) showTokens(w http.ResponseWriter, r *http.Request, secret string) {
-	tokens, err := s.auth.Tokens()
+	tokens, err := s.Auth.Tokens()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -54,7 +54,7 @@ func (s *server) newToken(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, signInPath, http.StatusSeeOther)
 		return
 	}
-	secret, err := s.auth.NewToken(r.PostFormValue("name"), rightOf(r.PostFormValue(writesField)), session)
+	secret, err := s.Auth.NewToken(r.PostFormValue("name"), rightOf(r.PostFormValue(writesField)), session)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -71,7 +71,7 @@ func (s *server) revokeToken(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.auth.RevokeToken(id); err != nil {
+	if err := s.Auth.RevokeToken(id); err != nil {
 		s.fail(w, r, err)
 		return
 	}

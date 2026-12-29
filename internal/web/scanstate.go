@@ -24,7 +24,7 @@ const (
 )
 
 func (s *server) scanState(w http.ResponseWriter, r *http.Request) {
-	p := s.library.Progress()
+	p := s.Library.Progress()
 	if name := r.URL.Query().Get(stateShelf); name != "" {
 		var err error
 		if p, err = s.bookScan(name); err != nil {

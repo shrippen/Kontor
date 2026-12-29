@@ -70,7 +70,7 @@ func (s *server) fixOf(r *http.Request, read bookcare.Reading, library string, k
 	if why := r.URL.Query().Get(whyField); fixRefused[why] != nil {
 		data.Refused = why
 	}
-	if data.Fix, err = s.care.Fixing(library); err != nil {
+	if data.Fix, err = s.Care.Fixing(library); err != nil {
 		return data, err
 	}
 	if data.Back, err = s.backOf(library, data.Fix.Run); err != nil {
@@ -86,7 +86,7 @@ func (s *server) fixOf(r *http.Request, read bookcare.Reading, library string, k
 		err = data.folders(read.Folders())
 	case model.BookHintDesc:
 		var fixes []bookcare.TextFix
-		fixes, data.Left, data.Can, err = s.care.Texts(library)
+		fixes, data.Left, data.Can, err = s.Care.Texts(library)
 		if data.Can && data.idle() {
 			texts = fixes
 			data.Late = data.late(kind, picksOf(fixes, func(fix bookcare.TextFix) bookcare.Pick { return fix.Pick }))
@@ -235,7 +235,7 @@ func (s *server) askPicked(library string, kind model.HintKind, picks []bookcare
 	known := map[string]named{}
 	if kind == model.BookHintFolder {
 		ask.Warn = []said{say{Key: "care.folder.slow"}, say{Key: "care.folder.access"}}
-		list, err := s.care.Folders(library)
+		list, err := s.Care.Folders(library)
 		if err != nil {
 			return ask, err
 		}
@@ -248,7 +248,7 @@ func (s *server) askPicked(library string, kind model.HintKind, picks []bookcare
 	for i, pick := range picks {
 		folders[i] = pick.Folder
 	}
-	faces, err := s.books.Faces(library, folders)
+	faces, err := s.Books.Faces(library, folders)
 	for _, folder := range folders {
 		one := known[folder]
 		one.Name, one.Link, one.From = cmp.Or(one.Name, faces[folder].Title, folder), bookPath(library, folder), libraryPlace(folder)
@@ -296,7 +296,7 @@ func (s *server) leadBack(w http.ResponseWriter, r *http.Request, page string, q
 
 func (s *server) stopFix(w http.ResponseWriter, r *http.Request) {
 	library := r.PathValue("library")
-	s.care.StopFix(library)
+	s.Care.StopFix(library)
 	http.Redirect(w, r, carePath(library), http.StatusSeeOther)
 }
 
@@ -304,7 +304,7 @@ func (s *server) stopFix(w http.ResponseWriter, r *http.Request) {
 func (s *server) look(w http.ResponseWriter, r *http.Request) {
 	library := r.PathValue("library")
 	query := url.Values{"art": {string(model.BookHintFolder)}}
-	if err := s.care.Look(library); errors.Is(err, jobs.ErrFull) {
+	if err := s.Care.Look(library); errors.Is(err, jobs.ErrFull) {
 		query.Set(whyField, "voll")
 	} else if err != nil {
 		s.fail(w, r, err)
@@ -315,7 +315,7 @@ func (s *server) look(w http.ResponseWriter, r *http.Request) {
 
 // lookState answers as /stand does, whether the look goes on.
 func (s *server) lookState(w http.ResponseWriter, r *http.Request) {
-	running, err := s.care.Looking(r.PathValue("library"))
+	running, err := s.Care.Looking(r.PathValue("library"))
 	state := scanState{Running: running}
 	if err != nil {
 		state.Err = told(langOf(r), err)
@@ -325,7 +325,7 @@ func (s *server) lookState(w http.ResponseWriter, r *http.Request) {
 
 // fixState answers as /stand does, how far the run is.
 func (s *server) fixState(w http.ResponseWriter, r *http.Request) {
-	now, err := s.care.Fixing(r.PathValue("library"))
+	now, err := s.Care.Fixing(r.PathValue("library"))
 	if err != nil {
 		s.fail(w, r, err)
 		return

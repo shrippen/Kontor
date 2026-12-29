@@ -73,7 +73,7 @@ func failedWhy(err error) string {
 
 func (s *server) bookEditPage(w http.ResponseWriter, r *http.Request) {
 	library, folder := r.PathValue("library"), folderOf(r)
-	now, err := s.care.Editing(library, folder)
+	now, err := s.Care.Editing(library, folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -91,7 +91,7 @@ func (s *server) bookEditPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data.showPreview()
 
-	hints, err := s.care.HintsOf(library, folder)
+	hints, err := s.Care.HintsOf(library, folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -134,7 +134,7 @@ func (s *server) askBookEdit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.toBookEdit(w, r, library, folder, s.care.AskEdit(library, folder, want))
+	s.toBookEdit(w, r, library, folder, s.Care.AskEdit(library, folder, want))
 }
 
 // sentBookEdit reads the form; the picture is kept in memory only.
@@ -188,7 +188,7 @@ func (s *server) writeBookEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	library, folder := r.PathValue("library"), folderOf(r)
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64) // 0 is no preview
-	s.toBookEdit(w, r, library, folder, s.care.AskWrite(library, folder, id))
+	s.toBookEdit(w, r, library, folder, s.Care.AskWrite(library, folder, id))
 }
 
 // toBookEdit leads back to the page once something is asked for, or was refused.
@@ -206,6 +206,6 @@ func (s *server) bookEditCover(w http.ResponseWriter, r *http.Request) {
 		notFound(w, r)
 		return
 	}
-	picture, err := s.care.PreviewCover(r.PathValue("library"), id)
+	picture, err := s.Care.PreviewCover(r.PathValue("library"), id)
 	s.picture(w, r, picture, err)
 }

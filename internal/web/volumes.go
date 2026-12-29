@@ -17,7 +17,7 @@ func (s *server) volumesOf(library string, groups []books.Group) (map[string]vol
 			names = append(names, group.Series)
 		}
 	}
-	found, err := s.volumes.Of(library, names, time.Now())
+	found, err := s.Volumes.Of(library, names, time.Now())
 	if err != nil {
 		return nil, false, err
 	}
@@ -50,8 +50,8 @@ func (s *server) askVolumes(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if series == "" {
-		s.goOn(w, r, back, s.volumes.AskAll(name))
+		s.goOn(w, r, back, s.Volumes.AskAll(name))
 		return
 	}
-	s.goOn(w, r, back, s.volumes.Ask(name, series))
+	s.goOn(w, r, back, s.Volumes.Ask(name, series))
 }

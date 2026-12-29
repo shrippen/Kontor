@@ -31,7 +31,7 @@ const (
 
 func (s *server) toneRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+musicTonePath, s.toneOf(func(q url.Values, how library.Listening) (library.Tone, error) {
-		return s.library.Listen(q.Get(folderParam), q.Get(fileParam), how)
+		return s.Library.Listen(q.Get(folderParam), q.Get(fileParam), how)
 	}))
 	s.hearRoutes(mux)
 }

@@ -58,13 +58,13 @@ func listed(list []string) []string { return append([]string{}, list...) }
 // apiBooks lists the audiobooks of ?library=, or of all.
 func (s *server) apiBooks(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
-	names := s.books.Names()
+	names := s.Books.Names()
 	if params.Has("library") {
 		names = []string{params.Get("library")}
 	}
 	var out []apiBook
 	for _, name := range names {
-		all, err := s.books.Cards(name)
+		all, err := s.Books.Cards(name)
 		if err != nil {
 			apiFail(w, err)
 			return
@@ -78,7 +78,7 @@ func (s *server) apiBooks(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) apiBook(w http.ResponseWriter, r *http.Request) {
 	library := r.PathValue("library")
-	book, err := s.books.Book(library, folderOf(r))
+	book, err := s.Books.Book(library, folderOf(r))
 	if err != nil {
 		apiFail(w, err)
 		return

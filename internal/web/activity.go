@@ -66,7 +66,7 @@ type doings struct {
 // doing collects the work of the queues, scans and downloads.
 func (s *server) doing() doings {
 	var out doings
-	for _, queue := range s.runs.Queues {
+	for _, queue := range s.Runs.Queues {
 		// What an unserved queue holds is not going to run.
 		if !queue.Serving() {
 			continue
@@ -85,16 +85,16 @@ func (s *server) doing() doings {
 		}
 	}
 
-	if s.library.Progress().Running {
+	if s.Library.Progress().Running {
 		out.running = append(out.running, work{kind: kindScan})
 	}
-	for _, name := range s.books.Names() {
-		if now, err := s.books.Progress(name); err == nil && now.Running {
+	for _, name := range s.Books.Names() {
+		if now, err := s.Books.Progress(name); err == nil && now.Running {
 			out.running = append(out.running, work{kind: kindScan, key: name})
 		}
 	}
-	if s.chores != nil {
-		for _, one := range s.chores() {
+	if s.Chores != nil {
+		for _, one := range s.Chores() {
 			out.running = append(out.running, work{kind: kindChore, key: string(one)})
 		}
 	}
@@ -104,7 +104,7 @@ func (s *server) doing() doings {
 
 // addDownloads adds the downloads that run or are in line.
 func (s *server) addDownloads(out *doings) {
-	open, err := s.fetch.Active()
+	open, err := s.Fetch.Active()
 	if err != nil {
 		slog.Error("activity without downloads", "err", err)
 		out.err = err
@@ -210,27 +210,27 @@ func (s *server) downloading(one work) (done, total int) {
 }
 
 func (s *server) measuring(work) (done, total int) {
-	run := s.albumCare.LoudStatus()
+	run := s.AlbumCare.LoudStatus()
 	return run.Done, run.Total
 }
 
 func (s *server) runningMany(work) (done, total int) {
-	run := s.albumCare.Many()
+	run := s.AlbumCare.Many()
 	return run.Done, run.Total
 }
 
 func (s *server) checking(work) (done, total int) {
-	run := s.backup.Checking()
+	run := s.Originals.Checking()
 	return run.Read, run.Total
 }
 
 func (s *server) retiring(work) (done, total int) {
-	run := s.care.Retiring()
+	run := s.Care.Retiring()
 	return run.Seen(), run.Total
 }
 
 func (s *server) fixing(one work) (done, total int) {
-	run, err := s.care.Fixing(one.key)
+	run, err := s.Care.Fixing(one.key)
 	if err != nil {
 		return 0, 0
 	}
@@ -238,7 +238,7 @@ func (s *server) fixing(one work) (done, total int) {
 }
 
 func (s *server) joining(one work) (done, total int) {
-	now, err := s.books.Joining(one.key)
+	now, err := s.Books.Joining(one.key)
 	if err != nil {
 		return 0, 0
 	}
@@ -247,10 +247,10 @@ func (s *server) joining(one work) (done, total int) {
 
 func (s *server) scanProgress(library string) (done, total int) {
 	if library == "" {
-		now := s.library.Progress()
+		now := s.Library.Progress()
 		return now.Read, now.Total
 	}
-	now, err := s.books.Progress(library)
+	now, err := s.Books.Progress(library)
 	if err != nil {
 		return 0, 0
 	}
@@ -263,7 +263,7 @@ func (s *server) task(lang i18n.Lang, one work) task {
 		chore := model.Chore(one.key)
 		out := task{What: "activity.chore." + one.key, Link: choreLinks[chore]}
 		// Volumes show on a shelf of audiobooks, which only the settings name.
-		if names := s.books.Names(); chore == model.ChoreVolumes && len(names) > 0 {
+		if names := s.Books.Names(); chore == model.ChoreVolumes && len(names) > 0 {
 			out.Link = shelfPath(names[0])
 		}
 		return out
@@ -317,7 +317,7 @@ func (s *server) albumName(folder, link string) (about, to string) {
 	if folder == "" {
 		return "", link
 	}
-	entry, err := s.library.Album(folder)
+	entry, err := s.Library.Album(folder)
 	if err != nil {
 		return path.Base(folder), link
 	}
@@ -330,7 +330,7 @@ func (s *server) albumName(folder, link string) (about, to string) {
 // picturedName is the name of the artist or album pictures are about, and its
 // page; no name for an artist who is gone.
 func (s *server) picturedName(key, link string) (about, to string) {
-	artist, folder, err := s.library.Pictured(key)
+	artist, folder, err := s.Library.Pictured(key)
 	if err != nil {
 		return "", link
 	}
@@ -347,7 +347,7 @@ func (s *server) changeName(key string) (about, link string) {
 		return "", historyPath
 	}
 	link = historyPath + "/" + key
-	entry, err := s.history.Entry(id)
+	entry, err := s.History.Entry(id)
 	if err != nil {
 		return "", link
 	}

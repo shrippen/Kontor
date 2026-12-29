@@ -107,7 +107,7 @@ func wholeURL(owner, sum string) string { return pictureURL(owner, sum) + "&" + 
 
 func (s *server) picturePicture(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
-	offer, err := s.library.PictureData(params.Get(ownerField), params.Get(pictureSum))
+	offer, err := s.Library.PictureData(params.Get(ownerField), params.Get(pictureSum))
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -125,7 +125,7 @@ func (s *server) picturePicture(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) coverPage(w http.ResponseWriter, r *http.Request) {
 	folder := folderOf(r)
-	found, err := s.library.Covers(folder)
+	found, err := s.Library.Covers(folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -144,7 +144,7 @@ func (s *server) coverPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) portraitPage(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	found, err := s.library.Portrait(id)
+	found, err := s.Library.Portrait(id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -188,7 +188,7 @@ func (s *server) pictures(w http.ResponseWriter, r *http.Request, folder string,
 		data.Sent = ""
 	}
 	if folder != "" {
-		lines, err := s.history.Of(folder)
+		lines, err := s.History.Of(folder)
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -247,7 +247,7 @@ func (s *server) searchCover(w http.ResponseWriter, r *http.Request, deezer libr
 		return
 	}
 	folder := folderOf(r)
-	s.back(w, r, coverPageURL(folder), s.library.AskLook(folder, deezer))
+	s.back(w, r, coverPageURL(folder), s.Library.AskLook(folder, deezer))
 }
 
 func (s *server) lookPortrait(w http.ResponseWriter, r *http.Request) {
@@ -255,7 +255,7 @@ func (s *server) lookPortrait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	s.back(w, r, portraitURL(id), s.library.AskPortraitLook(id))
+	s.back(w, r, portraitURL(id), s.Library.AskPortraitLook(id))
 }
 
 // sentPicture reads the file of the upload form; it is kept in memory only.
@@ -297,11 +297,11 @@ func (s *server) uploadCover(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if _, err := s.library.Album(folder); err != nil {
+	if _, err := s.Library.Album(folder); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.back(w, r, coverPageURL(folder), s.library.Upload(library.AlbumOwner(folder), data))
+	s.back(w, r, coverPageURL(folder), s.Library.Upload(library.AlbumOwner(folder), data))
 }
 
 func (s *server) uploadPortrait(w http.ResponseWriter, r *http.Request) {
@@ -310,12 +310,12 @@ func (s *server) uploadPortrait(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	found, err := s.library.Portrait(id)
+	found, err := s.Library.Portrait(id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.back(w, r, portraitURL(id), s.library.Upload(found.Owner(), data))
+	s.back(w, r, portraitURL(id), s.Library.Upload(found.Owner(), data))
 }
 
 func (s *server) pickCover(w http.ResponseWriter, r *http.Request) {
@@ -331,7 +331,7 @@ func (s *server) pickCover(w http.ResponseWriter, r *http.Request) {
 			wish.Discs[disc] = values[0]
 		}
 	}
-	s.back(w, r, coverPageURL(folder), s.library.AskCover(folder, wish))
+	s.back(w, r, coverPageURL(folder), s.Library.AskCover(folder, wish))
 }
 
 func (s *server) pickPortrait(w http.ResponseWriter, r *http.Request) {
@@ -344,7 +344,7 @@ func (s *server) pickPortrait(w http.ResponseWriter, r *http.Request) {
 		s.back(w, r, portraitURL(id), library.ErrNoChoice)
 		return
 	}
-	s.back(w, r, portraitURL(id), s.library.AskPortrait(id, sum))
+	s.back(w, r, portraitURL(id), s.Library.AskPortrait(id, sum))
 }
 
 func (s *server) writeCover(w http.ResponseWriter, r *http.Request) {
@@ -353,7 +353,7 @@ func (s *server) writeCover(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := folderOf(r)
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	s.written(w, r, coverPageURL(folder), id, s.library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
+	s.written(w, r, coverPageURL(folder), id, s.Library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
 }
 
 func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
@@ -361,13 +361,13 @@ func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	found, err := s.library.Portrait(id)
+	found, err := s.Library.Portrait(id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	change, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	s.written(w, r, portraitURL(id), change, s.library.AskPictureWrite(found.Owner(), found.Key(), change))
+	s.written(w, r, portraitURL(id), change, s.Library.AskPictureWrite(found.Owner(), found.Key(), change))
 }
 
 // written is back after the write of a change: the page says when it is done.

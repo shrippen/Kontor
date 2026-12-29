@@ -65,7 +65,7 @@ func (s *server) trashPage(w http.ResponseWriter, r *http.Request) {
 		filter.Library = &library
 	}
 
-	list, err := s.history.Trash(filter, page)
+	list, err := s.History.Trash(filter, page)
 	if err != nil {
 		s.fail(w, r, err)
 		return

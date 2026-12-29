@@ -47,13 +47,13 @@ type cueRow struct {
 
 func (s *server) hearRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+inboxTonePath, s.toneOf(func(q url.Values, how library.Listening) (library.Tone, error) {
-		return s.inbox.Listen(q.Get(folderParam), q.Get(fileParam), how)
+		return s.Inbox.Listen(q.Get(folderParam), q.Get(fileParam), how)
 	}))
 	mux.HandleFunc("GET "+bookTonePath, s.toneOf(func(q url.Values, how library.Listening) (library.Tone, error) {
-		return s.books.Listen(q.Get(shelfParam), q.Get(folderParam), q.Get(fileParam), how)
+		return s.Books.Listen(q.Get(shelfParam), q.Get(folderParam), q.Get(fileParam), how)
 	}))
 	mux.HandleFunc("GET "+arrivalTonePath, s.toneOf(func(q url.Values, how library.Listening) (library.Tone, error) {
-		return s.books.ListenArrival(q.Get(folderParam), q.Get(fileParam), how)
+		return s.Books.ListenArrival(q.Get(folderParam), q.Get(fileParam), how)
 	}))
 	mux.HandleFunc("GET "+inboxTracksPath, s.inboxTracks)
 	mux.HandleFunc("GET "+bookChaptersPath, s.bookChapters)
@@ -62,7 +62,7 @@ func (s *server) hearRoutes(mux *http.ServeMux) {
 
 func (s *server) inboxTracks(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get(folderParam)
-	tracks, err := s.inbox.Heard(folder)
+	tracks, err := s.Inbox.Heard(folder)
 	if err != nil {
 		s.failTone(w, r, err)
 		return
@@ -87,7 +87,7 @@ func titleOf(track model.Track) string {
 
 func (s *server) bookChapters(w http.ResponseWriter, r *http.Request) {
 	name, folder := r.URL.Query().Get(shelfParam), r.URL.Query().Get(folderParam)
-	sound, err := s.books.Sound(name, folder)
+	sound, err := s.Books.Sound(name, folder)
 	if err != nil {
 		s.failTone(w, r, err)
 		return
@@ -98,7 +98,7 @@ func (s *server) bookChapters(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) arrivalChapters(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get(folderParam)
-	sound, err := s.books.ArrivalSound(folder)
+	sound, err := s.Books.ArrivalSound(folder)
 	if err != nil {
 		s.failTone(w, r, err)
 		return

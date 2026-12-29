@@ -56,17 +56,17 @@ type editData struct {
 func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 	folder := folderOf(r)
 	// The job first: one that ends meanwhile must not leave the old tags here.
-	edit, err := s.library.Editing(folder)
+	edit, err := s.Library.Editing(folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	entry, err := s.library.Album(folder)
+	entry, err := s.Library.Album(folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	form, err := s.library.Form(folder)
+	form, err := s.Library.Form(folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -92,7 +92,7 @@ func (s *server) edit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
-	err := s.library.AskEdit(folder, wantedFrom(r.PostForm))
+	err := s.Library.AskEdit(folder, wantedFrom(r.PostForm))
 	if errors.Is(err, library.ErrSame) {
 		http.Redirect(w, r, editURL(folder)+"?"+sameKey, http.StatusSeeOther)
 		return
@@ -107,7 +107,7 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := folderOf(r)
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	err := s.library.AskWrite(folder, id)
+	err := s.Library.AskWrite(folder, id)
 	if errors.Is(err, library.ErrNoEdit) {
 		err = nil // written by a first click, or outdated: the page shows where it stands
 	}

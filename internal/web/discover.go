@@ -21,21 +21,21 @@ type discoverData struct {
 func (s *server) discoverRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+discoverPath, s.discoverPage)
 	mux.HandleFunc("POST "+discoverPath+"/suchen", s.discoverNow)
-	mux.HandleFunc("POST "+discoverPath+"/ausblenden", s.hideFind(s.finds.Hide))
-	mux.HandleFunc("POST "+discoverPath+"/einblenden", s.hideFind(s.finds.Show))
+	mux.HandleFunc("POST "+discoverPath+"/ausblenden", s.hideFind(s.Finds.Hide))
+	mux.HandleFunc("POST "+discoverPath+"/einblenden", s.hideFind(s.Finds.Show))
 }
 
 func (s *server) discoverPage(w http.ResponseWriter, r *http.Request) {
-	found, err := s.finds.Overview()
+	found, err := s.Finds.Overview()
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, "entdecken", string(menuFinds), discoverData{Overview: found, CanFetch: s.fetch.Ready()})
+	s.render(w, r, "entdecken", string(menuFinds), discoverData{Overview: found, CanFetch: s.Fetch.Ready()})
 }
 
 func (s *server) discoverNow(w http.ResponseWriter, r *http.Request) {
-	s.goOn(w, r, discoverPath, s.finds.Ask())
+	s.goOn(w, r, discoverPath, s.Finds.Ask())
 }
 
 // hideFind puts a suggestion aside, or takes that back.

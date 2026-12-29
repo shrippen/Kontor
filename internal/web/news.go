@@ -66,7 +66,7 @@ func shownNews(all []model.News) newsData {
 }
 
 func (s *server) newsPage(w http.ResponseWriter, r *http.Request) {
-	found, err := s.artists.Overview()
+	found, err := s.Artists.Overview()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -82,7 +82,7 @@ func (s *server) newsPage(w http.ResponseWriter, r *http.Request) {
 
 // soonPage lists the announced; nothing can be fetched before its day.
 func (s *server) soonPage(w http.ResponseWriter, r *http.Request) {
-	found, err := s.artists.Overview()
+	found, err := s.Artists.Overview()
 	if err != nil {
 		s.fail(w, r, err)
 		return

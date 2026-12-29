@@ -87,8 +87,8 @@ var originalGroups = []struct {
 func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 	// The run first: one that ends meanwhile must not leave its originals here
 	// as if they were still to go.
-	run := s.care.Retiring()
-	review, err := s.backup.Review()
+	run := s.Care.Retiring()
+	review, err := s.Originals.Review()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -97,7 +97,7 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	data := originalsData{Review: review, Why: params.Get(refusedField), Run: run, None: params.Get(tickField) == tickNone}
 	if !data.Run.Running && data.CanMove {
-		if data.Stand, err = s.care.RetiredIn(data.Run.Run); err != nil {
+		if data.Stand, err = s.Care.RetiredIn(data.Run.Run); err != nil {
 			s.fail(w, r, err)
 			return
 		}
@@ -126,14 +126,14 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 	if _, many := runRefused[data.Why]; !one && !many {
 		data.Why = ""
 	}
-	if names := s.books.Names(); len(names) > 0 {
+	if names := s.Books.Names(); len(names) > 0 {
 		data.Care = carePath(names[0])
 	}
 	s.render(w, r, "originale", "originals.title", data)
 }
 
 func (s *server) checkAll(w http.ResponseWriter, r *http.Request) {
-	if err := s.backup.AskOriginals(); err != nil {
+	if err := s.Originals.AskOriginals(); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -141,20 +141,20 @@ func (s *server) checkAll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) stopCheck(w http.ResponseWriter, r *http.Request) {
-	s.backup.StopOriginals()
+	s.Originals.StopOriginals()
 	http.Redirect(w, r, originalsPath, http.StatusSeeOther)
 }
 
 // originalsState is how far the check is, or else whether backup is read or an
 // original is moved, and then what failed.
 func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
-	review, err := s.backup.Review()
+	review, err := s.Originals.Review()
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	if r.URL.Query().Has(retireRun) {
-		now := s.care.Retiring()
+		now := s.Care.Retiring()
 		answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: noteSaid(now.Err).in(langOf(r))})
 		return
 	}
@@ -189,15 +189,15 @@ func (s *server) retire(w http.ResponseWriter, r *http.Request) {
 	name := r.PostFormValue(nameField)
 	shown := originals.BookAt{Library: r.PostFormValue(libraryField), Folder: r.PostFormValue(originalFolderField)}
 	if r.PostFormValue("confirm") == confirmed {
-		s.toOriginals(w, r, s.backup.AskRetire(name, shown))
+		s.toOriginals(w, r, s.Originals.AskRetire(name, shown))
 		return
 	}
 
-	if !s.backup.Writes() {
+	if !s.Originals.Writes() {
 		s.toOriginals(w, r, books.ErrReadOnly) // no question about what is refused
 		return
 	}
-	match, err := s.backup.Retirable(name)
+	match, err := s.Originals.Retirable(name)
 	if err != nil {
 		s.toOriginals(w, r, err)
 		return
