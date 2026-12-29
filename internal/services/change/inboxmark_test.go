@@ -415,8 +415,31 @@ func TestInboxWritable(t *testing.T) {
 	if err := s.Writable(); err != nil {
 		t.Errorf("the library: %v", err)
 	}
+	if !errors.Is(s.Known().Err, change.ErrInbox) {
+		t.Errorf("forgotten after the library answered: %v", s.Known().Err)
+	}
 	back()
 	if err := s.InboxWritable(); err != nil || s.Known().Err != nil {
 		t.Errorf("back: %v, %v", err, s.Known().Err)
 	}
+}
+
+// The same for a mark that cannot be read, not only for one that is missing.
+func TestInboxUnreadKept(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		w := newWorld(t)
+		s := w.good()
+		if err := s.InboxWritable(); err != nil {
+			t.Fatal(err)
+		}
+		testkit.Close(t, w.inboxMark())
+		for name, ask := range map[string]func() error{"work": s.InboxWritable, "page": s.TryWritable} {
+			if err := ask(); err == nil {
+				t.Fatalf("%s: no error", name)
+			}
+			if err := s.Writable(); err != nil || s.Known().Err == nil {
+				t.Errorf("%s: %v, kept %v", name, err, s.Known().Err)
+			}
+		}
+	})
 }
