@@ -108,6 +108,11 @@ type watchedData struct {
 	Back, More  string
 }
 
+// Asking says whether a watched one is asked for its releases.
+func (d watchedData) Asking() bool {
+	return slices.ContainsFunc(d.Watched, func(row watchedRow) bool { return row.Asking })
+}
+
 func (s *server) watchedPage(w http.ResponseWriter, r *http.Request) {
 	found, err := s.artists.Overview()
 	if err != nil {

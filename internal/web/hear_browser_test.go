@@ -2,11 +2,13 @@ package web_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 
 	"kontor/internal/model"
@@ -42,9 +44,31 @@ const noCodec = `{
 
 func (b *chromeTab) noErrors() {
 	b.t.Helper()
-	for _, told := range b.errors {
+	for _, told := range faults(b.errors) {
 		b.t.Error(told)
 	}
+}
+
+// abortedTransition is what Chromium says of a crossfade between two pages it
+// gave up, as the next one came too late for it. No script of a page does that.
+const abortedTransition = "InvalidStateError: Transition was aborted because of invalid state"
+
+// faults are the errors that are the page's.
+func faults(errors []string) []string {
+	var out []string
+	for _, told := range errors {
+		var event struct {
+			Details struct {
+				Exception struct{ Description string } `json:"exception"`
+			} `json:"exceptionDetails"`
+		}
+		// What is not an exception has no description and stays.
+		if json.Unmarshal([]byte(told), &event) == nil && strings.HasPrefix(event.Details.Exception.Description, abortedTransition) {
+			continue
+		}
+		out = append(out, told)
+	}
+	return out
 }
 
 // press waits for a shown button and clicks it.

@@ -98,7 +98,8 @@ type Service struct {
 	source Catalogue
 	sender Sender // nil: no messages
 	getter Getter
-	likes  Favourites // nil: none are known
+	likes  Favourites           // nil: none are known
+	onPass func() (done func()) // nil: nobody asks, see OnPass
 
 	queue *jobs.Queue   // the owner's requests, apart from those that change music
 	wake  chan struct{} // runs a pass before its beat
@@ -152,7 +153,7 @@ func (s *Service) Run(ctx context.Context) {
 	defer tick.Stop()
 	s.readLikes(ctx)
 	for {
-		if err := s.Pass(ctx, time.Now()); err != nil && ctx.Err() == nil {
+		if err := s.toldPass(ctx); err != nil && ctx.Err() == nil {
 			slog.Error("watch artists", "err", err)
 		}
 		select {
@@ -163,6 +164,18 @@ func (s *Service) Run(ctx context.Context) {
 		case <-s.wake:
 		}
 	}
+}
+
+// OnPass has begin told of each pass of Run, and its done once that is over.
+// Call it before Run.
+func (s *Service) OnPass(begin func() (done func())) { s.onPass = begin }
+
+// toldPass is Pass as Run does it.
+func (s *Service) toldPass(ctx context.Context) error {
+	if s.onPass != nil {
+		defer s.onPass()()
+	}
+	return s.Pass(ctx, time.Now())
 }
 
 // readLikes asks for the favourites; when that fails the last ones stay.

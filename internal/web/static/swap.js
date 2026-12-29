@@ -35,6 +35,18 @@ history.replaceState({ kontor: entry }, "", location.href);
 // As a reload, keeping the place on the page, for scripts that want one.
 window.kontorReload = () => (player.hidden ? location.reload() : visit(new URL(location.href), { keep: true }));
 
+// Shows the page just fetched from url in place of this one, keeping the place
+// on it (await.js); false if that takes a load. ready may change what comes and
+// returns what puts the reader's place back once it is in.
+window.kontorShow = async (html, url, ready) => {
+  const next = ours(html);
+  if (!next) return false;
+  const placed = ready(next) ?? (() => {});
+  asking?.abort();
+  await show(next, { url }, { keep: true, placed }, ++turn);
+  return true;
+};
+
 // load has the browser load url. To an address that differs only in "#…" it
 // would jump instead, so that one is set and the page loaded anew.
 function load(url) {
@@ -63,7 +75,11 @@ async function answer(url, body, signal) {
 // null: the sign-in page has no bar.
 function parse(got) {
   if (!got.res?.headers.get("Content-Type")?.startsWith("text/html")) return null;
-  const next = new DOMParser().parseFromString(got.text, "text/html");
+  return ours(got.text);
+}
+
+function ours(html) {
+  const next = new DOMParser().parseFromString(html, "text/html");
   const same = next.querySelector('meta[name="kontor-build"]')?.content === build;
   return same && next.getElementById("player") && next.getElementById("view") ? next : null;
 }
@@ -162,10 +178,15 @@ async function show(next, got, how, mine) {
 
   const scripts = [...next.body.querySelectorAll("script[src]")].map((s) => s.getAttribute("src"));
   const kante = next.querySelector(`script[src="${KANTE}"]`);
-  swap(next);
+  document.querySelector("[data-renewed]").textContent = ""; // said of the page before
+
+  // By itself (placed) only the page is renewed: the rest may be in use.
+  if (how.placed) renew(next);
+  else swap(next);
 
   const view = document.getElementById("view");
-  arrive(view, got.url, how.pop ? places.get(entry) ?? 0 : keep, how.pop);
+  if (how.placed) how.placed(view);
+  else arrive(view, got.url, how.pop ? places.get(entry) ?? 0 : keep, how.pop);
 
   await Promise.all(scripts.map((src) => run(src, document.body)));
   if (mine !== turn) return;
@@ -182,7 +203,7 @@ function swap(next) {
   root.toggleAttribute("data-own-lang", next.documentElement.hasAttribute("data-own-lang"));
   document.querySelector("body > .nav > .nav-inner").replaceWith(document.importNode(next.querySelector("body > .nav > .nav-inner"), true));
 
-  const stays = (el) => el.id === "player" || el.matches(".nav:not(.bottom-nav)");
+  const stays = (el) => el.id === "player" || el.matches(".nav:not(.bottom-nav), [data-renewed]");
   for (const el of [...document.body.children]) {
     if (!stays(el)) el.remove();
   }
@@ -190,6 +211,23 @@ function swap(next) {
   for (const el of [...next.body.children]) {
     if (!stays(el)) player.before(document.importNode(el, true));
   }
+}
+
+// renew puts in the page, its title and the numbers of the menu. The open
+// search, an open menu and the focus outside the page stay.
+function renew(next) {
+  document.title = next.title;
+  for (const menu of ["body > .nav .nav-links a", "body > .bottom-nav a"]) {
+    const fresh = [...next.querySelectorAll(menu)];
+    for (const link of document.querySelectorAll(menu)) {
+      const now = fresh.find((one) => one.href === link.href);
+      if (now) link.replaceChildren(...document.importNode(now, true).childNodes);
+    }
+  }
+  for (const script of next.querySelectorAll("#view script")) script.remove();
+  const view = document.importNode(next.getElementById("view"), true);
+  view.tabIndex = -1; // for the focus, if its control is gone
+  document.getElementById("view").replaceWith(view);
 }
 
 function run(src, into) {

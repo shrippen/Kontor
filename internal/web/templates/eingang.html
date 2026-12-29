@@ -12,7 +12,7 @@
 
 <div data-inbox-part="list">{{with .Body}}{{.}}{{else}}{{template "inbox-list" $}}{{end}}</div>
 
-{{if and .Results .Pick}}<form id="many" class="bulk-bar inbox-many" method="post" action="/eingang/vorschau-alle"><span class="n" data-of="{{t $l "inbox.chosen" "%s"}}"></span><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
+{{if and .Results .Pick}}<form id="many" class="bulk-bar is-wrapped inbox-many" method="post" action="/eingang/vorschau-alle"><span class="n" data-of="{{t $l "inbox.chosen" "%s"}}"></span><button class="btn btn-sm" data-preview-many aria-keyshortcuts="Shift+Enter">{{t $l "inbox.previewmany"}}</button>
   <button class="btn btn-accent btn-sm" formaction="/eingang/einlagern-alle">{{t $l "inbox.storemany"}}</button>
   <button class="btn btn-sm" formaction="/eingang/suchen-alle">{{t $l "inbox.searchmany"}}</button>
   <label><span class="sr-only">{{t $l "inbox.lane"}}</span><select class="select" name="lane"><option value="auto">{{laneName $l "auto"}}</option><option value="preview">{{laneName $l "preview"}}</option><option value="prepare">{{laneName $l "prepare"}}</option><option value="bootleg">{{laneName $l "bootleg"}}</option></select></label>
@@ -73,7 +73,7 @@
   {{with $list.Music}}<p>{{t $l "inbox.sum" (num $l .)}}</p>{{end}}
   {{if $list.Books}}<p>{{t $l "arrival.hint"}}</p>{{end}}
   {{if and .Data.Results .Data.Pick}}<p class="sub">{{t $l "inbox.previewmany.hint"}}</p><p>{{t $l "inbox.shelvehint"}}</p>{{end}}
-  {{if or .Data.Results .Data.Books}}<p class="sub keys"><kbd>J</kbd> <kbd>K</kbd> {{t $l "keys.album"}} · <kbd>↵</kbd> {{if .Data.Results}}{{t $l "keys.preview"}}{{if .Data.Books}}, {{t $l "keys.book"}}{{end}}{{else}}{{t $l "keys.book"}}{{end}}{{end}}{{if .Data.Results}} · <kbd>1</kbd>–<kbd>9</kbd> {{t $l "keys.choose"}}{{if .Data.Pick}} · <kbd>X</kbd> {{t $l "keys.pick"}}{{end}} · <kbd>P</kbd> {{t $l "keys.play"}}{{end}}{{if or .Data.Results .Data.Books}}</p>{{end}}
+  {{with .Data.Keys}}<p class="sub keys">{{range $i, $key := .}}{{if $i}} · {{end}}{{template "key-hint" (list $l $key)}}{{end}}</p>{{end}}
 </div></details>{{end}}
 
 {{/* upload is the form for a folder from this machine: (language, limit). */}}

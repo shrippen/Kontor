@@ -145,7 +145,9 @@ type product struct {
 	Subtitle  string   `json:"subtitle"`
 	Authors   []person `json:"authors"`
 	Narrators []person `json:"narrators"`
+	Format    string   `json:"format_type"` // "unabridged"
 	Series    []struct {
+		ASIN     string `json:"asin"`
 		Title    string `json:"title"`
 		Sequence string `json:"sequence"`
 	} `json:"series"`
