@@ -35,7 +35,6 @@ func (s *server) showTokens(w http.ResponseWriter, r *http.Request, secret strin
 		s.fail(w, r, err)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	s.render(w, r, "zugang", "api.title", tokensData{Tokens: tokens, Secret: secret})
 }
 

@@ -32,6 +32,9 @@ func (s *server) volumesOf(library string, groups []books.Group) (map[string]vol
 // askVolumes asks Audible about one series, or without one about all, and
 // goes back to the book or the list it was asked from.
 func (s *server) askVolumes(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	name, series := r.PathValue("library"), r.PostFormValue("reihe")
 	// Only the query of a list: the redirect stays on the shelf.
 	query, err := url.ParseQuery(r.PostFormValue("zurueck"))

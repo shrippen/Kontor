@@ -48,6 +48,10 @@ func TestFormCutOff(t *testing.T) {
 // formPaths are the addresses that take a form, but the upload.
 var formPaths = []string{
 	"/anmelden",
+	"/hoerbuecher/x/reihen",
+	"/wartung/umgewandelt/ausblenden",
+	"/wartung/klang/ausblenden",
+	"/wartung/qualitaet/ausblenden",
 	"/eingang/hoerbuch/einlagern",
 	"/eingang/hoerbuch/abbrechen",
 	"/hoerbuecher/x/wartung/zuruecknehmen",

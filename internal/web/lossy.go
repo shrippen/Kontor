@@ -33,6 +33,9 @@ func (s *server) lossyPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) hideLossy(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	if err := s.library.HideLossy(r.PostFormValue("folder")); err != nil {
 		s.fail(w, r, err)
 		return
