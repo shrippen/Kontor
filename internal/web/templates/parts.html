@@ -111,3 +111,19 @@
 {{/* live-notes is what a page that asks the server says of it, in a toast-stack (live.js): language. */}}
 {{define "live-notes"}}<div class="toast" data-kind="warn" role="status" data-live-lost hidden>{{t . "scan.lost"}} <a href="">{{t . "scan.reload"}}</a></div>
 <div class="toast" data-kind="warn" role="status" data-live-out hidden>{{t . "player.signedout"}} <a href="/anmelden">{{t . "signin.title"}}</a></div>{{end}}
+
+{{/* volumes is what a library lacks of a series: (language, state, library, series, folder of the book shown or "", query of the list shown). */}}
+{{define "volumes"}}{{$l := index . 0}}{{$s := index . 1}}<div class="volumes">
+{{if $s.Known}}<p class="sub">{{t $l "volumes.count" (num $l $s.Have) (num $l $s.All)}}{{if le (len $s.Missing) 6}}{{range $s.Missing}} · {{template "volume-missing" (list $l .)}}{{end}}{{end}}{{range $s.Coming}} · <a href="{{.URL}}" rel="noreferrer" title="{{.Title}}">{{t $l "volumes.coming" .Part (day $l .Date)}}</a>{{end}}{{if and (not $s.Missing) (not $s.Coming) $s.All}} · {{t $l "volumes.complete"}}{{end}}</p>
+{{if gt (len $s.Missing) 6}}<details><summary class="sub">{{t $l "volumes.lacks" (num $l (len $s.Missing))}}</summary><ul>{{range $s.Missing}}<li>{{template "volume-missing" (list $l .)}}</li>{{end}}</ul></details>{{end}}
+{{if or $s.Bundles $s.Unnumbered}}<details><summary class="sub">{{t $l "volumes.apart"}}</summary><ul>{{range $s.Bundles}}<li><a href="{{.URL}}" rel="noreferrer">{{.Title}}</a> <span class="sub">{{t $l "book.volume" .Part}}</span></li>{{end}}{{range $s.Unnumbered}}<li><a href="{{.URL}}" rel="noreferrer">{{.Title}}</a></li>{{end}}</ul></details>{{end}}{{end}}
+{{with $s.Failed}}{{template "problem" (list $l (plainText $l .))}}{{end}}
+{{if $s.NoASIN}}<p class="sub">{{t $l "volumes.noasin"}}</p>
+{{else if not $s.Waiting}}<form method="post" action="{{shelfURL (index . 2)}}/reihen"><input type="hidden" name="reihe" value="{{index . 3}}">{{with index . 4}}<input type="hidden" name="buch" value="{{.}}">{{end}}<input type="hidden" name="zurueck" value="{{index . 5}}">
+  <button class="btn btn-outline btn-sm" aria-label="{{if $s.Asked.IsZero}}{{t $l "volumes.ask.of" (index . 3)}}{{else}}{{t $l "volumes.again.of" (index . 3)}}{{end}}">{{if $s.Asked.IsZero}}{{t $l "volumes.ask"}}{{else}}{{t $l "volumes.again"}}{{end}}</button></form>{{end}}
+</div>{{end}}
+
+{{define "volume-missing"}}{{$l := index . 0}}{{with index . 1}}<a href="{{.URL}}" rel="noreferrer" title="{{.Title}}">{{t $l "volumes.missing" .Part}}</a>{{end}}{{end}}
+
+{{/* volumes-wait shows the page anew once Audible has answered: (language, address). */}}
+{{define "volumes-wait"}}{{$l := index . 0}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/await.js" defer></script><p class="callout" aria-live="polite" data-await>{{t $l "volumes.asking"}} <a href="{{index . 1}}">{{t $l "edit.reload"}}</a></p>{{end}}
