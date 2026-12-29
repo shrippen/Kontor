@@ -149,7 +149,7 @@ func (s *server) pickAlbums(w http.ResponseWriter, r *http.Request) {
 	if params.Has(onlyParam) {
 		picked, err := s.pickedSet()
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		if len(picked) == 0 {
