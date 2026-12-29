@@ -1,6 +1,11 @@
 package web_test
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
 
 // Going back after signing out asks for the password again.
 func TestBackSignedOutInBrowser(t *testing.T) {
@@ -28,4 +33,20 @@ func TestBackKeepsTypedInBrowser(t *testing.T) {
 	b.wait(`location.pathname === "/verlauf" && document.readyState === "complete"`)
 	b.eval(`history.back()`)
 	b.wait(`location.pathname === "/wartung/regeln" && document.querySelector("main textarea")?.value === "half typed"`)
+}
+
+// The page names the mark that a sign-out of this request leaves: behind a
+// proxy that does not tell of HTTPS the browser knows more than the server.
+func TestPageNamesMark(t *testing.T) {
+	server := site(t)
+	for by, name := range map[scheme][2]string{overHTTP: {plainCookie, outCookie}, overHTTPS: {hostCookie, hostOutCookie}} {
+		req := httptest.NewRequest(http.MethodGet, "/verlauf", nil)
+		req.Header.Set("X-Forwarded-Proto", string(by))
+		req.AddCookie(&http.Cookie{Name: name[0], Value: tokens[server]})
+		out := httptest.NewRecorder()
+		server.Config.Handler.ServeHTTP(out, req)
+		if out.Code != http.StatusOK || !strings.Contains(out.Body.String(), `data-mark="`+name[1]+`"`) {
+			t.Errorf("over %s: %d, no mark %q", by, out.Code, name[1])
+		}
+	}
 }

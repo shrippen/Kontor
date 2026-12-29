@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{t .Lang .Title}} · Kontor</title>
 {{if ne .Page "anmelden"}}<meta name="kontor-build" content="{{build}}">
-<script src="/static/signedout.js"></script>
+<script src="/static/signedout.js" data-mark="{{.Mark}}"></script>
 {{end}}{{template "theme"}}
 <link rel="stylesheet" href="/static/kante/fonts.css">
 <link rel="stylesheet" href="/static/kante/shrippen.css">

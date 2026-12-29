@@ -10,9 +10,10 @@ import (
 )
 
 const (
-	plainCookie = "kontor_session"
-	hostCookie  = "__Host-kontor_session"
-	outCookie   = "kontor_out" // left by a sign-out
+	plainCookie   = "kontor_session"
+	hostCookie    = "__Host-kontor_session"
+	outCookie     = "kontor_out" // left by a sign-out
+	hostOutCookie = "__Host-kontor_out"
 )
 
 type scheme string
@@ -60,11 +61,12 @@ func TestCookieSet(t *testing.T) {
 	for _, c := range []struct {
 		by     scheme
 		name   string
+		out    string
 		secure bool
-	}{{overHTTP, plainCookie, false}, {overHTTPS, hostCookie, true}} {
+	}{{overHTTP, plainCookie, outCookie, false}, {overHTTPS, hostCookie, hostOutCookie, true}} {
 		in := signedInBy(t, server, c.by)
 		out := ask(t, server, c.by, http.MethodPost, "/abmelden", nil, in).Cookies()
-		if len(out) != 2 || out[0].MaxAge >= 0 || out[1].Name != outCookie || out[1].MaxAge <= 0 {
+		if len(out) != 2 || out[0].MaxAge >= 0 || out[1].Name != c.out || out[1].MaxAge <= 0 {
 			t.Fatalf("sign-out over %s: %v", c.by, out)
 		}
 		for _, got := range []*http.Cookie{in, out[0]} {
@@ -92,6 +94,11 @@ func TestCookieOutGoes(t *testing.T) {
 // Whose sign-in is over already leaves the mark as well.
 func TestCookieOutOfEnded(t *testing.T) {
 	server := site(t)
+	// Any page can lead the browser there by GET.
+	if got := ask(t, server, overHTTP, http.MethodGet, "/abmelden", nil).Cookies(); len(got) > 0 {
+		t.Errorf("by GET: %v", got)
+	}
+
 	res := ask(t, server, overHTTP, http.MethodPost, "/abmelden", nil)
 	got := res.Cookies()
 	if res.Header.Get("Location") != "/anmelden" || len(got) != 1 || got[0].Name != outCookie || got[0].MaxAge <= 0 {

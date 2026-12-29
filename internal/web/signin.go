@@ -48,7 +48,7 @@ func (s *server) guard(next http.Handler) http.Handler {
 		}
 		if !ok {
 			// A sign-in that is over already leaves its pages in the browser too.
-			if r.URL.Path == signOutPath {
+			if r.Method == http.MethodPost && r.URL.Path == signOutPath {
 				markOut(w, r)
 			}
 			http.Redirect(w, r, signInPath, http.StatusSeeOther)
@@ -170,13 +170,13 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
 
 // markOut leaves the mark of a sign-out, see outCookie.
 func markOut(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: outCookie, Value: "1", Path: "/", MaxAge: int(auth.Lasting.Seconds()), SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+	http.SetCookie(w, &http.Cookie{Name: outName(r), Value: "1", Path: "/", MaxAge: int(auth.Lasting.Seconds()), SameSite: http.SameSiteLaxMode, Secure: secure(r)})
 }
 
 // unmark takes it back from who is signed in.
 func unmark(w http.ResponseWriter, r *http.Request) {
-	if _, err := r.Cookie(outCookie); err == nil {
-		http.SetCookie(w, &http.Cookie{Name: outCookie, Path: "/", MaxAge: -1, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+	if _, err := r.Cookie(outName(r)); err == nil {
+		http.SetCookie(w, &http.Cookie{Name: outName(r), Path: "/", MaxAge: -1, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
 	}
 }
 
@@ -198,6 +198,15 @@ func sessionName(r *http.Request) string {
 		return hostCookieName
 	}
 	return cookieName
+}
+
+// outName is the name of outCookie for this request, as with the sign-in: the
+// two ways in know nothing of each other's sign-out.
+func outName(r *http.Request) string {
+	if secure(r) {
+		return "__Host-" + outCookie
+	}
+	return outCookie
 }
 
 // secure tells whether the browser came over HTTPS, also behind a proxy.

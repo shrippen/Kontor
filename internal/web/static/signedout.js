@@ -4,7 +4,8 @@
 //
 //   sign out ─► cookie kontor_out ─► "back" ─► mark there? ─► sign-in page
 (() => {
-  const signedOut = () => /(^|; )kontor_out=/.test(document.cookie);
+  const mark = `${document.currentScript.dataset.mark}=`; // as the server names it
+  const signedOut = () => document.cookie.split("; ").some((one) => one.startsWith(mark));
 
   const leave = () => {
     document.documentElement.style.display = "none";
