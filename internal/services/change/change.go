@@ -223,6 +223,16 @@ func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)
 }
 
+// LastImport returns the newest import from an inbox folder that stands, without
+// its steps; the zero change when there is none.
+func (s *Service) LastImport(folder string) (model.Change, error) {
+	id, err := s.changes.LastImport(folder)
+	if err != nil || id == 0 {
+		return model.Change{}, err
+	}
+	return s.changes.Head(id)
+}
+
 // TriedStates returns the state Tried gives for many folders at once; a
 // folder with a new album is missing.
 func (s *Service) TriedStates(folders []string) (map[string]model.ChangeState, error) {

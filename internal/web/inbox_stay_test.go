@@ -48,11 +48,22 @@ func TestInboxRowStays(t *testing.T) {
 	b.wait(inBlock(manyRow, "deins", store))
 	b.wait(`window.loadedOnce`)
 
-	// Stored, the other row keeps its place.
+	// Stored, both rows keep their places; the stored one leads to its album,
+	// has nothing left to press and is not counted.
+	const order = `[...document.querySelectorAll("#deins [data-row]")].map((li) => li.dataset.row).join()`
+	before := b.eval(order).(string)
 	b.eval(liveRow + `.querySelector('` + store + ` button').click()`)
 	b.wait(said + `.includes("Eingelagert: Live")`)
+	b.wait(liveRow + `?.dataset.doing === "stored" && ` + liveRow + `.closest("#deins")`)
+	b.wait(liveRow + `.textContent.includes("eingelagert") && ` + liveRow + `.querySelector('a[href^="/album/"]')`)
+	b.wait(`!` + liveRow + `.querySelector("button, input, details")`)
+	b.wait(inboxCounts + ` === "1,1"`)
+	says("Eines ist bereit.")
+	b.wait(order + ` === "` + before + `"`)
 	b.wait(inBlock(manyRow, "deins", store))
 	b.wait(`window.loadedOnce`)
+	b.eval(liveRow + `.querySelector("a").click()`)
+	b.wait(`location.pathname.startsWith("/album/") && document.querySelector("h1")`)
 
 	// Opened anew, each is where it belongs.
 	b.visit(server, "/eingang")

@@ -21,15 +21,24 @@
     if (el) el.hidden = !shown;
   }
 
+  // pause is how long to wait for the next asking: after failures ever longer,
+  // none where one was asked for meanwhile.
+  function pause(failed, again, every) {
+    if (failed) return Math.min(WAIT_MS * 2 ** (failed - 1), RETRY_MAX_MS);
+    return again ? 0 : every();
+  }
+
   // Asks url (or what url() says) every every() milliseconds while view is on the page, and hands
   // see what read makes of the answer; see returns false to stop. Nothing is
   // asked in a hidden tab; back in it, at once. A server that does not answer
   // is asked on, ever more seldom: after 2, 4, 8 ... 30 s. A sign-out ends it.
   function poll({ view, url, read = (res) => res.json(), every = () => WAIT_MS, see }) {
-    let timer, busy = false, over = false, failed = 0;
+    let timer, busy = false, again = false, over = false, failed = 0;
 
     async function look() {
       clearTimeout(timer);
+      // Asked for while one is under way: once more right after it.
+      again = busy;
       if (over || busy || document.hidden || !view.isConnected) return;
       busy = true;
       try {
@@ -45,7 +54,7 @@
         note("out", over && failed > 0);
         note("lost", !over && failed >= TOLD_AFTER);
       }
-      if (!over) timer = setTimeout(look, failed ? Math.min(WAIT_MS * 2 ** (failed - 1), RETRY_MAX_MS) : every());
+      if (!over) timer = setTimeout(look, pause(failed, again, every));
     }
 
     document.addEventListener("visibilitychange", look, { signal: window.pageSignal });

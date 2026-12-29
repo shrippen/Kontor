@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
@@ -36,23 +37,49 @@ const (
 	blockStored  inboxBlock = "" // folded away, without an anchor
 )
 
-// heldKey names, as inbox.js sends it, a row that stays in its block though
-// its turn passed on, so that it does not move while the owner is at it:
+// heldKey names, as held.js sends it, a row that stays in its block though
+// its turn passed on, so that it does not move while the owner is at it. The
+// time is that of the row (Since, in nanoseconds), which orders its block:
 //
-//	halten=deins:preview/Fog
+//	halten=deins@1790000000000000000:preview/Fog
 const heldKey = "halten"
 
-// heldRows are the folders the query holds, and in which block.
-func heldRows(q url.Values) map[string]inboxBlock {
-	held := map[string]inboxBlock{}
+// heldRow is where a held row was. into is the library folder of one that was
+// stored meanwhile and is gone from the inbox, else "".
+type heldRow struct {
+	block inboxBlock
+	since time.Time
+	into  string
+}
+
+// heldRows are the folders the query holds.
+func heldRows(q url.Values) map[string]heldRow {
+	held := map[string]heldRow{}
 	for _, one := range q[heldKey] {
-		block, folder, _ := strings.Cut(one, ":")
+		place, folder, _ := strings.Cut(one, ":")
+		block, since, _ := strings.Cut(place, "@")
+		nanos, err := strconv.ParseInt(since, 10, 64)
+		if err != nil {
+			continue
+		}
 		switch b := inboxBlock(block); b {
 		case blockReady, blockYours, blockWorking:
-			held[folder] = b
+			held[folder] = heldRow{block: b, since: time.Unix(0, nanos)}
 		}
 	}
 	return held
+}
+
+// withStored adds to the results the held folders that were stored and are gone.
+func withStored(results []inbox.Result, held map[string]heldRow) []inbox.Result {
+	out := slices.Clone(results)
+	for folder, row := range held {
+		if row.into != "" {
+			out = append(out, inbox.Result{Found: model.Found{Folder: folder, Changed: row.since}, Import: model.StateApplied})
+		}
+	}
+	slices.SortFunc(out, func(a, b inbox.Result) int { return strings.Compare(a.Folder, b.Folder) })
+	return out
 }
 
 // blockFor is where a row belongs by whose turn it is.
@@ -71,6 +98,8 @@ type inboxRow struct {
 	Music *inbox.Result
 	Book  *books.Arrival
 	Twin  bool // another row has its title: the folder tells them apart
+	// Into is the library folder a stored row that is gone leads to.
+	Into string
 }
 
 // Title names the row: the title of a book, else the name of the folder.
@@ -107,27 +136,29 @@ type inboxList struct {
 }
 
 // List is what the page shows, in its blocks.
-func (v inboxView) List() inboxList { return listOf(v.Results, v.Books, v.Art, v.Held) }
+func (v inboxView) List() inboxList {
+	return listOf(withStored(v.Results, v.Held), v.Books, v.Art, v.Held)
+}
 
 // Theirs is how many of the listed ones wait for the owner.
 func (l inboxList) Theirs() int { return l.Turns.All - l.Turns.Ready - l.Turns.Working }
 
 // listOf sorts what waits into the blocks of the page; held folders go into
 // the block named for them.
-func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt, held map[string]inboxBlock) inboxList {
+func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt, held map[string]heldRow) inboxList {
 	out := inboxList{Art: art}
 	for _, r := range results {
-		row := inboxRow{Music: &r}
+		row := inboxRow{Music: &r, Into: held[r.Folder].into}
 		if r.Import == model.StateApplied {
 			if art != artBooks {
-				out.put(cmp.Or(held[r.Folder], blockStored), row)
+				out.put(cmp.Or(held[r.Folder].block, blockStored), row)
 			}
 			continue
 		}
 		out.Music++
 		if art != artBooks {
 			out.Turns.Waits(r.Stage())
-			out.put(cmp.Or(held[r.Folder], blockFor(r.Stage())), row)
+			out.put(cmp.Or(held[r.Folder].block, blockFor(r.Stage())), row)
 		}
 	}
 	for _, a := range arrivals {

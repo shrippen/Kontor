@@ -138,6 +138,9 @@ function sorry(why) {
   box.scrollIntoView({ block: "nearest" });
 }
 
+// Others that send a form say its refusal the same way; null: no answer.
+window.kontorSorry = (got) => sorry(got ? whyRefused(got) : "");
+
 // remember gives the page shown its entry in the history.
 function remember(next, got, how) {
   // A POST that answers with a page keeps the address it was sent from,

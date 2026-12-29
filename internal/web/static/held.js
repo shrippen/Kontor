@@ -30,10 +30,11 @@
   // after. It returns the query of the page with the held rows, and renews
   // those in a list that is held back as a whole.
   function watch(view, { asked, sent }) {
-    const held = new Map(); // folder ─► the block it was in
+    const held = new Map(); // folder ─► the block it was in and its time
     const sending = new Set(); // folders whose form is under way
 
-    // Where sending fails the browser does it, which shows why.
+    // What is sent is never sent a second time: refused or unanswered, the
+    // page says so (swap.js); signed out, the sign-in is shown.
     async function send(event) {
       const form = event.target;
       const row = form.closest("[data-row]");
@@ -44,15 +45,19 @@
       const folder = row.dataset.row;
       if (sending.has(folder)) return;
       sending.add(folder);
-      if (!held.has(folder)) held.set(folder, row.closest("section, details")?.id ?? "");
+      // Block and time keep a row in its place, also once it is stored.
+      if (!held.has(folder)) held.set(folder, `${row.closest("section, details")?.id ?? ""}@${row.dataset.since}`);
       asked();
-      sessionStorage.removeItem(window.kontorRow?.LAST); // no load to find the row after
 
       const body = new URLSearchParams(new FormData(form, event.submitter));
       const res = await fetch(action, { method: "POST", body }).catch(() => null);
       sending.delete(folder);
-      if (!res?.ok || new URL(res.url).pathname !== "/eingang") return form.submit();
-      form.reset(); // what was typed is sent: nothing of it is lost by renewing
+      if (res?.redirected && new URL(res.url).pathname !== "/eingang") return location.assign(res.url);
+      if (res?.ok && res.redirected) { // done: the server leads back to the list
+        form.reset(); // what was typed is sent: nothing of it is lost by renewing
+      } else {
+        window.kontorSorry(res && { res, text: await res.text().catch(() => "") });
+      }
       sent();
     }
     view.addEventListener("submit", send);
@@ -60,7 +65,7 @@
     return {
       query() {
         const all = new URLSearchParams(location.search);
-        for (const [folder, block] of held) all.append(HELD, `${block}:${folder}`);
+        for (const [folder, place] of held) all.append(HELD, `${place}:${folder}`);
         return all.size ? `?${all}` : "";
       },
       renew(next) {
