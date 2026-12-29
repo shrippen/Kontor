@@ -16,6 +16,8 @@ Gezählt wie im letzten Audit. Zwei Prüfer haben je einen Bereich gelesen, manc
 ## Funde
 Auswahl (Eigentümer, 29.12.2026): alle 17 vor 0.1.0. Plan und Stand: Issue #401.
 ### 1. Der Fortschrittsbalken gibt nach einer einzigen fehlgeschlagenen Frage auf.
+Behoben: #409
+
 - **Was ist:** Für Seiten, die regelmäßig beim Server nachfragen, gibt es einen gemeinsamen Baustein. Er fragt nach einem Aussetzer weiter, bricht eine hängende Frage nach 20 Sekunden ab und erkennt eine Abmeldung. Der Balken für Einlesen, Lautheit, Originale und Durchgänge hat eine eigene, ältere Fassung. Nach einem Aussetzer meldet er, dass der Server nicht mehr antwortet, und bleibt stehen, obwohl der Lauf weitergeht. Eine hängende Frage bricht er nie ab. Die Suche beim Tippen hat eine dritte Fassung.
 - **Was es kostet:** Jede Änderung am Verhalten bei Störungen muss an drei Stellen geschehen.
 - **Vorschlag:** Den Balken auf den gemeinsamen Baustein stellen; die Suche beim Tippen übernimmt davon das Abrufen.
