@@ -4,21 +4,8 @@ import "kontor/internal/model"
 
 // SetLeftovers replaces the folders without music and their file counts.
 func (r *Albums) SetLeftovers(rest map[string]int) error {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	if _, err := tx.Exec("DELETE FROM leftovers"); err != nil {
-		return err
-	}
-	for folder, n := range rest {
-		if _, err := tx.Exec("INSERT INTO leftovers (folder, files) VALUES (?, ?)", folder, n); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+	return replace(r.db, "DELETE FROM leftovers", "INSERT INTO leftovers (folder, files) VALUES (?, ?)", rest,
+		func(n int) []any { return []any{n} })
 }
 
 // Leftovers returns the folders without music and their file counts.
@@ -28,22 +15,8 @@ func (r *Albums) Leftovers() (map[string]int, error) {
 
 // SetStrays replaces the lyrics left in folders without music.
 func (r *Albums) SetStrays(strays map[string]model.Stray) error {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	if _, err := tx.Exec("DELETE FROM strays"); err != nil {
-		return err
-	}
-	for folder, s := range strays {
-		if _, err := tx.Exec("INSERT INTO strays (folder, album, lyrics, taken) VALUES (?, ?, ?, ?)",
-			folder, s.Album, s.Lyrics, s.Taken); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+	return replace(r.db, "DELETE FROM strays", "INSERT INTO strays (folder, album, lyrics, taken) VALUES (?, ?, ?, ?)", strays,
+		func(s model.Stray) []any { return []any{s.Album, s.Lyrics, s.Taken} })
 }
 
 // Strays returns the lyrics left in folders without music, by folder.
@@ -58,21 +31,8 @@ func (r *Albums) Strays() (map[string]model.Stray, error) {
 
 // SetPlains replaces the plain lyrics of the albums.
 func (r *Albums) SetPlains(plains map[string]model.Plain) error {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	if _, err := tx.Exec("DELETE FROM plain"); err != nil {
-		return err
-	}
-	for folder, p := range plains {
-		if _, err := tx.Exec("INSERT INTO plain (folder, convert, spare) VALUES (?, ?, ?)", folder, p.Convert, p.Spare); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+	return replace(r.db, "DELETE FROM plain", "INSERT INTO plain (folder, convert, spare) VALUES (?, ?, ?)", plains,
+		func(p model.Plain) []any { return []any{p.Convert, p.Spare} })
 }
 
 // Plains returns the plain lyrics of the albums, by folder.

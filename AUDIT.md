@@ -72,6 +72,8 @@ Ein Lauf entsteht einmal aus dem, was angeklickt wurde, und ein zweites Mal aus 
 - **Beleg:** gemeinsam `internal/drivers/outside/outside.go:46-136`; selbst gebaut `internal/drivers/navidrome/navidrome.go:144-215` (Abschneiden: `:178`), `internal/drivers/musicbrainz/musicbrainz.go:66-91` und `:187-224`, `internal/drivers/coverart/coverart.go:159-216`, `internal/drivers/notify/notify.go` (`New`, `post`, `cause`).
 
 ### 11. „Tabelle leeren und neu füllen“ ist viermal ausgeschrieben.
+Behoben: #405
+
 Reste, verwaiste Liedtexte, einfache Liedtexte und Wunschordner öffnen, füllen und schließen die Datenbank je von Hand. Für den Rahmen gibt es eine gemeinsame Funktion, die an 42 anderen Stellen benutzt wird. Teurer wird die nächste solche Tabelle, weil sie eine der vier Fassungen kopiert. Vorschlag: eine kleine Funktion „ersetze den Inhalt der Tabelle“ auf Basis der vorhandenen; auch das Vergessen von Eingangsordnern nutzt dann den gemeinsamen Rahmen. Aufwand klein, Risiko gering (für das Ersetzen fehlen eigene Tests in `repos`; zuerst einen schreiben). Beleg: `internal/repos/leftovers.go:6-23`, `internal/repos/leftovers.go:30-48`, `internal/repos/leftovers.go:60-77`, `internal/repos/wanted.go:33-50`, `internal/repos/matches.go:169-185`; gemeinsam `internal/db/db.go:80-92`.
 
 ### 12. Ein Auftrag im Eingang wird Feld für Feld umkopiert.

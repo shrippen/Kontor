@@ -130,17 +130,8 @@ func (r *Discover) Found() ([]model.Similar, error) {
 
 // SetPlays replaces how often each artist was heard, by the key of the name.
 func (r *Discover) SetPlays(plays map[string]int) error {
-	return db.Tx(r.db, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("DELETE FROM discover_plays"); err != nil {
-			return err
-		}
-		for name, n := range plays {
-			if _, err := tx.Exec("INSERT INTO discover_plays (name, plays) VALUES (?, ?)", name, n); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return replace(r.db, "DELETE FROM discover_plays", "INSERT INTO discover_plays (name, plays) VALUES (?, ?)", plays,
+		func(n int) []any { return []any{n} })
 }
 
 // Plays returns them.
