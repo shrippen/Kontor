@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -95,5 +96,40 @@ func TestOpenKeepsAddresses(t *testing.T) {
 		if got, _ := heard.name(at); got != want {
 			t.Errorf("%s: %q, want %q", address, got, want)
 		}
+	}
+}
+
+// Each service that is set up is on the page on health: whoever wires one
+// notes it, and does so before health reads the list.
+func TestOpenNotesServices(t *testing.T) {
+	folders := testkit.Folders(t)
+	config(t, folders, true)
+	addBooks(t, folders)
+	settingsText(t, func(old string) string {
+		return "navidrome: http://navi.lan:4533\ndiscover: true\nfingerprint: true\nlyrics_sources: [lrclib]\n" + old
+	})
+	for _, name := range []string{navidromeUserEnv, navidromePasswordEnv, lastfmKeyEnv, acoustidKeyEnv, acoustidUserEnv, discogsEnv} {
+		t.Setenv(name, "x")
+	}
+	t.Setenv(notifyEnv, "http://apprise.lan/notify/key")
+	a, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.db.Close()
+
+	report, err := a.health.Report()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []model.OutsideService
+	for _, one := range report.Outside {
+		got = append(got, one.Name)
+	}
+	want := []model.OutsideService{model.ServiceMusicBrainz, model.ServiceCoverArt, model.ServiceDeezer, model.ServiceLyrics,
+		model.ServiceListenBrainz, model.ServiceLastfm, model.ServiceAcoustID, model.ServiceDiscogs, model.ServiceAudible,
+		model.ServiceNavidrome, model.ServiceNotify}
+	if !slices.Equal(got, want) {
+		t.Errorf("services %q, want %q", got, want)
 	}
 }
