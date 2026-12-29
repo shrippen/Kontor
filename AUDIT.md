@@ -23,6 +23,8 @@ Auswahl (Eigentümer, 29.12.2026): alle 17 vor 0.1.0. Plan und Stand: Issue #401
 - **Beleg:** gemeinsam `internal/web/static/live.js:12-73`; eigene Fassungen `internal/web/static/kontor.js:37-79` (Aufgeben: `:52-54`), `internal/web/static/typing.js:52-61` und `:111-138`.
 
 ### 2. Was Kontor gerade tut, sagen Seite und API verschieden.
+Behoben: #407
+
 - **Was ist:** Beide sammeln die laufenden Arbeiten selbst ein. Die Seite lässt Warteschlangen weg, die gerade nicht bedient werden, etwa bei „nur lesen“. Die API nennt deren Aufträge trotzdem. Umgekehrt fehlen in der API Kontors eigene Arbeiten und wartende Downloads, obwohl ihre Beschreibung „What runs or waits“ (was läuft oder wartet) verspricht.
 - **Was es kostet:** Eine neue Art von Arbeit muss an zwei Stellen eingetragen werden.
 - **Vorschlag:** Die API liest aus derselben Sammlung wie die Seite.
@@ -42,6 +44,8 @@ Behoben: #404
 Sie hat 798 von 800 erlaubten Zeilen, beim letzten Audit waren es 753. In ihr stehen Album, Titel, Suche im Eingang und Wartungshinweise beieinander. Teurer wird jeder neue Begriff: Er erzwingt das Aufteilen mitten in anderer Arbeit. Vorschlag: die Begriffe der Eingangssuche und der Wartung in zwei eigene Dateien desselben Pakets verschieben. Aufwand klein, Risiko sehr gering (reines Verschieben, der Compiler prüft es). Beleg: `internal/model/model.go:286-410` (Suche), `internal/model/model.go:660-798` (Wartung), Grenze in `RULES.md:43`.
 
 ### 5. Der Fortschritt eines Auftrags hängt an abgeschriebenen Namen.
+Behoben: #407
+
 - **Was ist:** Die Seite „Kontor arbeitet“ erkennt an festen Texten wie „library.many.run“, wo der Fortschritt steht. Dieselben Namen sind in den Diensten festgelegt. Für die Beschriftungen prüft ein Test, dass beide zusammenpassen, für den Fortschritt nicht.
 - **Was es kostet:** Wird ein Auftrag umbenannt, verschwindet sein Fortschritt ohne Fehlermeldung. Bei einem neuen Auftrag wird er leicht vergessen.
 - **Vorschlag:** Den Fortschritt in dieselbe Tabelle wie die Beschriftungen aufnehmen, die der Test schon prüft.

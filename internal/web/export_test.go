@@ -27,5 +27,15 @@ func JobKinds() (out []jobs.Kind) {
 	return out
 }
 
+// CountingKinds are the kinds whose progress the page shows.
+func CountingKinds() (out []jobs.Kind) {
+	for kind, text := range jobTexts {
+		if text.progress != nil {
+			out = append(out, kind)
+		}
+	}
+	return out
+}
+
 // ChoreLink is where the page of the activity sends for a chore, "" nowhere.
 func ChoreLink(chore model.Chore) string { return choreLinks[chore] }
