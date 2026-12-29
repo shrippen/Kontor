@@ -1,6 +1,7 @@
 package web
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
 	"kontor/internal/services/lyrics"
+	"kontor/internal/services/volumes"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 )
@@ -87,5 +89,24 @@ func TestAwaitFoldsToldApart(t *testing.T) {
 				t.Errorf("%s: no %s", c.page, want)
 			}
 		}
+	}
+}
+
+// Series on one page, and what Audible parts one into, fold by themselves.
+func TestAwaitVolumesToldApart(t *testing.T) {
+	bundle := []model.ShopVolume{{Title: "All", Part: "1-3"}}
+	state := volumes.State{Known: true, Rows: []model.SeriesState{{Name: "Ebb", Bundles: bundle}, {Name: "Flood", Bundles: bundle}}}
+	keys := map[string]bool{}
+	for _, series := range []string{"Water", "Fire"} {
+		var out strings.Builder
+		if err := parse()["buecher"].ExecuteTemplate(&out, "volumes", []any{i18n.German, state, "Novels", series, "", ""}); err != nil {
+			t.Fatal(err)
+		}
+		for _, found := range regexp.MustCompile(`<details data-row="([^"]+)"`).FindAllStringSubmatch(out.String(), -1) {
+			keys[found[1]] = true
+		}
+	}
+	if len(keys) != 4 {
+		t.Errorf("4 folds, told apart: %v", keys)
 	}
 }

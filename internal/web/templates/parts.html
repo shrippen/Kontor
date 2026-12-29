@@ -130,10 +130,10 @@
 <div class="toast" data-kind="warn" role="status" data-live-out hidden>{{t . "player.signedout"}} <a href="/anmelden">{{t . "signin.title"}}</a></div>{{end}}
 
 {{/* volumes is what a library lacks of a series: (language, state, library, series, folder of the book shown or "", query of the list shown). */}}
-{{define "volumes"}}{{$l := index . 0}}{{$s := index . 1}}<div class="volumes">
+{{define "volumes"}}{{$l := index . 0}}{{$s := index . 1}}<div class="volumes" data-row="{{index . 3}}">
 {{if $s.Known}}{{range $s.Rows}}<p class="sub">{{if gt (len $s.Rows) 1}}{{.Name}}: {{end}}{{t $l "volumes.count" (num $l .Have) (num $l .All)}}{{if le (len .Missing) 6}}{{range .Missing}} · {{template "volume-missing" (list $l .)}}{{end}}{{end}}{{range .Coming}} · <a href="{{.URL}}" rel="noreferrer" title="{{.Title}}">{{t $l "volumes.coming" .Part (day $l .Date)}}</a>{{end}}{{if and (not .Missing) (not .Coming) .All}} · {{t $l "volumes.complete"}}{{end}}</p>
-{{if gt (len .Missing) 6}}<details><summary class="sub">{{t $l "volumes.lacks" (num $l (len .Missing))}}</summary><ul>{{range .Missing}}<li>{{template "volume-missing" (list $l .)}}</li>{{end}}</ul></details>{{end}}
-{{if or .Bundles .Unnumbered}}<details><summary class="sub">{{t $l "volumes.apart"}}</summary><ul>{{range .Bundles}}<li><a href="{{.URL}}" rel="noreferrer">{{.Title}}</a> <span class="sub">{{t $l "book.volume" .Part}}</span></li>{{end}}{{range .Unnumbered}}<li><a href="{{.URL}}" rel="noreferrer">{{.Title}}</a></li>{{end}}</ul></details>{{end}}{{end}}{{end}}
+{{if gt (len .Missing) 6}}<details data-row="{{index $ 3}} {{.Name}}"><summary class="sub">{{t $l "volumes.lacks" (num $l (len .Missing))}}</summary><ul>{{range .Missing}}<li>{{template "volume-missing" (list $l .)}}</li>{{end}}</ul></details>{{end}}
+{{if or .Bundles .Unnumbered}}<details data-row="{{index $ 3}} {{.Name}}"><summary class="sub">{{t $l "volumes.apart"}}</summary><ul>{{range .Bundles}}<li><a href="{{.URL}}" rel="noreferrer">{{.Title}}</a> <span class="sub">{{t $l "book.volume" .Part}}</span></li>{{end}}{{range .Unnumbered}}<li><a href="{{.URL}}" rel="noreferrer">{{.Title}}</a></li>{{end}}</ul></details>{{end}}{{end}}{{end}}
 {{with $s.Failed}}{{template "problem" (list $l (plainText $l .))}}{{end}}
 {{if $s.NoASIN}}<p class="sub">{{t $l "volumes.noasin"}}</p>
 {{else if not $s.Waiting}}<form method="post" action="{{shelfURL (index . 2)}}/reihen"><input type="hidden" name="reihe" value="{{index . 3}}">{{with index . 4}}<input type="hidden" name="buch" value="{{.}}">{{end}}<input type="hidden" name="zurueck" value="{{index . 5}}">
