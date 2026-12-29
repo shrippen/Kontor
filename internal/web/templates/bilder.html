@@ -4,7 +4,7 @@
 <div class="stack">
 {{if and .Artist (not .Place)}}<p class="callout">{{t $l "pictures.noplace"}}</p>{{end}}
 {{if .Sent}}<p class="callout callout-warn" role="alert">{{t $l (print "pictures.refused." .Sent)}}</p>{{end}}
-{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" (picError $l .Failed)}}{{if and .Album (wrongEnding .Failed)}} {{template "fix-ending" (list $l .Album.Folder)}}{{end}}</p>{{end}}
+{{if .Failed}}<div class="callout callout-warn">{{template "problem-lines" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{if and .Album (wrongEnding .Failed)}} {{template "fix-ending" (list $l .Album.Folder)}}{{end}}</div>{{end}}
 {{range .Missed}}<p class="callout callout-warn">{{if and (eq . "caa") (not $d.Deezer)}}{{t $l "pictures.missed.caa.only"}}{{else}}{{t $l (print "pictures.missed." .)}}{{end}}</p>{{end}}
 {{with .LeftOut}}<p class="callout">{{t $l "pictures.left" (num $l .)}}</p>{{end}}
 {{if .Saved}}<p class="callout" role="status">{{t $l "pictures.saved"}}</p>{{with .Album}}<div class="arrival-cover"><span class="cover-art"><img src="{{coverURL .Folder}}?v={{$d.Undo}}" alt="{{t $l "pictures.cover"}}"></span></div>{{end}}{{end}}

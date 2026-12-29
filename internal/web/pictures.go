@@ -109,7 +109,7 @@ func (s *server) picturePicture(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	offer, err := s.library.PictureData(params.Get(ownerField), params.Get(pictureSum))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	// What lies on the disk is shown small only: a page waits for no disk.
@@ -127,7 +127,7 @@ func (s *server) coverPage(w http.ResponseWriter, r *http.Request) {
 	folder := folderOf(r)
 	found, err := s.library.Covers(folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := pictureData{Choice: found.Choice, Album: &found.Album, Owner: library.AlbumOwner(folder), Base: coverPageURL(folder), Discs: found.Discs}
@@ -146,7 +146,7 @@ func (s *server) portraitPage(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	found, err := s.library.Portrait(id)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := pictureData{Choice: found.Choice, Artist: &found.Artist, Owner: found.Owner(), Base: portraitURL(id), Fronts: found.Offers}
@@ -190,7 +190,7 @@ func (s *server) pictures(w http.ResponseWriter, r *http.Request, folder string,
 	if folder != "" {
 		lines, err := s.history.Of(folder)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		if len(lines) > 0 && lines[0].Kind == model.ChangePicture && lines[0].Action == history.ActionUndo {
@@ -221,7 +221,7 @@ func (s *server) back(w http.ResponseWriter, r *http.Request, page string, err e
 		page += "?" + sentField + "=" + refusedFull
 	case errors.Is(err, library.ErrNoEdit): // written by a first click, or outdated
 	case err != nil:
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, page, http.StatusSeeOther)
@@ -258,7 +258,7 @@ func (s *server) sentPicture(w http.ResponseWriter, r *http.Request, page string
 	r.Body = http.MaxBytesReader(w, body, pictureLimit)
 	refuse := func(err error) {
 		if _, big := errors.AsType[*http.MaxBytesError](err); !big {
-			refuseForm(w, err)
+			refuseForm(w, r, err)
 			return
 		}
 		// The browser reads no answer before it has sent everything.
@@ -299,7 +299,7 @@ func (s *server) uploadCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := s.library.Album(folder); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.back(w, r, coverPageURL(folder), s.library.Upload(library.AlbumOwner(folder), data))
@@ -313,7 +313,7 @@ func (s *server) uploadPortrait(w http.ResponseWriter, r *http.Request) {
 	}
 	found, err := s.library.Portrait(id)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.back(w, r, portraitURL(id), s.library.Upload(found.Owner(), data))
@@ -364,7 +364,7 @@ func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	found, err := s.library.Portrait(id)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	change, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)

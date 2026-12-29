@@ -46,7 +46,7 @@ func (s *server) toneOf(source func(url.Values, library.Listening) (library.Tone
 		}
 		tone, err := source(q, how)
 		if err != nil {
-			s.failTone(w, err)
+			s.failTone(w, r, err)
 			return
 		}
 		s.playTone(w, r, tone)
@@ -70,7 +70,7 @@ func (s *server) playTone(w http.ResponseWriter, r *http.Request, tone library.T
 	h.Set("Cache-Control", "no-store")
 	if r.Method == http.MethodHead {
 		if err := tone.Free(); err != nil {
-			s.failTone(w, err)
+			s.failTone(w, r, err)
 		}
 		return
 	}
@@ -81,7 +81,7 @@ func (s *server) playTone(w http.ResponseWriter, r *http.Request, tone library.T
 		return
 	}
 	if !out.any {
-		s.failTone(w, err)
+		s.failTone(w, r, err)
 		return
 	}
 	slog.Warn("converting broke off", "file", tone.Name, "err", err)
@@ -108,7 +108,7 @@ func (w *written) Write(p []byte) (int, error) {
 }
 
 // failTone answers why there is no sound: 503 while it may work later.
-func (s *server) failTone(w http.ResponseWriter, err error) {
+func (s *server) failTone(w http.ResponseWriter, r *http.Request, err error) {
 	w.Header().Del("Cache-Control")
 	w.Header().Del("Accept-Ranges")
 	if errors.Is(err, library.ErrNoSlot) || errors.Is(err, library.ErrSlow) {
@@ -116,5 +116,5 @@ func (s *server) failTone(w http.ResponseWriter, err error) {
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return
 	}
-	s.fail(w, err)
+	s.fail(w, r, err)
 }

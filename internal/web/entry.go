@@ -117,7 +117,7 @@ func (s *server) entryPage(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get(folderField)
 	page, err := s.waiting.Page(folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -172,7 +172,7 @@ func (s *server) keepEntry(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) toEntry(w http.ResponseWriter, r *http.Request, folder string, err error) {
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, entryAt(folder), http.StatusSeeOther)
@@ -250,7 +250,7 @@ type vgmdbData struct {
 func (s *server) vgmdbPage(w http.ResponseWriter, r *http.Request) {
 	folders, err := s.waiting.Drafts()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	call := fmt.Sprintf("(%s)(%q)", strings.TrimSpace(bookmarklet), origin(r)+vgmdbPath)

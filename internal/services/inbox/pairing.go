@@ -63,8 +63,11 @@ func (s *Service) AskPairing(folder, release string) error {
 	if err != nil {
 		return err
 	}
+	if prepare.IsBootleg(folder) {
+		return ErrBootleg
+	}
 	id, ok := musicbrainz.ReleaseID(strings.TrimSpace(release))
-	if !ok || prepare.IsBootleg(folder) {
+	if !ok {
 		return ErrNoRelease
 	}
 

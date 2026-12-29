@@ -21,7 +21,7 @@
   <td data-label="{{t $l "health.damaged"}}">{{if .Name}}<span class="sub">{{t $l "health.nocheck"}}</span>{{else if .Damaged}}<a class="pill" data-state="failed" href="/wartung?art=damaged#liste">{{num $l .Damaged}}</a>{{else}}0{{end}}</td>
   <td data-label="{{t $l "health.shut"}}">{{if .Shut}}<a class="pill" data-state="failed" href="{{if .Name}}{{careURL .Name}}{{else}}/wartung#grund{{end}}">{{num $l .Shut}}</a>{{else}}0{{end}}</td>
   <td data-label="{{t $l "health.scan"}}">{{with .Scan}}{{if .Ended.IsZero}}{{t $l "health.never"}}{{else}}{{when $l .Ended}}
-    {{if .Problem}}<span class="pill" data-state="failed">{{t $l "health.scan.failed"}}</span> <code class="reasons">{{.Problem}}</code>{{else}}<span class="pill" data-state="ok">{{t $l "health.scan.ok"}}</span> <span class="sub">{{t $l "health.scan.counts" (num $l .Items) (num $l .Read) (num $l .Gone)}}</span>{{end}}{{end}}{{end}}</td>
+    {{if .Problem}}<span class="pill" data-state="failed">{{t $l "health.scan.failed"}}</span> {{template "problem-lines" (list $l (plainText $l .Problem))}}{{else}}<span class="pill" data-state="ok">{{t $l "health.scan.ok"}}</span> <span class="sub">{{t $l "health.scan.counts" (num $l .Items) (num $l .Read) (num $l .Gone)}}</span>{{end}}{{end}}{{end}}</td>
 </tr>{{end}}</tbody></table></div></section>
 
 <section id="speicher" class="health-section"><h2 class="h-label">{{t $l "health.storage"}}</h2>

@@ -65,7 +65,7 @@ type lyricsData struct {
 func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
 	page, err := s.lyrics.Album(folderOf(r))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := lyricsData{Page: page, Unticked: r.URL.Query().Has(noneKey)}
@@ -128,7 +128,7 @@ func (s *server) markLyrics(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) toLyrics(w http.ResponseWriter, r *http.Request, folder string, err error) {
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, lyricsURL(folder), http.StatusSeeOther)
@@ -163,7 +163,7 @@ func (d textData) Source() string {
 func (s *server) showText(w http.ResponseWriter, r *http.Request, data textData) {
 	entry, err := s.library.Album(data.Album.Folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data.Queue, data.At = soundsOf(entry), -1
@@ -178,7 +178,7 @@ func (s *server) showText(w http.ResponseWriter, r *http.Request, data textData)
 func (s *server) textPage(w http.ResponseWriter, r *http.Request) {
 	draft, err := s.lyrics.Draft(folderOf(r), r.URL.Query().Get(fileField))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.showText(w, r, textData{Draft: draft, Input: lyrics.Input{Stamp: draft.Stamp, Text: draft.Text}})
@@ -192,7 +192,7 @@ func (s *server) checkText(w http.ResponseWriter, r *http.Request) {
 		Shift: r.PostForm.Get("um"), From: r.PostForm.Get("von"), To: r.PostForm.Get("bis")}
 	checked, err := s.lyrics.Check(folderOf(r), r.PostForm.Get(fileField), in)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	// The field keeps what was shifted: a second preview must not shift again.
@@ -223,7 +223,7 @@ type plainData struct {
 func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
 	plains, err := s.plains(r)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	query := r.URL.Query()

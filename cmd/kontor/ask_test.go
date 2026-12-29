@@ -147,7 +147,7 @@ func TestAskRefused(t *testing.T) {
 		want            error
 	}{
 		{"preview/new album", "", inbox.ErrNoRelease},
-		{"bootleg/live", testRelease, inbox.ErrNoRelease},
+		{"bootleg/live", testRelease, inbox.ErrBootleg},
 		{"preview/gone", testRelease, inbox.ErrNoFolder},
 		{"../library/x", "", inbox.ErrNoFolder},
 	} {

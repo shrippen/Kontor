@@ -18,24 +18,27 @@
     const focus = view.contains(at) && at !== view && { el: at, row: rowOf(at), nature: nature(at) };
     const folds = new Map([...view.querySelectorAll("details")].map((f) => [foldKey(f), f.open]));
 
+    // Focus and place come with the new page: later, they would take what the
+    // reader has chosen meanwhile.
+    const place = (next) => {
+      scrollTo(0, y);
+      if (focus) {
+        next.dataset.restoring = ""; // bar.js scrolls to what gets the focus
+        refocus(next, focus);
+        delete next.dataset.restoring;
+      }
+      showNew(before);
+
+      if (next.querySelector("[data-await], [data-scan]")) return;
+      const said = document.querySelector("[data-renewed]");
+      said.textContent = said.dataset.done;
+    };
     // Before the page is put in: a fold opened later takes no focus at once.
     const unfold = (page) => {
       for (const fold of page.querySelectorAll("#view details")) fold.toggleAttribute("open", folds.get(foldKey(fold)) ?? fold.open);
+      return place;
     };
-    if (!(await window.kontorShow(html, url, unfold))) return location.reload();
-
-    const next = document.getElementById("view");
-    scrollTo(0, y);
-    if (focus) {
-      next.dataset.restoring = ""; // bar.js scrolls to what gets the focus
-      refocus(next, focus);
-      delete next.dataset.restoring;
-    }
-    showNew(before);
-
-    if (next.querySelector("[data-await], [data-scan]")) return;
-    const said = document.querySelector("[data-renewed]");
-    said.textContent = said.dataset.done;
+    if (!(await window.kontorShow(html, url, unfold))) location.reload();
   }
 
   // renewFrom asks for url and shows it; false if something was typed or

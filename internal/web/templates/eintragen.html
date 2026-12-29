@@ -6,7 +6,7 @@
   <form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="other" value="{{.}}"><button class="btn btn-accent btn-sm">{{t $l "entry.import"}}</button>
   {{if $v.Pictures}}<a class="btn btn-outline btn-sm" href="https://musicbrainz.org/release/{{.}}/add-cover-art" target="_blank" rel="noopener noreferrer">{{t $l "entry.cover"}}</a>{{end}}</form>
   {{if $v.Pictures}}<p class="sub">{{t $l "entry.pictures"}} {{range $i, $p := $v.Pictures}}{{if $i}}, {{end}}<code>{{$p}}</code>{{end}}</p>{{end}}</div>{{end}}
-{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
+{{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
 {{if .Working}}{{template "await" (list $l (t $l "entry.reading") (entryURL .Folder))}}{{end}}
 
 {{if .There}}
@@ -59,7 +59,7 @@
     <label class="field"><span class="field-label">{{t $l "entry.comment"}}</span><input class="input" name="zusatz" value="{{.Comment}}" maxlength="250" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "entry.date"}}</span><input class="input" name="datum" value="{{.Date}}" placeholder="2026-12-23" pattern="\d{4}(-\d{2}(-\d{2})?)?" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "entry.country"}}</span><input class="input" name="land" value="{{.Country}}" placeholder="DE" pattern="[A-Za-z]{2}" autocomplete="off"></label>
-    <label class="field"><span class="field-label">{{t $l "entry.barcode"}}</span><input class="input" name="barcode" value="{{.Barcode}}" maxlength="30" autocomplete="off"></label>
+    <label class="field"><span class="field-label">{{t $l "entry.barcode"}}</span><input class="input" name="barcode" value="{{.Barcode}}" maxlength="30" pattern="([ \-]*[0-9]){8,14}[ \-]*|[Nn][Oo][Nn][Ee]" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "entry.label"}}</span><input class="input" name="label" value="{{.Label}}" maxlength="250" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "entry.catalog"}}</span><input class="input" name="katalog" value="{{.CatalogNumber}}" maxlength="250" autocomplete="off"></label>
     <fieldset class="field wide plain"><legend class="field-label">{{t $l "entry.secondary"}}</legend><div class="btn-row">{{range .Boxes}}{{template "check" (list "zusatzart" .Kind .On (kindName $l .Kind))}}{{end}}</div></fieldset>

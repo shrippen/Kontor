@@ -98,7 +98,7 @@ func TestSourceRefuses(t *testing.T) {
 			t.Errorf("%s: %v", address, err)
 		}
 	}
-	if err := w.SetSource("bootleg/Live", fogPage); !errors.Is(err, ErrNoRelease) {
+	if err := w.SetSource("bootleg/Live", fogPage); !errors.Is(err, ErrBootleg) {
 		t.Errorf("bootleg: %v", err)
 	}
 	if err := w.SetSource("prepare/None", fogPage); !errors.Is(err, ErrNoFolder) {

@@ -18,7 +18,10 @@
       const left = waits(new DOMParser().parseFromString(html, "text/html"));
       const over = waits(document).filter((one) => !left.includes(one));
       if (!over.length) return true;
-      if (window.kontorLive.dirty(view)) return offer(over);
+      if (window.kontorLive.dirty(view)) {
+        offer(over);
+        return left.length > 0; // ask on for the others
+      }
       if (view.hasAttribute("aria-busy")) return true; // another page is on its way
       window.kontorRenew.renew(html, url);
       return false;
@@ -32,6 +35,5 @@
     const link = stale.querySelector("a");
     if (link) link.href = url.href;
     stale.hidden = false;
-    return false;
   }
 })();

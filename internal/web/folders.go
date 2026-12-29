@@ -51,17 +51,17 @@ func (s *server) foldersPage(w http.ResponseWriter, r *http.Request) {
 	// Asked first: a scan that ends meanwhile must not vouch for older lists.
 	gaps, err := s.library.Gaps()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	tree, err := s.library.Tree(r.PathValue("folder"))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	foreign, empty, err := s.library.Odd()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 

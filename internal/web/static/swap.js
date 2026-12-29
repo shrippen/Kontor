@@ -36,13 +36,14 @@ history.replaceState({ kontor: entry }, "", location.href);
 window.kontorReload = () => (player.hidden ? location.reload() : visit(new URL(location.href), { keep: true }));
 
 // Shows the page just fetched from url in place of this one, keeping the place
-// on it (await.js); false if that takes a load. ready may change what comes.
+// on it (await.js); false if that takes a load. ready may change what comes and
+// returns what puts the reader's place back once it is in.
 window.kontorShow = async (html, url, ready) => {
   const next = ours(html);
   if (!next) return false;
-  ready(next);
+  const placed = ready(next) ?? (() => {});
   asking?.abort();
-  await show(next, { url }, { keep: true }, ++turn);
+  await show(next, { url }, { keep: true, placed }, ++turn);
   return true;
 };
 
@@ -105,7 +106,16 @@ async function visit(url, how) {
 
   // Not to be swapped in: loaded the normal way, if that sends no POST.
   if (!post || got.moved) return load(got.url);
-  sorry(got.res.headers.get("Content-Type")?.startsWith("text/plain") ? got.text : "");
+  sorry(whyRefused(got));
+}
+
+// whyRefused is what a refused form says: the sentence of an error page of
+// Kontor, or an answer of plain text.
+function whyRefused(got) {
+  const type = got.res.headers.get("Content-Type") ?? "";
+  if (type.startsWith("text/plain")) return got.text;
+  const page = new DOMParser().parseFromString(got.text, "text/html");
+  return page.querySelector("[data-problem] p")?.textContent ?? "";
 }
 
 // sorry says in the page that the answer to a form cannot be shown: sending
@@ -168,10 +178,15 @@ async function show(next, got, how, mine) {
 
   const scripts = [...next.body.querySelectorAll("script[src]")].map((s) => s.getAttribute("src"));
   const kante = next.querySelector(`script[src="${KANTE}"]`);
-  swap(next);
+  document.querySelector("[data-renewed]").textContent = ""; // said of the page before
+
+  // By itself (placed) only the page is renewed: the rest may be in use.
+  if (how.placed) renew(next);
+  else swap(next);
 
   const view = document.getElementById("view");
-  arrive(view, got.url, how.pop ? places.get(entry) ?? 0 : keep, how.pop);
+  if (how.placed) how.placed(view);
+  else arrive(view, got.url, how.pop ? places.get(entry) ?? 0 : keep, how.pop);
 
   await Promise.all(scripts.map((src) => run(src, document.body)));
   if (mine !== turn) return;
@@ -196,6 +211,23 @@ function swap(next) {
   for (const el of [...next.body.children]) {
     if (!stays(el)) player.before(document.importNode(el, true));
   }
+}
+
+// renew puts in the page, its title and the numbers of the menu. The open
+// search, an open menu and the focus outside the page stay.
+function renew(next) {
+  document.title = next.title;
+  for (const menu of ["body > .nav .nav-links a", "body > .bottom-nav a"]) {
+    const fresh = [...next.querySelectorAll(menu)];
+    for (const link of document.querySelectorAll(menu)) {
+      const now = fresh.find((one) => one.href === link.href);
+      if (now) link.replaceChildren(...document.importNode(now, true).childNodes);
+    }
+  }
+  for (const script of next.querySelectorAll("#view script")) script.remove();
+  const view = document.importNode(next.getElementById("view"), true);
+  view.tabIndex = -1; // for the focus, if its control is gone
+  document.getElementById("view").replaceWith(view);
 }
 
 function run(src, into) {

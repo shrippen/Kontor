@@ -72,7 +72,8 @@ type Beside struct {
 
 // Unsure is an album that looks to be there twice, and why none is proposed.
 type Unsure struct {
-	Folder, Other string
+	Folder, Other string   // the first folder of each
+	Folders       []string // all of both
 	Why           checks.Bar
 }
 
@@ -161,7 +162,7 @@ func (s *Service) planTwice(ctx context.Context) (Many, error) {
 }
 
 func unsure(a, b twin, why checks.Bar) Unsure {
-	return Unsure{Folder: a.folders[0], Other: b.folders[0], Why: why}
+	return Unsure{Folder: a.folders[0], Other: b.folders[0], Folders: slices.Concat(a.folders, b.folders), Why: why}
 }
 
 // alikeAlbums are the albums with a recording that another file has too.

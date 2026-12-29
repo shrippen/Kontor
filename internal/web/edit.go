@@ -58,17 +58,17 @@ func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 	// The job first: one that ends meanwhile must not leave the old tags here.
 	edit, err := s.library.Editing(folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	entry, err := s.library.Album(folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	form, err := s.library.Form(folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	params := r.URL.Query()
@@ -120,7 +120,7 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) toEdit(w http.ResponseWriter, r *http.Request, folder string, err error) {
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, editURL(folder), http.StatusSeeOther)

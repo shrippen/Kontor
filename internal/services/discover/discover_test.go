@@ -448,3 +448,13 @@ func TestSharedAlbumNamesOnly(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// A source that asks for a paid account says so, not that the key is wrong.
+func TestRunPro(t *testing.T) {
+	refused := &fake{err: fmt.Errorf("x: %w", model.ErrProRequired)}
+	w := collection(t, 2, nil, &fake{}, Named{model.ServiceLastfm, refused})
+	got := w.run(t, day)
+	if want := []Trouble{{model.ServiceLastfm, model.TroublePro}}; !slices.Equal(got.Troubles, want) {
+		t.Error(got.Troubles)
+	}
+}

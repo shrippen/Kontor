@@ -1,6 +1,7 @@
 package web
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -10,6 +11,8 @@ import (
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
+	"kontor/internal/services/lyrics"
+	"kontor/internal/services/volumes"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 )
@@ -72,4 +75,53 @@ func waitingChange(e history.Entry) changeData {
 
 func listedRows(line history.Line) historyData {
 	return historyData{Days: days([]historyRow{{Line: line}})}
+}
+
+// Each fold of a list is told apart from the others, so that a page renewed
+// opens those that were open.
+func TestAwaitFoldsToldApart(t *testing.T) {
+	pages := parse()
+	found := func(name string) lyrics.Row {
+		return lyrics.Row{Track: model.TrackRow{Name: name}, Found: &lyrics.Found{Lyric: model.Lyric{Text: "words"}}}
+	}
+	trashed := func(id int64) trashItem {
+		return trashItem{Row: historyRow{Line: history.Line{Entry: history.Entry{Change: model.Change{ID: id}}}}}
+	}
+	for _, c := range []struct {
+		page string
+		data any
+		want []string
+	}{
+		{"liedtexte", lyricsData{Found: []lyrics.Row{found("a.flac"), found("b.flac")}}, []string{`data-row="a.flac"`, `data-row="b.flac"`}},
+		{"papierkorb", trashData{TrashList: history.TrashList{Total: 2}, Items: []trashItem{trashed(1), trashed(2)}}, []string{`data-row="1"`, `data-row="2"`}},
+	} {
+		var out strings.Builder
+		if err := pages[c.page].ExecuteTemplate(&out, "page", view{Lang: i18n.German, Data: c.data}); err != nil {
+			t.Fatalf("%s: %v", c.page, err)
+		}
+		for _, want := range c.want {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("%s: no %s", c.page, want)
+			}
+		}
+	}
+}
+
+// Series on one page, and what Audible parts one into, fold by themselves.
+func TestAwaitVolumesToldApart(t *testing.T) {
+	bundle := []model.ShopVolume{{Title: "All", Part: "1-3"}}
+	state := volumes.State{Known: true, Rows: []model.SeriesState{{Name: "Ebb", Bundles: bundle}, {Name: "Flood", Bundles: bundle}}}
+	keys := map[string]bool{}
+	for _, series := range []string{"Water", "Fire"} {
+		var out strings.Builder
+		if err := parse()["buecher"].ExecuteTemplate(&out, "volumes", []any{i18n.German, state, "Novels", series, "", ""}); err != nil {
+			t.Fatal(err)
+		}
+		for _, found := range regexp.MustCompile(`<details data-row="([^"]+)"`).FindAllStringSubmatch(out.String(), -1) {
+			keys[found[1]] = true
+		}
+	}
+	if len(keys) != 4 {
+		t.Errorf("4 folds, told apart: %v", keys)
+	}
 }

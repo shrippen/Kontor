@@ -10,8 +10,8 @@
   {{if .Gone}}<br><strong>{{t $l "trash.gone" (or .Library (t $l "trash.music"))}}</strong>{{end}}
   {{if .Missing}}<br><strong>{{t $l "trash.missing"}}</strong>{{end}}
   {{with .Shut}}<br>{{t $l "trash.shut"}}{{range .}} <code>{{.}}</code>{{end}}{{end}}
-  {{with .Wrong}}<br>{{t $l "trash.wrong" .}}{{end}}</li>{{end}}</ul></section>
-{{with .Failed}}<p class="callout callout-warn" role="status">{{t $l "trash.wrong" .}}</p>{{end}}
+  {{with .Wrong}}{{template "problem-lines" (list $l (led "trash.wrong" (plainText $l .)))}}{{end}}</li>{{end}}</ul></section>
+{{with .Failed}}<div role="status">{{template "problem" (list $l (led "trash.wrong" (plainText $l .)))}}</div>{{end}}
 {{if .ReadOnly}}<p class="callout" role="status">{{t $l "trash.readonly"}}</p>{{end}}
 {{if and .Counting (not .Failed)}}{{template "await" (list $l (t $l "trash.counting") .Self)}}{{else if .Counting}}<p class="callout" role="status">{{t $l "trash.counting"}} <a href="{{.Self}}">{{t $l "trash.reload"}}</a></p>{{end}}
 
@@ -24,7 +24,7 @@
   </aside>
   <div class="filter-main">
     <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "trash.filter"}}</button></div>
-    {{if .Items}}<ul class="history-list">{{range .Items}}<li>{{template "trash-item" (list $l .)}}</li>{{end}}</ul>
+    {{if .Items}}<ul class="history-list">{{range .Items}}<li data-row="{{.Row.ID}}">{{template "trash-item" (list $l .)}}</li>{{end}}</ul>
     {{else if .Filtered}}<p class="sub">{{t $l "trash.nomatch"}}</p>
     {{else if not .Emptied}}<p class="sub">{{t $l "trash.none"}}</p>{{end}}
     {{if or .Newer .Older}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">

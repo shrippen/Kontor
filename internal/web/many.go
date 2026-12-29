@@ -42,7 +42,7 @@ type manyFormData struct {
 func (s *server) manyFormPage(w http.ResponseWriter, r *http.Request) {
 	picked, err := s.library.Picked()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if len(picked) == 0 {
@@ -54,7 +54,7 @@ func (s *server) manyFormPage(w http.ResponseWriter, r *http.Request) {
 	data.ManyForm, err = s.albumCare.ManyForm()
 	data.Reading = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Reading {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "auswahltags", "edit.title", data)
@@ -83,7 +83,7 @@ func (s *server) askMany(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) toMany(w http.ResponseWriter, r *http.Request, err error) {
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, manyPath, http.StatusSeeOther)
@@ -103,6 +103,8 @@ type manyData struct {
 	StandsCount int // changes of the run that can be taken back
 	Moving      []movedAlbum
 	Twins       []pairRow          // of a search for albums that are there twice
+	Only        string             // the album Twins and Barred are narrowed to, or ""
+	Here        string             // the address of the page, for its way to reload
 	Barred      []albumcare.Unsure // a page of those without a proposal
 	BarredParts int
 	Earlier     string // the page of them before this one, or ""
@@ -119,7 +121,7 @@ type manyData struct {
 func (s *server) manyPage(w http.ResponseWriter, r *http.Request) {
 	data, err := s.manyOf(r.URL.Query())
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "durchgang", "many.title", data)
@@ -139,6 +141,13 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	barred, part := cutList(now.Unsure, manyRows, pageAddress(params, unsureField, ""))
 	data.Barred, data.BarredParts, data.Earlier, data.Later = barred, part.Parts, part.Back, part.More
 	data.BarredOpen = params.Has(unsureField)
+	data.Here = manyPath
+	if album := params.Get(albumKey); album != "" {
+		data.Here += "?" + url.Values{albumKey: {album}}.Encode()
+		if now.Purpose == albumcare.ForTwice {
+			focusTwice(&data, album)
+		}
+	}
 	data.Left = now.Skipped[:min(len(now.Skipped), manyRows)]
 	data.MoreLeft = len(now.Skipped) - len(data.Left)
 	var err error
