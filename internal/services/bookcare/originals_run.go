@@ -48,17 +48,11 @@ func (s *Care) AskRetireAll(picks []originals.OriginalPick) error {
 	}
 
 	picks = originals.Once(picks)
-	now, tasks, kept := Fixing{Total: len(picks), Run: run}, []task{}, keptOriginals{Run: run}
+	now, kept := Fixing{Total: len(picks), Run: run}, keptOriginals{Run: run}
 	for _, pick := range picks {
 		kept.Picks = append(kept.Picks, keptOriginal{Name: []byte(pick.Name), Library: pick.Book.Library, Folder: []byte(pick.Book.Folder), Seen: pick.Seen})
-		lib := s.tended[pick.Book.Library]
-		if lib == nil {
-			now.skip(Pick{Folder: pick.Name}, FixSkip{Why: FixWhy(originals.RefusedGone)})
-			continue
-		}
-		do := func(ctx context.Context) error { return s.retireShown(ctx, pick, run) }
-		tasks = append(tasks, task{lib: lib, pick: Pick{Folder: pick.Name}, do: do})
 	}
+	tasks := s.retireTasks(kept, &now)
 	s.backup.ClearRefused()
 	return s.startRetiring(now, tasks, kept)
 }
@@ -217,14 +211,11 @@ func (s *Care) AskRetireBack(run int64) error {
 		return ErrNoneBack
 	}
 
-	var tasks []task
 	kept := keptOriginals{Run: run}
 	for _, made := range stand {
 		kept.Back = append(kept.Back, keptBack{ID: made.ID, Folder: []byte(made.Title), Library: made.Library})
-		lib := s.tended[made.Library]
-		do := func(context.Context) error { return lib.bringBack(made.ID) }
-		tasks = append(tasks, task{lib: lib, pick: Pick{Folder: made.Title}, change: made.ID, do: do})
 	}
+	tasks := s.bringTasks(kept)
 	return s.startRetiring(Fixing{Total: len(stand), Run: run, Back: true}, tasks, kept)
 }
 

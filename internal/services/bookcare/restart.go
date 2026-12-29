@@ -72,23 +72,6 @@ func (s *Care) resume() {
 	jobs.ResumeData(fixes, askWrite, s.writeWork)
 }
 
-// keptOf is what a restart needs of a run that is about to start: the books
-// picked, those left out at once too, or the changes it takes back.
-func keptOf(now Fixing, tasks []task) keptRun {
-	out := keptRun{Kind: now.Kind, Run: now.Run}
-	for _, one := range tasks {
-		if now.Back {
-			out.Back = append(out.Back, keptBack{ID: one.change, Folder: []byte(one.pick.Folder)})
-			continue
-		}
-		out.Picks = append(out.Picks, keptPick{Folder: []byte(one.pick.Folder), Seen: one.pick.Seen})
-	}
-	for _, one := range now.Skipped {
-		out.Picks = append(out.Picks, keptPick{Folder: []byte(one.Folder), Seen: one.Seen})
-	}
-	return out
-}
-
 // repairOf is the way to put books right of a finding.
 func (s *Care) repairOf(kind model.HintKind) repair {
 	if kind == model.BookHintFolder {
@@ -113,18 +96,8 @@ func (s *Care) fixWork(library string, kept keptRun) func(context.Context) error
 	if err != nil {
 		return func(context.Context) error { return err }
 	}
-	now := Fixing{Kind: kept.Kind, Run: kept.Run, Total: len(kept.Picks)}
-	var tasks []task
-	if kept.Back != nil {
-		stand := make([]model.Change, len(kept.Back))
-		for i, one := range kept.Back {
-			stand[i] = model.Change{ID: one.ID, Folder: string(one.Folder)}
-		}
-		now.Back, now.Total, tasks = true, len(stand), lib.backTasks(stand)
-	} else {
-		tasks = s.fixTasks(lib, kept)
-	}
-	lib.fixing.next(now)
+	tasks := s.tasksOf(lib, kept)
+	lib.fixing.next(Fixing{Kind: kept.Kind, Run: kept.Run, Total: len(tasks), Back: kept.Back != nil})
 	run := s.fixRun(lib, tasks)
 	return func(ctx context.Context) error {
 		if err := s.awaitScan(ctx, lib); err != nil {
@@ -134,8 +107,16 @@ func (s *Care) fixWork(library string, kept keptRun) func(context.Context) error
 	}
 }
 
-// fixTasks are the tasks of a run that came back.
-func (s *Care) fixTasks(lib *tended, kept keptRun) (tasks []task) {
+// tasksOf are the tasks of a run of a library, asked for now or back after a
+// restart.
+func (s *Care) tasksOf(lib *tended, kept keptRun) (tasks []task) {
+	if kept.Back != nil {
+		stand := make([]model.Change, len(kept.Back))
+		for i, one := range kept.Back {
+			stand[i] = model.Change{ID: one.ID, Folder: string(one.Folder)}
+		}
+		return lib.backTasks(stand)
+	}
 	how := s.repairOf(kept.Kind)
 	for _, one := range kept.Picks {
 		pick := Pick{Folder: string(one.Folder), Seen: one.Seen}
@@ -170,7 +151,10 @@ func (s *Care) retireAllWork(_ string, kept keptOriginals) func(context.Context)
 	s.given, s.givenOriginals = max(s.given, kept.Run), max(s.givenOriginals, kept.Run)
 
 	now := Fixing{Run: kept.Run, Total: len(kept.Picks)}
-	tasks := s.retireTasks(kept, &now)
+	var tasks []task
+	for _, put := range s.retireTasks(kept, &now) {
+		tasks = append(tasks, s.unlessRetired(put))
+	}
 	if kept.Back != nil {
 		tasks = s.bringTasks(kept)
 		now.Back, now.Total = true, len(tasks)
@@ -186,8 +170,8 @@ func (s *Care) retireAllWork(_ string, kept keptOriginals) func(context.Context)
 	}
 }
 
-// retireTasks move the originals of a run that came back; those of a library
-// that is gone are told in now.
+// retireTasks move the originals of a run; those of a library that is gone are
+// told in now.
 func (s *Care) retireTasks(kept keptOriginals, now *Fixing) (tasks []task) {
 	for _, one := range kept.Picks {
 		pick := originals.OriginalPick{Name: string(one.Name), Book: originals.BookAt{Library: one.Library, Folder: string(one.Folder)}, Seen: one.Seen}
@@ -196,20 +180,24 @@ func (s *Care) retireTasks(kept keptOriginals, now *Fixing) (tasks []task) {
 			now.skip(Pick{Folder: pick.Name}, FixSkip{Why: FixWhy(originals.RefusedGone)})
 			continue
 		}
-		tasks = append(tasks, task{lib: lib, pick: Pick{Folder: pick.Name}, do: s.retireOnce(pick, kept.Run)})
+		do := func(ctx context.Context) error { return s.retireShown(ctx, pick, kept.Run) }
+		tasks = append(tasks, task{lib: lib, pick: Pick{Folder: pick.Name}, do: do})
 	}
 	return tasks
 }
 
-// retireOnce moves an original unless that is done.
-func (s *Care) retireOnce(pick originals.OriginalPick, run int64) func(context.Context) error {
-	return func(ctx context.Context) error {
+// unlessRetired does nothing for an original that is in the trash: for a run
+// that came back. One asked now says it is gone.
+func (s *Care) unlessRetired(put task) task {
+	out, name := put, put.pick.Folder
+	out.do = func(ctx context.Context) error {
 		retired, err := s.backup.Retired()
-		if err != nil || slices.Contains(retired, pick.Name) {
+		if err != nil || slices.Contains(retired, name) {
 			return err
 		}
-		return s.retireShown(ctx, pick, run)
+		return put.do(ctx)
 	}
+	return out
 }
 
 // bringTasks bring back the originals of a run.
