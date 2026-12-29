@@ -22,6 +22,7 @@ const noUndoNow = "Zurücknehmen geht nicht, solange nur gelesen wird."
 // Read-only the undo buttons are missing: each page that would have them says
 // why, once.
 func TestReadOnlyHistory(t *testing.T) {
+	const album = "/album/Ann/Fog?reiter=verlauf"
 	var change string
 	applied := func() *sql.DB {
 		d := testkit.Database(t)
@@ -30,19 +31,22 @@ func TestReadOnlyHistory(t *testing.T) {
 			t.Fatal(err)
 		}
 		change = "/verlauf/" + strconv.FormatInt(id, 10)
+		if err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: "Ann/Fog", Artist: "Ann", Title: "Fog"}}}); err != nil {
+			t.Fatal(err)
+		}
 		return d
 	}
 	d := applied()
 
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
-	for _, path := range []string{"/verlauf", change} {
+	for _, path := range []string{"/verlauf", change, album} {
 		if _, body := get(t, server, path, "de"); strings.Count(body, noUndoNow) != 1 {
 			t.Errorf("%s: no reason:\n%s", path, body)
 		}
 	}
 
 	written := historyOn(t, applied())
-	for _, path := range []string{"/verlauf", change} {
+	for _, path := range []string{"/verlauf", change, album} {
 		if _, body := get(t, written, path, "de"); strings.Contains(body, noUndoNow) {
 			t.Errorf("%s: a reason while writing", path)
 		}
