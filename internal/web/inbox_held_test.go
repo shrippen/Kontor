@@ -20,7 +20,7 @@ const (
 )
 
 // asking sends what a row asks, after loaded was noted: a later load drops it.
-func asking(b *chromeTab, row, button string) {
+func heldAsking(b *chromeTab, row, button string) {
 	b.wait(row)
 	b.wait(pageReady)
 	b.eval(`window.loadedOnce = true; ` + row + `.querySelector("details.actions").open = true; ` + row + `.querySelector('` + button + `').click()`)
@@ -60,7 +60,7 @@ func TestInboxRowRefused(t *testing.T) {
 		b.wait(source)
 		showPlayer(b, on)
 		b.eval(address + `.value = "unsinn"; ` + source + `.value = "https://typed.test/x"`)
-		asking(b, typedRow, "[data-preview]")
+		heldAsking(b, typedRow, "[data-preview]")
 
 		b.wait(sorryText + `.includes("` + sorryUnsure + `") && ` + sorryText + `.split("—").length > 1`)
 		b.wait(`window.loadedOnce && ` + address + `.value === "unsinn" && ` + source + `.value === "https://typed.test/x"`)
@@ -78,7 +78,7 @@ func TestInboxRowRefusedLate(t *testing.T) {
 	release := refuseFirst(t, server, previewPath)
 	b := signedIn(t, server, "/eingang")
 
-	asking(b, liveRow, "[data-preview]")
+	heldAsking(b, liveRow, "[data-preview]")
 	b.eval(`window.shown = ` + liveRow + `.querySelector("form")`)
 	if got := post(t, server, previewPath, url.Values{"folder": {"bootleg/Many"}}, "same-origin"); got != http.StatusSeeOther {
 		t.Fatalf("preview: %d", got)
@@ -147,7 +147,7 @@ func TestInboxRowAnswerLost(t *testing.T) {
 
 		b.wait(liveRow)
 		showPlayer(b, on)
-		asking(b, liveRow, "[data-preview]")
+		heldAsking(b, liveRow, "[data-preview]")
 		b.wait(liveRow + `.querySelector('form[action="` + storePath + `"]')`)
 		b.eval(liveRow + `.querySelector('form[action="` + storePath + `"] button').click()`)
 
@@ -170,7 +170,7 @@ func TestInboxRowSignedOut(t *testing.T) {
 		b.wait(liveRow)
 		showPlayer(b, on)
 		b.call("Network.clearBrowserCookies", nil)
-		asking(b, liveRow, "[data-preview]")
+		heldAsking(b, liveRow, "[data-preview]")
 
 		b.wait(`location.pathname === "/anmelden"`)
 		sentOnce(t, requests, previewPath)
@@ -192,7 +192,7 @@ func TestInboxRowAsksAgain(t *testing.T) {
 
 	b.wait(liveRow)
 	awaited(t, asked)
-	asking(b, liveRow, "[data-preview]")
+	heldAsking(b, liveRow, "[data-preview]")
 	for requests.of("POST "+previewPath) == 0 {
 		time.Sleep(20 * time.Millisecond)
 	}

@@ -315,6 +315,10 @@ func TestInboxInBrowser(t *testing.T) {
 	b.wait(`window.kontorHeard().src.includes("CD2")`)
 	b.eval(anew("[data-sounds]", `list.tracks.reverse()`))
 
+	// The other track plays meanwhile: the button of the one that plays only
+	// pauses it, and what the browser has already is never asked for again.
+	b.press("[data-play='0']")
+	b.wait(`!window.kontorHeard().src.includes("CD2")`)
 	if err := os.Remove(filepath.Join(dir, "CD2", oddTrack)); err != nil {
 		t.Fatal(err)
 	}

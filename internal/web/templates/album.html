@@ -28,6 +28,7 @@
 
   {{else if eq .Tab "verlauf"}}
   {{if and .ReadOnly .History}}<p class="callout" role="status">{{t $l "history.readonly"}}</p>{{end}}
+  {{if .Awaits}}{{template "await-js" $l}}{{end}}
   {{if .History}}{{template "changes" (list $l .History)}}{{else}}<p>{{t $l "album.nohistory"}}</p>{{end}}
 
   {{else}}
