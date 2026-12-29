@@ -330,11 +330,21 @@ type Candidate struct {
 	Preferred bool
 }
 
+// Left says what took a folder of the inbox away.
+type Left string
+
+const (
+	LeftStored  Left = "stored"  // an import took it into the library
+	LeftTrashed Left = "trashed" // it was put in the trash
+	LeftGone    Left = "gone"    // moved, removed outside Kontor, or not known
+)
+
 // Unlike names what a folder's tags say otherwise than a release.
 type Unlike struct {
 	Album, Artist, Label, Catalog, Barcode, Format bool
 	Tracks                                         int // whose title differs
 	TrackArtists                                   int // whose artist differs
+	Lacking                                        int // without a title or an artist in the files
 }
 
 // Edition is what tells a release apart from the others of its group.

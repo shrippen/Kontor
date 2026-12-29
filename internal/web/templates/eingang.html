@@ -27,6 +27,7 @@
 <script src="/static/inplace.js" defer></script>
 <script src="/static/toast.js" defer></script>
 <script src="/static/said.js" defer></script>
+<script src="/static/places.js" defer></script>
 <script src="/static/held.js" defer></script>
 <script src="/static/inbox.js" defer></script>
 {{end}}{{end}}
@@ -93,14 +94,15 @@
 </form></details>
 <script src="/static/upload.js" defer></script>{{end}}
 
-{{define "inbox-row"}}{{$v := index . 0}}{{with index . 1}}{{if .Into}}{{template "inbox-stored" (list $v .)}}{{else if .Music}}{{template "inbox-album" (list $v . .Music)}}{{else}}{{template "inbox-book" (list $v . .Book)}}{{end}}{{end}}{{end}}
+{{define "inbox-row"}}{{$v := index . 0}}{{with index . 1}}{{if .Left}}{{template "inbox-left" (list $v .)}}{{else if .Music}}{{template "inbox-album" (list $v . .Music)}}{{else}}{{template "inbox-book" (list $v . .Book)}}{{end}}{{end}}{{end}}
 
-{{/* inbox-stored is a held row whose folder was stored and is gone: (view, row). */}}
-{{define "inbox-stored"}}{{$v := index . 0}}{{$l := $v.Lang}}{{with index . 1}}<li class="hint-card is-row" data-item="{{.Music.Folder}}" data-row="{{.Music.Folder}}" data-doing="{{.Doing}}" data-since="{{.Since.UnixNano}}" tabindex="-1">
+{{/* inbox-left is a held row whose folder is gone from the inbox: (view, row). */}}
+{{define "inbox-left"}}{{$v := index . 0}}{{$l := $v.Lang}}{{with index . 1}}<li class="hint-card is-row" data-item="{{.Music.Folder}}" data-row="{{.Music.Folder}}" data-doing="{{.Doing}}" data-since="{{.Since.UnixNano}}" tabindex="-1">
   {{template "row-cover" (list "" "")}}
   <div class="row-main"><span class="title">{{.Title}}</span><span class="meta">{{t $l "inbox.folder"}} <code>{{.Music.Folder}}</code></span></div>
-  <span class="pill" data-state="{{pill .Music.Import}}">{{t $l (print "inbox.import." .Music.Import)}}</span>
+  {{if .Into}}<span class="pill" data-state="ok">{{t $l "inbox.import.applied"}}</span>
   <div class="actions"><a class="btn btn-outline btn-sm" href="{{albumURL .Into}}">{{t $l "folders.album"}}</a></div>
+  {{else}}<span class="pill" data-state="warn">{{t $l (print "inbox.left." .Left)}}</span>{{end}}
 </li>{{end}}{{end}}
 
 {{/* inbox-book is a book that waits; its page has all there is to do: (view, row, arrival). */}}
@@ -128,7 +130,7 @@
 {{/* inbox-album is a folder of the music: one row, and behind its button all there is to do: (view, row, result).
      It and the two below name what a search found in full (.Found.Folder, .Candidate.Title): a short name is
      looked up anew each time, which a thousand rows feel. */}}
-{{define "inbox-album"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}{{$label := $row.Label}}<li class="hint-card is-row" data-item="{{.Found.Folder}}" data-row="{{.Found.Folder}}" data-doing="{{$row.Doing}}" data-since="{{$row.Since.UnixNano}}" tabindex="-1">
+{{define "inbox-album"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}{{$label := $row.Label}}<li class="hint-card is-row" data-item="{{.Found.Folder}}" data-row="{{.Found.Folder}}" data-doing="{{$row.Doing}}" data-since="{{$row.Since.UnixNano}}" data-change="{{.PlanID}}" tabindex="-1">
   {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Found.Folder}}" form="many" aria-label="{{t $l "inbox.pick" .Found.Folder}}"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7-8"/></svg></span></label>{{end}}
   {{if and .Plan (eq .Archive "found")}}<span class="cover-art is-row"><img src="{{planCover .PlanID .ArchiveSum}}" alt="" loading="lazy" decoding="async"></span>{{else}}{{template "row-cover" (list .Cover (musicCover .Found.Folder .CoverSum))}}{{end}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
@@ -197,7 +199,7 @@
 {{/* inbox-percent says what the percent of the best release compares and what
      lowers it: (language, percent, release). */}}
 {{define "inbox-percent"}}{{$l := index . 0}}{{$percent := index . 1}}{{with index . 2}}<div class="sub"><p>{{t $l "inbox.percent" (num $l $percent)}}</p>
-  {{$u := .Unlike}}<ul class="reasons">{{if $u.Album}}<li>{{t $l "inbox.unlike.album"}}</li>{{end}}{{if $u.Artist}}<li>{{t $l "inbox.unlike.artist"}}</li>{{end}}{{if $u.Tracks}}<li>{{many $l "inbox.unlike.tracks" $u.Tracks}}</li>{{end}}{{if and $u.TrackArtists (not $u.Artist)}}<li>{{many $l "inbox.unlike.trackartists" $u.TrackArtists}}</li>{{end}}{{if $u.Label}}<li>{{t $l "inbox.unlike.label"}}</li>{{end}}{{if $u.Catalog}}<li>{{t $l "inbox.unlike.catalog"}}</li>{{end}}{{if $u.Barcode}}<li>{{t $l "inbox.unlike.barcode"}}</li>{{end}}{{if $u.Format}}<li>{{t $l "inbox.unlike.format"}}</li>{{end}}{{if .Missing}}<li>{{many $l "inbox.unlike.missing" .Missing}}</li>{{end}}</ul></div>{{end}}{{end}}
+  {{$u := .Unlike}}<ul class="reasons">{{if $u.Album}}<li>{{t $l "inbox.unlike.album"}}</li>{{end}}{{if $u.Artist}}<li>{{t $l "inbox.unlike.artist"}}</li>{{end}}{{if $u.Tracks}}<li>{{many $l "inbox.unlike.tracks" $u.Tracks}}</li>{{end}}{{if and $u.TrackArtists (not $u.Artist)}}<li>{{many $l "inbox.unlike.trackartists" $u.TrackArtists}}</li>{{end}}{{if $u.Lacking}}<li>{{many $l "inbox.unlike.lacking" $u.Lacking}}</li>{{end}}{{if $u.Label}}<li>{{t $l "inbox.unlike.label"}}</li>{{end}}{{if $u.Catalog}}<li>{{t $l "inbox.unlike.catalog"}}</li>{{end}}{{if $u.Barcode}}<li>{{t $l "inbox.unlike.barcode"}}</li>{{end}}{{if $u.Format}}<li>{{t $l "inbox.unlike.format"}}</li>{{end}}{{if .Missing}}<li>{{many $l "inbox.unlike.missing" .Missing}}</li>{{end}}</ul></div>{{end}}{{end}}
 
 {{/* inbox-plan is the preview of a folder: what speaks against storing it and
      the button first, the files behind (view, row, result). */}}

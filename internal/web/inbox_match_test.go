@@ -48,9 +48,9 @@ func foundInbox(t *testing.T, candidates ...model.Candidate) *httptest.Server {
 // One release is nothing to choose from: the row offers to check it, and says
 // what the percent compares and what lowers it (Q2-19).
 func TestInboxOneUnsure(t *testing.T) {
-	server := foundInbox(t, model.Candidate{ReleaseID: "a", Title: "Vantage", Artist: "Seewarte", Match: 22, Tracks: 3, Missing: 1, Unlike: model.Unlike{Album: true, Tracks: 2}})
+	server := foundInbox(t, model.Candidate{ReleaseID: "a", Title: "Vantage", Artist: "Seewarte", Match: 22, Tracks: 3, Missing: 1, Unlike: model.Unlike{Album: true, Tracks: 2, Lacking: 3}})
 	page := pageHas(t, server, "Vantage")
-	for _, want := range []string{`>Prüfen</summary>`, `>prüfen</span>`, "22 % Übereinstimmung", "Kontor vergleicht", "Der Albumname ist anders.", "2 Titel heißen anders.", "1 Titel dieser Ausgabe fehlt"} {
+	for _, want := range []string{`>Prüfen</summary>`, `>prüfen</span>`, "22 % Übereinstimmung", "Kontor vergleicht", "Der Albumname ist anders.", "2 Titel heißen anders.", "Bei 3 Titeln fehlt Name oder Künstler in den Dateien.", "1 Titel dieser Ausgabe fehlt"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("no %q", want)
 		}
