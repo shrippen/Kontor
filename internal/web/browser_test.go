@@ -161,6 +161,10 @@ func (b *chromeTab) call(method string, params map[string]any) map[string]any {
 		if answer.ID != b.sent {
 			continue
 		}
+		// The page went on before it answered, as after history.back().
+		if answer.Error != nil && answer.Error.Message == "Inspected target navigated or closed" {
+			return nil
+		}
 		if answer.Error != nil {
 			b.t.Fatalf("%s: %s", method, answer.Error.Message)
 		}

@@ -38,7 +38,8 @@ var errNoTarget = errors.New("answered 204: Apprise has no targets under this ke
 
 var errAddress = errors.New("the address of the notifications is no http or https address")
 
-// Client sends to one target.
+// Client sends to one target. It does not use drivers/outside: it follows no
+// redirect, posts JSON over a connection used once and reads no answer.
 type Client struct {
 	address string
 	apprise bool

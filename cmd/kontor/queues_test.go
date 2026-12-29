@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -32,10 +33,19 @@ func TestAPIListsAllQueues(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Only a served queue is told; a job that does not end keeps its own.
+	ctx, stop := context.WithCancel(context.Background())
+	served := sync.WaitGroup{}
+	t.Cleanup(func() { stop(); served.Wait() })
 	queues := queuesOf(a)
-	for name, queue := range queues { // nothing serves them: all wait
-		if err := queue.Add(jobs.Job{Kind: "test", Key: name, Run: func(context.Context) error { return nil }}); err != nil {
+	for name, queue := range queues {
+		job := jobs.Job{Kind: "test", Key: name, Run: func(ctx context.Context) error { <-ctx.Done(); return nil }}
+		if err := queue.Add(job); err != nil {
 			t.Fatal(err)
+		}
+		served.Go(func() { queue.Serve(ctx) })
+		for !queue.Serving() {
+			time.Sleep(time.Millisecond)
 		}
 	}
 

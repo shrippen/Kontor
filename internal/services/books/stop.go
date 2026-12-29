@@ -95,6 +95,7 @@ func stopOf(waiting []model.WaitingBook) (out model.BookTry) {
 // failed keeps with the book why it was not taken in, and when that is tried again:
 //
 //	it changed or is held by now         the next round, which says why
+//	the inbox is not the known one       the next round: it is none of the book
 //	its folder is taken                  after a short pause
 //	a fault of its own                   not with these files
 //	inbox, library, program, room gone   all after a short pause: looking costs little
@@ -102,7 +103,7 @@ func stopOf(waiting []model.WaitingBook) (out model.BookTry) {
 //	all else, maybe the book's own       all after a short pause, it after one that grows
 func (s *Service) failed(book model.WaitingBook, err error) (model.BookTry, error) {
 	slog.Warn("import an audiobook", "folder", book.Folder, "err", err)
-	if errors.Is(err, errHeld) || errors.Is(err, errMoving) || errors.Is(err, ErrChanged) || errors.Is(err, errEdited) || errors.Is(err, repos.ErrNoBook) {
+	if errors.Is(err, errHeld) || errors.Is(err, errMoving) || errors.Is(err, ErrChanged) || errors.Is(err, errEdited) || errors.Is(err, repos.ErrNoBook) || errors.Is(err, change.ErrInbox) {
 		return model.BookTry{}, s.note(book.Folder, func(auto *model.BookAuto) { auto.Try = noted(book).Try }) // it was none
 	}
 	now := s.in.now()

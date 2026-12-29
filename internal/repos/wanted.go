@@ -31,21 +31,8 @@ func (r *Albums) FirstTracks(each func(folder, name string, tags model.Tags) err
 
 // SetWanted replaces where the path rules want albums (by folder).
 func (r *Albums) SetWanted(wanted map[string]model.Wanted) error {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	if _, err := tx.Exec("DELETE FROM wanted"); err != nil {
-		return err
-	}
-	for folder, w := range wanted {
-		if _, err := tx.Exec("INSERT INTO wanted (folder, path, rule) VALUES (?, ?, ?)", folder, w.Path, w.Rule); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+	return replace(r.db, "DELETE FROM wanted", "INSERT INTO wanted (folder, path, rule) VALUES (?, ?, ?)", wanted,
+		func(w model.Wanted) []any { return []any{w.Path, w.Rule} })
 }
 
 // Wanted returns where the path rules want albums (by folder); an album

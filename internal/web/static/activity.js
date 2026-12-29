@@ -57,7 +57,7 @@
   }
 
   addEventListener("kontor:stand", (event) => show(event.detail.activity), { signal: window.pageSignal });
-  // The strip asks no more: its scan is over, or the server was not heard.
+  // The strip asks no more: its scan or the sign-in is over.
   addEventListener("kontor:stopped", follow, { signal: window.pageSignal });
   if (!document.querySelector(".scan-strip[data-scan]")) follow();
 })();

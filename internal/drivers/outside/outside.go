@@ -17,7 +17,7 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// maxRedirects is where a chain of redirects ends.
+// maxRedirects is how many redirects are followed.
 const maxRedirects = 3
 
 var (
@@ -61,35 +61,46 @@ func (c *Client) Pace(shared *rate.Limiter) { c.pace = shared }
 func (c *Client) Limits() (rate.Limit, time.Duration) { return c.pace.Limit(), c.http.Timeout }
 
 // follow stays on the host, and never goes down to http: a redirect takes
-// along the body or, as Referer, the address. It is a request like any other.
+// along the body or, as Referer, the address. A POST must stay one: 301, 302
+// and 303 would drop its form. It is a request like any other.
 func (c *Client) follow(next *http.Request, via []*http.Request) error {
 	first := via[0].URL
 	downgrade := first.Scheme == "https" && next.URL.Scheme != "https"
-	if !strings.EqualFold(next.URL.Host, first.Host) || downgrade || len(via) >= maxRedirects {
+	away := !strings.EqualFold(next.URL.Host, first.Host) || downgrade
+	if away || next.Method != via[0].Method || len(via) > maxRedirects {
 		return errRedirect
 	}
 	return c.pace.Wait(next.Context())
 }
 
 // Get asks for an address. The answer comes with whatever status it has; of
-// one that is not 200 the data may be cut.
+// one that is not 200 the data may be cut. Only a redirect that is refused has
+// both a status and an error.
 func (c *Client) Get(ctx context.Context, address string, header http.Header) (data []byte, status int, err error) {
-	return c.ask(ctx, http.MethodGet, address, header, nil)
+	data, status, _, err = c.ask(ctx, http.MethodGet, address, header, nil)
+	return data, status, err
+}
+
+// Fetch is Get for a driver that reads the headers of the answer, e.g.
+// Retry-After.
+func (c *Client) Fetch(ctx context.Context, address string) (data []byte, status int, answer http.Header, err error) {
+	return c.ask(ctx, http.MethodGet, address, nil, nil)
 }
 
 // Post sends a form, as Get.
 func (c *Client) Post(ctx context.Context, address string, form url.Values) (data []byte, status int, err error) {
 	header := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
-	return c.ask(ctx, http.MethodPost, address, header, strings.NewReader(form.Encode()))
+	data, status, _, err = c.ask(ctx, http.MethodPost, address, header, strings.NewReader(form.Encode()))
+	return data, status, err
 }
 
-func (c *Client) ask(ctx context.Context, method, address string, header http.Header, body io.Reader) ([]byte, int, error) {
+func (c *Client) ask(ctx context.Context, method, address string, header http.Header, body io.Reader) ([]byte, int, http.Header, error) {
 	if err := c.pace.Wait(ctx); err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	req, err := http.NewRequestWithContext(ctx, method, address, body)
 	if err != nil {
-		return nil, 0, withoutAddress(err)
+		return nil, 0, nil, withoutAddress(err)
 	}
 	for name, values := range header {
 		req.Header[name] = values
@@ -97,16 +108,20 @@ func (c *Client) ask(ctx context.Context, method, address string, header http.He
 	req.Header.Set("User-Agent", c.rules.Agent)
 
 	res, err := c.http.Do(req)
+	// net/http hands out both whenever follow fails, also for want of time.
+	if errors.Is(err, errRedirect) && res != nil {
+		return nil, res.StatusCode, res.Header, withoutAddress(err)
+	}
 	if err != nil {
-		return nil, 0, withoutAddress(err)
+		return nil, 0, nil, withoutAddress(err)
 	}
 	defer res.Body.Close()
 
 	data, err := Read(res.Body, c.rules.Most)
 	if err != nil && res.StatusCode == http.StatusOK {
-		return nil, 0, withoutAddress(err)
+		return nil, 0, nil, withoutAddress(err)
 	}
-	return data, res.StatusCode, nil
+	return data, res.StatusCode, res.Header, nil
 }
 
 // Read reads an answer of at most so many bytes; ErrTooLong comes with none.

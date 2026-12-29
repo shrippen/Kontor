@@ -53,6 +53,16 @@ func TestActivityNoSpareKinds(t *testing.T) {
 	}
 }
 
+// These runs show how far they are. A new one that keeps count belongs here and
+// needs progress in its row; no test can tell that it does.
+func TestActivityProgressKinds(t *testing.T) {
+	want := []jobs.Kind{"download", "fix", "library.loudness", "library.many.run", "originals",
+		"originals.retire-all", "preview", "scan"}
+	if got := slices.Sorted(slices.Values(web.CountingKinds())); !slices.Equal(got, want) {
+		t.Errorf("counting %v, want %v", got, want)
+	}
+}
+
 // declaredKinds are the kinds of jobs the services declare.
 func declaredKinds(t *testing.T) []jobs.Kind {
 	t.Helper()
@@ -145,7 +155,7 @@ func busyScan(t *testing.T, lib *library.Service) (end func()) {
 	return end
 }
 
-// The sign goes on asking when the strip of a scan lost the server.
+// The sign follows the work though an asking of the strip of a scan failed.
 func TestActivityStripLost(t *testing.T) {
 	demand(t)
 	d, _, lib := oneAlbum(t)
@@ -162,7 +172,7 @@ func TestActivityStripLost(t *testing.T) {
 	})
 
 	b := signedIn(t, server, "/")
-	b.wait(`document.querySelector("[data-scan-reload]")?.hidden === false`)
+	until(t, lost.Load)
 	end()
 	b.wait(`document.querySelector("[data-activity-sign] .pill").dataset.state === "off"`)
 }
@@ -481,7 +491,7 @@ func TestActivityVolumes(t *testing.T) {
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	defer serveQueue(t, queues[in])("volumes.all", "Novels")()
-	if err := queues[in].Add(jobs.Job{Kind: "volumes.one", Key: "Novels\x00the sea", Run: func(context.Context) error { return nil }}); err != nil {
+	if err := queues[in].Add(jobs.Job{Kind: "volumes.one", Key: "Novels/the sea", Run: func(context.Context) error { return nil }}); err != nil {
 		t.Fatal(err)
 	}
 

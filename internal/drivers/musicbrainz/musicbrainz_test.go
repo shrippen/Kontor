@@ -40,7 +40,7 @@ func server(t *testing.T, body string, states ...int) *Client {
 
 	c := New(srv.URL+"/", "test")
 	c.pause = time.Millisecond
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 	return c
 }
 
@@ -139,7 +139,7 @@ func TestReleaseAfterDrop(t *testing.T) {
 	t.Cleanup(srv.Close)
 	c := New(srv.URL+"/", "test")
 	c.pause = time.Millisecond
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 
 	if _, err := c.Release(context.Background(), id); err != nil {
 		t.Errorf("after a dropped connection: %v", err)
@@ -161,7 +161,7 @@ func TestRetryAfter(t *testing.T) {
 	t.Cleanup(srv.Close)
 	c := New(srv.URL+"/", "test")
 	c.pause = time.Millisecond
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 
 	if _, err := c.Release(context.Background(), id); err != nil {
 		t.Fatal(err)
@@ -188,7 +188,7 @@ func TestReleaseAfterCutBody(t *testing.T) {
 	t.Cleanup(srv.Close)
 	c := New(srv.URL+"/", "test")
 	c.pause = time.Millisecond
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 
 	if _, err := c.Release(context.Background(), id); err != nil {
 		t.Errorf("after a cut answer: %v", err)
@@ -199,7 +199,7 @@ func TestReleaseAfterCutBody(t *testing.T) {
 func TestNoRetryForWrongAddress(t *testing.T) {
 	c := New("ftp://example.invalid/", "test")
 	c.pause = time.Hour // a second try would hang the test
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 	if _, err := c.Release(context.Background(), id); err == nil {
 		t.Error("ftp answered")
 	}
@@ -222,7 +222,7 @@ func TestSearch(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	c := New(srv.URL+"/", "test")
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 
 	found, err := c.Search(context.Background(), model.Query{Artist: `Ann "the" Bo`, Album: "Fog & Sea", Tracks: 11})
 	if err != nil {
@@ -289,7 +289,7 @@ func TestReleaseUnreachable(t *testing.T) {
 	srv.Close()
 	c := New(srv.URL+"/", "test")
 	c.pause = 0
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 
 	if _, err := c.Release(context.Background(), id); !errors.Is(err, ErrBusy) {
 		t.Errorf("unreachable: %v", err)

@@ -42,13 +42,21 @@ func (s *Service) settleRestored() error {
 	return errors.Join(errs...)
 }
 
-func (s *Service) settle(change model.Change) error {
+// judgeable makes sure the files of a restored change can tell how it ended: on
+// an empty mount point all seems to be gone. The mark of the open change says
+// nothing here: it goes when that ends.
+func (s *Service) judgeable(change model.Change) error {
 	if change.Retires() {
-		// On an empty mount point all seems to be gone. The mark of the open
-		// change says nothing here: it goes when that ends.
 		if err := s.knownBackup(); err != nil {
 			return fmt.Errorf("change %d: %w", change.ID, err)
 		}
+	}
+	return s.sameInbox(change)
+}
+
+func (s *Service) settle(change model.Change) error {
+	if err := s.judgeable(change); err != nil {
+		return err
 	}
 	if err := s.clean(change); err != nil {
 		return err

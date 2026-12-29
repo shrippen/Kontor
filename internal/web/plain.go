@@ -139,6 +139,7 @@ var storedWordings = []wording{
 	says("problem.adopt.empty", ofLib+`this library was not adopted under its name yet, and its folder is empty.*`+adoptCmd),
 	says("problem.adopt", ofLib+`this library was not adopted under its name yet; .*`+adoptCmd),
 	says("problem.library", `this is not the library Kontor knows`),
+	says("problem.inbox", `this is not the inbox Kontor knows`),
 	says("problem.newlibrary", `the library is empty; if that is right`),
 	says("problem.unfinished", `an earlier change of this album comes first`),
 	says("problem.copy", `the copy differs from the original`),

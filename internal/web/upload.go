@@ -47,6 +47,7 @@ var uploadWhy = []struct {
 	{change.ErrOccupied, "taken"},
 	{change.ErrUsed, "used"},
 	{inbox.ErrNoRoom, "full"},
+	{change.ErrInbox, "away"},
 	{inbox.ErrOneZIP, "onezip"},
 	{inbox.ErrBadZIP, "badzip"},
 	{inbox.ErrLockedZIP, "lockedzip"},

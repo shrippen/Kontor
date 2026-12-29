@@ -203,6 +203,7 @@ func changeCases() []saidAs {
 		{change.ErrSuperseded, "neuere Vorschau"},
 		{change.ErrState, "gerade nicht"},
 		{change.ErrLibrary, "eingehängt"},
+		{change.ErrInbox, "der Eingang"},
 		{change.ErrNewLibrary, "kontor adopt"},
 		{fmt.Errorf("%w; see change 3 in the history", change.ErrUnfinished), "frühere Änderung"},
 		{stepped(change.ErrCopy), "Kopie"},

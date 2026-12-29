@@ -199,7 +199,7 @@ func (s *Service) asked(library string) (map[string]repos.AskedSeries, error) {
 	return out, nil
 }
 
-func jobKey(library, series string) string { return library + "\x00" + series }
+func jobKey(library, series string) string { return library + "/" + series }
 
 // Ask queues the ask about one series, by its name.
 func (s *Service) Ask(library, name string) error {

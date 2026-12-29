@@ -458,9 +458,19 @@ func hasAudio(list []model.File) bool {
 // MarkName is the file that marks the library as the one Kontor knows.
 const MarkName = model.OwnPrefix + "library"
 
+// InboxMarkName is the file that marks the inbox as the one Kontor knows.
+const InboxMarkName = model.OwnPrefix + "inbox"
+
 // Mark reads the library's mark; "" if it has none.
-func Mark(folders files.Folders) (string, error) {
-	mark, err := os.ReadFile(filepath.Join(folders[model.RootLibrary], MarkName))
+func Mark(folders files.Folders) (string, error) { return markAt(folders, model.RootLibrary, MarkName) }
+
+// InboxMark reads the inbox's mark; "" if it has none or is not there.
+func InboxMark(folders files.Folders) (string, error) {
+	return markAt(folders, model.RootInbox, InboxMarkName)
+}
+
+func markAt(folders files.Folders, root model.Root, name string) (string, error) {
+	mark, err := os.ReadFile(filepath.Join(folders[root], name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}

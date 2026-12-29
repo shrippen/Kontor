@@ -23,10 +23,14 @@ const (
 
 // jobText is how the page says a kind of job: activity.job.<text>.
 type jobText struct {
-	text string
-	link string
-	key  keyMeaning
+	text     string
+	link     string
+	key      keyMeaning
+	progress progress // nil: its run keeps no count
 }
+
+// progress is how far a running job is.
+type progress func(*server, work) (done, total int)
 
 // choreLinks is where each chore shows what it finds: activity.chore.<chore>.
 var choreLinks = map[model.Chore]string{
@@ -47,67 +51,75 @@ var choreLinks = map[model.Chore]string{
 
 // jobTexts has a row for each kind of job; a test finds one that lacks.
 var jobTexts = map[jobs.Kind]jobText{
-	kindScan:     {"scan", "/", keyShelf},
-	kindDownload: {"download", getPath, keyDownload},
+	kindScan: {text: "scan", link: "/", key: keyShelf,
+		progress: (*server).scanning},
+	kindDownload: {text: "download", link: getPath, key: keyDownload,
+		progress: (*server).downloading},
 
-	"inbox.preview":   {"preview", "/eingang", keyFolder},
-	"inbox.store":     {"store", "/eingang", keyFolder},
-	"inbox.storeall":  {"storeall", "/eingang", keyNone},
-	"inbox.move":      {"move", "/eingang", keyFolder},
-	"inbox.trash":     {"trash", "/eingang", keyFolder},
-	"inbox.split":     {"split", "/eingang", keyFolder},
-	"inbox.search":    {"search", "/eingang", keyFolder},
-	"inbox.recheck":   {"recheck", "/eingang", keyNone},
-	"inbox.pair":      {"read", "/eingang", keyFolder},
-	"inbox.void":      {"void", "/eingang", keyFolder},
-	"waiting.read":    {"read", "/eingang", keyFolder},
-	"waiting.check":   {"ask", "/eingang", keyFolder},
-	"waiting.discogs": {"ask", "/eingang", keyFolder},
+	"inbox.preview":   {"preview", "/eingang", keyFolder, nil},
+	"inbox.store":     {"store", "/eingang", keyFolder, nil},
+	"inbox.storeall":  {"storeall", "/eingang", keyNone, nil},
+	"inbox.move":      {"move", "/eingang", keyFolder, nil},
+	"inbox.trash":     {"trash", "/eingang", keyFolder, nil},
+	"inbox.split":     {"split", "/eingang", keyFolder, nil},
+	"inbox.search":    {"search", "/eingang", keyFolder, nil},
+	"inbox.recheck":   {"recheck", "/eingang", keyNone, nil},
+	"inbox.pair":      {"read", "/eingang", keyFolder, nil},
+	"inbox.void":      {"void", "/eingang", keyFolder, nil},
+	"waiting.read":    {"read", "/eingang", keyFolder, nil},
+	"waiting.check":   {"ask", "/eingang", keyFolder, nil},
+	"waiting.discogs": {"ask", "/eingang", keyFolder, nil},
 
-	"preview":     {"bookpreview", "/eingang", keyFolder},
-	"store":       {"bookstore", "/eingang", keyFolder},
-	"tidy":        {"tidy", "/eingang", keyNone},
-	"recheck":     {"recheck", "/eingang", keyNone},
-	"lane":        {"move", "/eingang", keyFolder},
-	"length":      {"ask", "/eingang", keyFolder},
-	"audible":     {"ask", "/eingang", keyFolder},
-	"musicbrainz": {"ask", "/eingang", keyFolder},
+	"preview": {text: "bookpreview", link: "/eingang", key: keyFolder,
+		progress: (*server).joining},
+	"store":       {"bookstore", "/eingang", keyFolder, nil},
+	"tidy":        {"tidy", "/eingang", keyNone, nil},
+	"recheck":     {"recheck", "/eingang", keyNone, nil},
+	"lane":        {"move", "/eingang", keyFolder, nil},
+	"length":      {"ask", "/eingang", keyFolder, nil},
+	"audible":     {"ask", "/eingang", keyFolder, nil},
+	"musicbrainz": {"ask", "/eingang", keyFolder, nil},
 
-	"fix":                  {"fix", "/wartung", keyLibrary},
-	"edit":                 {"book.plan", "/wartung", keyBook},
-	"edit.write":           {"book.write", "/wartung", keyBook},
-	"look":                 {"look", "/wartung", keyLibrary},
-	"originals":            {"originals.check", originalsPath, keyNone},
-	"originals.read":       {"originals.read", originalsPath, keyNone},
-	"originals.retire":     {"originals.retire", originalsPath, keyFolder},
-	"originals.retire-all": {"originals.retire", originalsPath, keyNone},
+	"fix": {text: "fix", link: "/wartung", key: keyLibrary,
+		progress: (*server).fixing},
+	"edit":       {"book.plan", "/wartung", keyBook, nil},
+	"edit.write": {"book.write", "/wartung", keyBook, nil},
+	"look":       {"look", "/wartung", keyLibrary, nil},
+	"originals": {text: "originals.check", link: originalsPath,
+		progress: (*server).checking},
+	"originals.read":   {"originals.read", originalsPath, keyNone, nil},
+	"originals.retire": {"originals.retire", originalsPath, keyFolder, nil},
+	"originals.retire-all": {text: "originals.retire", link: originalsPath,
+		progress: (*server).retiring},
 
-	"history.undo":  {"undo", historyPath, keyChange},
-	"history.retry": {"retry", historyPath, keyChange},
-	"history.trash": {"count", trashPath, keyNone},
+	"history.undo":  {"undo", historyPath, keyChange, nil},
+	"history.retry": {"retry", historyPath, keyChange, nil},
+	"history.trash": {"count", trashPath, keyNone, nil},
 
-	"library.edit":     {"edit", "/bibliothek", keyAlbum},
-	"library.ending":   {"ending", "/bibliothek", keyAlbum},
-	"library.pictures": {"pictures", "/bibliothek", keyPicture},
-	"library.look":     {"looks", "/bibliothek", keyPicture},
-	"library.compare":  {"compare", "/bibliothek", keyAlbum},
-	"library.wanted":   {"wanted", "/bibliothek", keyNone},
-	"example":          {"example", rulesPath, keyNone},
+	"library.edit":     {"edit", "/bibliothek", keyAlbum, nil},
+	"library.ending":   {"ending", "/bibliothek", keyAlbum, nil},
+	"library.pictures": {"pictures", "/bibliothek", keyPicture, nil},
+	"library.look":     {"looks", "/bibliothek", keyPicture, nil},
+	"library.compare":  {"compare", "/bibliothek", keyAlbum, nil},
+	"library.wanted":   {"wanted", "/bibliothek", keyNone, nil},
+	"example":          {"example", rulesPath, keyNone, nil},
 
-	"library.loudness":  {"loudness", loudPath, keyNone},
-	"library.many.plan": {"many.plan", manyPath, keyNone},
-	"library.many.run":  {"many.run", manyPath, keyNone},
-	"library.many.form": {"many.plan", manyPath, keyNone},
-	"library.spellings": {"spellings", spellingsPath, keyNone},
+	"library.loudness": {text: "loudness", link: loudPath,
+		progress: (*server).measuring},
+	"library.many.plan": {"many.plan", manyPath, keyNone, nil},
+	"library.many.run": {text: "many.run", link: manyPath,
+		progress: (*server).runningMany},
+	"library.many.form": {"many.plan", manyPath, keyNone, nil},
+	"library.spellings": {"spellings", spellingsPath, keyNone, nil},
 
-	"lyrics.search":      {"lyrics.search", lyricsPath, keyAlbum},
-	"lyrics.write":       {"lyrics.write", lyricsPath, keyAlbum},
-	"lyrics.search.many": {"lyrics.search", manyWordsPath, keyNone},
+	"lyrics.search":      {"lyrics.search", lyricsPath, keyAlbum, nil},
+	"lyrics.write":       {"lyrics.write", lyricsPath, keyAlbum, nil},
+	"lyrics.search.many": {"lyrics.search", manyWordsPath, keyNone, nil},
 
-	"watch.search":    {"watch.search", watchedPath, keyNone},
-	"watch.releases":  {"watch.releases", watchedPath, keyNone},
-	"discover.search": {"discover", discoverPath, keyNone},
+	"watch.search":    {"watch.search", watchedPath, keyNone, nil},
+	"watch.releases":  {"watch.releases", watchedPath, keyNone, nil},
+	"discover.search": {"discover", discoverPath, keyNone, nil},
 
-	"volumes.one": {"volumes", booksPath, keySeries},
-	"volumes.all": {"volumes", booksPath, keySeries},
+	"volumes.one": {"volumes", booksPath, keySeries, nil},
+	"volumes.all": {"volumes", booksPath, keySeries, nil},
 }

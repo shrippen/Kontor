@@ -306,7 +306,7 @@ func (s *Service) storeLocked(ctx context.Context, f model.Found, id int64) erro
 	}
 
 	// Before each album, as in importLocked.
-	if err := s.changes.Writable(); err != nil {
+	if err := s.changes.InboxWritable(); err != nil {
 		return err
 	}
 	if err := s.changes.Apply(id); err != nil {

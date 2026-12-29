@@ -21,29 +21,33 @@ func (s *Service) CheckSound(ctx context.Context) (checked, damaged int, err err
 	if err != nil {
 		return 0, 0, err
 	}
-	for _, file := range files {
-		if ctx.Err() != nil {
-			return checked, damaged, ctx.Err()
-		}
-		found, now, err := scan.Check(s.folders, model.Place{Root: model.RootLibrary, Rel: file.Folder + "/" + file.Name})
-		if err != nil {
-			slog.Warn("check a file for damage", "folder", file.Folder, "file", file.Name, "err", err)
-		}
-		if err != nil && found != model.Unread {
-			continue
-		}
-		if now.Size != file.Size || !now.Changed.Equal(file.Changed) {
-			continue
-		}
+	checked, err = measureEach(ctx, s, files, asListed, s.checkFile, func(file model.AlbumFile, found model.Damage) error {
 		if err := s.albums.SetChecked(file, found); err != nil {
-			return checked, damaged, err
+			return err
 		}
-		checked++
 		if found != model.Whole {
 			damaged++
 		}
+		return nil
+	})
+	return checked, damaged, err
+}
+
+// checkFile reads a file and says whether it is damaged.
+func (s *Service) checkFile(file model.AlbumFile) (model.Damage, error) {
+	found, now, err := scan.Check(s.folders, placeOf(file))
+	if err != nil {
+		slog.Warn("check a file for damage", "folder", file.Folder, "file", file.Name, "err", err)
 	}
-	return checked, damaged, nil
+	if err != nil && found != model.Unread {
+		return found, errLater
+	}
+	// Check follows a link, the catalogue does not: what lies behind one is
+	// not kept, as a change there would not be seen.
+	if now.Size != file.Size || !now.Changed.Equal(file.Changed) {
+		return found, errLater
+	}
+	return found, nil
 }
 
 // Checked says how many audio files were checked for damage, and of how

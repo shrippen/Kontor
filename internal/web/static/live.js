@@ -1,26 +1,44 @@
 // Pages that renew themselves (A-06): asking every few seconds, shared by the
-// inbox, the downloads and the pages that wait for a search.
+// inbox, the downloads, the pages that wait for a search and the progress of a
+// run.
 (function () {
-  const WAIT_MS = 2000, RETRY_MAX_MS = 30000;
   const ANSWER_MS = 20000; // an asking nobody answers would stop all the others
-  const TOLD_AFTER = 3; // failures in a row before the page says so
   const UNAUTHORIZED = 401, NOT_FOUND = 404;
   const SIGNED_OUT = new Error("signed out");
   const GONE = new Error("gone");
 
   // get asks url. A redirect leads to the sign-in: that is no outage.
-  async function get(url) {
-    const res = await fetch(url, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(ANSWER_MS) });
+  async function get(url, cancel) {
+    const limit = AbortSignal.timeout(ANSWER_MS);
+    const signal = cancel ? AbortSignal.any([cancel, limit]) : limit;
+    const res = await fetch(url, { cache: "no-store", redirect: "manual", signal });
     if (res.type === "opaqueredirect" || res.status === UNAUTHORIZED) throw SIGNED_OUT;
     if (res.status === NOT_FOUND) throw GONE;
     if (!res.ok) throw new Error(res.status);
     return res;
   }
 
-  // note shows or hides what a page says of the server (live-notes).
-  function note(name, shown) {
-    const el = document.querySelector(`#view [data-live-${name}]`);
-    if (el) el.hidden = !shown;
+  window.kontorLive = { get, SIGNED_OUT, GONE };
+})();
+
+(function () {
+  const WAIT_MS = 2000, RETRY_MAX_MS = 30000;
+  const TOLD_AFTER = 3; // failures in a row before the page says so
+  const { get, SIGNED_OUT, GONE } = window.kontorLive;
+
+  // note says in the page what is wrong with the server (live-notes): "lost",
+  // "out", or "" for nothing.
+  function note(trouble) {
+    for (const name of ["lost", "out"]) {
+      const el = document.querySelector(`#view [data-live-${name}]`);
+      if (el) el.hidden = name !== trouble;
+    }
+  }
+
+  // troubleOf is what to say of the server, by the askings failed in a row.
+  function troubleOf(over, failed) {
+    if (over) return failed > 0 ? "out" : "";
+    return failed >= TOLD_AFTER ? "lost" : "";
   }
 
   // pause is how long to wait for the next asking: after failures ever longer,
@@ -34,8 +52,9 @@
   // see what read makes of the answer; see returns false to stop. Nothing is
   // asked in a hidden tab; back in it, at once. A server that does not answer
   // is asked on, ever more seldom: after 2, 4, 8 ... 30 s. A sign-out ends it,
-  // as does an address that is no more, where gone says what then.
-  function poll({ view, url, read = (res) => res.json(), every = () => WAIT_MS, see, gone }) {
+  // as does an address that is no more, where gone says what then. tell says
+  // what is wrong, where not the live-notes do.
+  function poll({ view, url, read = (res) => res.json(), every = () => WAIT_MS, see, gone, tell = note }) {
     let timer, busy = false, again = false, over = false, failed = 0;
 
     // missed notes an asking without an answer, and whether to ask on.
@@ -60,10 +79,7 @@
         missed(e);
       }
       busy = false;
-      if (view.isConnected) {
-        note("out", over && failed > 0);
-        note("lost", !over && failed >= TOLD_AFTER);
-      }
+      if (view.isConnected) tell(troubleOf(over, failed));
       if (!over) timer = setTimeout(look, pause(failed, again, every));
     }
 
@@ -72,7 +88,7 @@
     return look; // asks at once
   }
 
-  window.kontorLive = { get, poll };
+  window.kontorLive.poll = poll;
 })();
 
 // Whether something below root was typed, chosen or ticked.

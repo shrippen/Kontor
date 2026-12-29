@@ -1,6 +1,7 @@
 package outside
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -63,7 +64,7 @@ func TestRedirects(t *testing.T) {
 		"http://a.example/x":     1,
 		"https://b.example/x":    1,
 		"https://a.example:8/x":  1,
-		"https://a.example/loop": maxRedirects,
+		"https://a.example/loop": 1 + maxRedirects,
 	} {
 		to, asked = next, nil
 		_, _, err := New(client, rules(9)).Post(t.Context(), "https://a.example/", url.Values{"key": {secret}})
@@ -114,5 +115,53 @@ func TestErrorsHideAddress(t *testing.T) {
 		if _, _, err := New(nil, rules(9)).Get(t.Context(), address, nil); err == nil || strings.Contains(err.Error(), secret) {
 			t.Errorf("%v", err)
 		}
+	}
+}
+
+// A driver may read the headers; of a refused redirect it learns the status.
+func TestFetch(t *testing.T) {
+	client := &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
+		header := http.Header{"Location": {"https://b.example/"}}
+		return &http.Response{StatusCode: http.StatusFound, Body: http.NoBody, Header: header}, nil
+	})}
+	_, status, header, err := New(client, rules(9)).Fetch(t.Context(), "https://a.example/")
+	if !errors.Is(err, errRedirect) || status != http.StatusFound || header.Get("Location") == "" {
+		t.Errorf("%d %v %v", status, header, err)
+	}
+}
+
+// A 301, 302 or 303 turns a POST into a GET without the form.
+func TestRedirectKeepsForm(t *testing.T) {
+	for status, want := range map[int]int{
+		http.StatusMovedPermanently: 1, http.StatusFound: 1, http.StatusSeeOther: 1,
+		http.StatusTemporaryRedirect: 2, http.StatusPermanentRedirect: 2,
+	} {
+		asked := 0
+		client := &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
+			asked++
+			if asked > 1 {
+				return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Header: http.Header{}}, nil
+			}
+			return &http.Response{StatusCode: status, Body: http.NoBody, Header: http.Header{"Location": {"/x"}}}, nil
+		})}
+		_, _, err := New(client, rules(9)).Post(t.Context(), "https://a.example/", url.Values{"key": {secret}})
+		if asked != want || (err == nil) != (want == 2) {
+			t.Errorf("%d: asked %d times, %v", status, asked, err)
+		}
+	}
+}
+
+// A redirect that is taken but finds no time left to keep the pace is no
+// answer: it has no status, else a driver takes it for a refusal.
+func TestRedirectOutOfTime(t *testing.T) {
+	client := &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusFound, Body: http.NoBody, Header: http.Header{"Location": {"/x"}}}, nil
+	})}
+	slow := rules(9)
+	slow.PerSecond = rate.Every(time.Hour)
+	ctx, stop := context.WithTimeout(t.Context(), time.Minute)
+	defer stop()
+	if _, status, _, err := New(client, slow).Fetch(ctx, "https://a.example/"); err == nil || status != 0 {
+		t.Errorf("status %d, %v", status, err)
 	}
 }
