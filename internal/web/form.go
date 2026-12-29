@@ -22,12 +22,12 @@ const (
 // such a form as empty, also those of a multipart one.
 func readForm(w http.ResponseWriter, r *http.Request, limit int64) bool {
 	if kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); kind == "multipart/form-data" {
-		http.Error(w, formMultipart, http.StatusUnsupportedMediaType)
+		refuse(w, r, http.StatusUnsupportedMediaType, errors.New(formMultipart))
 		return false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	if err := r.ParseForm(); err != nil {
-		refuseForm(w, err)
+		refuseForm(w, r, err)
 		return false
 	}
 	return true
@@ -35,9 +35,9 @@ func readForm(w http.ResponseWriter, r *http.Request, limit int64) bool {
 
 // refuseForm answers a form whose reading failed with err: too large, cut off
 // (e.g. by the deadline of its body) or garbled.
-func refuseForm(w http.ResponseWriter, err error) {
+func refuseForm(w http.ResponseWriter, r *http.Request, err error) {
 	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
-		http.Error(w, formTooLarge, http.StatusRequestEntityTooLarge)
+		refuse(w, r, http.StatusRequestEntityTooLarge, errors.New(formTooLarge))
 		return
 	}
 
@@ -45,5 +45,5 @@ func refuseForm(w http.ResponseWriter, err error) {
 	if _, ok := errors.AsType[net.Error](err); ok || errors.Is(err, io.ErrUnexpectedEOF) {
 		text = formIncomplete
 	}
-	http.Error(w, text, http.StatusBadRequest)
+	refuse(w, r, http.StatusBadRequest, errors.New(text))
 }

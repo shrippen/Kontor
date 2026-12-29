@@ -28,7 +28,7 @@ func (s *server) discoverRoutes(mux *http.ServeMux) {
 func (s *server) discoverPage(w http.ResponseWriter, r *http.Request) {
 	found, err := s.finds.Overview()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "entdecken", string(menuFinds), discoverData{Overview: found, CanFetch: s.fetch.Ready()})

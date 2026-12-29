@@ -65,7 +65,7 @@ func selected(p model.Pairing) []int {
 func (s *server) pairPage(w http.ResponseWriter, r *http.Request) {
 	view, err := s.inbox.Pairing(r.URL.Query().Get(folderField))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "zuordnen", "nav.inbox", pairingView{PairView: view, Selected: selected(view.Pairing)})
@@ -87,7 +87,7 @@ func (s *server) askPairing(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := r.PostFormValue(folderField)
 	if err := s.inbox.AskPairing(folder, release); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, pairAt(folder), http.StatusSeeOther)
@@ -129,12 +129,12 @@ func (s *server) pair(w http.ResponseWriter, r *http.Request) {
 	}
 	why := refusedChoice(err)
 	if why == "" {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	view, err := s.inbox.Pairing(folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.renderAs(w, r, http.StatusBadRequest, "zuordnen", "nav.inbox", pairingView{PairView: view, Selected: chosen, Refused: why})
@@ -146,7 +146,7 @@ func (s *server) unpair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.inbox.Unpair(r.PostFormValue(folderField)); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, "/eingang", http.StatusSeeOther)

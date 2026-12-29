@@ -79,7 +79,8 @@ type albumData struct {
 	Path   []string    // the folders down to the album
 	Files  []string    // its files, tracks first
 
-	History []historyDay // its changes, on historyTab
+	History  []historyDay // its changes, on historyTab
+	ReadOnly bool         // none of them can be taken back now
 
 	Queue sounds // what player.js plays of the album
 
@@ -90,7 +91,7 @@ type albumData struct {
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	entry, err := s.library.Album(folderOf(r))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -111,7 +112,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	if len(entry.Tracks) > 0 && data.Tab == lyricsTab {
 		draft, err := s.lyrics.Draft(entry.Album.Folder, entry.Tracks[track].Name)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		data.Unread = unreadForm(draft.From)
@@ -132,7 +133,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 		data.Files = append(data.Files, f.Name)
 	}
 	if err = s.pastOf(&data); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "album", entry.Album.Title, data)
@@ -148,6 +149,7 @@ func (s *server) pastOf(data *albumData) (err error) {
 	if data.Tab != historyTab {
 		return nil
 	}
+	data.ReadOnly = !s.history.Writes()
 	data.History, err = s.daysOf(folder)
 	return err
 }

@@ -3,8 +3,6 @@ package web
 import (
 	"encoding/json"
 	"net/http"
-
-	"kontor/internal/i18n"
 )
 
 // scanState is what /stand answers: how far the scan is, for the page that
@@ -30,14 +28,15 @@ func (s *server) scanState(w http.ResponseWriter, r *http.Request) {
 	if name := r.URL.Query().Get(stateShelf); name != "" {
 		var err error
 		if p, err = s.bookScan(name); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	now := s.doing().load(i18n.Pick(r.Header.Get("Accept-Language")))
-	json.NewEncoder(w).Encode(scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: p.Err, Activity: &now})
+	lang := langOf(r)
+	now := s.doing().load(lang)
+	json.NewEncoder(w).Encode(scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: noteSaid(p.Err).in(lang), Activity: &now})
 }
 
 // percent is how much of total is done, for a progress bar: 300 of 941 → 31.

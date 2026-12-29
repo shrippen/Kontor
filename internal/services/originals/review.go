@@ -125,7 +125,7 @@ func (s *Service) Review() (Review, error) {
 
 	out.CanCheck = s.backup.decoder != nil
 	fixes, _ := s.books.Queues()
-	out.CanMove = fixes != nil && fixes.Serving()
+	out.CanMove = s.Writes()
 	out.Moving = map[string]bool{}
 	for _, one := range matches {
 		if moving[one.Name] {

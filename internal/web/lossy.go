@@ -24,7 +24,7 @@ type lossyData struct {
 func (s *server) lossyPage(w http.ResponseWriter, r *http.Request) {
 	rows, hidden, err := s.library.Lossy()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := lossyData{All: len(rows), Hidden: hidden, Ready: s.fetch.Ready(), ReadOnly: s.fetch.ReadOnly()}
@@ -34,7 +34,7 @@ func (s *server) lossyPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) hideLossy(w http.ResponseWriter, r *http.Request) {
 	if err := s.library.HideLossy(r.PostFormValue("folder")); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, lossyList, http.StatusSeeOther)
@@ -42,7 +42,7 @@ func (s *server) hideLossy(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) showLossy(w http.ResponseWriter, r *http.Request) {
 	if err := s.library.ShowLossy(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, lossyList, http.StatusSeeOther)

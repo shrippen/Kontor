@@ -42,7 +42,7 @@ type manyFormData struct {
 func (s *server) manyFormPage(w http.ResponseWriter, r *http.Request) {
 	picked, err := s.library.Picked()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if len(picked) == 0 {
@@ -54,7 +54,7 @@ func (s *server) manyFormPage(w http.ResponseWriter, r *http.Request) {
 	data.ManyForm, err = s.albumCare.ManyForm()
 	data.Reading = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Reading {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "auswahltags", "edit.title", data)
@@ -83,7 +83,7 @@ func (s *server) askMany(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) toMany(w http.ResponseWriter, r *http.Request, err error) {
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, manyPath, http.StatusSeeOther)
@@ -119,7 +119,7 @@ type manyData struct {
 func (s *server) manyPage(w http.ResponseWriter, r *http.Request) {
 	data, err := s.manyOf(r.URL.Query())
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "durchgang", "many.title", data)

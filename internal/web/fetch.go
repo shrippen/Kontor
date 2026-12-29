@@ -39,17 +39,17 @@ func (s *server) fetchRoutes(mux *http.ServeMux) {
 func (s *server) fetchPage(w http.ResponseWriter, r *http.Request) {
 	view, err := s.fetch.View()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "nachschub", "fetch.title", view)
 }
 
 // fetchState is what the page asks while something runs.
-func (s *server) fetchState(w http.ResponseWriter, _ *http.Request) {
+func (s *server) fetchState(w http.ResponseWriter, r *http.Request) {
 	stamp, running, err := s.fetch.Running()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -111,7 +111,7 @@ func (s *server) fetchEntry(w http.ResponseWriter, r *http.Request) {
 	}[r.PathValue("was")]
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if !ok || err != nil {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
 	s.toFetch(w, r, do(id))
@@ -141,7 +141,7 @@ func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
 	case "speichern":
 		s.saveSettings(w, r, name)
 	default:
-		http.NotFound(w, r)
+		notFound(w, r)
 	}
 }
 
@@ -159,7 +159,7 @@ func (s *server) saveSettings(w http.ResponseWriter, r *http.Request, name strin
 }
 
 // fetchReason says why a source or its download did not do.
-func fetchReason(lang i18n.Lang, flaw model.Flaw) string {
+func fetchReason(lang i18n.Lang, flaw model.Flaw) problemText {
 	key := "fetch.why." + string(flaw.Kind)
 	var text string
 	switch flaw.Kind {
@@ -172,16 +172,33 @@ func fetchReason(lang i18n.Lang, flaw model.Flaw) string {
 	case model.FlawEmpty, model.FlawUnreadable, model.FlawOdd, model.FlawHave:
 		text = i18n.T(lang, key, flaw.File)
 	case model.FlawPlugin, model.FlawHandover:
-		// Not kept where it may quote a key of the address.
-		if flaw.Text == "" {
-			flaw.Text = i18n.T(lang, "fetch.why.dropped")
-		}
-		text = i18n.T(lang, key, flaw.Text)
+		return flawSaid(lang, key, flaw)
 	default:
 		text = i18n.T(lang, key)
 	}
-	if flaw.Plugin != "" {
-		return flaw.Plugin + ": " + text
+	return problemText{Said: byPlugin(flaw.Plugin, text)}
+}
+
+// flawSaid is a flaw with words of a plugin or the disk: told if known, else
+// folded below the key's text.
+func flawSaid(lang i18n.Lang, key string, flaw model.Flaw) problemText {
+	// Not kept where it may quote a key of the address.
+	if flaw.Text == "" {
+		said := i18n.T(lang, "fetch.why.dropped")
+		if flaw.Kind == model.FlawHandover {
+			said = i18n.T(lang, key) + " " + said
+		}
+		return problemText{Said: byPlugin(flaw.Plugin, said)}
+	}
+	p := plainText(lang, flaw.Text)
+	p.Said = byPlugin(flaw.Plugin, i18n.T(lang, key)+" "+p.Said)
+	return p
+}
+
+// byPlugin puts the plugin's name before what is said of it.
+func byPlugin(plugin, text string) string {
+	if plugin != "" {
+		return plugin + ": " + text
 	}
 	return text
 }

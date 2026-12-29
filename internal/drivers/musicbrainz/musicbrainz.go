@@ -46,7 +46,9 @@ var (
 	ErrNotFound = errors.New("MusicBrainz does not know this release")
 	// ErrRefused means MusicBrainz will not answer this request, now or later.
 	ErrRefused = errors.New("MusicBrainz refuses the request")
-	errBusy    = errors.New("MusicBrainz is busy")
+	// ErrBusy means MusicBrainz is busy, broken or not reachable: the same
+	// request may work later.
+	ErrBusy = errors.New("MusicBrainz is busy")
 )
 
 var idFormat = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
@@ -157,6 +159,7 @@ type busyError struct {
 
 func (e *busyError) Error() string                      { return e.err.Error() }
 func (e *busyError) Unwrap() error                      { return e.err }
+func (e *busyError) Is(target error) bool               { return target == ErrBusy }
 func (e *busyError) wait(d time.Duration) time.Duration { return max(d, e.after) }
 
 // get tries again while the service is busy or the network gone; both often
@@ -214,7 +217,7 @@ func (c *Client) once(ctx context.Context, address string) ([]byte, error) {
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, ErrNotFound
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= http.StatusInternalServerError:
-		return nil, &busyError{err: fmt.Errorf("%w (status %d)", errBusy, resp.StatusCode), after: retryAfter(resp)}
+		return nil, &busyError{err: fmt.Errorf("%w (status %d)", ErrBusy, resp.StatusCode), after: retryAfter(resp)}
 	default:
 		return nil, fmt.Errorf("%w (status %d)", ErrRefused, resp.StatusCode)
 	}

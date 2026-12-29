@@ -36,7 +36,7 @@ func (s *server) guard(next http.Handler) http.Handler {
 
 		ok, err := s.signedIn(r)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		if !ok {
@@ -93,7 +93,7 @@ func (s *server) session(r *http.Request) (string, error) {
 func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
 	in, err := s.signedIn(r)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if in {
@@ -103,7 +103,7 @@ func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
 
 	has, err := s.auth.HasPassword()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.showSignIn(w, r, http.StatusOK, signInData{NoPassword: !has})
@@ -123,7 +123,7 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -147,7 +147,7 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
 
 	for _, name := range names {
 		if err := s.endSession(w, r, name); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}

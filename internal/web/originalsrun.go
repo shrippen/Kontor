@@ -61,9 +61,13 @@ func (s *server) retireAll(w http.ResponseWriter, r *http.Request) {
 	}
 	picks := pickedOriginals(r.PostForm[pickField])
 	if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
+		if !s.backup.Writes() {
+			s.toRun(w, r, books.ErrReadOnly) // told on the list
+			return
+		}
 		ask, err := s.askOriginals(picks)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		s.render(w, r, "buchfrage", "nav.upkeep", ask)

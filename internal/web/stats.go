@@ -59,7 +59,7 @@ type monthBar struct {
 func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 	cards, err := s.library.Cards()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 

@@ -170,7 +170,7 @@ type activityData struct {
 }
 
 func (s *server) activityPage(w http.ResponseWriter, r *http.Request) {
-	lang := i18n.Pick(r.Header.Get("Accept-Language"))
+	lang := langOf(r)
 	now := s.doing()
 
 	var data activityData

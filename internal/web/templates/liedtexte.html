@@ -2,7 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "lyrics.title"}}</h1>
 <p class="sub"><a href="{{albumURL $a.Folder}}">{{$a.Title}}{{if $a.Artist}} – {{$a.Artist}}{{end}}</a></p></div></div>
 <div class="stack">
-{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" (lyricsError $l .Failed)}}</p>{{end}}
+{{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
 {{if .Waiting}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/await.js" defer></script><p class="callout" aria-live="polite" data-await>{{t $l "lyrics.waiting"}} <a href="{{lyricsURL $a.Folder}}">{{t $l "edit.reload"}}</a></p>{{end}}
 {{if .Unticked}}<p class="callout callout-warn">{{t $l "compare.nothing"}}</p>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}

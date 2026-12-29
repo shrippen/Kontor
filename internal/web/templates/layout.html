@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{t .Lang .Title}} · Kontor</title>
 {{if ne .Page "anmelden"}}<meta name="kontor-build" content="{{build}}">
-{{end}}<script>if(matchMedia("(prefers-color-scheme: light)").matches)document.documentElement.dataset.theme="light"</script>
+{{end}}{{template "theme"}}
 <link rel="stylesheet" href="/static/kante/fonts.css">
 <link rel="stylesheet" href="/static/kante/shrippen.css">
 <link rel="stylesheet" href="/static/kontor.css">
@@ -36,3 +36,4 @@
 {{if ne .Page "anmelden"}}{{template "player" .Lang}}{{end}}
 </body>
 </html>
+{{define "theme"}}<script>if(matchMedia("(prefers-color-scheme: light)").matches)document.documentElement.dataset.theme="light"</script>{{end}}

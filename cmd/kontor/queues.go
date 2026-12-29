@@ -99,6 +99,12 @@ func (a *app) restoreJobs() {
 			slog.Error("restore the jobs", "queue", row.name, "err", err)
 		}
 	}
+	if a.set.ReadOnly {
+		return
+	}
+	if err := a.inbox.KeepRetries(journal); err != nil {
+		slog.Error("restore the waiting previews", "err", err)
+	}
 }
 
 // serveQueues starts what does the jobs, one after the other in each queue;

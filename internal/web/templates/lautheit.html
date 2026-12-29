@@ -2,7 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "loud.title"}}</h1>
 <p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a></p></div></div>
 <div class="stack">
-{{with .Run.Err}}<p class="callout callout-warn" role="status">{{t $l "history.refused" (editError $l .)}}</p>{{end}}
+{{with .Run.Err}}<div role="status">{{template "problem" (list $l (led "problem.failed" (plainErr $l .)))}}</div>{{end}}
 
 {{if or .Run.Measuring .Run.Writing}}<section class="callout" data-scan="/wartung/lautheit/stand" aria-live="polite" data-of="{{t $l (print "loud." (or (and .Run.Writing "writing") "measuring")) "%r" "%t"}}" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar{{if not .Run.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Run.Done .Run.Total}}%"></i></div>
@@ -27,7 +27,7 @@
   <tbody>{{range .Rows}}<tr><td data-card="title" data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{.Title}}</a></td>
     <td data-label="{{t $l "loud.state"}}"><span class="pill" data-state="{{if eq .State "failed"}}failed{{else if eq .State "waiting"}}off{{else if eq .State "unmeasured"}}off{{else if eq .State "undone"}}off{{else if eq .State "ready"}}warn{{else}}ok{{end}}">{{t $l (print "loud.state." .State)}}</span>
     {{if eq .State "ready"}} <a href="{{editURL .Folder}}">{{t $l "loud.preview"}}</a>{{end}}
-    {{with .Failed}}<br>{{editError $l .}}{{end}}
+    {{with .Failed}}{{template "problem-lines" (list $l (plainErr $l .))}}{{end}}
     {{with .Other}}<br>{{t $l (print "loud.other." .)}}{{end}}
     {{with .Only}}<br>{{t $l (print "loud.own." .)}}{{end}}
     {{with .Unread}}<br>{{t $l "loud.unread"}} {{range $i, $f := .}}{{if $i}}, {{end}}<code>{{$f}}</code>{{end}}{{end}}</td></tr>{{end}}</tbody>

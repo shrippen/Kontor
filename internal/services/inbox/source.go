@@ -30,7 +30,7 @@ func (s *Service) SetSource(folder, address string) error {
 		return err
 	}
 	if prepare.IsBootleg(folder) {
-		return ErrNoRelease
+		return ErrBootleg
 	}
 	address = strings.TrimSpace(address)
 	if address == "" {
