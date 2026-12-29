@@ -286,6 +286,12 @@ func (s *Service) askAlbums(ctx context.Context, seeds []model.Seed, now time.Ti
 
 // unlisted are the seeds whose releases are due.
 func (s *Service) unlisted(seeds []model.Seed, now time.Time) ([]model.Seed, error) {
+	tried, err := s.listed(now)
+	return due(seeds, tried, now), err
+}
+
+// listed is when each artist was asked for the releases, by whomever.
+func (s *Service) listed(now time.Time) (map[string]repos.Tried, error) {
 	watched, err := s.parts.Watched.All()
 	if err != nil {
 		return nil, err
@@ -308,7 +314,7 @@ func (s *Service) unlisted(seeds []model.Seed, now time.Time) ([]model.Seed, err
 	for _, w := range watched {
 		tried[w.ID] = repos.Tried{At: now, OK: true}
 	}
-	return due(seeds, tried, now), nil
+	return tried, nil
 }
 
 // workOut adds up the stored answers.

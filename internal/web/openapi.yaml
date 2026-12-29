@@ -115,6 +115,46 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /discover:
+    get:
+      summary: How the search for music the collection lacks stands
+      description: >
+        What the page "Entdecken" shows. Reading starts no search. Without
+        a source (on: false) both lists are empty. A search asks about a few
+        artists only, so the lists grow over several nights, mostly
+        until artists_not_asked is 0.
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/Discover" } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /discover/artists:
+    get:
+      summary: Artists the collection lacks, similar to its own, the best first
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/per_page" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/SimilarList" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /discover/albums:
+    get:
+      summary: Studio albums lacking of the collection's artists
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/per_page" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/MissingList" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /scan:
     post:
       summary: Read the libraries again now
@@ -541,3 +581,53 @@ components:
         artists: { type: array, items: { type: string } }
         state: { type: string, enum: [new, announced] }
         download: { type: string }
+    Discover:
+      type: object
+      properties:
+        on: { type: boolean, description: 'false: no source is set up' }
+        searching: { type: boolean, description: 'A search waits or runs; the lists may still change' }
+        ran: { type: boolean, description: 'A search has asked somebody' }
+        asked: { type: string, format: date-time, description: 'When a source was last asked for an artist, except where it refused the key; answers are kept for weeks' }
+        no_artist_ids: { type: boolean, description: 'No artist of the music has a MusicBrainz ID, so nothing can be suggested' }
+        artists_not_asked: { type: integer, description: 'Artists of the music not yet asked about, for similar artists or for their albums; 0: each was asked about at least once. A failed ask is tried again and a source added later asks anew, which may still add to the lists' }
+        albums_not_listed: { type: integer, description: 'Missing albums beyond those in /discover/albums' }
+        troubles: { type: array, items: { $ref: "#/components/schemas/Trouble" }, description: 'Sources that failed when last asked' }
+    Trouble:
+      type: object
+      properties:
+        source: { type: string }
+        kind: { type: string, enum: [key, pro, answer], description: 'The key is refused, a paid account is needed, or no answer' }
+    SimilarList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Similar" } }
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        more: { type: boolean }
+    Similar:
+      type: object
+      properties:
+        artist_id: { type: string, description: 'Of MusicBrainz, "" if no source has one' }
+        name: { type: string }
+        because: { type: array, items: { type: string }, description: 'Artists of the collection it is similar to, the strongest first' }
+        url: { type: string, description: 'At MusicBrainz, "" without an ID' }
+    MissingList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Missing" } }
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        more: { type: boolean }
+    Missing:
+      type: object
+      properties:
+        release_group_id: { type: string }
+        title: { type: string }
+        date: { type: string, description: 'First release, as far as known: 2026, 2026-12 or 2026-12-23' }
+        artist_id: { type: string }
+        artist: { type: string }
+        more_of_artist: { type: integer, description: 'Further ones of the artist that are not listed, on their last one' }
+        download: { type: string, description: 'State of its download, "" without one' }
+        url: { type: string }
