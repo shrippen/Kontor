@@ -22,6 +22,13 @@ var neverShown = map[string]string{
 	"cmd/kontor": "command line and start",
 	"testkit":    "help for tests",
 
+	// Drivers whose words no page gets.
+	"drivers/beets":          "kontor beets",
+	"drivers/lyrics":         "log: the source is left alone (lyrics.go, Run.Each)",
+	"drivers/notify":         "log: a message that did not go",
+	"drivers/oidc":           "the sign-in page says its own text (services/auth.ErrProvider)",
+	"drivers/ffmpeg.ErrBusy": "the player's request answers 503 (web/listen.go)",
+
 	// Settings but those the pages of the rules read and save.
 	"settings.Settings.check":             "start: kontor.yaml is refused",
 	"settings.Settings.checkNavidrome":    "start",
@@ -115,8 +122,27 @@ var neverShown = map[string]string{
 	"web.refuseForm":       "one of the constants of form.go, said in TestPlainPages",
 }
 
+// arrivesFrom is how the errors of a package begin when a page gets them.
+var arrivesFrom = map[string]string{
+	"drivers/acoustid":     "acoustid: ",
+	"drivers/audible":      `audible search "x" "y": `,
+	"drivers/audnexus":     `audnexus book "x": `,
+	"drivers/coverart":     `cover "x": `,
+	"drivers/deezer":       "deezer search: ",
+	"drivers/discogs":      "discogs release 1: ",
+	"drivers/lastfm":       "last.fm x: ",
+	"drivers/listenbrainz": "listenbrainz: ",
+	"drivers/navidrome":    "navidrome ping: ",
+	"drivers/plugin":       "plugin x search: ",
+}
+
 // arrivesAs are errors a page only gets wrapped, by their words.
 var arrivesAs = map[string]string{
+	"%d audio streams":                                "the m4b is wrong: 2 audio streams",
+	"%s long, the files %s":                           "the m4b is wrong: 1h long, the files 2h",
+	"%d chapters, not %d":                             "the m4b is wrong: 1 chapters, not 2",
+	"chapter § starts at §":                           "the m4b is wrong: chapter 1 starts at 0",
+	"no list of releases":                             "the answer of MusicBrainz cannot be read: no list of releases",
 	"too little room":                                 "too little room for work: 1 MB free, 2 MB needed",
 	"the library has this folder already":             "the library has this folder already: Fog",
 	"this release is in the library already":          "this release is in the library already: Fog",
@@ -343,6 +369,9 @@ func TestPlainKinds(t *testing.T) {
 			continue
 		}
 		text := made.sample()
+		if before, ok := arrivesFrom[made.pkg]; ok {
+			text, used[made.pkg] = before+text, true
+		}
 		if wrapped, ok := arrivesAs[made.words]; ok {
 			text, used[made.words] = wrapped, true
 		}
@@ -359,6 +388,11 @@ func TestPlainKinds(t *testing.T) {
 	for entry := range neverShown {
 		if !used[entry] {
 			t.Errorf("neverShown[%q] excuses nothing", entry)
+		}
+	}
+	for pkg := range arrivesFrom {
+		if !used[pkg] {
+			t.Errorf("arrivesFrom[%q] is of no error", pkg)
 		}
 	}
 	for words := range arrivesAs {

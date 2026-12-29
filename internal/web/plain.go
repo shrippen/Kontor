@@ -217,6 +217,33 @@ var restWordings = []wording{
 	says("problem.rules.section", `more than one document`),
 	says("problem.newer", `change \d+ is newer and should go back first`),
 	says("problem.rules.artists", `artist_language`),
+
+	// Outside services and programs. What the owner can act on comes first.
+	says("problem.service.busy", `too many requests|audible search [^\n]*?: too many requests`),
+	says("problem.discogs.refused", `discogs release \d+: token refused`),
+	says("problem.discogs.unknown", `discogs release \d+: no such release`),
+	says("problem.audnexus.unknown", `not in the Audible shop of this region`),
+	says("problem.mb.query", `a search needs the album, and its artist`),
+	says("problem.words", `a search needs author or title`),
+	says("problem.cover.bad", `no picture that can be a cover`),
+	says("problem.picture.gone", `no picture there`),
+	says("problem.tool.missing", `(?P<cmd>fpcalc|keyfinder-cli) is missing`),
+	says("problem.tool.stopped", `(?P<cmd>fpcalc|keyfinder-cli) was stopped`),
+	says("problem.tool.failed", `(?P<cmd>fpcalc): `),
+	says("problem.rsync", `rsync is missing`),
+	says("problem.chapters", `the first chapter must start at 0|chapter \d+ does not start after|chapter at \S+: the book ends at`),
+	says("problem.internal", `no files to join`),
+	says("problem.m4b.wrong", `the m4b is wrong`),
+	says("problem.plugin.slow", `(?:plugin [^\n]*?: )?took too long`),
+	says("problem.plugin.version", `(?:plugin [^\n]*?: )?speaks another protocol version`),
+	says("problem.plugin.odd", `the plugin left something that is no plain file`),
+	says("problem.plugin", `a line is too long|ended without done|too many releases|done without a session|plugin [^\n]+?: `),
+
+	// Any other answer, told by how its error begins.
+	says("problem.service", `(?P<service>acoustid|listenbrainz): `),
+	says("problem.service", `(?P<service>audible|audnexus|deezer|last\.fm|discogs|navidrome) [^\n]*?: `),
+	says("problem.service.cover", `(?:amazon cover "|cover "|cover of release |pictures of release(?:-group)? )[^\n]*?: `),
+	says("problem.service.answer", `answer too long|redirect refused`),
 }
 
 // wordingOf is the first wording text has and what fills its sentence, nil if
@@ -279,6 +306,12 @@ func told(lang i18n.Lang, err error) string {
 	return err.Error()
 }
 
+// serviceNames are the services by how their errors begin.
+var serviceNames = map[string]string{
+	"acoustid": "AcoustID", "audible": "Audible", "audnexus": "Audnexus", "deezer": "Deezer",
+	"last.fm": "Last.fm", "listenbrainz": "ListenBrainz", "discogs": "Discogs", "navidrome": "Navidrome",
+}
+
 // filling is one group of the words as the sentence shows it.
 func filling(lang i18n.Lang, group, value string) string {
 	if group == "cmd" {
@@ -297,6 +330,8 @@ func filling(lang i18n.Lang, group, value string) string {
 		}
 	case group == "cause":
 		return plainText(lang, value).Said
+	case group == "service":
+		return serviceNames[value]
 	case group == "tag":
 		return tagLabel(lang, value)
 	}
