@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"kontor/internal/model"
+	"kontor/internal/services/albumcare"
 )
 
 // wantSaid wants the sentence on the page, the words only folded.
@@ -24,12 +25,12 @@ func wantSaid(t *testing.T, body, said string) {
 // A run that could not go on says why, in one box, also while it is watched.
 func TestPlainRun(t *testing.T) {
 	w := manyAlbums(t)
-	preview := w.send(t, url.Values{"a.LABEL": {"New"}})
-	_, body := get(t, w.server, preview, "de")
+	w.send(t, url.Values{"a.LABEL": {"New"}})
+	preview := w.stage(t, albumcare.StagePlanned)
 	if err := os.Rename(w.dir, w.dir+".away"); err != nil {
 		t.Fatal(err)
 	}
-	body = w.write(t, body)
+	body := w.write(t, preview)
 
 	wantSaid(t, body, "Ein Musikordner fehlt")
 	if strings.Count(body, "callout callout-warn") != 1 {

@@ -405,6 +405,8 @@ func TestInboxImagesShown(t *testing.T) {
 
 	for lang, want := range map[string]string{"de": "eingebettete Bilder", "en": "embedded pictures"} {
 		_, body := get(t, server, "/eingang", lang)
+		// The sentence above the button names them too.
+		body = regexp.MustCompile(`<p class="sub">(Entfernt werden|Will be removed):[^<]*</p>`).ReplaceAllString(body, "")
 		if got := strings.Count(body, want); got != 1 {
 			t.Errorf("%s: %q appears %d times, want once (the cover file keeps its own):\n%s", lang, want, got, body)
 		}

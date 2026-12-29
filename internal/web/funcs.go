@@ -109,6 +109,7 @@ var funcs = template.FuncMap{
 	"loudness":    loudness,
 	"when":        when,
 	"coming":      func(lang i18n.Lang, t time.Time) string { return coming(lang, time.Now(), t) },
+	"retrySaid":   retrySaid,
 	"day":         day,
 	"span":        span,
 	"since":       func(lang i18n.Lang, t time.Time) template.HTML { return sinceTag(lang, time.Now(), t) },

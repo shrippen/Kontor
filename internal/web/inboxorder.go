@@ -21,7 +21,7 @@ import (
 //	Box CD1 6:00   Old
 
 // discEnd is what names a folder a part of a box: "Fog CD2", "Fog (Disc 2)".
-var discEnd = regexp.MustCompile(`(?i)[ _-]*[(\[]?\b(cd|dis[ck])[ _-]*\d+[)\]]?$`)
+var discEnd = regexp.MustCompile(`(?i)(?:[ _-]*[(\[]|[ _-]+|\b)(?:cd|dis[ck])[ _-]*\d+[)\]]?$`)
 
 // Since is when the last file of a row was written: it waits since then.
 func (r inboxRow) Since() (latest time.Time) {
@@ -63,20 +63,32 @@ func (r inboxRow) part() float64 {
 	return n
 }
 
-// newestFirst orders a block; rows of one kin keep their order, by part.
+// newestFirst orders a block; rows of one kin keep their order, by part. Kin
+// and part are read once a row: the sort compares them often.
 func newestFirst(rows []inboxRow) {
+	type placed struct {
+		row  inboxRow
+		kin  string
+		part float64
+	}
+	list := make([]placed, len(rows))
 	latest, first := map[string]time.Time{}, map[string]int{}
 	for i, row := range rows {
-		if _, seen := first[row.kin()]; !seen {
-			first[row.kin()] = i
+		one := placed{row, row.kin(), row.part()}
+		list[i] = one
+		if _, seen := first[one.kin]; !seen {
+			first[one.kin] = i
 		}
-		if since := row.Since(); since.After(latest[row.kin()]) {
-			latest[row.kin()] = since
+		if since := row.Since(); since.After(latest[one.kin]) {
+			latest[one.kin] = since
 		}
 	}
-	slices.SortStableFunc(rows, func(a, b inboxRow) int {
-		return cmp.Or(latest[b.kin()].Compare(latest[a.kin()]), cmp.Compare(first[a.kin()], first[b.kin()]), cmp.Compare(a.part(), b.part()))
+	slices.SortStableFunc(list, func(a, b placed) int {
+		return cmp.Or(latest[b.kin].Compare(latest[a.kin]), cmp.Compare(first[a.kin], first[b.kin]), cmp.Compare(a.part, b.part))
 	})
+	for i, one := range list {
+		rows[i] = one.row
+	}
 }
 
 // sinceTag says since when a row waits; "" if that is not known. Its words
