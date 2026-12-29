@@ -1547,6 +1547,8 @@ arrival.data.field.year: Jahr
 arrival.data.field.asin: "Nummer bei Audible (ASIN)"
 arrival.data.field.language: Sprache
 arrival.data.field.about: Beschreibung
+arrival.data.field.subtitle: Untertitel
+arrival.data.field.publisher: Verlag
 arrival.data.release: Bei MusicBrainz suchen
 arrival.data.failed.norelease: MusicBrainz kennt diese Veröffentlichung nicht.
 arrival.data.edition: Ausgabe

@@ -152,7 +152,8 @@ func arrivalAt(what, folder string) string {
 
 func fogForm() url.Values {
 	form := url.Values{"folder": {fogArrival}, "titel": {" Fog "}, "autoren": {"Lee, Ann"}, "sprecher": {"Bob; Eve"}, "reihe": {"Water"}, "teil": {"2"},
-		"jahr": {"2020"}, "asin": {"b000000001"}, "sprache": {"german"}, "beschreibung": {"Dry.\r\n\r\nVery."}}
+		"jahr": {"2020"}, "asin": {"b000000001"}, "sprache": {"german"}, "beschreibung": {"Dry.\r\n\r\nVery."},
+		"untertitel": {"A Tale"}, "verlag": {"Fog House"}}
 	for name := range form {
 		form.Set("war."+name, "another text")
 	}

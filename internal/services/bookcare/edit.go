@@ -254,7 +254,7 @@ func (l *tended) current(folder string) (model.BookEntry, error) {
 func seenOf(book model.BookEntry) string {
 	texts := books.Texts(book.Book)
 	var fields []string
-	for _, name := range []books.BookField{books.FieldTitle, books.FieldAuthors, books.FieldNarrators, books.FieldSeries,
+	for _, name := range []books.BookField{books.FieldTitle, books.FieldSubtitle, books.FieldPublisher, books.FieldAuthors, books.FieldNarrators, books.FieldSeries,
 		books.FieldPart, books.FieldYear, books.FieldASIN, books.FieldLanguage, books.FieldAbout} {
 		fields = append(fields, texts[name])
 	}

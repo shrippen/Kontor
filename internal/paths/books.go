@@ -16,16 +16,18 @@ const yes = "1"
 // music has a catalogue to compare with.
 var books = vocabulary{
 	fields: map[string]func(model.Tags) string{
-		"asin":     tag(model.TagASIN),
-		"author":   people(model.TagArtist),
-		"haspart":  has(model.TagSeriesPart), // %if{$part,…} takes part 0 for none
-		"inseries": has(model.TagSeries),
-		"language": tag(model.TagLanguage),
-		"narrator": people(model.TagComposer),
-		"part":     tag(model.TagSeriesPart), // "1", "2.5", "1-3"
-		"series":   tag(model.TagSeries),
-		"title":    tag(model.TagAlbum),
-		"year":     bookYear,
+		"asin":      tag(model.TagASIN),
+		"author":    people(model.TagArtist),
+		"haspart":   has(model.TagSeriesPart), // %if{$part,…} takes part 0 for none
+		"inseries":  has(model.TagSeries),
+		"language":  tag(model.TagLanguage),
+		"narrator":  people(model.TagComposer),
+		"part":      tag(model.TagSeriesPart), // "1", "2.5", "1-3"
+		"publisher": tag(model.TagPublisher),
+		"series":    tag(model.TagSeries),
+		"subtitle":  tag(model.TagSubtitle),
+		"title":     tag(model.TagAlbum),
+		"year":      bookYear,
 	},
 	functions: map[string]function{
 		"if": functions["if"], "title": functions["title"], "upper": functions["upper"], "lower": functions["lower"],

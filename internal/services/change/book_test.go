@@ -34,7 +34,7 @@ var (
 	bookPlaces = map[string]model.Place{"joined": joinedBook, "ready": readyBook}
 )
 
-var fog = model.Book{Title: "Fog", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob Ray"}, Date: "2020-05-01", Description: "It is dark.\n\nVery."}
+var fog = model.Book{Title: "Fog", Subtitle: "A Novel", Publisher: "House", Authors: []string{"Ann Lee"}, Narrators: []string{"Bob Ray"}, Date: "2020-05-01", Description: "It is dark.\n\nVery."}
 
 // newShelf is a library of books with a work folder that is not there yet,
 // beside a music library.
@@ -110,7 +110,8 @@ func (w world) checkBook(t *testing.T, what string, before snapshot) {
 		t.Errorf("%s: library %q", what, got)
 	}
 	tags, err := scan.Tags(w.path(model.Place{Root: model.RootLibrary, Rel: bookFile}))
-	if err != nil || tags["ALBUM"][0] != "Fog" || tags["COMPOSER"][0] != "Bob Ray" || tags["DATE"][0] != "2020" || tags["MOOD"][0] != "mine" || len(tags["SERIES"]) != 0 {
+	if err != nil || tags["ALBUM"][0] != "Fog" || tags["COMPOSER"][0] != "Bob Ray" || tags["DATE"][0] != "2020" || tags["MOOD"][0] != "mine" || len(tags["SERIES"]) != 0 ||
+		plan.ReadBook(tags).Subtitle != "A Novel" || plan.ReadBook(tags).Publisher != "House" {
 		t.Errorf("%s: tags %v %v", what, tags, err)
 	}
 
@@ -464,5 +465,46 @@ func TestJoinedNeeded(t *testing.T) {
 			t.Fatal(err)
 		}
 		need(string(state))
+	}
+}
+
+// Another name of subtitle or publisher that says something else stays in the
+// m4b that is taken in; undo gives the same tree.
+func TestBookKeepsLabel(t *testing.T) {
+	w := newShelf(t)
+	testkit.Audio(t, w.path(readyBook), model.Tags{"ALBUM": {"Fog"}, "PUBLISHER": {"House"}, "LABEL": {"Another"},
+		"SUBTITLE": {"A Novel"}, "TIT3": {"Else"}, "COMMENT": {"Ripped."}})
+	found, err := scan.Folder(w.folders, model.Place{Root: model.RootInbox, Rel: bookFrom})
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := plan.BookFiles{Track: found.Tracks[0], Sum: w.sum(t, readyBook), Path: bookFile, Folder: bookFrom,
+		Held: []plan.Held{{Name: path.Base(readyBook.Rel), Sum: w.sum(t, readyBook)}}, Was: plan.ReadBook(found.Tracks[0].Tags)}
+	planned, err := plan.Book(from.Was, from, replaceTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := w.good().Preview(planned, model.OriginOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := w.snapshot(t)
+	if err := w.good().Apply(stored.ID); err != nil {
+		t.Fatal(err)
+	}
+	tags, err := scan.Tags(w.path(model.Place{Root: model.RootLibrary, Rel: bookFile}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"PUBLISHER": "House", "LABEL": "Another", "SUBTITLE": "A Novel", "TIT3": "Else", "COMMENT": "Ripped."} {
+		if !slices.Equal(tags[name], []string{want}) {
+			t.Errorf("%s = %q, want %q", name, tags[name], want)
+		}
+	}
+	if _, err := w.good().Undo(stored.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.snapshot(t); !got.equal(before) {
+		t.Errorf("undone: %v", got)
 	}
 }

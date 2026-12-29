@@ -77,6 +77,8 @@ const (
 	TagDiscTotal         = "DISCTOTAL"
 	TagGenre             = "GENRE"
 	TagLabel             = "LABEL"
+	TagSubtitle          = "SUBTITLE"
+	TagPublisher         = "PUBLISHER"
 	TagLanguage          = "LANGUAGE"
 	TagLyrics            = "LYRICS"
 	TagMedia             = "MEDIA"

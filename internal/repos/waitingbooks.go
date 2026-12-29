@@ -202,17 +202,21 @@ func (r *WaitingBooks) Change(folder string, change func(*model.WaitingBook) err
 
 // write stores what is not of the files, and which covers that needs.
 func write(tx *sql.Tx, book model.WaitingBook, covers []Cover) error {
-	var texts [6]any
-	for i, part := range []any{book.Draft, book.Search, book.Offer, book.Taken, book.Chosen, book.Auto} {
+	draft, err := draftText(book)
+	if err != nil {
+		return err
+	}
+	texts := [6]any{draft}
+	for i, part := range []any{book.Search, book.Offer, book.Taken, book.Chosen, book.Auto} {
 		data, err := json.Marshal(part)
 		if err != nil {
 			return err
 		}
-		if texts[i] = string(data); texts[i] == "null" {
-			texts[i] = ""
+		if texts[i+1] = string(data); texts[i+1] == "null" {
+			texts[i+1] = ""
 		}
 	}
-	_, err := tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, chapters = ?, auto = ?, work = ?, plan = ? WHERE folder = ?",
+	_, err = tx.Exec("UPDATE waiting_books SET draft = ?, search = ?, offer = ?, taken = ?, chapters = ?, auto = ?, work = ?, plan = ? WHERE folder = ?",
 		append(texts[:], book.Work, book.Plan, book.Folder)...)
 	if err != nil {
 		return err
@@ -333,7 +337,47 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	if gone > 0 {
 		out.Gone = time.Unix(gone, 0)
 	}
-	return out, errors.Join(optional(draft, &out.Draft), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen), optional(auto, &out.Auto))
+	return out, errors.Join(draftOf(draft, &out), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen), optional(auto, &out.Auto))
+}
+
+// The draft names subtitle and publisher only where it differs from the files.
+// Else they count, also those not read yet, as after migration 0086:
+//
+//	files "House", draft without Publisher ─► "House"
+//	files "House", draft Publisher ""      ─► emptied by the owner
+
+// draftText is the draft as stored, "" if there is none.
+func draftText(book model.WaitingBook) (string, error) {
+	if book.Draft == nil {
+		return "", nil
+	}
+	data, err := json.Marshal(book.Draft)
+	if err != nil {
+		return "", err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return "", err
+	}
+	files := book.Book.Clean()
+	if book.Draft.Subtitle == files.Subtitle {
+		delete(fields, "Subtitle")
+	}
+	if book.Draft.Publisher == files.Publisher {
+		delete(fields, "Publisher")
+	}
+	data, err = json.Marshal(fields)
+	return string(data), err
+}
+
+// draftOf reads the draft of a book.
+func draftOf(text string, book *model.WaitingBook) error {
+	if text == "" {
+		return nil
+	}
+	files := book.Book.Clean()
+	book.Draft = &model.Book{Subtitle: files.Subtitle, Publisher: files.Publisher}
+	return json.Unmarshal([]byte(text), book.Draft)
 }
 
 // optional reads a JSON column where "" is nil.

@@ -73,7 +73,7 @@ func retagged(b BookEditing, tags model.Tags, now time.Time) (steps []model.Step
 	for _, wish := range b.Tracks {
 		has := wish.Track.Tags
 		wish.Tags = maps.Clone(tags)
-		keepTexts(wish.Tags, has, b.Was.Description, b.Now.Description)
+		keepOthers(wish.Tags, has, b.Was, b.Now, allOthers)
 		wished[wish.Track.Place] = wish
 		folder := path.Dir(wish.Track.Place.Rel)
 		folders[folder] = append(folders[folder], wish)
@@ -171,7 +171,9 @@ func bookDiff(was, now model.Book) model.Tags {
 			out[name] = values
 		}
 	}
-	for _, group := range [][]string{slices.Concat(seriesTags, partTags), {tagDescItem, tagDescription, tagComment}} {
+	groups := [][]string{slices.Concat(seriesTags, partTags), {tagDescItem, tagDescription, tagComment},
+		{model.TagSubtitle, tagSubtitleFrame}, {model.TagPublisher, tagPublisherFrame, model.TagLabel}}
+	for _, group := range groups {
 		if !slices.ContainsFunc(group, func(name string) bool { _, changed := out[name]; return changed }) {
 			continue
 		}
@@ -184,20 +186,43 @@ func bookDiff(was, now model.Book) model.Tags {
 	return out
 }
 
-// keepTexts spares a text that is not the old description, unless there is to
-// be none at all: then it would be read as one.
+// otherName are tags read where the first of their field is missing.
+type otherName struct {
+	names []string
+	field func(model.Book) string
+}
+
+// houseOthers are spared by an import too, allOthers by an edit: an import
+// replaces the description under all its names.
+var (
+	houseOthers = []otherName{
+		{[]string{tagSubtitleFrame}, func(b model.Book) string { return b.Subtitle }},
+		{[]string{tagPublisherFrame, model.TagLabel}, func(b model.Book) string { return b.Publisher }},
+	}
+	allOthers = append([]otherName{
+		{[]string{tagDescription, tagComment}, func(b model.Book) string { return b.Description }},
+	}, houseOthers...)
+)
+
+// keepOthers spares a tag of another name that does not say what the field
+// said, unless there is to be nothing at all: then it would be read.
 //
 //	PODCASTDESC "Old." ─► "New."; COMMENT "Ripped by me." stays
-func keepTexts(out, has model.Tags, was, now string) {
-	if now == "" {
-		return
+func keepOthers(out, has model.Tags, was, now model.Book, others []otherName) {
+	clean := func(f otherName, text string) string {
+		return f.field(model.Book{Description: text, Subtitle: text, Publisher: text}.Clean())
 	}
-	clean := func(text string) string { return model.Book{Description: text}.Clean().Description }
-	old := []string{clean(was), clean(ReadBook(has).Description)}
-	for _, name := range []string{tagDescription, tagComment} {
-		text := clean(strings.Join(has[name], "\n"))
-		if values, listed := out[name]; listed && values == nil && text != "" && !slices.Contains(old, text) {
-			delete(out, name)
+	read := ReadBook(has)
+	for _, f := range others {
+		if f.field(now) == "" {
+			continue
+		}
+		old := []string{clean(f, f.field(was)), clean(f, f.field(read))}
+		for _, name := range f.names {
+			text := clean(f, strings.Join(has[name], "\n"))
+			if values, listed := out[name]; listed && values == nil && text != "" && !slices.Contains(old, text) {
+				delete(out, name)
+			}
 		}
 	}
 }

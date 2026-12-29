@@ -34,8 +34,9 @@ var shelvedBooks = map[string]shelvedBook{
 
 var (
 	fogWas = model.Book{Title: "Fog", Authors: []string{"Ann"}, Narrators: []string{"Bob"}, Date: "2020", Description: "Old.",
-		Series: []model.BookSeries{{Name: "Weather", Part: "1"}}}
-	fogNow = model.Book{Title: "Mist", Authors: []string{"Ann Lee"}, Date: "2021", Description: "New."}
+		Subtitle: "Then", Publisher: "House", Series: []model.BookSeries{{Name: "Weather", Part: "1"}}}
+	fogNow = model.Book{Title: "Mist", Authors: []string{"Ann Lee"}, Date: "2021", Description: "New.",
+		Subtitle: "Now", Publisher: "Home"}
 )
 
 // tracksOf are the audio files of the edited book.
@@ -72,7 +73,7 @@ func (w world) editing(t *testing.T, book shelvedBook) model.Change {
 	}
 	for _, name := range book.audio {
 		testkit.Audio(t, w.path(at(name)), model.Tags{"TITLE": {name}, "ALBUM": {"Fog"}, "ARTIST": {"Ann"},
-			"COMPOSER": {"Bob"}, "SERIES": series, "SERIES-PART": parts, "GROUPING": {"Weather #1"}, "MOOD": {"mine"}})
+			"COMPOSER": {"Bob"}, "SUBTITLE": {"Then"}, "PUBLISHER": {"House"}, "SERIES": series, "SERIES-PART": parts, "GROUPING": {"Weather #1"}, "MOOD": {"mine"}})
 		testkit.Pictures(t, w.path(at(name)), 1)
 	}
 	if book.beside != "" {
@@ -110,6 +111,14 @@ func (w world) editing(t *testing.T, book shelvedBook) model.Change {
 	return stored
 }
 
+// checkHouse makes sure subtitle and publisher are the new ones.
+func checkHouse(t *testing.T, what string, got model.Book) {
+	t.Helper()
+	if got.Subtitle != "Now" || got.Publisher != "Home" {
+		t.Errorf("%s: %q, %q", what, got.Subtitle, got.Publisher)
+	}
+}
+
 // checkEdited makes sure the book says what was wished, in tags and texts alike.
 func (w world) checkEdited(t *testing.T, what string, book shelvedBook) {
 	t.Helper()
@@ -131,6 +140,7 @@ func (w world) checkEdited(t *testing.T, what string, book shelvedBook) {
 		if book.series != nil {
 			kept, grouped = fogWas.Series, 1
 		}
+		checkHouse(t, what+": "+name, got)
 		if got.Title != "Mist" || !slices.Equal(got.Authors, fogNow.Authors) || got.Narrators != nil || got.Date != "2021" ||
 			!slices.Equal(got.Series, kept) || len(tags["GROUPING"]) != grouped || got.Description != "New." || tags["TITLE"][0] != title || tags["MOOD"][0] != "mine" || pictures != 0 {
 			t.Errorf("%s: %s: %v, %d pictures", what, name, tags, pictures)
