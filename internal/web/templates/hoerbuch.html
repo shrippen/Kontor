@@ -25,7 +25,7 @@
 {{if and (not .Problem) .Asks (not .Building) (not .Storing) (not .Open)}}<section id="audible"><h2 class="h-label">{{t $l "arrival.data"}}</h2>
   <div class="stack"><details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l "arrival.data.hint"}}</p></details>
   {{if .Asking}}<p class="callout" role="status" data-news><span data-await="asking">{{t $l "arrival.data.asking" .AskedOf.Name}}</span><span data-await-stale hidden>{{t $l "await.answered"}}</span> <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate>{{t $l "arrival.reload"}}</button></p>
-  <div class="toast-stack">{{template "live-notes" $l}}</div>{{template "renew-js"}}<script src="/static/await.js" defer></script>
+  <div class="toast-stack">{{template "live-notes" $l}}</div>{{template "replacepage-js"}}<script src="/static/await.js" defer></script>
   {{else}}{{if .WhyNot}}<p class="callout callout-warn" data-news>{{t $l (print "arrival.data.not." .WhyNot)}}</p>
   {{else if .Unasked}}<p class="callout callout-warn" data-news>{{if and .AskedOf (eq .Unasked "unknown")}}{{t $l "arrival.data.failed.norelease"}}{{else}}{{t $l (print "arrival.data.failed." .Unasked) .AskedOf.Name}}{{end}} {{t $l "arrival.data.byhand"}}</p>{{end}}
   <div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/suchen" formnovalidate>{{t $l "arrival.data.search"}}</button>
@@ -91,7 +91,7 @@
   <details class="fold"><summary>{{t $l "book.about"}}{{if not .about}} <span class="sub">{{t $l "arrival.empty"}}</span>{{end}}</summary><label class="field"><span class="sr-only">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if $locked}} disabled{{end}} rows="8">
 {{.about}}</textarea></label></details>{{end}}
 </form>
-{{template "renew-js"}}<script src="/static/book.js" defer></script>{{end}}
+{{template "replacepage-js"}}<script src="/static/book.js" defer></script>{{end}}
 
 {{if .Parts}}<details class="fold"><summary>{{many $l "arrival.audio" (len .Parts)}}</summary>
   <h2 class="h-label">{{t $l "arrival.parts"}}</h2>
@@ -126,7 +126,7 @@
     <span><span data-scan-text>{{if .State.Total}}{{t $l "arrival.joining" (num $l .State.Read)}}{{else}}{{t $l "arrival.building"}}{{end}}</span> <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate data-scan-reload hidden>{{t $l "arrival.reload"}}</button></span></div>
     <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/abbrechen" formnovalidate>{{t $l "arrival.stop"}}</button>
   </section>
-  {{template "renew-js"}}<script src="/static/kontor.js" defer></script>
+  {{template "replacepage-js"}}<script src="/static/kontor.js" defer></script>
   {{else if not .Problem}}
   {{if .Steps}}{{if .Writes}}<div class="btn-row" data-news><button class="btn btn-accent" form="buch" formaction="/eingang/hoerbuch/einlagern" formnovalidate name="change" value="{{.Change.ID}}">{{t $l "inbox.store"}}</button></div>{{end}}
   <p class="sub">{{many $l "inbox.originals" .Originals}}</p>

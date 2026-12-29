@@ -10,7 +10,7 @@
   <noscript><a href="/wartung/lautheit">{{t $l "scan.reload"}}</a></noscript>
   <form method="post" action="/wartung/lautheit/anhalten"><button class="btn btn-outline btn-sm">{{t $l "originals.stop"}}</button></form>
 </section>
-{{template "renew-js"}}<script src="/static/kontor.js" defer></script>
+{{template "replacepage-js"}}<script src="/static/kontor.js" defer></script>
 {{else if and .Ready .Can}}<form class="btn-row" method="post" action="/wartung/lautheit/schreiben"><button class="btn btn-accent">{{t $l "loud.write" (num $l .Ready)}}</button>{{with .Sample}} <button class="btn btn-outline" name="probe" value="1">{{t $l "many.sample" (num $l .)}}</button>{{end}}</form>
 {{if .Waits}}<p class="sub">{{t $l "many.sample.waits"}} <a href="/durchgang">{{t $l "many.title"}}</a></p>{{end}}
 {{end}}

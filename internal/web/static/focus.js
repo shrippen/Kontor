@@ -1,5 +1,5 @@
 // Keeps folds and focus across a swap of the parts of the inbox (inplace.js)
-// or of the whole page (renew.js). A control is known by what it is and does, never by its place:
+// or of the whole page (replacepage.js). A control is known by what it is and does, never by its place:
 // a new preview puts buttons above others.
 (function () {
   const FOCUSABLE = "a[href], button, input, select, textarea, summary";

@@ -33,7 +33,7 @@
         return left.length > 0; // ask on for the others
       }
       if (view.hasAttribute("aria-busy")) return true; // another page is on its way
-      window.kontorRenew.renew(html, url);
+      window.kontorPage.replacePage(html, url);
       return false;
     },
   });

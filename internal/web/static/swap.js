@@ -23,7 +23,7 @@ window.pageSignal = page.signal;
 const path = (url) => url.pathname + url.search;
 const here = () => path(location);
 const newId = () => Date.now() + Math.random();
-const places = new Map(); // history entry ─► scroll position it was left at
+const scrollPositions = new Map(); // history entry ─► where it was left
 let entry = history.state?.kontor ?? newId(); // whose content is shown
 let shown = here();
 let swapped = false;
@@ -148,7 +148,7 @@ function remember(next, got, how) {
   const direct = how.body !== undefined && !got.moved;
   if (direct) absolute(next, got.url);
   if (!how.pop) {
-    places.set(entry, scrollY);
+    scrollPositions.set(entry, scrollY);
     const address = direct ? location.href : got.url.href;
     const same = !direct && (how.keep || got.url.href === location.href);
     if (!same) entry = newId();
@@ -183,13 +183,13 @@ async function show(next, got, how, mine) {
   const kante = next.querySelector(`script[src="${KANTE}"]`);
   document.querySelector("[data-renewed]").textContent = ""; // said of the page before
 
-  // By itself (placed) only the page is renewed: the rest may be in use.
-  if (how.placed) renew(next);
+  // By itself (placed) only the view is replaced: the rest may be in use.
+  if (how.placed) replaceViewAndMenu(next);
   else swap(next);
 
   const view = document.getElementById("view");
   if (how.placed) how.placed(view);
-  else arrive(view, got.url, how.pop ? places.get(entry) ?? 0 : keep, how.pop);
+  else arrive(view, got.url, how.pop ? scrollPositions.get(entry) ?? 0 : keep, how.pop);
 
   await Promise.all(scripts.map((src) => run(src, document.body)));
   if (mine !== turn) return;
@@ -229,10 +229,11 @@ function renumber(next) {
 }
 window.kontorRenumber = renumber; // the list of the inbox takes them along (inbox.js)
 
-// renew puts in the page, its title and the numbers of the menu, and what asks
-// by itself: the sign and the strips of a scan, so that their scripts, run
-// again, start over. The open search, an open menu and the focus outside stay.
-function renew(next) {
+// replaceViewAndMenu puts in the view, the title, the numbers of the menu and
+// what asks by itself: the sign and the strips of a scan, so that their
+// scripts, run again, start over. The open search, an open menu and the focus
+// outside stay.
+function replaceViewAndMenu(next) {
   document.title = next.title;
   renumber(next);
   for (const script of next.querySelectorAll("#view script, .scan-strip script")) script.remove();
@@ -324,8 +325,8 @@ addEventListener("popstate", (event) => {
   if (!swapped && id === undefined) return;
   // A jump within the page shown: the browser scrolls by itself.
   if (id === undefined && here() === shown) return;
-  if (id === entry) return scrollTo(0, places.get(entry) ?? scrollY);
-  places.set(entry, scrollY);
+  if (id === entry) return scrollTo(0, scrollPositions.get(entry) ?? scrollY);
+  scrollPositions.set(entry, scrollY);
   entry = id ?? newId();
   if (player.hidden) return location.reload();
   visit(new URL(location.href), { pop: true });

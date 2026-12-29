@@ -8,14 +8,14 @@
   form.addEventListener("submit", (event) => {
     // Taking the book in leads away: no place to come back to.
     if (event.submitter?.getAttribute("formaction")?.endsWith("/einlagern")) return;
-    sessionStorage.setItem(PLACE, JSON.stringify({ folder, y: scrollY, seen: window.kontorRenew.seen() }));
+    sessionStorage.setItem(PLACE, JSON.stringify({ folder, y: scrollY, seen: window.kontorPage.seen() }));
   });
   if (kept?.folder !== folder) return;
 
   // Once loaded: the browser would jump to "#audible" or the top after this.
   addEventListener("pageshow", () => {
     scrollTo({ top: kept.y, behavior: "instant" });
-    window.kontorRenew.showNew(kept.seen);
+    window.kontorPage.showNew(kept.seen);
   }, { once: true, signal: window.pageSignal });
 })();
 // A wrong field in a closed fold opens it, so that the browser can point to

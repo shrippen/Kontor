@@ -8,8 +8,8 @@
   const seen = () => news().map(text);
   const showNew = (before) => news().find((el) => !before.includes(text(el)))?.scrollIntoView({ block: "nearest" });
 
-  // renew shows the page html fetched from url.
-  async function renew(html, url) {
+  // replacePage shows the page html fetched from url.
+  async function replacePage(html, url) {
     const { keepFolds, noteFocus, refocusStill } = window.kontorFocus;
     const view = document.getElementById("view");
     const y = scrollY;
@@ -51,9 +51,9 @@
     return at;
   }
 
-  // renewFrom shows link in place of view, that of the run's strip. Not over
-  // what was typed, and not once a click or a form sent has come first.
-  async function renewFrom(link, view) {
+  // replacePageFrom shows link in place of view, that of the run's strip. Not
+  // over what was typed, and not once a click or a form sent has come first.
+  async function replacePageFrom(link, view) {
     const barred = () => !view.isConnected || view.hasAttribute("aria-busy") || window.kontorLive.dirty(view);
     if (barred()) return;
     const url = address(link);
@@ -64,8 +64,8 @@
       return;
     }
     if (barred()) return;
-    await renew(html, url);
+    await replacePage(html, url);
   }
 
-  window.kontorRenew = { renew, renewFrom, seen, showNew };
+  window.kontorPage = { replacePage, replacePageFrom, seen, showNew };
 })();

@@ -36,7 +36,7 @@
     if (!pending) return;
     if (edited) {
       // The held rows show how far they are, all the same.
-      if (fetched) held.renew(pending);
+      if (fetched) held.replaceRows(pending);
       return;
     }
     window.kontorInPlace.apply(view, pending);

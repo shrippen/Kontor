@@ -37,7 +37,7 @@ func listening(t *testing.T) (*httptest.Server, func() *chromeTab) {
 // at link.
 func (b *chromeTab) ending(link, more string) {
 	b.eval(`document.getElementById("view").insertAdjacentHTML("beforeend", '<section id="run" data-scan="/stand?run" data-done="Fertig." data-lost="" data-of=""><div class="progress-bar"><i></i></div><span data-scan-text></span> <a href="` + link + `" data-scan-reload hidden>neu</a></section>` + more + `');
-		for (const src of ["live", "focus", "renew", "kontor"]) {
+		for (const src of ["live", "focus", "replacepage", "kontor"]) {
 			const s = document.createElement("script"); s.src = "/static/" + src + ".js"; s.async = false; document.body.append(s)
 		}`)
 }

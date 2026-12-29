@@ -3,13 +3,13 @@
 // block, open, until the page is opened anew.
 (function () {
   const STAYS = ["/eingang/vorschau", "/eingang/einlagern"]; // what a row asks and stays for
-  const { renew, places } = window.kontorPlaces;
+  const { replaceRow, heldRows } = window.kontorHeldRows;
 
   // watch sends what the forms of the rows ask: asked is told before, sent
-  // after. It returns the query of the page with the held rows, and renews
+  // after. It returns the query of the page with the held rows, and replaces
   // those in a list that is held back as a whole.
   function watch(view, { asked, sent }) {
-    const held = places(view);
+    const held = heldRows(view);
     const sending = new Set(); // folders whose form is under way
 
     // What is sent is never sent a second time: refused or unanswered, the
@@ -35,7 +35,7 @@
       sending.delete(folder);
       if (res?.redirected && new URL(res.url).pathname !== "/eingang") return location.assign(res.url);
       if (res?.ok && res.redirected) { // done: the server leads back to the list
-        form.reset(); // what was typed is sent: nothing of it is lost by renewing
+        form.reset(); // what was typed is sent: nothing of it is lost by replacing the list
       } else {
         window.kontorSorry(res && { res, text: await res.text().catch(() => "") });
       }
@@ -45,8 +45,8 @@
 
     return {
       query: held.query,
-      renew(next) {
-        for (const folder of held.folders()) renew(view, next, folder);
+      replaceRows(next) {
+        for (const folder of held.folders()) replaceRow(view, next, folder);
       },
     };
   }
