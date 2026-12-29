@@ -436,21 +436,25 @@ func (s *Service) AskWrite(folder string, id int64) error {
 // editRun writes a preview of an edit.
 func (s *Service) editRun(folder string, id int64) func(context.Context) error {
 	return func(context.Context) error {
-		// A second click, a job repeated after a restart, or one whose change
-		// the repair applied: nothing to write, but what hangs on it may be
-		// left to do.
-		done, err := s.edits.changes.Get(id)
-		if err != nil {
-			return err
-		}
-		if done.State == model.StateApplied {
-			return s.took(folder, id)
-		}
-		if err := s.Written(id, s.edits.changes.Apply(id)); err != nil {
-			return err
-		}
-		return s.took(folder, id)
+		return s.writeOnce(id, func() error { return s.took(folder, id) })
 	}
+}
+
+// writeOnce writes the preview that was shown, then does what hangs on it. A
+// second click, a job repeated after a restart, or one whose change the repair
+// applied: nothing to write, but then may be left to do.
+func (s *Service) writeOnce(id int64, then func() error) error {
+	done, err := s.edits.changes.Get(id)
+	if err != nil {
+		return err
+	}
+	if done.State == model.StateApplied {
+		return then()
+	}
+	if err := s.Written(id, s.edits.changes.Apply(id)); err != nil {
+		return err
+	}
+	return then()
 }
 
 // WriteShown writes tags, by file, as a change of a run, if catalogue and files
