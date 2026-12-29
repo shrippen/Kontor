@@ -73,7 +73,7 @@ func TestTwicePages(t *testing.T) {
 	}
 	preview := w.stage(t, albumcare.StagePlanned)
 	inOrder(t, preview, "1 Album liegt ganz in einem anderen.", "Verlustfrei vor verlustbehaftet.", "Geht", "Bleibt", "Cy/Sea", "Bo/Sea",
-		"1 weitere Datei", `name="paar0" value="gehen"`, "Cy/Sea entfernen", `value="tauschen"`, "Beide behalten")
+		"Weitere Dateien", "notes.txt", `name="paar0" value="gehen"`, "Cy/Sea entfernen", `value="tauschen"`, "Beide behalten")
 	if strings.Contains(preview, "checked") {
 		t.Error("something is picked")
 	}

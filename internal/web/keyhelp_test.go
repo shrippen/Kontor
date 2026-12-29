@@ -70,7 +70,7 @@ func TestKeyHelpInBrowser(t *testing.T) {
 	b.stroke("?", 191, "?", true)
 	b.wait(helpOpen)
 	shown, _ := b.eval(helpShown).(string)
-	for _, want := range []string{"J K", "Leertaste", "1–9", "Vorschau für gewählte", "Strg"} {
+	for _, want := range []string{"J K", "Leertaste", "Vorschau für gewählte", "Strg"} {
 		if !strings.Contains(shown, want) {
 			t.Errorf("inbox lacks %q: %s", want, shown)
 		}
@@ -203,5 +203,50 @@ func TestTwiceNamesFiles(t *testing.T) {
 	}
 	if preview := w.stage(t, albumcare.StagePlanned); !strings.Contains(preview, "notes.txt") {
 		t.Error("the other file has no name")
+	}
+	// The other album may hold the same file: it is not "only here".
+	if preview := w.stage(t, albumcare.StagePlanned); !strings.Contains(preview, `<th scope="row">Weitere Dateien</th>`) {
+		t.Error("no row of its own for the other files")
+	}
+}
+
+// Under a tab, and once the list renewed itself, "?" names the keys of the
+// rows that are there.
+func TestKeyHelpOfRowsInBrowser(t *testing.T) {
+	b, _ := keyedInbox(t)
+
+	b.eval(`window.old = true; location.search = "?art=hoerbuecher"`)
+	b.wait(`!window.old && document.readyState === "complete"`)
+	b.eval(`document.getElementById("keys").showModal()`)
+	if shown, _ := b.eval(helpShown).(string); !strings.Contains(shown, "Hörbuch öffnen") || strings.Contains(shown, "Leertaste") || strings.Contains(shown, "1–9") {
+		t.Errorf("books: %s", shown)
+	}
+	if how, _ := b.eval(`document.querySelector("p.keys").textContent`).(string); strings.Contains(how, "Leertaste") {
+		t.Errorf("how the inbox works, books: %s", how)
+	}
+
+	b.eval(`window.old = true; location.search = "?art=musik"`)
+	b.wait(`!window.old && document.readyState === "complete"`)
+	b.eval(`document.getElementById("keys").showModal()`)
+	if shown, _ := b.eval(helpShown).(string); strings.Contains(shown, "Hörbuch öffnen") || !strings.Contains(shown, "Leertaste") {
+		t.Errorf("music: %s", shown)
+	}
+	b.eval(`document.querySelectorAll("[data-item]").forEach((row) => row.remove())`)
+	if shown, _ := b.eval(helpShown).(string); strings.Contains(shown, "Leertaste") || strings.Contains(shown, "Vorschau") {
+		t.Errorf("without rows: %s", shown)
+	}
+	b.noErrors()
+}
+
+// The lane in which Kontor stores by itself is chosen anew each time.
+func TestLaneAutoNotKeptInBrowser(t *testing.T) {
+	b, _ := keyedInbox(t)
+
+	const lane = `document.querySelector("[data-lane]")`
+	b.eval(lane + `.value = "auto"; ` + lane + `.dispatchEvent(new Event("change", {bubbles: true}))`)
+	b.eval(`window.old = true; location.assign("/eingang?art=")`)
+	b.wait(`!window.old && document.readyState === "complete" && ` + lane)
+	if got := b.eval(lane + `.value`); got != "preview" {
+		t.Errorf("chosen: %v", got)
 	}
 }

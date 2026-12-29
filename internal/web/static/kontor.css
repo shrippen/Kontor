@@ -27,7 +27,9 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 @media(max-width:640px){.nav-links,.keys{display:none}}
 /* The list of the keys names what works on the page shown (keyhelp.go). */
 .keys-list>[data-needs]{display:none}
-:root:has([data-item]) .keys-list>[data-needs=item],:root:has(main input[type=search]) .keys-list>[data-needs=search],
+:root:has([data-item]) .keys-list>[data-needs=item],:root:has([data-item] details.actions) .keys-list>[data-needs=album],
+:root:has([data-item][data-book]) .keys-list>[data-needs=book],:root:has([data-item] select[name=release]) .keys-list>[data-needs=hits],
+:root:has([data-item] input[name=pick]) .keys-list>[data-needs=pick],:root:has(main input[type=search]) .keys-list>[data-needs=search],
 :root:has(#player:not([hidden])) .keys-list>[data-needs=player],:root:has([data-settime]) .keys-list>[data-needs=stamp]{display:list-item}
 /* The header of a phone stays one line: signing out is under "more" there. */
 .bottom-nav .menu form{display:contents}
