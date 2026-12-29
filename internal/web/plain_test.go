@@ -132,7 +132,7 @@ func searchCases(t *testing.T) []saidAs {
 		{planErr(t, fog, 1, http.StatusNotFound, "", model.OriginOwner), "MusicBrainz kennt diese Ausgabe nicht."},
 		{planErr(t, fog, 1, http.StatusBadRequest, "", model.OriginOwner), "MusicBrainz hat die Anfrage abgelehnt."},
 		{fmt.Errorf("release x: %w", &fs.PathError{Op: "dial tcp", Path: "host", Err: syscall.ECONNREFUSED}), "erreicht den Dienst nicht"},
-		{fmt.Errorf("release x: %w", context.DeadlineExceeded), "erreicht den Dienst nicht"},
+		{fmt.Errorf("release x: %w", context.DeadlineExceeded), "zu lange gedauert"},
 		{fmt.Errorf("%w: %q", musicbrainz.ErrID, "abc"), "keine MusicBrainz-ID"},
 		{fmt.Errorf("%w: %w", musicbrainz.ErrAnswer, errors.New("x")), "nicht lesbar"},
 	}

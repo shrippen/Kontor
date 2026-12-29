@@ -147,7 +147,7 @@ func Handler(p Parts) http.Handler {
 	s.soundRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
-	return guarded(swappable(limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout)))
+	return guarded(swappable(limitBody(foreignGuard(s.guard(pagedRefusals(mux))), bodyTimeout)))
 }
 
 // newsRoutes are the pages of new releases and of artists.

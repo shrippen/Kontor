@@ -56,10 +56,29 @@ const (
 	unknowns = `this is not the library Kontor knows; is it mounted\? If `
 )
 
-// wordings are tried in turn: an error that wraps another comes before it.
-// Those of the pages come first, as some say more of what is stored too
-// ("path rule 2 …: unknown field x" before "path rule").
-var wordings = slices.Concat(pageWordings, storedWordings)
+// wordings are tried in turn: an error that wraps another comes before it,
+// but not before a cause of the system. Those of the pages come before the
+// stored ones, as some say more of them ("path rule 2 …: unknown field x"
+// before "path rule").
+var wordings = slices.Concat(composedWordings, causeWordings, pageWordings, storedWordings)
+
+// composedWordings hold the sentence of their cause in their own.
+var composedWordings = []wording{
+	// The music holds up what the books do.
+	says("problem.music.away", `no book is stored or taken back while the music is not there: (?P<cause>.+)`),
+}
+
+// causeWordings are what the system says, also in the log of a program. They
+// say more than what wraps them: "ffmpeg failed: …: No space left on device"
+// is a full disk.
+var causeWordings = []wording{
+	says("problem.full", `(?i:no space left on device|disk quota exceeded|database or disk is full)`),
+	says("problem.denied", `(?i:permission denied|operation not permitted)`),
+	says("problem.rofs", `(?i:read-only file system)`),
+	says("problem.io", `(?i:input/output error|disk I/O error)`),
+	says("problem.timeout", `(?i:(?:context )?deadline exceeded|connection timed out)`),
+	says("problem.network", `i/o timeout`),
+}
 
 // storedWordings are of the inbox, the history and the writer.
 var storedWordings = []wording{
@@ -135,18 +154,10 @@ var storedWordings = []wording{
 	says("problem.twofiles", `cannot plan: two files for (?P<file>`+quoted+`)`),
 	says("problem.same", `the tags are like that already`),
 
-	says("problem.full", `no space left on device`),
-	says("problem.full", `disk quota exceeded`),
-	says("problem.denied", `permission denied`),
-	says("problem.denied", `operation not permitted`),
-	says("problem.rofs", `read-only file system`),
-	says("problem.io", `input/output error`),
 	says("problem.network", `dial tcp`),
 	says("problem.network", `no such host`),
 	says("problem.network", `connection refused`),
 	says("problem.network", `connection reset`),
-	says("problem.network", `i/o timeout`),
-	says("problem.network", `(?:context )?deadline exceeded`),
 	says("problem.network", `net/http: request canceled`),
 	says("problem.network", `unexpected EOF`),
 	says("problem.network", `(?:net/http: )?TLS handshake`),

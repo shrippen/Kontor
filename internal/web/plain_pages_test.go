@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -67,6 +68,8 @@ func webCases(t *testing.T) []saidAs {
 		{number, "nicht lesen"},
 		{declared(t, "web", "no such kind"), "Diese Art"},
 		{errors.New("Forbidden"), "nicht erlaubt"},
+		{errors.New("cross-origin request detected from Sec-Fetch-Site header"), "nicht erlaubt"},
+		{errNoMethod, "nimmt so eine Anfrage nicht an"},
 	}
 }
 
@@ -98,7 +101,8 @@ func requestCases(t *testing.T) []saidAs {
 		{auth.ErrNoToken, "Token"},
 		{auth.ErrSignedOut, "abgemeldet"},
 		{auth.ErrTokenName, "Gib dem Token einen Namen"},
-		{inbox.ErrNoRelease, "Ausgabe"},
+		{inbox.ErrNoRelease, "braucht es eine Ausgabe"},
+		{inbox.ErrBootleg, "in bootleg"},
 		{inbox.ErrNoPlan, "nicht die neueste"},
 		{books.ErrReadOnly, "abgeschaltet"},
 		{inbox.ErrFull, "zu viele"},
@@ -130,7 +134,7 @@ func requestCases(t *testing.T) []saidAs {
 		{albumcare.ErrLoudBusy, "Ein anderer Durchgang"},
 		{albumcare.ErrOtherDisc, "andere Disc"},
 		{albumcare.ErrNoGroup, "Schreibweisen"},
-		{albumcare.ErrNoPick, "Schreibweisen"},
+		{albumcare.ErrNoPick, "doppelten Alben"},
 		{watch.ErrSince, "2026-12-23"},
 		{watch.ErrQuery, "Namen"},
 		{lyrics.ErrStale, "Liedtexte"},
@@ -156,6 +160,18 @@ func requestCases(t *testing.T) []saidAs {
 		{files.ErrNoPlayer, "abspielen"},
 		{declared(t, "services/change", "a misnamed file that keeps its name takes no tags"), "falsch benannte"},
 		{discover.ErrSuggestion, gone},
+	}
+}
+
+// entryCases are wrong inputs of an entry at MusicBrainz.
+func entryCases(t *testing.T) []saidAs {
+	return []saidAs{
+		{declared(t, "services/waiting", "%w: barcode %q, need 8 to 14 digits or %q", waiting.ErrDraft, "123", model.NoBarcode), "Barcode „123“"},
+		{declared(t, "services/waiting", "%w: date %q, need 2026, 2026-12 or 2026-12-23", waiting.ErrDraft, "1.2."), "Datum „1.2.“"},
+		{declared(t, "services/waiting", "%w: country %q, need two letters", waiting.ErrDraft, "Deu"), "Land „Deu“"},
+		{declared(t, "services/waiting", "%w: not from the bookmarklet", waiting.ErrDraft), "Lesezeichen"},
+		{declared(t, "services/waiting", "%w: %q is no album of VGMdb", waiting.ErrDraft, "x"), "kein Album von VGMdb"},
+		{declared(t, "services/waiting", "%w: no title found on the page", waiting.ErrDraft), "kein Titel"},
 	}
 }
 
@@ -226,12 +242,12 @@ func ruleErrors(t *testing.T) []saidAs {
 
 // Each error a page says is a sentence in the owner's language.
 func TestPlainPages(t *testing.T) {
-	cases := [][]saidAs{webCases(t), serviceCases(t), requestCases(t), fetchCases(), libraryCases(t), ruleErrors(t)}
+	cases := [][]saidAs{webCases(t), serviceCases(t), requestCases(t), entryCases(t), fetchCases(), libraryCases(t), ruleErrors(t)}
 	var all []saidAs
 	for _, some := range cases {
 		all = append(all, some...)
 	}
-	checkSaid(t, all, pageWordings)
+	checkSaid(t, all, slices.Concat(composedWordings, pageWordings))
 }
 
 // Every error of a kind, which a page answers with, has its sentence.
