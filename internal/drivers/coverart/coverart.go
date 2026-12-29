@@ -27,6 +27,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"kontor/internal/drivers/outside"
 )
 
 const (
@@ -208,12 +210,12 @@ func refused(status int) error {
 
 // read takes in a picture, if it can be a cover.
 func read(body io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(body, maxPicture+1))
+	data, err := outside.Read(body, maxPicture)
+	if errors.Is(err, outside.ErrTooLong) {
+		return nil, fmt.Errorf("%w: %w", ErrPicture, err)
+	}
 	if err != nil {
 		return nil, err
-	}
-	if len(data) > maxPicture {
-		return nil, fmt.Errorf("%w: more than %d bytes", ErrPicture, maxPicture)
 	}
 	// The head tells the size before anybody decodes the rest.
 	size, format, err := image.DecodeConfig(bytes.NewReader(data))
