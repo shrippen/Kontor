@@ -645,7 +645,7 @@ spoken.spanish: Spanish
 spoken.italian: Italian
 spoken.dutch: Dutch
 inbox.hung: "Not finished yet. If no Kontor command is working on it, remove the cause and restart Kontor; it is made up for at the start."
-inbox.blocked.held: "Cannot be stored while the note about the library holds."
+inbox.blocked.held: "Cannot be stored while the note on this page holds."
 inbox.blocked.unchecked: "Not checked yet whether Kontor can write the library; reload the page. While Kontor is reading, that works only afterwards."
 inbox.blocked.reading: "Not checked yet whether Kontor can write the library: Kontor is reading; reload the page once that is done."
 inbox.said.preview: "Preview ready: %s"
@@ -662,7 +662,7 @@ inbox.said.store.failed.many: "%s folders not stored"
 inbox.said.new.many: "%s new folders in the inbox"
 inbox.stalled: "Kontor cannot look through the inbox:"
 inbox.blocked.shut: "Not by itself: folders of the library cannot be read (see upkeep)."
-inbox.blocked.refused: "Not by itself: Kontor cannot write the library, see the note about it."
+inbox.blocked.refused: "Not by itself: Kontor cannot store anything now, see the note about it."
 inbox.newlibrary: "The library is empty and not confirmed yet: Kontor stores nothing. If the empty folder is right, run once:"
 inbox.refused: "Kontor cannot store anything:"
 inbox.action: Action
