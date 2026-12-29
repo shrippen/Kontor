@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -19,6 +20,9 @@ import (
 //	preview fails ─5 min─► try 1 ─15 min─► try 2 ─60 min─► try 3 ─► the problem stays
 //	                         │ any click for the folder, a new search, a change
 //	                         ▼ of its files or another preview ends it
+//
+// The youngest ask wins: while one for the folder is in the queue, nothing
+// waits for it.
 //
 // The wait is a row of the journal, so it outlives a restart; when it is over,
 // the preview goes into the queue like a click, one retry at a time:
@@ -39,7 +43,8 @@ const (
 // Retry is the next try of a preview, as the row says it.
 type Retry struct {
 	At      time.Time
-	Try, Of int // "2 of 3"
+	Try, Of int  // "2 of 3"
+	Soon    bool // At is past, another retry goes first
 }
 
 // pending is one waiting preview: what was asked, and the row it failed on.
@@ -96,15 +101,25 @@ func (s *Service) KeepRetries(journal jobs.Journal) error {
 			s.unkeep(p)
 			continue
 		}
+		// The program ended between saving a click and dropping the wait.
+		if s.asksFor(row.Key) > 0 {
+			s.unkeep(p)
+			continue
+		}
 		s.await(row.Key, p)
 	}
 	return nil
 }
 
 // retryLaterOn has the preview a asked for, which failed on MusicBrainz, come
-// again, unless it had all its tries.
+// again, unless it had all its tries or another ask for the folder waits.
 func (s *Service) retryLaterOn(a ask) error {
 	if a.try >= len(retryWaits) {
+		return nil
+	}
+	s.retries.asking.Lock()
+	defer s.retries.asking.Unlock()
+	if s.asksFor(a.folder) > 1 { // one is the job that failed
 		return nil
 	}
 	f, err := s.known(a.folder)
@@ -122,6 +137,19 @@ func (s *Service) retryLaterOn(a ask) error {
 	s.keepRetry(a.folder, p)
 	s.await(a.folder, p)
 	return nil
+}
+
+// asksFor counts the asks for the folder that wait or run.
+func (s *Service) asksFor(folder string) (n int) {
+	if s.orders.holds(folder) {
+		n++
+	}
+	for _, one := range s.queue.List() {
+		if one.Key == folder && slices.Contains(keptAsks, one.Kind) {
+			n++
+		}
+	}
+	return n
 }
 
 // keepRetry writes the row of p. Without one the preview still comes, but not
@@ -250,11 +278,15 @@ func (s *Service) due1st() (folder string) {
 }
 
 // retryNow queues the preview the folder waits for, if it is still as it
-// failed and nobody made a preview since. It says false if the wait was
+// failed, nothing else is asked for it and nobody made a preview since. It says false if the wait was
 // dropped, so the next one may come. asking is held.
 func (s *Service) retryNow(folder string) (done bool) {
 	p := s.claim(folder)
 	if p == nil {
+		return false
+	}
+	if s.asksFor(folder) > 0 {
+		s.unkeep(p)
 		return false
 	}
 	f, err := s.known(folder)
@@ -303,7 +335,7 @@ func (s *Service) retryOf(f model.Found) *Retry {
 	if p == nil || !p.holds(f) {
 		return nil
 	}
-	return &Retry{At: p.At, Try: p.Try, Of: len(retryWaits)}
+	return &Retry{At: p.At, Try: p.Try, Of: len(retryWaits), Soon: !p.At.After(s.now())}
 }
 
 // afterFunc is time.AfterFunc; tests set their own clock.

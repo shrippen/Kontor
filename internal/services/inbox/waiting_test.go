@@ -44,6 +44,8 @@ type waitWorld struct {
 	searches int
 	down     bool
 	busy     atomic.Bool       // every request is answered with 503
+	busyAt   atomic.Value      // the path answered with 503, a string
+	onBusy   func()            // called before each 503
 	answers  map[string]string // by path, else no releases
 	refused  string            // the path answered with 414
 	bad      string            // queries naming it are answered with 414
@@ -58,7 +60,10 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 	t.Helper()
 	w := &waitWorld{folders: testkit.Folders(t), asked: map[string]int{}}
 	mb := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, in *http.Request) {
-		if w.busy.Load() {
+		if path, _ := w.busyAt.Load().(string); w.busy.Load() || path == in.URL.Path {
+			if w.onBusy != nil {
+				w.onBusy()
+			}
 			http.Error(out, "busy", http.StatusServiceUnavailable)
 			return
 		}

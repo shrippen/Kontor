@@ -555,6 +555,138 @@ func TestRetryCutByEnd(t *testing.T) {
 	}
 }
 
+// release is the one the change was planned as.
+func (r *retrying) release(t *testing.T, folder string) string {
+	t.Helper()
+	report, err := repos.NewChanges(r.w.db).Report(r.planned(t, folder).ID)
+	must(t, err)
+	if report == nil || report.Chosen == nil {
+		return ""
+	}
+	return report.Chosen.ID
+}
+
+// chosenMeanwhile is the owner choosing twoDisc while the preview as foggy is at
+// MusicBrainz, which fails it; his job then waits behind another until the
+// returned function is called.
+func chosenMeanwhile(t *testing.T) (r *retrying, free func()) {
+	t.Helper()
+	r = fogWorld(t, fog, true).starting(t, time.Now())
+	asked, chosen := make(chan struct{}), make(chan struct{})
+	first := sync.OnceFunc(func() { close(asked); <-chosen })
+	r.w.onBusy = first
+	r.w.busyAt.Store("/release/" + foggy)
+	must(t, r.AskPreview(fog, foggy, prepare.PreviewAdd, ""))
+	<-asked
+
+	held, wait := make(chan struct{}), make(chan struct{})
+	must(t, r.queue.Add(jobs.Job{Kind: "test.hold", Run: func(context.Context) error { close(held); <-wait; return nil }}))
+	must(t, r.AskPreview(fog, twoDisc, prepare.PreviewAdd, ""))
+	close(chosen)
+	<-held // the first preview is over
+	return r, func() { close(wait) }
+}
+
+// The youngest ask wins: a preview that fails while another is asked for the
+// folder waits for nothing.
+func TestRetryOutranked(t *testing.T) {
+	r, free := chosenMeanwhile(t)
+	r.w.busyAt.Store("")
+	r.clock.advance(5 * time.Minute)
+	free()
+	r.settle(t)
+
+	r.over(t, fog)
+	if got := r.release(t, fog); got != twoDisc {
+		t.Errorf("newest preview is of %q", got)
+	}
+}
+
+func TestRetryOutrankedBusy(t *testing.T) {
+	r, free := chosenMeanwhile(t)
+	r.w.busy.Store(true)
+	r.clock.advance(5 * time.Minute)
+	free()
+	r.settle(t)
+
+	p := r.waitingRetry(fog)
+	if p == nil || p.Release != twoDisc {
+		t.Fatalf("waits for %+v", p)
+	}
+}
+
+// The timer queues nothing for a folder whose ask is in the queue.
+func TestRetryDueBehindAsk(t *testing.T) {
+	r := failing(t)
+	free := r.hold(t)
+	defer free()
+	must(t, r.queue.Add(jobs.Job{Kind: askPreview, Key: fog, Run: func(context.Context) error { return nil }}))
+
+	r.clock.advance(5 * time.Minute)
+
+	if n := r.previews(); n != 1 {
+		t.Errorf("%d previews in the queue", n)
+	}
+	r.over(t, fog)
+}
+
+// previews counts the previews in the queue.
+func (r *retrying) previews() (n int) {
+	for _, one := range r.queue.List() {
+		if one.Kind == askPreview {
+			n++
+		}
+	}
+	return n
+}
+
+// The program ends between saving a click and dropping the wait: at the next
+// start both rows are there, and the click wins.
+func TestRetryAndClickKept(t *testing.T) {
+	for name, later := range map[string]time.Duration{"due": time.Hour, "not due": time.Minute} {
+		t.Run(name, func(t *testing.T) {
+			r := failing(t)
+			r.end()
+			click := r.w.rewired() // takes up no wait, so drops none
+			must(t, click.queue.Restore())
+			// Not served, so past the check of AskPreview.
+			must(t, click.enqueue(ask{kind: askPreview, folder: fog, release: twoDisc}))
+
+			s, clock := r.w.rewired(), &alarms{time: r.clock.now().Add(later)}
+			s.now, s.after = clock.now, clock.after
+			must(t, s.queue.Restore())
+			must(t, s.KeepRetries(repos.NewJobs(r.w.db)))
+			clock.advance(0)
+
+			next := &retrying{Service: s, w: r.w, clock: clock}
+			if n := next.previews(); n != 1 {
+				t.Errorf("%d previews in the queue", n)
+			}
+			next.over(t, fog)
+		})
+	}
+}
+
+// A wait that is over and yet not queued, as another retry goes first, is said
+// to come soon.
+func TestRetrySoon(t *testing.T) {
+	r := failingAll(t)
+	free := r.hold(t)
+	defer free()
+	r.clock.advance(5 * time.Minute)
+	r.clock.advance(0)
+
+	soon := 0
+	for _, folder := range fogs {
+		if got := r.result(t, folder).Retry; got != nil && got.Soon {
+			soon++
+		}
+	}
+	if soon != len(fogs)-1 {
+		t.Errorf("%d folders come soon", soon)
+	}
+}
+
 // The time shown is that of the wall clock, so the wait goes by it: after a
 // standby it is over at the next look.
 func TestRetryAfterStandby(t *testing.T) {
