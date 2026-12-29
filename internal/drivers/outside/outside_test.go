@@ -128,3 +128,24 @@ func TestFetch(t *testing.T) {
 		t.Errorf("%d %v %v", status, header, err)
 	}
 }
+
+// A 301, 302 or 303 turns a POST into a GET without the form.
+func TestRedirectKeepsForm(t *testing.T) {
+	for status, want := range map[int]int{
+		http.StatusMovedPermanently: 1, http.StatusFound: 1, http.StatusSeeOther: 1,
+		http.StatusTemporaryRedirect: 2, http.StatusPermanentRedirect: 2,
+	} {
+		asked := 0
+		client := &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
+			asked++
+			if asked > 1 {
+				return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Header: http.Header{}}, nil
+			}
+			return &http.Response{StatusCode: status, Body: http.NoBody, Header: http.Header{"Location": {"/x"}}}, nil
+		})}
+		_, _, err := New(client, rules(9)).Post(t.Context(), "https://a.example/", url.Values{"key": {secret}})
+		if asked != want || (err == nil) != (want == 2) {
+			t.Errorf("%d: asked %d times, %v", status, asked, err)
+		}
+	}
+}

@@ -61,11 +61,13 @@ func (c *Client) Pace(shared *rate.Limiter) { c.pace = shared }
 func (c *Client) Limits() (rate.Limit, time.Duration) { return c.pace.Limit(), c.http.Timeout }
 
 // follow stays on the host, and never goes down to http: a redirect takes
-// along the body or, as Referer, the address. It is a request like any other.
+// along the body or, as Referer, the address. A POST must stay one: 301, 302
+// and 303 would drop its form. It is a request like any other.
 func (c *Client) follow(next *http.Request, via []*http.Request) error {
 	first := via[0].URL
 	downgrade := first.Scheme == "https" && next.URL.Scheme != "https"
-	if !strings.EqualFold(next.URL.Host, first.Host) || downgrade || len(via) >= maxRedirects {
+	away := !strings.EqualFold(next.URL.Host, first.Host) || downgrade
+	if away || next.Method != via[0].Method || len(via) >= maxRedirects {
 		return errRedirect
 	}
 	return c.pace.Wait(next.Context())
