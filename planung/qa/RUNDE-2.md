@@ -72,7 +72,7 @@ T, I, R = Bild aus Tareks, Ines' oder Renates Sitzung.
 | Q2-22 | unverständlich, niedrig | K02 | Rücknahme von Tags zeigt Wege durch den Papierkorb | „Tags werden zurückgesetzt“ | I 58 | Bild | |
 | Q2-23 | kosmetisch, niedrig | A14 | Titel unter „Weitere Bände“ abgeschnitten, kleine Schrift unten | lesbar | R 8, 46, 48 | Bild | Schrift gehört zu Kante |
 
-Status: offen, bis der Eigentümer gewählt hat (Fragerunde vom 29.12.2026, #265).
+Status: alle gewählt (Eigentümer, 29.12.2026, #265), außer der Schriftgröße in Q2-23. Q2-10: Die Auswahl bleibt, wird aber sichtbar. Eigene Issues: Q2-13 #370, Q2-14 #371, Q2-15 #372, Q2-16 #373.
 
 ## Nicht bestätigt
 
