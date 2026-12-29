@@ -96,6 +96,11 @@ paths:
   /jobs:
     get:
       summary: What runs or waits
+      description: >
+        What the page "Kontor arbeitet" shows: jobs asked for or started by
+        Kontor, scans, downloads that run or are in line, and runs of
+        Kontor itself. A queue that is not served, as while read_only, is
+        left out. Running ones come first.
       responses:
         "200":
           description: OK
@@ -552,11 +557,39 @@ components:
         jobs: { type: array, items: { $ref: "#/components/schemas/Job" } }
         scans: { type: array, items: { $ref: "#/components/schemas/Scan" } }
         downloads: { type: array, items: { $ref: "#/components/schemas/Download" } }
+        chores:
+          type: array
+          description: >
+            Runs of Kontor itself that are at work: sound (damaged files),
+            doubles (same recording twice), fakes (lossless made from
+            lossy), tags (tags against the sound), revised (entries
+            MusicBrainz changed), backup, measure (disks), report, repair
+            (changes a crash cut short), volumes (of series of audiobooks),
+            artists (new releases), inbox, books (inbox of the audiobooks)
+          items:
+            type: string
+            enum: [
+              sound, doubles, fakes, tags, revised, backup, measure, report,
+              repair, volumes, artists, inbox, books]
     Job:
       type: object
       properties:
-        kind: { type: string }
-        key: { type: string }
+        kind:
+          type: string
+          enum: [
+            audible, discover.search, edit, edit.write, example, fix,
+            history.retry, history.trash, history.undo, inbox.move, inbox.pair,
+            inbox.preview, inbox.recheck, inbox.search, inbox.split,
+            inbox.store, inbox.storeall, inbox.trash, inbox.void, lane, length,
+            library.compare, library.edit, library.ending, library.look,
+            library.loudness, library.many.form, library.many.plan,
+            library.many.run, library.pictures, library.spellings,
+            library.wanted, look, lyrics.search, lyrics.search.many,
+            lyrics.write, musicbrainz, originals, originals.read,
+            originals.retire, originals.retire-all, preview, recheck, store,
+            tidy, volumes.all, volumes.one, waiting.check, waiting.discogs,
+            waiting.read, watch.releases, watch.search]
+        key: { type: string, description: 'What the job is for, such as a folder or a change; may be ""' }
         running: { type: boolean }
     Scan:
       type: object
@@ -568,6 +601,7 @@ components:
       type: object
       properties:
         id: { type: integer }
+        running: { type: boolean, description: 'false: in line' }
         done: { type: integer }
         total: { type: integer }
     News:

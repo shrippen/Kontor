@@ -114,15 +114,17 @@ type apiScan struct {
 }
 
 type apiDownload struct {
-	ID    int64 `json:"id"`
-	Done  int   `json:"done"`
-	Total int   `json:"total"`
+	ID      int64 `json:"id"`
+	Running bool  `json:"running"`
+	Done    int   `json:"done"`
+	Total   int   `json:"total"`
 }
 
 type apiJobs struct {
 	Jobs      []apiJob      `json:"jobs"`
 	Scans     []apiScan     `json:"scans"`
 	Downloads []apiDownload `json:"downloads"`
+	Chores    []string      `json:"chores"`
 }
 
 type apiNewsItem struct {
@@ -255,36 +257,40 @@ func changeOf(line history.Line) apiChange {
 	return out
 }
 
-// apiJobs tells what runs or waits: what was asked for, scans and downloads.
+// apiJobs tells what runs or waits, as the page of the activity does.
 func (s *server) apiJobs(w http.ResponseWriter, _ *http.Request) {
-	out := apiJobs{Jobs: []apiJob{}, Scans: []apiScan{}, Downloads: []apiDownload{}}
-	for _, queue := range s.runs.Queues {
-		for _, job := range queue.List() {
-			out.Jobs = append(out.Jobs, apiJob{Kind: string(job.Kind), Key: job.Key, Running: job.Running})
-		}
-	}
-	if now := s.library.Progress(); now.Running {
-		out.Scans = append(out.Scans, apiScan{Library: model.MusicLibrary, Read: now.Read, Total: now.Total})
-	}
-	for _, name := range s.books.Names() {
-		now, err := s.books.Progress(name)
-		if err != nil {
-			apiFail(w, err)
-			return
-		}
-		if now.Running {
-			out.Scans = append(out.Scans, apiScan{Library: name, Read: now.Read, Total: now.Total})
-		}
-	}
-	_, running, err := s.fetch.Running()
-	if err != nil {
-		apiFail(w, err)
+	now := s.doing()
+	if now.err != nil {
+		apiFail(w, now.err)
 		return
 	}
-	for _, one := range running {
-		out.Downloads = append(out.Downloads, apiDownload(one))
+
+	out := apiJobs{Jobs: []apiJob{}, Scans: []apiScan{}, Downloads: []apiDownload{}, Chores: []string{}}
+	for _, one := range now.running {
+		s.addWork(&out, one, true)
+	}
+	for _, list := range now.waiting {
+		for _, one := range list {
+			s.addWork(&out, one, false)
+		}
 	}
 	apiAnswer(w, http.StatusOK, out)
+}
+
+// addWork puts one piece of work into its list of the answer.
+func (s *server) addWork(out *apiJobs, one work, running bool) {
+	switch one.kind {
+	case kindScan:
+		read, total := s.scanProgress(one.key)
+		out.Scans = append(out.Scans, apiScan{Library: one.key, Read: read, Total: total})
+	case kindDownload:
+		d := one.download
+		out.Downloads = append(out.Downloads, apiDownload{ID: d.ID, Running: running, Done: d.Done, Total: d.Total})
+	case kindChore:
+		out.Chores = append(out.Chores, one.key)
+	default:
+		out.Jobs = append(out.Jobs, apiJob{Kind: string(one.kind), Key: one.key, Running: running})
+	}
 }
 
 func (s *server) apiNews(w http.ResponseWriter, r *http.Request) {

@@ -55,10 +55,12 @@ const (
 	kindChore    = "chore"
 )
 
-// doings is all there is to do: what runs, and what waits by queue.
+// doings is all there is to do: what runs, and what waits by queue. The page
+// and the API both tell it.
 type doings struct {
 	running []work
 	waiting [][]work
+	err     error // the downloads are missing: the page shows the rest
 }
 
 // doing collects the work of the queues, scans and downloads.
@@ -105,6 +107,7 @@ func (s *server) addDownloads(out *doings) {
 	open, err := s.fetch.Active()
 	if err != nil {
 		slog.Error("activity without downloads", "err", err)
+		out.err = err
 		return
 	}
 	var waiting []work
