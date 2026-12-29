@@ -532,7 +532,8 @@ func (l *tended) editing(ctx context.Context, book model.BookEntry, want Wanted)
 }
 
 // own are the hashes of the files of a book, none other than the catalogue has.
-// Books may lie below its folder: what is theirs is left alone.
+// Books may lie below its folder: what is theirs is left alone. A book above
+// it claims nothing.
 //
 //	Fog/a.m4b, Fog/Sea/b.m4b ─► of Fog: a.m4b
 func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]string, error) {
@@ -543,7 +544,7 @@ func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]stri
 	theirs := func(name string) bool {
 		rel := path.Join(book.Folder, name)
 		return slices.ContainsFunc(all, func(other model.BookEntry) bool {
-			return other.Folder != book.Folder && strings.HasPrefix(rel, other.Folder+"/")
+			return strings.HasPrefix(other.Folder, book.Folder+"/") && strings.HasPrefix(rel, other.Folder+"/")
 		})
 	}
 	if err := l.unchanged(ctx, book, theirs); err != nil {
