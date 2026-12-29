@@ -16,8 +16,15 @@ const (
 	hostCookieName = "__Host-" + cookieName
 )
 
+// outCookie marks a browser the owner signed out of; static/signedout.js reads
+// it. It says nothing else and opens nothing.
+const outCookie = "kontor_out"
+
 // signInPath shows and takes the password.
 const signInPath = "/anmelden"
+
+// signOutPath ends the sign-in.
+const signOutPath = "/abmelden"
 
 // open are the paths that need no sign-in.
 var open = []string{HealthPath, "/static/", signInPath, oidcPath, oidcReturnPath,
@@ -40,6 +47,10 @@ func (s *server) guard(next http.Handler) http.Handler {
 			return
 		}
 		if !ok {
+			// A sign-in that is over already leaves its pages in the browser too.
+			if r.Method == http.MethodPost && r.URL.Path == signOutPath {
+				markOut(w, r)
+			}
 			http.Redirect(w, r, signInPath, http.StatusSeeOther)
 			return
 		}
@@ -97,6 +108,7 @@ func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in {
+		unmark(w, r)
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
@@ -135,6 +147,7 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 func enter(w http.ResponseWriter, r *http.Request, token string) {
 	http.SetCookie(w, &http.Cookie{Name: sessionName(r), Value: token, Path: "/", MaxAge: int(auth.Lasting.Seconds()),
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+	unmark(w, r)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -151,7 +164,20 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	markOut(w, r)
 	http.Redirect(w, r, signInPath, http.StatusSeeOther)
+}
+
+// markOut leaves the mark of a sign-out, see outCookie.
+func markOut(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: outName(r), Value: "1", Path: "/", MaxAge: int(auth.Lasting.Seconds()), SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+}
+
+// unmark takes it back from who is signed in.
+func unmark(w http.ResponseWriter, r *http.Request) {
+	if _, err := r.Cookie(outName(r)); err == nil {
+		http.SetCookie(w, &http.Cookie{Name: outName(r), Path: "/", MaxAge: -1, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+	}
 }
 
 // endSession ends the sign-in of every cookie with this name and removes it.
@@ -172,6 +198,15 @@ func sessionName(r *http.Request) string {
 		return hostCookieName
 	}
 	return cookieName
+}
+
+// outName is the name of outCookie for this request, as with the sign-in: the
+// two ways in know nothing of each other's sign-out.
+func outName(r *http.Request) string {
+	if secure(r) {
+		return "__Host-" + outCookie
+	}
+	return outCookie
 }
 
 // secure tells whether the browser came over HTTPS, also behind a proxy.
