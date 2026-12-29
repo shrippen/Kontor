@@ -29,6 +29,13 @@ func (a *answers) RoundTrip(*http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
 }
 
+// through sends the requests of this test to a transport of its own.
+func through(t *testing.T, transport http.RoundTripper) {
+	before := http.DefaultTransport
+	http.DefaultTransport = transport
+	t.Cleanup(func() { http.DefaultTransport = before })
+}
+
 // MusicBrainz allows one request a second, and a busy one is left alone longer
 // each time. The clock is the test's: nothing waits.
 func TestNewLimits(t *testing.T) {
@@ -47,7 +54,7 @@ func TestNewLimits(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				server := &answers{states: slices.Clone(busy), body: body, since: time.Now()}
 				client := New("http://musicbrainz.test/", "test")
-				client.http.Transport = server
+				through(t, server)
 				if c.pause != nil {
 					c.pause(client)
 				}

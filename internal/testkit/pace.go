@@ -16,13 +16,14 @@ import (
 // driver covers both waits. It offers no way to set them, so this reaches
 // for the fields and panics if one is gone.
 func Unpaced(client *musicbrainz.Client) *musicbrainz.Client {
-	set(client, "limiter", rate.NewLimiter(rate.Inf, 1))
-	set(client, "pause", time.Duration(0))
+	// The limiter is shared with what asks: change it, do not replace it.
+	(*field[*rate.Limiter](client, "limiter")).SetLimit(rate.Inf)
+	*field[time.Duration](client, "pause") = 0
 	return client
 }
 
-// set writes a private field of a client.
-func set(client *musicbrainz.Client, name string, value any) {
-	field := reflect.ValueOf(client).Elem().FieldByName(name)
-	reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem().Set(reflect.ValueOf(value))
+// field reaches a private field of a client.
+func field[T any](client *musicbrainz.Client, name string) *T {
+	found := reflect.ValueOf(client).Elem().FieldByName(name)
+	return (*T)(unsafe.Pointer(found.UnsafeAddr()))
 }

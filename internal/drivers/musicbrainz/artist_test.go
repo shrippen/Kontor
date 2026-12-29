@@ -22,7 +22,7 @@ func client(t *testing.T, handler http.HandlerFunc) *Client {
 	t.Cleanup(srv.Close)
 
 	c := New(srv.URL, "test")
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 	return c
 }
 

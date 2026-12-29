@@ -116,3 +116,15 @@ func TestErrorsHideAddress(t *testing.T) {
 		}
 	}
 }
+
+// A driver may read the headers; of a refused redirect it learns the status.
+func TestFetch(t *testing.T) {
+	client := &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
+		header := http.Header{"Location": {"https://b.example/"}}
+		return &http.Response{StatusCode: http.StatusFound, Body: http.NoBody, Header: header}, nil
+	})}
+	_, status, header, err := New(client, rules(9)).Fetch(t.Context(), "https://a.example/")
+	if !errors.Is(err, errRedirect) || status != http.StatusFound || header.Get("Location") == "" {
+		t.Errorf("%d %v %v", status, header, err)
+	}
+}

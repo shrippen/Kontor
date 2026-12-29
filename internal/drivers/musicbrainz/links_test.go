@@ -90,7 +90,7 @@ func fetch(t *testing.T, file string) model.Release {
 	t.Cleanup(srv.Close)
 
 	c := New(srv.URL, "test")
-	c.limiter = rate.NewLimiter(rate.Inf, 1)
+	c.limiter.SetLimit(rate.Inf)
 	release, err := c.Release(context.Background(), id)
 	if err != nil {
 		t.Fatal(err)
