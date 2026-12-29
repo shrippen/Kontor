@@ -30,6 +30,7 @@ type historyData struct {
 	Of   *historyRow // the run listed alone, by one of its changes, or nil
 
 	Newer, Older string // addresses of the pages beside this one, or ""
+	ReadOnly     bool   // nothing can be taken back now
 }
 
 // changeData is the page of one change; Ask is what it asks about, or nil.
@@ -39,6 +40,8 @@ type changeData struct {
 	Ask    *question
 	Run    backData    // the run it was made in
 	Cause  *historyRow // the change its Why speaks of, or nil
+
+	ReadOnly bool // nothing can be taken back now
 }
 
 // historyPage lists the changes, latest first (A-02), or those of one run.
@@ -66,7 +69,7 @@ func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := historyData{Days: days(rows)}
+	data := historyData{Days: days(rows), ReadOnly: !s.history.Writes()}
 	if run > 0 && len(rows) > 0 {
 		data.Of = &rows[0]
 	}
@@ -118,7 +121,7 @@ func (s *server) changePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	data := changeData{historyRow: *row, Digest: digestOf(row.Change, row.View)}
+	data := changeData{historyRow: *row, Digest: digestOf(row.Change, row.View), ReadOnly: !s.history.Writes()}
 	if data.Run, err = s.runOf(row.Library, row.Change.Run); err != nil {
 		s.fail(w, err)
 		return

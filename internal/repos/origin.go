@@ -50,15 +50,19 @@ func (r *Changes) ImportOf(folder string) (int64, error) {
 	return id, err
 }
 
+// lastBrought is the last change that brought an album to a folder or took one
+// away. + keeps state off its index: most changes are applied, few of the folder.
+const lastBrought = `SELECT id, kind, folder, turn FROM changes WHERE library = ?1 AND (folder = ?2 OR replaces <> '' AND replaces = ?2)
+	AND (kind IN (?3, ?4) OR kind = ?5 AND folder <> replaces) AND +state = ?6 AND turn < ?7
+	ORDER BY turn DESC LIMIT 1`
+
 // trace is ImportOf before the turn until, with where the album lay since then. until
 // gets earlier with each move: there and back again ends too.
 func (r *Changes) trace(folder string, until int64) (int64, []stay, error) {
 	// The last change that brought an album to the folder or took one away.
 	var last model.Change
 	var at int64
-	err := r.db.QueryRow(`SELECT id, kind, folder, turn FROM changes WHERE library = ?1 AND (folder = ?2 OR replaces = ?2)
-		AND (kind IN (?3, ?4) OR kind = ?5 AND folder <> replaces) AND state = ?6 AND turn < ?7
-		ORDER BY turn DESC LIMIT 1`,
+	err := r.db.QueryRow(lastBrought,
 		r.library, folder, model.ChangeImport, model.ChangeRemove, model.ChangeMove, model.StateApplied, until).
 		Scan(&last.ID, &last.Kind, &last.Folder, &at)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
