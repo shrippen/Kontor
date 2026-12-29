@@ -55,8 +55,9 @@ type Side struct {
 	SampleRate, BitDepth int // the lowest of its tracks
 	Length               time.Duration
 	Compilation          bool
-	Doubted              bool // lossless files that look made from lossy ones (Z-10)
-	Others               int  // files that are no audio, which go with it
+	Doubted              bool     // lossless files that look made from lossy ones (Z-10)
+	Others               int      // files that are no audio, which go with it
+	OtherNames           []string // of those
 	Cover                bool
 	Lyrics, Rated        int      // of what only it has: tracks
 	Kept                 []string // and protected fields
@@ -502,7 +503,7 @@ func (s *Service) sideOf(ctx context.Context, one twin) (Side, error) {
 	if err != nil || !asRead {
 		return out, err
 	}
-	out.Others, out.stamp = files.others, files.stamp
+	out.Others, out.OtherNames, out.stamp = len(files.others), files.others, files.stamp
 	return out, nil
 }
 
@@ -516,8 +517,8 @@ func lowest(a, b int) int {
 
 // filesNow is what is in the folders of an album now.
 type filesNow struct {
-	stamp  string // of name, size and time of every file
-	others int    // files that are no audio
+	stamp  string   // of name, size and time of every file
+	others []string // files that are no audio
 }
 
 // filesOf reads the folders. asRead says that the audio files are those of songs,
@@ -529,7 +530,7 @@ func (s *Service) filesOf(ctx context.Context, folders []string, songs []model.S
 	}
 
 	hash := sha256.New()
-	audio, total := 0, 0
+	audio := 0
 	for _, folder := range folders {
 		names, err := scan.Names(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
 		if err != nil {
@@ -545,20 +546,30 @@ func (s *Service) filesOf(ctx context.Context, folders []string, songs []model.S
 			if err != nil {
 				return out, false, nil
 			}
-			total++
 			_ = json.NewEncoder(hash).Encode([]any{rel, file.Size, file.Changed.UnixNano()})
 			if song, ok := known[rel]; ok && (song.Size != file.Size || song.Changed.UnixNano() != file.Changed.UnixNano()) {
 				return out, false, nil
 			} else if ok {
 				audio++
+			} else {
+				out.others = append(out.others, inSide(folders, folder, name))
 			}
 		}
 		if songs != nil && !s.noNewAudio(folder, names, known) {
 			return out, false, nil
 		}
 	}
-	out.stamp, out.others = hex.EncodeToString(hash.Sum(nil)), total-audio
+	out.stamp = hex.EncodeToString(hash.Sum(nil))
 	return out, songs == nil || audio == len(songs), nil
+}
+
+// inSide is how a file of one of the folders of an album is named: with that
+// folder, where there are several.
+func inSide(folders []string, folder, name string) string {
+	if len(folders) == 1 {
+		return name
+	}
+	return path.Join(path.Base(folder), name)
 }
 
 // noNewAudio says whether every audio file of a folder and of those below it is

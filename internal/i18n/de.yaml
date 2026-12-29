@@ -767,6 +767,13 @@ revised.tag.BARCODE: Barcode
 revised.tag.MUSICBRAINZ_ALBUMID: Eintrag
 revised.tag.TITLE: Titel
 revised.tag.ARTIST: Künstler
+keys.title: "Tastenkürzel"
+keys.quick: "überall suchen"
+keys.help: "diese Liste"
+keys.search: "im Suchfeld suchen"
+keys.cap.ctrl: "Strg"
+keys.cap.shift: "Umschalt"
+keys.cap.space: "Leertaste"
 keys.album: "nächster, voriger Eintrag"
 keys.choose: "Treffer wählen"
 keys.preview: "aufklappen, Vorschau"
@@ -942,7 +949,9 @@ inbox.upload.folder: Ordner
 inbox.upload.files: Oder Dateien, auch ein ZIP
 inbox.upload.send: Hochladen
 inbox.upload.landing: "Übertragen, wird abgelegt …"
-inbox.upload.done: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist; bei „Bootlegs“ (bootleg) kann es 10 Minuten dauern, bei „Nochmal suchen“ (prepare) länger, wenn dort viele warten."
+inbox.upload.done: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist."
+inbox.upload.done.bootleg: "Hochgeladen. Der Ordner erscheint in der Liste; bei „Bootlegs“ (bootleg) kann das 10 Minuten dauern."
+inbox.upload.done.prepare: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist; warten in „Nochmal suchen“ (prepare) viele, dauert das länger."
 inbox.upload.lost: "Kontor antwortet nicht mehr. Der Ordner liegt entweder ganz im Eingang oder gar nicht; lade die Seite nach der Wartezeit neu."
 inbox.upload.broken: "Das Hochladen ist abgebrochen; im Eingang ist nichts davon. Der Grund steht im Log, wenn Kontor ihn kennt."
 inbox.upload.readonly: "Nicht hochgeladen: Kontor schreibt gerade nicht („nur lesen“)."

@@ -25,6 +25,10 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
   html:not(.js) .filter-toggle{display:none}
 }
 @media(max-width:640px){.nav-links,.keys{display:none}}
+/* The list of the keys names what works on the page shown (keyhelp.go). */
+.keys-list>[data-needs]{display:none}
+:root:has([data-item]) .keys-list>[data-needs=item],:root:has(main input[type=search]) .keys-list>[data-needs=search],
+:root:has(#player:not([hidden])) .keys-list>[data-needs=player],:root:has([data-settime]) .keys-list>[data-needs=stamp]{display:list-item}
 @media(min-width:641px) and (max-width:1000px){.nav-inner.is-wrap>.nav-links{order:1;flex:1 0 100%}}
 [data-item]{scroll-margin-top:5rem}
 /* What a key scrolls to stays above the menu of a phone. */

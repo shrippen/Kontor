@@ -766,6 +766,13 @@ revised.tag.BARCODE: Barcode
 revised.tag.MUSICBRAINZ_ALBUMID: Entry
 revised.tag.TITLE: Title
 revised.tag.ARTIST: Artist
+keys.title: "Keyboard shortcuts"
+keys.quick: "search everything"
+keys.help: "this list"
+keys.search: "go to the search field"
+keys.cap.ctrl: "Ctrl"
+keys.cap.shift: "Shift"
+keys.cap.space: "Space"
 keys.album: "next, previous entry"
 keys.choose: "choose a release"
 keys.preview: "open, preview"
@@ -942,7 +949,9 @@ inbox.upload.folder: Folder
 inbox.upload.files: Or files, also a ZIP
 inbox.upload.send: Upload
 inbox.upload.landing: "Sent, being put in place …"
-inbox.upload.done: "Uploaded. The folder shows in the list once it was searched; under “Bootlegs” (bootleg) that can take 10 minutes, under “Search again” (prepare) longer if many wait there."
+inbox.upload.done: "Uploaded. The folder shows in the list once it was searched."
+inbox.upload.done.bootleg: "Uploaded. The folder shows in the list; under “Bootlegs” (bootleg) that can take 10 minutes."
+inbox.upload.done.prepare: "Uploaded. The folder shows in the list once it was searched; that takes longer if many wait under “Search again” (prepare)."
 inbox.upload.lost: "Kontor no longer answers. The folder is in the inbox either whole or not at all; reload the page after the waiting time."
 inbox.upload.broken: "The upload broke off; nothing of it is in the inbox. The log says why, if Kontor knows."
 inbox.upload.readonly: "Not uploaded: Kontor does not write now (read-only)."

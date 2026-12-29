@@ -13,12 +13,13 @@
 {{if ne .Page "anmelden"}}<script src="/static/player.js" type="module"></script>
 <script src="/static/swap.js" type="module"></script>
 <script src="/static/quick.js" type="module"></script>
+<script src="/static/help.js" type="module"></script>
 {{end}}</head>
 <body>
 <nav class="nav brand-on" aria-label="{{t .Lang "nav.label"}}"><div class="nav-inner is-wrap">
   {{if eq .Page "anmelden"}}<span class="nav-brand">Kontor</span>{{else}}<a class="nav-brand" href="/">Kontor</a>
   <div class="nav-links">{{range .Items}}{{template "menu-item" (list $.Lang .)}}{{end}}</div>
-  <form class="nav-tools" method="post" action="/abmelden"><a class="btn btn-outline btn-sm" href="/suche" data-quick aria-keyshortcuts="Control+K Meta+K">{{t .Lang "quick.title"}}</a><button class="btn btn-quiet btn-sm">{{t .Lang "signin.out"}}</button></form>{{end}}
+  <form class="nav-tools" method="post" action="/abmelden"><a class="btn btn-outline btn-sm" href="/suche" data-quick aria-keyshortcuts="Control+K Meta+K">{{t .Lang "quick.title"}}</a><a class="btn btn-quiet btn-sm keys" href="#keys" data-help aria-keyshortcuts="?" aria-label="{{t .Lang "keys.title"}}" title="{{t .Lang "keys.title"}}">?</a><button class="btn btn-quiet btn-sm">{{t .Lang "signin.out"}}</button></form>{{end}}
 </div></nav>
 {{if ne .Page "anmelden"}}{{template "scan" .}}{{end}}
 <main id="view">{{template "page" .}}</main>
@@ -29,6 +30,11 @@
   </div>
   <p class="field-hint" id="quick-said" role="status"></p>
   <div class="dialog-actions"><button type="button" class="btn btn-quiet btn-sm" data-quick-close>{{t .Lang "quick.close"}}</button></div>
+</dialog>{{end}}
+{{if ne .Page "anmelden"}}<dialog class="dialog" id="keys" aria-labelledby="keys-title">
+  <h3 id="keys-title">{{t .Lang "keys.title"}}</h3>
+  <ul class="reasons keys-list">{{range .Keys}}<li{{with .Needs}} data-needs="{{.}}"{{end}}>{{template "key-hint" (list $.Lang .)}}</li>{{end}}</ul>
+  <div class="dialog-actions"><button type="button" class="btn btn-quiet btn-sm" data-help-close>{{t .Lang "quick.close"}}</button></div>
 </dialog>{{end}}
 {{if ne .Page "anmelden"}}<script src="/static/keys.js" defer></script>{{end}}
 {{if ne .Page "anmelden"}}<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{range .BarItems}}{{template "menu-item" (list $.Lang .)}}{{end}}<details class="dropdown"><summary{{if .MoreOn}} aria-current="true"{{end}}>{{t .Lang "nav.more"}}</summary><div class="menu">{{range .MoreItems}}{{template "menu-item" (list $.Lang .)}}{{end}}</div></details></nav>{{end}}

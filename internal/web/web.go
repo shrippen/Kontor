@@ -251,6 +251,7 @@ type view struct {
 	Shelf string     // the one of them the page is about, or ""
 	Shut  model.Shut // the folders of its library, or of the music, that nobody may look into
 	Menu  menu.Counts
+	Keys  []keyHint // of the list "?" opens
 
 	Counted bool // Menu holds the numbers; they can be missing
 }
@@ -285,6 +286,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 		return
 	}
 	v.Shut = shut.Told()
+	v.Keys = pageKeys(v.Data)
 	s.count(&v)
 	var out strings.Builder
 	err = s.pages[v.Page].Execute(&out, v)

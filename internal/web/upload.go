@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"kontor/internal/services/change"
@@ -26,6 +27,7 @@ const (
 	// uploadKey carries what became of the upload back to the page; the
 	// texts are inbox.upload.<value>.
 	uploadKey  = "hochgeladen"
+	uploadLane = "fach" // the lane it went to, of a done one
 	uploadDone = "done"
 	uploadBig  = "toobig"
 )
@@ -56,7 +58,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 	// Not read, so a browser without the page's script may show a broken
 	// connection instead of the text; the script checks before it sends.
 	if r.ContentLength > uploadLimit {
-		toInbox(w, r, uploadBig)
+		toInbox(w, r, uploadBig, "")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, uploadLimit)
@@ -81,7 +83,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 		return in.next()
 	}
 	folder, failed := s.inbox.Take(in.lane, in.name, next)
-	why := uploadDone
+	why, lane := uploadDone, in.lane
 	if failed != nil {
 		if why = whyNot(failed); why == "" {
 			slog.Error("upload", "folder", folder, "err", failed)
@@ -90,16 +92,21 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 			// The page does not name the file, the log does.
 			slog.Info("upload refused", "folder", folder, "why", failed)
 		}
+		lane = ""
 		// The browser reads no answer before it has sent everything.
 		_, _ = io.Copy(io.Discard, r.Body)
 	} else {
 		slog.Info("upload done", "folder", folder)
 	}
-	toInbox(w, r, why)
+	toInbox(w, r, why, lane)
 }
 
-func toInbox(w http.ResponseWriter, r *http.Request, why string) {
-	http.Redirect(w, r, "/eingang?"+url.Values{uploadKey: {why}}.Encode(), http.StatusSeeOther)
+func toInbox(w http.ResponseWriter, r *http.Request, why, lane string) {
+	query := url.Values{uploadKey: {why}}
+	if lane != "" {
+		query.Set(uploadLane, lane)
+	}
+	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
 }
 
 func whyNot(err error) string {
@@ -208,9 +215,15 @@ func fileOf(disposition string) (string, bool) {
 	return strings.ReplaceAll(strings.TrimSuffix(rest, `"`), "%22", `"`), true
 }
 
+// lanesSlow are the lanes where an upload shows late; the page says so.
+var lanesSlow = []string{"bootleg", "prepare"}
+
 // uploadSaid is what the page says of the upload before it, or "".
 func uploadSaid(r *http.Request) string {
-	why := r.URL.Query().Get(uploadKey)
+	why, lane := r.URL.Query().Get(uploadKey), r.URL.Query().Get(uploadLane)
+	if why == uploadDone && slices.Contains(lanesSlow, lane) {
+		return why + "." + lane
+	}
 	if why == uploadDone || why == uploadBig || why == "broken" {
 		return why
 	}
