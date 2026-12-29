@@ -37,6 +37,9 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
   every fix Kontor needs goes there as its own branch with a test, merged into `kontor`, and is
   offered upstream (sentriz/wrtag) only after the owner's yes for each PR. Kontor keeps no
   workaround for what the fork fixes.
+- go-taglib comes from the fork github.com/shrippen/go-taglib, branch `kontor`, by the same rule
+  (owner, 29.12.2026): TagLib in WebAssembly could not go past 2 GiB. Its `taglib.wasm` is built
+  with `build/build-docker.sh`.
 - beets cleans the name before it adds the extension: `T.N.T.` becomes `T.N.T_.flac`.
 - The owner's rules are in beets' syntax in `kontor.yaml`; never put a rule into the code. Their
   `%if{year,…}` is always true (`year`, not `$year`), so a missing year is `[0000]`. The same
