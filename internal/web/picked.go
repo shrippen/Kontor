@@ -13,6 +13,7 @@ import (
 // that is kept at once: no tick can be lost by a filter or another page.
 //
 //	/bibliothek?auswahl=1 ─► POST /auswahl?<filters> ─► /bibliothek?<filters>#a-3
+//	/bibliothek?nur=1: the picked albums, to drop one by one
 const (
 	pickPath  = "/auswahl"
 	pickParam = "auswahl" // the wall shows the buttons
@@ -35,9 +36,11 @@ type pickedCard struct {
 
 // wallPick is what the wall knows of the pick.
 type wallPick struct {
-	Picking bool   // the buttons show
+	Picking bool   // picking was asked for
+	Choose  bool   // each album has its button
 	Only    bool   // only the picked albums are listed
 	Count   int    // picked, over all pages and filters
+	Unseen  int    // of them, not on this page
 	Action  string // address of its forms, with the filters of the wall
 	Start   string // address that shows the buttons, or hides them
 	OnlyAt  string // address that lists the picked alone, or all again
@@ -53,12 +56,16 @@ func wallQuery(params url.Values) library.Query {
 
 // found lists the albums the wall of this address shows, over all pages.
 func found(cards []model.Card, params url.Values, picked map[string]bool) []model.Card {
-	out := library.Find(cards, wallQuery(params))
+	return library.Find(viewed(cards, params, picked), wallQuery(params))
+}
+
+// viewed are the cards the wall filters: all, or the picked ones.
+func viewed(cards []model.Card, params url.Values, picked map[string]bool) []model.Card {
 	if !params.Has(onlyParam) {
-		return out
+		return cards
 	}
-	kept := out[:0]
-	for _, c := range out {
+	kept := make([]model.Card, 0, len(picked))
+	for _, c := range cards {
 		if picked[c.Folder] {
 			kept = append(kept, c)
 		}
@@ -87,8 +94,35 @@ func wallPickOf(params url.Values, picked map[string]bool) wallPick {
 		}
 		return with(without(params, pageField), key, value)
 	}
-	return wallPick{Picking: params.Has(pickParam), Only: params.Has(onlyParam), Count: len(picked),
-		Action: pickPath + "?" + params.Encode(), Start: flip(pickParam), OnlyAt: flip(onlyParam)}
+	picking, only := params.Has(pickParam), params.Has(onlyParam)
+	return wallPick{Picking: picking, Choose: picking || only, Only: only, Count: len(picked),
+		Action: pickPath + "?" + params.Encode(), Start: flip(pickParam), OnlyAt: onlyAt(params)}
+}
+
+// onlyAt leads to all picked albums, so without search and filters, or from
+// there back to all albums. Look and order stay.
+func onlyAt(params url.Values) string {
+	out := url.Values{}
+	for _, key := range []string{lookParam, "sortierung", pickParam} {
+		if params.Has(key) {
+			out[key] = params[key]
+		}
+	}
+	if !params.Has(onlyParam) {
+		out.Set(onlyParam, "1")
+	}
+	return "?" + out.Encode()
+}
+
+// pickedAmong counts the picked of the cards shown.
+func pickedAmong(cards []pickedCard) int {
+	n := 0
+	for _, c := range cards {
+		if c.Picked {
+			n++
+		}
+	}
+	return n
 }
 
 // marked puts the pick on the cards of a page.
@@ -109,6 +143,18 @@ func (s *server) pickAlbums(w http.ResponseWriter, r *http.Request) {
 	if err := s.keepPick(r.PostForm, params); err != nil {
 		s.fail(w, err)
 		return
+	}
+
+	// The view of the picked ends with the last of them.
+	if params.Has(onlyParam) {
+		picked, err := s.pickedSet()
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		if len(picked) == 0 {
+			params.Del(onlyParam)
+		}
 	}
 
 	to := "/bibliothek?" + params.Encode()

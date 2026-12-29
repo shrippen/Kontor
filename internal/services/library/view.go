@@ -88,13 +88,60 @@ type keyed struct {
 }
 
 func fits(c model.Card, q Query, text string) bool {
+	return fitsDecade(c, q) && fitsQuality(c, q) && fitsWords(c, q) && named(c, text)
+}
+
+func fitsDecade(c model.Card, q Query) bool {
 	switch {
-	case q.Decade == NoYear && c.Year != 0, q.Decade > 0 && Decade(c.Year) != q.Decade:
-		return false
-	case q.Quality != "" && c.Quality != q.Quality, q.Words != "" && c.Words != q.Words:
-		return false
+	case q.Decade == NoYear:
+		return c.Year == 0
+	case q.Decade > 0:
+		return Decade(c.Year) == q.Decade
 	}
+	return true
+}
+
+func fitsQuality(c model.Card, q Query) bool { return q.Quality == "" || c.Quality == q.Quality }
+
+func fitsWords(c model.Card, q Query) bool { return q.Words == "" || c.Words == q.Words }
+
+// named says whether artist or title hold the text, which is in lower case.
+func named(c model.Card, text string) bool {
 	return text == "" || strings.Contains(strings.ToLower(c.Artist+" "+c.Title), text)
+}
+
+// FilterCounts is how many albums each value of a filter would show.
+type FilterCounts struct {
+	Decades   map[int]int // every decade of the cards, also with 0
+	Qualities map[model.Quality]int
+	Words     map[model.Words]int
+}
+
+// Count counts for each filter the cards that fit q but for that filter's own
+// value: what a click on a value shows.
+func Count(cards []model.Card, q Query) FilterCounts {
+	out := FilterCounts{Decades: map[int]int{}, Qualities: map[model.Quality]int{}, Words: map[model.Words]int{}}
+	text := strings.ToLower(q.Text)
+	for _, c := range cards {
+		decade, quality, words := fitsDecade(c, q), fitsQuality(c, q), fitsWords(c, q)
+		hit := named(c, text)
+
+		out.Decades[Decade(c.Year)] += one(hit && quality && words)
+		if hit && decade && words {
+			out.Qualities[c.Quality]++
+		}
+		if hit && decade && quality {
+			out.Words[c.Words]++
+		}
+	}
+	return out
+}
+
+func one(yes bool) int {
+	if yes {
+		return 1
+	}
+	return 0
 }
 
 func byName(a, b keyed) int {

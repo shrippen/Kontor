@@ -7,6 +7,7 @@ import (
 	"html"
 	"html/template"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
@@ -239,8 +240,9 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 	shown, part := cutList(list, pageSize, pageAddress(params, pageField, ""))
 	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(list), Cards: marked(shown, picked), Pick: wallPickOf(params, picked), Back: part.Back, More: part.More}
 	data.Pick.Loud = s.albumCare.CanLoud()
-	data.Decades, data.Qualities, data.Words = facets(cards, params)
-	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != ""} {
+	data.Pick.Unseen = len(picked) - pickedAmong(data.Cards)
+	data.Decades, data.Qualities, data.Words = facets(cards, params, picked)
+	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != "", data.Pick.Only} {
 		if set {
 			data.Set++
 		}
@@ -264,29 +266,18 @@ func looks(params url.Values, usual, other, value string) []look {
 	return []look{{usual, with(first, lookParam, ""), !on}, {other, with(first, lookParam, value), on}}
 }
 
-// facets counts the albums per decade, quality and reach of lyrics.
-func facets(cards []model.Card, params url.Values) (decades, qualities, words []facet) {
-	byDecade, byQuality, byWords := map[int]int{}, map[string]int{}, map[string]int{}
-	for _, c := range cards {
-		byDecade[library.Decade(c.Year)]++
-		byQuality[string(c.Quality)]++
-		byWords[string(c.Words)]++
-	}
-
-	for _, d := range slices.Backward(slices.Sorted(func(yield func(int) bool) {
-		for d := range byDecade {
-			if !yield(d) {
-				return
-			}
-		}
-	})) {
-		decades = append(decades, toggle(params, "jahrzehnt", strconv.Itoa(d), byDecade[d]))
+// facets counts the albums per decade, quality and reach of lyrics, among
+// those the search and the other filters leave.
+func facets(cards []model.Card, params url.Values, picked map[string]bool) (decades, qualities, words []facet) {
+	tally := library.Count(viewed(cards, params, picked), wallQuery(params))
+	for _, d := range slices.Backward(slices.Sorted(maps.Keys(tally.Decades))) {
+		decades = append(decades, toggle(params, "jahrzehnt", strconv.Itoa(d), tally.Decades[d]))
 	}
 	for _, key := range legendOrder["quality"] {
-		qualities = append(qualities, toggle(params, "qualitaet", key, byQuality[key]))
+		qualities = append(qualities, toggle(params, "qualitaet", key, tally.Qualities[model.Quality(key)]))
 	}
 	for _, key := range legendOrder["words"] {
-		words = append(words, toggle(params, "texte", key, byWords[key]))
+		words = append(words, toggle(params, "texte", key, tally.Words[model.Words(key)]))
 	}
 	return decades, qualities, words
 }

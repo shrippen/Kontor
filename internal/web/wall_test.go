@@ -1,0 +1,213 @@
+package web_test
+
+import (
+	"database/sql"
+	"fmt"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+// wallSite has albums of two decades, two qualities and two reaches of
+// lyrics, half of each name "Alpha" or "Beta".
+func wallSite(t *testing.T, count int) (*httptest.Server, *sql.DB) {
+	t.Helper()
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	var entries []model.Entry
+	for i := range count {
+		a := model.Album{Folder: fmt.Sprintf("A/%03d", i), Artist: []string{"Alpha", "Beta"}[i%2], Title: fmt.Sprintf("T%03d", i),
+			Year: 1990 + 10*(i/2%2), Codec: []string{"flac", "mp3"}[i/4%2], Tracks: 1}
+		if i%3 == 0 {
+			a.Lyrics, a.Synced = 1, 1
+		}
+		entries = append(entries, model.Entry{Album: a})
+	}
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	return serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t))), d
+}
+
+var (
+	facetLink = regexp.MustCompile(`<a href="(\?[^"]*)">[^<]*<small>(\d+)</small></a>`)
+	foundText = regexp.MustCompile(`aria-live="polite">(\d+) Alben<`)
+)
+
+// The number beside a filter is what a click on it shows, with a search, other
+// filters and the picked view.
+func TestFacetCounts(t *testing.T) {
+	server, d := wallSite(t, 24)
+	if err := repos.NewAlbums(d).Pick([]string{"A/000", "A/001", "A/002", "A/007", "A/012"}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, address := range []string{"", "?q=alpha", "?q=alpha&jahrzehnt=1990", "?qualitaet=hires&texte=none", "?q=beta&nur=1", "?nur=1&jahrzehnt=2000", "?q=nothing"} {
+		_, body := get(t, server, "/bibliothek"+address, "de")
+		links := facetLink.FindAllStringSubmatch(body, -1)
+		if len(links) == 0 {
+			t.Fatal("no filters:", body)
+		}
+		for _, link := range links {
+			to := html.UnescapeString(link[1])
+			// The picked view drops search and filters; its number is all of the pick.
+			_, shown := get(t, server, "/bibliothek"+to, "de")
+			if got := foundText.FindStringSubmatch(shown); got == nil || got[1] != link[2] {
+				t.Errorf("%q: %s says %s and shows %v", address, to, link[2], got)
+			}
+		}
+	}
+
+	_, body := get(t, server, "/bibliothek?q=alpha", "de")
+	if !strings.Contains(body, "jahrzehnt=1990&amp;q=alpha\">1990<small>6</small>") {
+		t.Error("the search does not count:", body)
+	}
+}
+
+// The bar says how many of the picked are not to be seen; the view of the
+// picked shows exactly them, each to be dropped, whatever was filtered.
+func TestPickedView(t *testing.T) {
+	server, d := wallSite(t, 8)
+
+	if _, body := get(t, server, "/bibliothek", "de"); strings.Contains(body, "nur=1") {
+		t.Error("an entry without a pick:", body)
+	}
+	if err := repos.NewAlbums(d).Pick([]string{"A/000", "A/001", "A/002"}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := get(t, server, "/bibliothek?q=alpha&jahrzehnt=1990", "de")
+	if !strings.Contains(body, "3 Alben ausgewählt, 2 davon hier nicht zu sehen") {
+		t.Error("hidden ones not told:", body)
+	}
+	if !strings.Contains(body, `<a href="?nur=1">Ausgewählt<small>3</small></a>`) {
+		t.Error("no entry that drops the search:", body)
+	}
+
+	_, body = get(t, server, "/bibliothek?nur=1", "de")
+	for _, want := range []string{`<a href="?" aria-current="true">Ausgewählt`, "Alle abwählen", "3 Alben ausgewählt</span>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q in the view:\n%s", want, body)
+		}
+	}
+	if n := strings.Count(body, `aria-pressed="true"`); n != 3 || strings.Contains(body, `name="alle"`) {
+		t.Errorf("%d buttons to drop: %s", n, body)
+	}
+
+	// The view stays while something is in it, and ends with the last.
+	code, at := postLocation(t, server, "/auswahl?nur=1", url.Values{"album": {"A/000"}, "wie": {"weg"}, "stelle": {"a-0"}})
+	if code != http.StatusSeeOther || at != "/bibliothek?nur=1#a-0" {
+		t.Errorf("after one: %d to %s", code, at)
+	}
+	if _, at := postLocation(t, server, "/auswahl?nur=1", url.Values{"leeren": {"1"}}); at != "/bibliothek?" {
+		t.Errorf("after all: %s", at)
+	}
+}
+
+const searchBox = `document.querySelector("form[data-typing] input[type=search]")`
+
+// typeText types into what has the focus.
+func (b *chromeTab) typeText(text string) { b.call("Input.insertText", map[string]any{"text": text}) }
+
+// focusSearch puts the cursor into the search of the page.
+func (b *chromeTab) focusSearch() {
+	b.t.Helper()
+	b.wait(searchBox + ` && document.readyState === "complete"`)
+	b.eval(searchBox + `.focus()`)
+}
+
+// The wall searches while it is typed in: field, cursor and text stay, no
+// entry of the history is added, and what plays goes on.
+func TestTypingInBrowser(t *testing.T) {
+	demand(t)
+	server, _, _ := soundSite(t)
+	requests := counted(server)
+	b := signedIn(t, server, "/album/Cy/Tones%20&%20more")
+	b.wait(`document.querySelector("[data-queue]") && !document.querySelector("[data-queue]").hidden`)
+	b.eval(`window.loadedOnce = true; document.querySelector("[data-queue]").click()`)
+	b.plays()
+	b.eval(`document.querySelector(".nav-links a[href='/bibliothek']").click()`)
+	b.wait(`location.pathname === "/bibliothek" && document.querySelector(".cover-wall")`)
+	b.focusSearch()
+	entries := b.eval(`history.length`)
+
+	const found = `document.querySelector("[data-part=found]").textContent.trim()`
+	b.typeText("zzz")
+	b.wait(found + ` === "0 Alben" && !document.querySelector(".cover-wall")`)
+	b.wait(`[...document.querySelectorAll("#filter small")].every((n) => n.textContent === "0")`)
+	b.wait(`new URLSearchParams(location.search).get("q") === "zzz"`)
+	b.wait(searchBox + ` === document.activeElement && ` + searchBox + `.value === "zzz"`)
+
+	// The cursor stays where it was, also in the middle.
+	b.eval(searchBox + `.setSelectionRange(1, 3)`)
+	b.typeText("on")
+	b.wait(found + ` === "0 Alben" && new URLSearchParams(location.search).get("q") === "zon"`)
+	b.wait(searchBox + `.selectionStart === 3 && document.activeElement === ` + searchBox)
+
+	b.eval(searchBox + `.select()`)
+	b.typeText("ton")
+	b.wait(found + ` === "1 Alben" && document.querySelector(".cover-wall")`)
+
+	// Enter searches in place.
+	b.typeText("es")
+	b.key("Enter", 13, false)
+	b.wait(`new URLSearchParams(location.search).get("q") === "tones" && document.activeElement === ` + searchBox)
+	if got := b.eval(`history.length`); got != entries {
+		t.Errorf("history grew from %v to %v", entries, got)
+	}
+	b.plays()
+	b.wait(`window.loadedOnce`)
+	if got := requests.of("GET /bibliothek"); got > 6 {
+		t.Errorf("asked %d times", got)
+	}
+
+	// Back leaves the wall, and forward shows it as searched.
+	b.eval(`history.back()`)
+	b.wait(`location.pathname.startsWith("/album/")`)
+	b.eval(`history.forward()`)
+	b.wait(`location.search.includes("q=tones") && ` + searchBox + `?.value === "tones" && document.querySelector(".cover-wall")`)
+	b.noErrors()
+}
+
+// An answer that comes after more was typed is dropped.
+func TestTypingLateAnswer(t *testing.T) {
+	demand(t)
+	server, _ := wallSite(t, 8)
+	gate, asked := make(chan struct{}), make(chan struct{})
+	release := sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(release)
+	inner := server.Config.Handler
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("q") == "alpha" {
+			close(asked)
+			<-gate // answered even if the browser gave up
+		}
+		inner.ServeHTTP(w, r)
+	})
+	b := signedIn(t, server, "/bibliothek")
+	b.focusSearch()
+
+	b.typeText("alpha")
+	select {
+	case <-asked:
+	case <-time.After(browserWait):
+		t.Fatal("not asked")
+	}
+	b.typeText(" t001")
+	release()
+	b.wait(`document.querySelector("[data-part=found]").textContent.trim() === "0 Alben"`)
+	time.Sleep(settle)
+	b.wait(`document.querySelector("[data-part=found]").textContent.trim() === "0 Alben" && ` + searchBox + `.value === "alpha t001"`)
+	b.noErrors()
+}
