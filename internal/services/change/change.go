@@ -288,8 +288,14 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 			return change, err
 		}
 	}
+	back := plan.Reverse(change)
+	if fillsInbox(back) {
+		if err := s.PresentInbox(); err != nil {
+			return change, err
+		}
+	}
 
-	reverse, err := s.Preview(plan.Reverse(change), model.OriginOwner)
+	reverse, err := s.Preview(back, model.OriginOwner)
 	if err != nil {
 		return reverse, err
 	}

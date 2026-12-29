@@ -3,6 +3,7 @@ package change
 import (
 	"crypto/rand"
 	"errors"
+	"slices"
 
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
@@ -13,8 +14,8 @@ import (
 // The mark tells the inbox from an empty mount point, as that of the library.
 // The inbox is that of all libraries; the service of the music keeps its mark.
 //
-//	stored   folder          upload
-//	none     none            lays a new one
+//	stored   folder          upload, undo of an import
+//	none     none            lays a new one (the upload)
 //	none     x               takes x over
 //	x        x               goes on
 //	x        none or y       refused until "kontor adopt"
@@ -37,6 +38,11 @@ func (s *Service) PresentInbox() error {
 		return ErrInbox
 	}
 	return nil
+}
+
+// fillsInbox says whether a change brings files into the inbox.
+func fillsInbox(change model.Change) bool {
+	return slices.ContainsFunc(change.Steps, func(s model.Step) bool { return s.To.Root == model.RootInbox })
 }
 
 // MarkInbox gives an inbox its first mark once it has a file in it: an empty

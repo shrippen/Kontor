@@ -171,3 +171,36 @@ func TestAdoptInbox(t *testing.T) {
 		}
 	}
 }
+
+// Taking an import back brings its folder into the inbox: not onto the disk
+// below the empty mount point. With the inbox there, it goes.
+func TestUndoNeedsTheInbox(t *testing.T) {
+	w := newWorld(t)
+	planned := w.planned(t, ".flac")
+	if err := errors.Join(w.good().MarkInbox(), w.good().Apply(planned.ID)); err != nil {
+		t.Fatal(err)
+	}
+	mark, err := os.ReadFile(w.inboxMark())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.unmount(t)
+	library := w.library(t)
+
+	if _, err := w.good().Undo(planned.ID); !errors.Is(err, change.ErrInbox) {
+		t.Errorf("undo: %v", err)
+	}
+	if left := testkit.Tree(t, w.folders[model.RootInbox]); len(left) != 1 || !maps.Equal(library, w.library(t)) {
+		t.Errorf("something moved: %v", left)
+	}
+	if state := w.state(t, planned.ID); state != model.StateApplied {
+		t.Errorf("state %s", state)
+	}
+
+	if err := os.WriteFile(w.inboxMark(), mark, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.good().Undo(planned.ID); err != nil {
+		t.Errorf("mounted again: %v", err)
+	}
+}
