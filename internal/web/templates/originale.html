@@ -14,14 +14,14 @@
   <noscript><a href="/wartung/originale">{{t $l "scan.reload"}}</a></noscript>
   <form method="post" action="/wartung/originale/stopp"><button class="btn btn-outline btn-sm">{{t $l "originals.stop"}}</button></form>
 </section>
-<script src="/static/kontor.js" defer></script>
+{{template "renew-js"}}<script src="/static/kontor.js" defer></script>
 {{else}}
 {{if or .Reading .Moving}}<section class="callout" data-scan="/wartung/originale/stand" aria-live="polite" data-of="" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar is-indeterminate"><i></i></div>
   <span><span data-scan-text>{{if .Moving}}{{t $l "originals.moving"}}{{else}}{{t $l "originals.reading"}}{{end}}</span> <a href="/wartung/originale" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
   <noscript><a href="/wartung/originale">{{t $l "scan.reload"}}</a></noscript>
 </section>
-<script src="/static/kontor.js" defer></script>{{end}}
+{{template "renew-js"}}<script src="/static/kontor.js" defer></script>{{end}}
 {{with .Checking.Err}}<div role="status">{{template "problem" (list $l (led "problem.failed" (plainText $l .)))}}</div>{{end}}
 {{if and .Checking.Total (lt .Checking.Read .Checking.Total) (not .Checking.Err)}}<p class="callout" role="status">{{t $l "originals.stopped"}}</p>{{end}}
 <form method="post" action="/wartung/originale/pruefen" class="btn-row">{{/* One button is yellow: that for the trash, where it is shown. */}}<button class="btn {{if and .CanMove .Ready (not .Run.Running)}}btn-outline{{else}}btn-accent{{end}}"{{if not .CanCheck}} disabled{{end}}>{{t $l "originals.check"}}</button></form>
@@ -55,7 +55,7 @@
   <p class="sub">{{t $l "originals.run.leave"}}</p>
   <form method="post" action="/wartung/originale/anhalten"><button class="btn btn-outline btn-sm">{{t $l "originals.stop"}}</button></form>
 </section>
-<script src="/static/kontor.js" defer></script>
+{{template "renew-js"}}<script src="/static/kontor.js" defer></script>
 {{else if .Total}}<section class="callout{{if or .Err .Skipped (lt .Seen .Total)}} callout-warn{{end}}"><p>{{if .Back}}{{t $l "originals.run.back" (num $l .Done) (num $l .Total)}}{{else}}{{t $l "originals.run.sum" (num $l .Done) (num $l .Total)}}{{end}} <a href="/verlauf">{{t $l "nav.history"}}</a></p>
   {{if .Err}}{{template "problem-lines" (list $l (led "problem.failed" (plainText $l .Err)))}}{{else if lt .Seen .Total}}<p>{{t $l "originals.run.stopped"}}</p>{{end}}
   {{with .Skipped}}<details class="fold" open><summary>{{t $l "originals.run.skipped" (num $l (len .))}}</summary>

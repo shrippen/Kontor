@@ -42,6 +42,12 @@ func TestAwaitOnlyWhileRunning(t *testing.T) {
 		{"papierkorb", 1, trashData{TrashList: history.TrashList{Counting: true}}, trashData{TrashList: history.TrashList{Counting: true, Failed: "no"}}},
 		{"bilder", 1, pictureData{Choice: library.Choice{Looking: true}}, pictureData{}},
 		{"bilder", 1, pictureData{Choice: library.Choice{Writing: true}}, pictureData{}},
+		// A change that waits or runs, on its page and in the list.
+		{"aenderung", 1, waitingChange(history.Entry{Waiting: true}), waitingChange(history.Entry{})},
+		{"aenderung", 1, waitingChange(history.Entry{Change: model.Change{State: model.StateRunning}}), waitingChange(history.Entry{Change: model.Change{State: model.StateRunning, Cut: true}})},
+		{"verlauf", 1, listedRows(history.Line{Entry: history.Entry{Waiting: true}}), listedRows(history.Line{})},
+		{"verlauf", 1, listedRows(history.Line{Entry: history.Entry{Change: model.Change{State: model.StateReverting}}}), listedRows(history.Line{})},
+		{"verlauf", 1, listedRows(history.Line{Run: &history.Run{BatchSum: model.BatchSum{Busy: 1}}}), listedRows(history.Line{Run: &history.Run{}})},
 	} {
 		for _, state := range []struct {
 			data  any
@@ -62,6 +68,15 @@ func TestAwaitOnlyWhileRunning(t *testing.T) {
 	}
 }
 
+func waitingChange(e history.Entry) changeData {
+	e.ID = 7
+	return changeData{historyRow: historyRow{Line: history.Line{Entry: e}}}
+}
+
+func listedRows(line history.Line) historyData {
+	return historyData{Days: days([]historyRow{{Line: line}})}
+}
+
 // Each fold of a list is told apart from the others, so that a page renewed
 // opens those that were open.
 func TestAwaitFoldsToldApart(t *testing.T) {
@@ -78,7 +93,8 @@ func TestAwaitFoldsToldApart(t *testing.T) {
 		want []string
 	}{
 		{"liedtexte", lyricsData{Found: []lyrics.Row{found("a.flac"), found("b.flac")}}, []string{`data-row="a.flac"`, `data-row="b.flac"`}},
-		{"papierkorb", trashData{TrashList: history.TrashList{Total: 2}, Items: []trashItem{trashed(1), trashed(2)}}, []string{`data-row="1"`, `data-row="2"`}},
+		{"papierkorb", trashData{TrashList: history.TrashList{Total: 2, Bins: []history.TrashBin{{Dir: "/a"}, {Dir: "/b"}}}, Items: []trashItem{trashed(1), trashed(2)}},
+			[]string{`data-row="1"`, `data-row="2"`, `<li data-row="/a">`, `<li data-row="/b">`}},
 	} {
 		var out strings.Builder
 		if err := pages[c.page].ExecuteTemplate(&out, "page", view{Lang: i18n.German, Data: c.data}); err != nil {
@@ -95,7 +111,8 @@ func TestAwaitFoldsToldApart(t *testing.T) {
 // Series on one page, and what Audible parts one into, fold by themselves.
 func TestAwaitVolumesToldApart(t *testing.T) {
 	bundle := []model.ShopVolume{{Title: "All", Part: "1-3"}}
-	state := volumes.State{Known: true, Rows: []model.SeriesState{{Name: "Ebb", Bundles: bundle}, {Name: "Flood", Bundles: bundle}}}
+	many := make([]model.ShopVolume, 7) // more than are told in the line
+	state := volumes.State{Known: true, Rows: []model.SeriesState{{Name: "Ebb", Missing: many, Bundles: bundle}, {Name: "Flood", Missing: many, Bundles: bundle}}}
 	keys := map[string]bool{}
 	for _, series := range []string{"Water", "Fire"} {
 		var out strings.Builder
@@ -106,7 +123,21 @@ func TestAwaitVolumesToldApart(t *testing.T) {
 			keys[found[1]] = true
 		}
 	}
-	if len(keys) != 4 {
-		t.Errorf("4 folds, told apart: %v", keys)
+	if len(keys) != 8 {
+		t.Errorf("8 folds, told apart: %v", keys)
+	}
+}
+
+// The tab of an album with its history waits like the history.
+func TestAlbumHistoryAwaits(t *testing.T) {
+	waiting := history.Line{Entry: history.Entry{Change: model.Change{ID: 7}, Waiting: true}}
+	var out strings.Builder
+	if err := parse()["album"].ExecuteTemplate(&out, "page", view{Lang: i18n.German, Data: albumData{Tab: "verlauf", History: listedRows(waiting).Days}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`data-await="7"`, "/static/await.js"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %s in\n%s", want, out.String())
+		}
 	}
 }

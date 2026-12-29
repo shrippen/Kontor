@@ -242,7 +242,12 @@ func (s *server) scanProgress(library string) (done, total int) {
 func (s *server) task(lang i18n.Lang, one work) task {
 	if one.kind == kindChore {
 		chore := model.Chore(one.key)
-		return task{What: "activity.chore." + one.key, Link: choreLinks[chore]}
+		out := task{What: "activity.chore." + one.key, Link: choreLinks[chore]}
+		// Volumes show on a shelf of audiobooks, which only the settings name.
+		if names := s.books.Names(); chore == model.ChoreVolumes && len(names) > 0 {
+			out.Link = shelfPath(names[0])
+		}
+		return out
 	}
 	out := task{What: "activity.other", Link: "/"}
 	if known, ok := jobTexts[one.kind]; ok {
