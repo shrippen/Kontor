@@ -48,6 +48,18 @@ var ErrNoPicture = model.BadInput("choose a picture first")
 // several.
 var ErrSeveral = plan.ErrSeriesUnclear
 
+// ErrPartList means a part would read as several.
+var ErrPartList = model.BadInput("a part of a series cannot hold a semicolon")
+
+// SeriesLock says why series and part cannot be changed.
+type SeriesLock string
+
+const (
+	SeriesOpen    SeriesLock = ""
+	SeriesUnread  SeriesLock = "unread"  // the book is not read yet as it must be
+	SeriesUnclear SeriesLock = "unclear" // the files do not all name the same one
+)
+
 // Wanted is what the owner asks a book to be.
 type Wanted struct {
 	Seen    string      `json:"seen"` // what the page showed, see Editing.Seen
@@ -76,7 +88,7 @@ type Editing struct {
 	Names   []model.BookSaid // what the files name, if that may be several books
 	One     bool             // the owner said they are one
 	Adopt   []books.BookField
-	Locked  bool // series and part cannot be changed
+	Locked  SeriesLock
 	Reading bool // the catalogue does not know yet what was written
 }
 
@@ -121,8 +133,7 @@ func (s *Care) Editing(library, folder string) (Editing, error) {
 		return out, err
 	}
 
-	// Not known either before a book is read anew.
-	out.Locked = book.SeriesUnclear || book.Said == nil
+	out.Locked = lockOf(book)
 	if mixed(book.Said) {
 		out.Names = book.Said
 	}
@@ -169,11 +180,22 @@ func (e *Editing) fill(lib *tended) (last asked) {
 	maps.Copy(e.Fields, last.wanted.Fields)
 
 	// What was refused does not stand in a field that cannot be typed in.
-	if e.Locked {
+	if e.Locked != SeriesOpen {
 		texts := books.Texts(e.Book.Book)
 		e.Fields[books.FieldSeries], e.Fields[books.FieldPart] = texts[books.FieldSeries], texts[books.FieldPart]
 	}
 	return last
+}
+
+// lockOf is the SeriesLock of a book; in doubt it is locked.
+func lockOf(book model.BookEntry) SeriesLock {
+	switch {
+	case book.Said == nil:
+		return SeriesUnread
+	case book.SeriesUnclear:
+		return SeriesUnclear
+	}
+	return SeriesOpen
 }
 
 // written drops the note of a change that was taken back since, and says
@@ -296,8 +318,8 @@ func (s *Care) AskEdit(library, folder string, want Wanted) error {
 	if !want.One && mixed(now.Book.Said) && !reflect.DeepEqual(was, then) {
 		return books.ErrMixed
 	}
-	if now.Locked && !slices.Equal(was.Series, then.Series) {
-		return ErrSeveral
+	if err := seriesFits(now.Locked, was, then); err != nil {
+		return err
 	}
 
 	// A browser sends no file twice: that of the preview shown stays.
@@ -313,6 +335,19 @@ func (s *Care) AskEdit(library, folder string, want Wanted) error {
 	key := bookKey{library, folder}
 	fixes, _ := s.books.Queues()
 	return jobs.AddData(fixes, askEdit, key.String(), keptEdit{key, want}, s.editWork)
+}
+
+// seriesFits refuses a change of series or part that cannot be written.
+func seriesFits(lock SeriesLock, was, now model.Book) error {
+	switch {
+	case slices.Equal(was.Series, now.Series):
+		return nil
+	case lock != SeriesOpen:
+		return ErrSeveral
+	case len(now.Series) > 0 && strings.Contains(now.Series[0].Part, ";"):
+		return ErrPartList
+	}
+	return nil
 }
 
 // AskWrite queues carrying out the preview the owner saw.

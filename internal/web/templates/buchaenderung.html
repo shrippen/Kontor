@@ -12,6 +12,7 @@
 {{if and .Planned $free}}<section id="vorschau" aria-labelledby="vorschau-titel"><h2 class="h-label" id="vorschau-titel">{{t $l "bookedit.preview"}}</h2>
   {{if .NewCover}}<div class="arrival-cover"><span class="cover-art"><img src="{{shelfURL .Library}}/vorschau/{{.Planned.ID}}" alt="{{t $l "bookedit.cover.new"}}"></span></div>{{end}}
   {{if .DropsImages}}<p class="sub">{{t $l "bookedit.cover.inside"}}</p>{{end}}
+  {{if .DropsTwins}}<p class="sub">{{t $l "bookedit.series.twins"}}</p>{{end}}
   <div class="stack reasons">{{template "steps" (list $l .Steps)}}</div>
   <p class="sub">{{if .Originals}}{{t $l "bookedit.originals"}} {{end}}{{t $l "edit.undo"}}</p>
   <form class="btn-row" method="post" action="{{.Write}}"><input type="hidden" name="change" value="{{.Planned.ID}}">
@@ -32,7 +33,7 @@
     <label class="field"><span class="field-label">{{t $l "arrival.language"}}</span><input class="input" name="sprache"{{if not $free}} disabled{{end}} value="{{.sprache}}" maxlength="50" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "arrival.data.field.asin"}}</span><input class="input" name="asin"{{if not $free}} disabled{{end}} value="{{.asin}}" pattern="[A-Za-z0-9]{10}" autocomplete="off"></label>
   </div>
-  {{if $v.Locked}}<p class="sub">{{t $l "bookedit.series.locked"}}</p>{{end}}
+  {{with $v.Locked}}<p class="sub">{{t $l (print "bookedit.series." .)}}</p>{{end}}
   <label class="field"><span class="field-label">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if not $free}} disabled{{end}} rows="8">
 {{.beschreibung}}</textarea></label>
   <p class="sub">{{t $l "bookedit.about.clear"}}</p>{{end}}

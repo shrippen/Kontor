@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/books"
 	"kontor/internal/testkit"
 )
 
@@ -195,7 +196,7 @@ func TestBookEditPageLocked(t *testing.T) {
 		t.Fatal(err)
 	}
 	begin()
-	body := says(t, server, editFog, "Die Dateien nennen mehrere Reihen oder Teile", "gehen auch Kommentare")
+	body := says(t, server, editFog, "Die Dateien nennen nicht alle dieselbe eine Reihe", "gehen auch Kommentare")
 	for _, field := range []string{`name="reihe" disabled`, `name="teil" disabled`} {
 		if !strings.Contains(body, field) {
 			t.Errorf("no %s", field)
@@ -213,4 +214,56 @@ func TestBookEditPageLocked(t *testing.T) {
 	form.Set("teil", "2")
 	_, to := sendBookEdit(t, server.URL, tokens[server], form, nil)
 	says(t, server, to, "nicht geändert")
+}
+
+// editing serves a book of one series, Saga 1.
+func editing(t *testing.T) (*httptest.Server, *books.Service, url.Values) {
+	t.Helper()
+	server, service, begin, root := fixing(t, map[string]string{"Ann/Fog": "Old."})
+	testkit.Audio(t, filepath.Join(root, "Ann/Fog/a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"},
+		"SERIES": {"Saga"}, "SERIES-PART": {"1"}})
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	return server, service, bookFormOf(says(t, server, editFog))
+}
+
+// What other programs keep for series and part goes too; the preview says so.
+func TestBookEditPageTwins(t *testing.T) {
+	const twins = "andere Programme unter gleichem Namen"
+	server, _, form := editing(t)
+	form.Set("titel", "Mist")
+	sendBookEdit(t, server.URL, tokens[server], form, nil)
+	if body := awaitEdit(t, server, `id="vorschau"`); strings.Contains(body, twins) {
+		t.Error("said of a title")
+	}
+	form.Set("teil", "2")
+	sendBookEdit(t, server.URL, tokens[server], form, nil)
+	awaitEdit(t, server, `id="vorschau"`, twins)
+}
+
+// A part with a semicolon would read as two and lock the field: refused.
+func TestBookEditPagePartList(t *testing.T) {
+	server, _, form := editing(t)
+	form.Set("teil", "1;7")
+	_, to := sendBookEdit(t, server.URL, tokens[server], form, nil)
+	says(t, server, to, "ohne Semikolon")
+}
+
+// Before a book is read anew the page does not claim anything of its files.
+func TestBookEditPageUnread(t *testing.T) {
+	server, service, _ := editing(t)
+	for d, of := range bookServices {
+		if of != service {
+			continue
+		}
+		if _, err := d.Exec("UPDATE books SET said = ''"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := says(t, server, editFog, "erst neu einlesen", `name="teil" disabled`)
+	if strings.Contains(body, "Die Dateien nennen") {
+		t.Error("claims to know the files")
+	}
 }

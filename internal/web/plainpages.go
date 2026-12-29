@@ -56,6 +56,7 @@ var pageWordings = []wording{
 	says("problem.history", `not possible with this change`),
 	says("problem.series", `a field of the book is wrong: a series with two numbers`),
 	says("problem.series.several", `the files name several series or parts`),
+	says("problem.series.part", `a part of a series cannot hold a semicolon`),
 	says("problem.draft", `a field of the book is wrong`),
 	says("problem.offer", `not the newest answer about this book`),
 	says("problem.picture.gone", `this picture is not there any more`),

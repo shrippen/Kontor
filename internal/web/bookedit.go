@@ -40,6 +40,7 @@ type bookEditData struct {
 	Originals       int
 	NewCover        bool // the preview writes a cover
 	DropsImages     bool // and takes the pictures out of the audio files
+	DropsTwins      bool // and what other programs keep for series and part
 	Misplaced       bool // the folder does not fit the path rules
 	Refused         string
 	FailWhy         string // of Failed, where the page has words for it
@@ -48,7 +49,8 @@ type bookEditData struct {
 // bookEditRefused are the reasons a request is refused for that the page explains.
 var bookEditRefused = map[string]error{"aus": books.ErrReadOnly, "laeuft": books.ErrNotNow, "anders": books.ErrChanged, "angaben": books.ErrDraft,
 	"reihe": books.ErrSeries, "vorschau": books.ErrNoPlan, "voll": jobs.ErrFull, "bild": bookcare.ErrPicture,
-	"ohne": bookcare.ErrNoPicture, "einbuch": books.ErrMixed, "serie": bookcare.ErrSeveral}
+	"ohne": bookcare.ErrNoPicture, "einbuch": books.ErrMixed, "serie": bookcare.ErrSeveral,
+	"teile": bookcare.ErrPartList}
 
 // failedWhy names why a job failed, or "" for an error the page tells as is.
 func failedWhy(err error) string {
@@ -120,6 +122,9 @@ func (d *bookEditData) showPreview() {
 	for _, step := range d.Planned.Steps {
 		d.NewCover = d.NewCover || step.Kind == model.StepWrite && model.IsCover(step.To.Rel)
 		d.DropsImages = d.DropsImages || step.Images == model.ImagesDrop
+		// A copy names the series only where it or the part changes.
+		_, series := step.After[model.TagSeries]
+		d.DropsTwins = d.DropsTwins || series
 	}
 }
 
