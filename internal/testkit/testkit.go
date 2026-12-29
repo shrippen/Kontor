@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"embed"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -130,6 +131,17 @@ func Pictures(t *testing.T, path string, n int) {
 // probe is the file a writer moves to the trash and removes, to see whether
 // it can: a program that runs does so at any moment.
 const probe = model.OwnPrefix + "probe"
+
+// Grow makes an M4A or M4B as large as asked with an empty box at its end, as a
+// file with a hole: it takes no room on the disk.
+func Grow(t *testing.T, path string, size int64) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	check(t, err)
+	box := binary.BigEndian.AppendUint32(nil, uint32(size-int64(len(data))))
+	check(t, os.WriteFile(path, append(append(data, box...), "free"...), 0o600))
+	check(t, os.Truncate(path, size))
+}
 
 // Tree maps every file and folder below dir to a hash of its content. The
 // mark of the library is left out, and a probe that is on its way.
