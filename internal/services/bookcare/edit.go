@@ -541,7 +541,7 @@ func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]stri
 			return strings.HasPrefix(other.Folder, book.Folder+"/") && strings.HasPrefix(rel, other.Folder+"/")
 		})
 	}
-	if err := l.unchanged(ctx, book, theirs); err != nil {
+	if err := l.asKnown(ctx, book, theirs); err != nil {
 		return nil, err
 	}
 
