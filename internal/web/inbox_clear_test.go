@@ -145,8 +145,8 @@ func TestInboxWords(t *testing.T) {
 	watching(t, in)
 
 	for lang, want := range map[string][]string{
-		"de": {`<option value="preview">Mit Vorschau (preview)</option>`, `<option value="auto">Von selbst (auto)</option>`, `<option value="prepare">Nochmal suchen (prepare)</option>`, `<option value="bootleg">Bootlegs (bootleg)</option>`, "Die Vorgabe passt meist"},
-		"en": {`<option value="preview">With preview (preview)</option>`, `<option value="auto">By itself (auto)</option>`, "The default usually fits"},
+		"de": {`<option value="preview">Mit Vorschau (preview)</option>`, `<option value="auto">Von selbst (auto)</option>`, `<option value="prepare">Nochmal suchen (prepare)</option>`, `<option value="bootleg">Bootlegs (bootleg)</option>`, "Das passt meist"},
+		"en": {`<option value="preview">With preview (preview)</option>`, `<option value="auto">By itself (auto)</option>`, "This usually fits"},
 	} {
 		_, page := get(t, server, "/eingang", lang)
 		for _, text := range want {
