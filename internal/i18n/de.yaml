@@ -543,6 +543,7 @@ inbox.label.failed: Suche gescheitert
 inbox.label.bootleg: Bootleg
 inbox.label.searching: wird gesucht
 inbox.label.next: kommt als Nächstes
+inbox.label.retry: neuer Versuch folgt
 inbox.book: Hörbuch
 inbox.sum: "%s Ordner im Eingang; in „Bootlegs“ (bootleg) wird nicht gesucht."
 inbox.stored: "Noch im Eingang, aber schon eingelagert: %s"
@@ -554,8 +555,13 @@ inbox.goes: "Kommt nach:"
 inbox.searchmany: Jetzt suchen
 inbox.searching: "Wird gleich neu gesucht."
 inbox.next: "Nächste Suche: %s"
+inbox.soon: "gleich"
 inbox.failed: "Suche gescheitert; Kontor versucht es weiter."
 inbox.failed.next: "Suche gescheitert; nächste Suche: %s"
+inbox.retry: "MusicBrainz war überlastet oder nicht erreichbar. Kontor versucht es um %s Uhr noch einmal (%d von %d)."
+inbox.retry.soon: "MusicBrainz war überlastet oder nicht erreichbar. Kontor versucht es gleich noch einmal (%d von %d)."
+inbox.retry.short: "Neuer Versuch um %s Uhr (%d von %d)"
+inbox.retry.short.soon: "Neuer Versuch gleich (%d von %d)"
 inbox.unlisted: "Ordner, deren Suche scheitert: %s"
 inbox.hits: "Unter „Nochmal suchen“ (prepare) gefunden, bereit für die Vorschau:"
 inbox.source: Quelle
@@ -596,6 +602,12 @@ inbox.refused: "Kontor kann nichts einlagern:"
 inbox.action: Aktion
 inbox.preview: "Vorschau erstellen"
 inbox.preview.again: "Vorschau neu erstellen"
+inbox.preview.add: "Vorschau als eigenes Album"
+inbox.drops: "Entfernt werden:"
+inbox.drops.tags: "%s Tags"
+inbox.drops.tags.one: "1 Tag"
+inbox.drops.images: "eingebettete Bilder aus %s Dateien"
+inbox.drops.images.one: "eingebettete Bilder aus 1 Datei"
 inbox.preview.then: "Danach siehst du, was sich ändert, und kannst einlagern."
 inbox.other: "MusicBrainz-Adresse oder -Nummer"
 inbox.plan: "%s Titel, Tags und Dateinamen ansehen"
@@ -1322,7 +1334,7 @@ arrival.building: Vorschau wird vorbereitet
 arrival.storing: Wird eingelagert
 arrival.moving: Wird verschoben
 arrival.preview.lane: "Unter „Mit Vorschau“ (preview) lagert Kontor nichts selbst ein."
-arrival.lane.move: "Nach %s verschieben"
+arrival.lane.move: "Nach „%s“ verschieben"
 arrival.busy: in Arbeit
 arrival.failed: hat nicht geklappt
 arrival.open: Einlagern hängt
@@ -1549,7 +1561,7 @@ compare.take: "Nehmen"
 compare.alike: "Nichts weicht ab."
 compare.same: "Gleich (%s)"
 compare.nothing: "Nichts ausgewählt."
-compare.gone: "MusicBrainz hat unter dieser ID kein Release."
+compare.gone: "MusicBrainz kennt unter dieser Nummer oder Adresse keine Ausgabe."
 compare.failed: "MusicBrainz hat nicht geantwortet: %s"
 compare.guard: "Schutz"
 compare.kept: "geschützt"
@@ -1795,7 +1807,7 @@ inbox.dropped: "Dein Auftrag von vor dem Neustart wurde nicht ausgeführt: Der O
 inbox.left.out: Diese Dateien blieben hier, du hast sie nicht zum Album genommen.
 inbox.left.join: Diese Dateien blieben hier, weil du sie weggelassen hast oder die Bibliothek sie schon hat.
 pair.bad.folder: Kontor kann die Dateien im Ordner nicht lesen.
-pair.bad.release: MusicBrainz hat unter dieser ID kein Album mit Titeln.
+pair.bad.release: MusicBrainz kennt unter dieser Nummer oder Adresse keine Ausgabe mit Titeln.
 pair.bad.later: MusicBrainz antwortet gerade nicht. Versuch es später noch einmal.
 lyrics.many.sum: "Letzte Suche: Durchsuchte Alben: %s. Gefundene Texte: %s."
 lyrics.many.hint: "Sucht für Titel ohne Liedtext. Sichere Funde schreibst du zusammen, unsichere auf der Seite des Albums."
@@ -1916,6 +1928,7 @@ trash.open: "Offen (%s): Diese Dateien nicht löschen, solange die Änderung off
 trash.look: Änderung ansehen
 trash.wrong: "Konnte nicht gezählt werden: %s"
 trash.readonly: "Zurücklegen geht nicht, solange nur gelesen wird."
+history.readonly: "Zurücknehmen geht nicht, solange nur gelesen wird."
 trash.counting: "Wird gezählt …"
 trash.reload: Neu laden
 trash.waiting: wird gezählt

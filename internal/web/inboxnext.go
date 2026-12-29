@@ -1,7 +1,6 @@
 package web
 
 import (
-	"cmp"
 	"path"
 	"slices"
 	"strings"
@@ -49,32 +48,44 @@ func (r inboxRow) Tracks() (n int) {
 }
 
 // Target is the folder of the library the preview brings the album to; "" for
-// none to say, as where it only adds to a folder that is named already.
+// none to say, as where it only adds to a folder that is named already. An
+// album has one folder (plan.Import), so the first track tells it.
 //
-//	library:Bo/Fog/CD1/1.flac, library:Bo/Fog/CD2/1.flac -> Bo/Fog
-func (r inboxRow) Target() (folder string) {
+//	library:Bo/Fog/1.flac -> Bo/Fog
+func (r inboxRow) Target() string {
 	if r.Music.Joins != "" {
 		return ""
 	}
 	for _, step := range r.Music.Plan {
 		rel, inLibrary := strings.CutPrefix(step.To, libraryPlace(""))
-		if step.Trashes || !inLibrary || !model.IsAudio(rel) {
-			continue
+		if !step.Trashes && inLibrary && model.IsAudio(rel) {
+			return path.Dir(rel)
 		}
-		folder = shared(cmp.Or(folder, path.Dir(rel)), path.Dir(rel))
 	}
-	return folder
+	return ""
 }
 
-// shared is the folder two folders lie in, "" for the top.
-func shared(a, b string) string {
-	for a != "." && a != b && !strings.HasPrefix(b, a+"/") {
-		a = path.Dir(a)
+// DroppedTags is how many tags, by name, the preview takes off the files.
+func (r inboxRow) DroppedTags() int {
+	names := map[string]bool{}
+	for _, step := range r.Music.Plan {
+		for _, tag := range step.Tags {
+			if tag.Kind == change.TagRemoved {
+				names[tag.Name] = true
+			}
+		}
 	}
-	if a == "." {
-		return ""
+	return len(names)
+}
+
+// DroppedImages is how many files lose the pictures embedded in them.
+func (r inboxRow) DroppedImages() (files int) {
+	for _, step := range r.Music.Plan {
+		if step.DropsImages {
+			files++
+		}
 	}
-	return a
+	return files
 }
 
 // Unfold says whether the files of a preview hold something to object to.

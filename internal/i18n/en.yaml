@@ -543,6 +543,7 @@ inbox.label.failed: search failed
 inbox.label.bootleg: Bootleg
 inbox.label.searching: being searched
 inbox.label.next: comes next
+inbox.label.retry: will try again
 inbox.book: Audiobook
 inbox.sum: "%s folders in the inbox; “Bootlegs” (bootleg) are not searched."
 inbox.stored: "Still in the inbox, but stored already: %s"
@@ -554,8 +555,13 @@ inbox.goes: "Goes to:"
 inbox.searchmany: Search now
 inbox.searching: "Will be searched again shortly."
 inbox.next: "Next search: %s"
+inbox.soon: "shortly"
 inbox.failed: "Search failed; Kontor keeps trying."
 inbox.failed.next: "Search failed; next search: %s"
+inbox.retry: "MusicBrainz was busy or not reachable. Kontor tries again at %s (%d of %d)."
+inbox.retry.soon: "MusicBrainz was busy or not reachable. Kontor tries again shortly (%d of %d)."
+inbox.retry.short: "Next try at %s (%d of %d)"
+inbox.retry.short.soon: "Next try shortly (%d of %d)"
 inbox.unlisted: "Folders whose search fails: %s"
 inbox.hits: "Found under “Search again” (prepare), ready for the preview:"
 inbox.source: Source
@@ -596,6 +602,12 @@ inbox.refused: "Kontor cannot store anything:"
 inbox.action: Action
 inbox.preview: "Create preview"
 inbox.preview.again: "Create preview again"
+inbox.preview.add: "Preview as an album of its own"
+inbox.drops: "Will be removed:"
+inbox.drops.tags: "%s tags"
+inbox.drops.tags.one: "1 tag"
+inbox.drops.images: "embedded pictures from %s files"
+inbox.drops.images.one: "embedded pictures from 1 file"
 inbox.preview.then: "Then you see what will change, and can store."
 inbox.other: "MusicBrainz address or number"
 inbox.plan: "Show %s tracks, their tags and file names"
@@ -1322,7 +1334,7 @@ arrival.building: Preview is being prepared
 arrival.storing: Being stored
 arrival.moving: Being moved
 arrival.preview.lane: "Under “With preview” (preview) Kontor stores nothing by itself."
-arrival.lane.move: "Move to %s"
+arrival.lane.move: "Move to “%s”"
 arrival.busy: in the works
 arrival.failed: did not work
 arrival.open: storing is stuck
@@ -1549,7 +1561,7 @@ compare.take: "Take"
 compare.alike: "Nothing differs."
 compare.same: "Alike (%s)"
 compare.nothing: "Nothing picked."
-compare.gone: "MusicBrainz has no release under this ID."
+compare.gone: "MusicBrainz has no release under this number or address."
 compare.failed: "MusicBrainz did not answer: %s"
 compare.guard: "Protection"
 compare.kept: "protected"
@@ -1795,7 +1807,7 @@ inbox.dropped: "Your request from before the restart was not carried out: the fo
 inbox.left.out: These files stayed, you did not take them into the album.
 inbox.left.join: These files stayed, as you left them out or the library has them already.
 pair.bad.folder: Kontor cannot read the files of the folder.
-pair.bad.release: MusicBrainz has no album with tracks under this ID.
+pair.bad.release: MusicBrainz has no release with tracks under this number or address.
 pair.bad.later: MusicBrainz does not answer right now. Try again later.
 lyrics.many.sum: "Last search: Albums searched: %s. Texts found: %s."
 lyrics.many.hint: "Searches for tracks without lyrics. Write sure finds together, unsure ones on the album's page."
@@ -1916,6 +1928,7 @@ trash.open: "Not over (%s): do not delete these files while the change is open."
 trash.look: See the change
 trash.wrong: "Could not be counted: %s"
 trash.readonly: "Nothing can be put back while Kontor only reads."
+history.readonly: "Nothing can be taken back while Kontor only reads."
 trash.counting: "Counting …"
 trash.reload: Reload
 trash.waiting: counting

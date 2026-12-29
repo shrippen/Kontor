@@ -166,8 +166,11 @@ func TestInboxTwinChoices(t *testing.T) {
 func TestInboxWaiting(t *testing.T) {
 	d := testkit.Database(t)
 	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.Local)
+	ahead := time.Date(2099, 12, 1, 12, 0, 0, 0, time.Local)
 	for _, f := range []model.Found{
-		{Folder: "prepare/Fog", Searched: at, Tries: 2},
+		{Folder: "prepare/Fog", Searched: ahead, Tries: 2},
+		// Its time has passed, as after a restart: no date of the past.
+		{Folder: "prepare/Old", Searched: at, Tries: 2},
 		{Folder: "prepare/Sea", Searched: at, Tries: 1, Candidates: []model.Candidate{{ReleaseID: "r", Title: "Sea", Artist: "Bo", Match: 99}}},
 		{Folder: "auto/Sky", Searched: at, Tries: 1},
 	} {
@@ -178,14 +181,14 @@ func TestInboxWaiting(t *testing.T) {
 	folders := testkit.Folders(t)
 	// On disk too, or the first pass forgets the rows; just written, so it
 	// searches none.
-	for _, folder := range []string{"prepare/Fog", "prepare/Sea", "auto/Sky"} {
+	for _, folder := range []string{"prepare/Fog", "prepare/Old", "prepare/Sea", "auto/Sky"} {
 		testkit.Album(t, folders, folder, ".flac", 1)
 	}
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	watching(t, in)
 	_, body := get(t, server, "/eingang", "de")
-	if strings.Count(body, "Nächste Suche: ") != 1 || !strings.Contains(body, "Nächste Suche: 04.12.2026 12:00") {
-		t.Errorf("not one next search, on 04.12.:\n%s", body)
+	if strings.Count(body, "Nächste Suche: ") != 2 || !strings.Contains(body, "Nächste Suche: 04.12.2099 12:00") || !strings.Contains(body, "Nächste Suche: gleich") {
+		t.Errorf("not the next searches, on 04.12. and soon:\n%s", body)
 	}
 	if !strings.Contains(body, "bereit für die Vorschau: <code>prepare/Sea</code></p>") {
 		t.Errorf("the hit is not told:\n%s", body)
@@ -402,6 +405,8 @@ func TestInboxImagesShown(t *testing.T) {
 
 	for lang, want := range map[string]string{"de": "eingebettete Bilder", "en": "embedded pictures"} {
 		_, body := get(t, server, "/eingang", lang)
+		// The sentence above the button names them too.
+		body = regexp.MustCompile(`<p class="sub">(Entfernt werden|Will be removed):[^<]*</p>`).ReplaceAllString(body, "")
 		if got := strings.Count(body, want); got != 1 {
 			t.Errorf("%s: %q appears %d times, want once (the cover file keeps its own):\n%s", lang, want, got, body)
 		}

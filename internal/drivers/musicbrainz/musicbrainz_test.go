@@ -111,7 +111,7 @@ func TestReleaseErrors(t *testing.T) {
 		want   error
 	}{
 		"unknown":   {server(t, "", http.StatusNotFound), ErrNotFound},
-		"busy":      {server(t, "", busy, busy, busy, busy, busy), errBusy},
+		"busy":      {server(t, "", busy, busy, busy, busy, busy), ErrBusy},
 		"no tracks": {server(t, `{"id":"x","media":[]}`), wrkit.ErrNoTracks},
 	} {
 		if _, err := c.client.Release(context.Background(), id); !errors.Is(err, c.want) {
@@ -279,5 +279,19 @@ func TestReleaseCountry(t *testing.T) {
 		if is := wrkit.Get(got.Tracks[0].Tags, model.TagAlbumArtist); is != want {
 			t.Errorf("%s: %q, want %q", country, is, want)
 		}
+	}
+}
+
+// A server that cannot be reached counts as busy: the same request may work
+// later.
+func TestReleaseUnreachable(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	c := New(srv.URL+"/", "test")
+	c.pause = 0
+	c.limiter = rate.NewLimiter(rate.Inf, 1)
+
+	if _, err := c.Release(context.Background(), id); !errors.Is(err, ErrBusy) {
+		t.Errorf("unreachable: %v", err)
 	}
 }

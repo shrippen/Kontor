@@ -32,3 +32,14 @@ func TestRequestsOutliveRestart(t *testing.T) {
 		}
 	}
 }
+
+// What the owner entered is a number or an address, not an "ID".
+func TestNoBareID(t *testing.T) {
+	for _, key := range []string{"compare.gone", "pair.bad.release"} {
+		for _, lang := range []Lang{German, "en"} {
+			if got := T(lang, key); strings.Contains(got, " ID") {
+				t.Errorf("%s %s: %q", key, lang, got)
+			}
+		}
+	}
+}
