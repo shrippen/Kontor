@@ -68,6 +68,7 @@ func Described(found model.Folder) model.BookEntry {
 	}
 
 	out := model.BookEntry{Book: plan.ReadBook(tags), Folder: found.Place.Rel, Audio: len(found.Tracks), Said: saidOf(found.Tracks)}
+	out.SeriesUnclear = plan.SeriesUnclear(tagsOf(found.Tracks))
 	for _, track := range found.Tracks {
 		out.Length += track.Length
 		if !track.Readable() {
@@ -103,6 +104,16 @@ func Described(found model.Folder) model.BookEntry {
 	inLibrary := found.Place.Root == model.RootLibrary
 	if author, _, ok := strings.Cut(out.Folder, "/"); ok && inLibrary && len(out.Authors) == 0 {
 		out.Authors = []string{author}
+	}
+	return out
+}
+
+// tagsOf are the tags of the files that can be read.
+func tagsOf(tracks []model.Track) (out []model.Tags) {
+	for _, track := range tracks {
+		if track.Readable() {
+			out = append(out, track.Tags)
+		}
 	}
 	return out
 }

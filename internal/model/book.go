@@ -132,6 +132,9 @@ type BookEntry struct {
 	// is a folder of several, or tags that differ. nil in a catalogue older than it is.
 	// Of a waiting book each of the Files has its own.
 	Said []BookSaid `json:"-"`
+	// SeriesUnclear means its files speak of several series or parts, so
+	// neither can be changed.
+	SeriesUnclear bool `json:"-"`
 	// Again means something could not be read; the next scan tries again.
 	Again bool
 	Files []BookFile

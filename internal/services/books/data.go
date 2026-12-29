@@ -225,6 +225,23 @@ func (s *Service) AskRelease(folder string, edits Edits, release string) error {
 	})
 }
 
+// ShopCover loads the cover Audible has for an ASIN, of the shop of the library.
+// It waits for the network: only jobs call it.
+func (s *Service) ShopCover(ctx context.Context, library, asin string) ([]byte, error) {
+	lib, err := s.shelf(library)
+	if err != nil {
+		return nil, err
+	}
+	if s.in == nil || !draftASIN.MatchString(asin) {
+		return nil, ErrASIN
+	}
+	found, err := s.in.Audnexus.Book(ctx, asin, lib.Shop)
+	if err != nil {
+		return nil, err
+	}
+	return s.in.Covers.Amazon(ctx, found.Cover)
+}
+
 // question asks a shop.
 type question func(ctx context.Context, shop string) (answer, error)
 

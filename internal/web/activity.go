@@ -262,6 +262,9 @@ func (s *server) task(lang i18n.Lang, one work) task {
 		out.About, out.Link = s.picturedName(one.key, out.Link)
 	case keyLibrary:
 		out.About, out.Link = one.key, carePath(one.key)
+	case keyBook:
+		library, folder, _ := strings.Cut(one.key, "/")
+		out.About, out.Link = baseName(folder), bookEditPath(library, folder)
 	case keyChange:
 		out.About, out.Link = s.changeName(one.key)
 	case keyDownload:

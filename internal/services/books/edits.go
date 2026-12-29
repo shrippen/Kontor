@@ -26,8 +26,8 @@ const (
 	FieldAbout     BookField = "about"
 )
 
-// on puts the edits into a book.
-func (e Edits) on(b model.Book) model.Book {
+// On puts the edits into a book.
+func (e Edits) On(b model.Book) model.Book {
 	var series model.BookSeries
 	if len(b.Series) > 0 {
 		series = b.Series[0]
@@ -109,7 +109,7 @@ func (s *Service) save(folder string, edits Edits) (Arrival, error) {
 		return found, err
 	}
 	err = s.in.Waiting.Change(folder, func(book *model.WaitingBook) error {
-		redraft(book, edits.on(book.Wanted()))
+		redraft(book, edits.On(book.Wanted()))
 		return nil
 	})
 	if err != nil {
