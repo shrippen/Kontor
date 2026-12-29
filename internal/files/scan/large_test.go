@@ -13,7 +13,7 @@ import (
 func TestReadLarge(t *testing.T) {
 	folders := testkit.Folders(t)
 	testkit.Audio(t, folders[model.RootLibrary]+"/A/x.m4b", model.Tags{"TITLE": {"Fog"}})
-	testkit.Grow(t, folders[model.RootLibrary]+"/A/x.m4b", 3<<30)
+	testkit.Grow(t, folders[model.RootLibrary]+"/A/x.m4b", 5<<30)
 
 	found, err := scan.Folder(folders, model.Place{Root: model.RootLibrary, Rel: "A"})
 	if err != nil || len(found.Tracks) != 1 {

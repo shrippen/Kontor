@@ -132,15 +132,23 @@ func Pictures(t *testing.T, path string, n int) {
 // it can: a program that runs does so at any moment.
 const probe = model.OwnPrefix + "probe"
 
-// Grow makes an M4A or M4B as large as asked with an empty box at its end, as a
-// file with a hole: it takes no room on the disk.
+// Grow makes an M4A or M4B size bytes larger, by a box that says
+// nothing before the one with the tags. Its length has 64 bits, as that of the
+// sound in a large file. It is a hole and takes no room on the disk.
 func Grow(t *testing.T, path string, size int64) {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	check(t, err)
-	box := binary.BigEndian.AppendUint32(nil, uint32(size-int64(len(data))))
-	check(t, os.WriteFile(path, append(append(data, box...), "free"...), 0o600))
-	check(t, os.Truncate(path, size))
+	moov := bytes.LastIndex(data, []byte("moov")) - 4 // its length comes first
+	box := binary.BigEndian.AppendUint64([]byte("\x00\x00\x00\x01free"), uint64(size))
+
+	file, err := os.Create(path)
+	check(t, err)
+	defer file.Close()
+	_, err = file.Write(append(data[:moov:moov], box...))
+	check(t, err)
+	_, err = file.WriteAt(data[moov:], int64(moov)+size)
+	check(t, err)
 }
 
 // Tree maps every file and folder below dir to a hash of its content. The

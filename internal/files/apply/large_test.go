@@ -1,6 +1,7 @@
 package apply_test
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,7 +20,11 @@ func TestWriteLarge(t *testing.T) {
 	from := filepath.Join(folders[model.RootInbox], "x.m4b")
 	testkit.Audio(t, from, model.Tags{"TITLE": {"old"}})
 	testkit.Pictures(t, from, 1)
-	testkit.Grow(t, from, 1<<31-1)
+	info, err := os.Stat(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	testkit.Grow(t, from, 1<<31-1-info.Size())
 
 	step := model.Step{Kind: model.StepCopy, From: place(model.RootInbox, "x.m4b"), To: place(model.RootLibrary, "x.m4b"),
 		After: model.Tags{"TITLE": {"Fog"}, "DESCRIPTION": {text}}, Images: model.ImagesDrop}
