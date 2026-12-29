@@ -12,6 +12,7 @@ import (
 const (
 	plainCookie = "kontor_session"
 	hostCookie  = "__Host-kontor_session"
+	outCookie   = "kontor_out" // left by a sign-out
 )
 
 type scheme string
@@ -63,7 +64,7 @@ func TestCookieSet(t *testing.T) {
 	}{{overHTTP, plainCookie, false}, {overHTTPS, hostCookie, true}} {
 		in := signedInBy(t, server, c.by)
 		out := ask(t, server, c.by, http.MethodPost, "/abmelden", nil, in).Cookies()
-		if len(out) != 1 || out[0].MaxAge >= 0 {
+		if len(out) != 2 || out[0].MaxAge >= 0 || out[1].Name != outCookie || out[1].MaxAge <= 0 {
 			t.Fatalf("sign-out over %s: %v", c.by, out)
 		}
 		for _, got := range []*http.Cookie{in, out[0]} {
@@ -73,6 +74,19 @@ func TestCookieSet(t *testing.T) {
 			}
 		}
 	}
+}
+
+// The mark of a sign-out goes with the next sign-in, else "back" would lead a
+// signed-in owner away from the pages.
+func TestCookieOutGoes(t *testing.T) {
+	server := site(t)
+	mark := &http.Cookie{Name: outCookie, Value: "1"}
+	for _, cookie := range ask(t, server, overHTTP, http.MethodPost, "/anmelden", url.Values{"passwort": {password}}, mark).Cookies() {
+		if cookie.Name == outCookie && cookie.MaxAge < 0 {
+			return
+		}
+	}
+	t.Error("the mark stays")
 }
 
 // Only the name that fits the request counts: a plain cookie, which a

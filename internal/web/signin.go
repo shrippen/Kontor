@@ -16,6 +16,10 @@ const (
 	hostCookieName = "__Host-" + cookieName
 )
 
+// outCookie marks a browser the owner signed out of; static/signedout.js reads
+// it. It says nothing else and opens nothing.
+const outCookie = "kontor_out"
+
 // signInPath shows and takes the password.
 const signInPath = "/anmelden"
 
@@ -135,6 +139,9 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 func enter(w http.ResponseWriter, r *http.Request, token string) {
 	http.SetCookie(w, &http.Cookie{Name: sessionName(r), Value: token, Path: "/", MaxAge: int(auth.Lasting.Seconds()),
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+	if _, err := r.Cookie(outCookie); err == nil {
+		http.SetCookie(w, &http.Cookie{Name: outCookie, Path: "/", MaxAge: -1, SameSite: http.SameSiteLaxMode, Secure: secure(r)})
+	}
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
@@ -151,6 +158,7 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	http.SetCookie(w, &http.Cookie{Name: outCookie, Value: "1", Path: "/", MaxAge: int(auth.Lasting.Seconds()), SameSite: http.SameSiteLaxMode, Secure: secure(r)})
 	http.Redirect(w, r, signInPath, http.StatusSeeOther)
 }
 

@@ -306,8 +306,6 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// Else "back" shows the page to whoever comes after the owner signed out.
-	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Vary", "Accept-Encoding")
 	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
 		w.WriteHeader(status)
