@@ -241,25 +241,11 @@ func (l *tended) move(ctx context.Context, run int64, fix FolderFix) error {
 // catalogue knows of it must be as it was, and no other audio may lie there, as
 // that would be another book.
 func (l *tended) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
-	folder := model.Place{Root: model.RootLibrary, Rel: fix.Folder}
-	list, _, err := scan.Tree(ctx, l.Folders, folder)
-	if err != nil {
+	if err := l.unchanged(ctx, fix.book, nil); err != nil {
 		return nil, err
 	}
-	known := map[string]bool{}
-	for _, file := range fix.book.Files {
-		known[file.Name] = true
-	}
-	var same []model.File
-	for _, file := range list {
-		if known[file.Name] || scan.Music(file.Name) && !model.AppleDouble(file.Name) {
-			same = append(same, file)
-		}
-	}
-	if !scan.Same(books.FilesOf(model.WaitingBook{BookEntry: fix.book}), same) {
-		return nil, books.ErrChanged
-	}
 
+	folder := model.Place{Root: model.RootLibrary, Rel: fix.Folder}
 	names, err := scan.Every(l.Folders, folder)
 	if err != nil {
 		return nil, err
@@ -268,6 +254,33 @@ func (l *tended) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 		return nil, FixSkip{Why: fixName}
 	}
 	return change.Sums(ctx, l.Folders, folder, names)
+}
+
+// unchanged says whether the files of a book are as the catalogue has them, and
+// no other audio lies in its folder but what theirs says is of other books. nil
+// says none is.
+//
+//	Fog/a.m4b, Fog/new.mp3 ─► changed
+func (l *tended) unchanged(ctx context.Context, book model.BookEntry, theirs func(name string) bool) error {
+	list, _, err := scan.Tree(ctx, l.Folders, model.Place{Root: model.RootLibrary, Rel: book.Folder})
+	if err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, file := range book.Files {
+		known[file.Name] = true
+	}
+	var same []model.File
+	for _, file := range list {
+		other := !scan.Music(file.Name) || model.AppleDouble(file.Name) || theirs != nil && theirs(file.Name)
+		if known[file.Name] || !other {
+			same = append(same, file)
+		}
+	}
+	if !scan.Same(books.FilesOf(model.WaitingBook{BookEntry: book}), same) {
+		return books.ErrChanged
+	}
+	return nil
 }
 
 // mixed says whether files name more than one book.

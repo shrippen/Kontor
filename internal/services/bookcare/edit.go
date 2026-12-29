@@ -536,11 +536,6 @@ func (l *tended) editing(ctx context.Context, book model.BookEntry, want Wanted)
 //
 //	Fog/a.m4b, Fog/Sea/b.m4b ─► of Fog: a.m4b
 func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]string, error) {
-	folder := model.Place{Root: model.RootLibrary, Rel: book.Folder}
-	list, _, err := scan.Tree(ctx, l.Folders, folder)
-	if err != nil {
-		return nil, err
-	}
 	all, err := l.Books.Cards()
 	if err != nil {
 		return nil, err
@@ -551,20 +546,15 @@ func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]stri
 			return other.Folder != book.Folder && strings.HasPrefix(rel, other.Folder+"/")
 		})
 	}
-	known, names := map[string]bool{}, []string{}
-	for _, file := range book.Files {
-		known[file.Name], names = true, append(names, file.Name)
-	}
-	var same []model.File
-	for _, file := range list {
-		if known[file.Name] || scan.Music(file.Name) && !model.AppleDouble(file.Name) && !theirs(file.Name) {
-			same = append(same, file)
-		}
-	}
-	if !scan.Same(books.FilesOf(model.WaitingBook{BookEntry: book}), same) {
-		return nil, books.ErrChanged
+	if err := l.unchanged(ctx, book, theirs); err != nil {
+		return nil, err
 	}
 
+	names := []string{}
+	for _, file := range book.Files {
+		names = append(names, file.Name)
+	}
+	folder := model.Place{Root: model.RootLibrary, Rel: book.Folder}
 	held, err := change.Sums(ctx, l.Folders, folder, names)
 	if err != nil {
 		return nil, err
