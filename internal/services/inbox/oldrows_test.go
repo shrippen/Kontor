@@ -4,9 +4,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"kontor/internal/model"
 	"kontor/internal/repos"
 )
 
@@ -35,6 +39,21 @@ func TestOldRowOfAsk(t *testing.T) {
 	w.restarted(t)
 
 	movedTo("prepare/Fog/01.flac")(t, w)
+}
+
+// The stamp of such a row is read too: a folder that changed since stays.
+func TestOldRowOfChanged(t *testing.T) {
+	w := fogWorld(t, "preview/Fog", true)
+	since, _, _ := w.since(t, "preview/Fog")
+	was := strings.Replace(since, `"files":`, `"files":1`, 1) // 1 is 11
+
+	_, err := repos.NewJobs(w.db).Add(keptQueue, string(askMove), "preview/Fog", []byte(`{"lane":"prepare","since":`+was+`}`))
+	must(t, err)
+	w.restarted(t)
+
+	if _, err := os.Stat(filepath.Join(w.folders[model.RootInbox], "preview/Fog/01.flac")); err != nil {
+		t.Error("moved:", err)
+	}
 }
 
 func TestOldRowOfRetry(t *testing.T) {
