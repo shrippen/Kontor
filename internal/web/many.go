@@ -103,6 +103,8 @@ type manyData struct {
 	StandsCount int // changes of the run that can be taken back
 	Moving      []movedAlbum
 	Twins       []pairRow          // of a search for albums that are there twice
+	Only        string             // the album Twins and Barred are narrowed to, or ""
+	Here        string             // the address of the page, for its way to reload
 	Barred      []albumcare.Unsure // a page of those without a proposal
 	BarredParts int
 	Earlier     string // the page of them before this one, or ""
@@ -139,6 +141,13 @@ func (s *server) manyOf(params url.Values) (manyData, error) {
 	barred, part := cutList(now.Unsure, manyRows, pageAddress(params, unsureField, ""))
 	data.Barred, data.BarredParts, data.Earlier, data.Later = barred, part.Parts, part.Back, part.More
 	data.BarredOpen = params.Has(unsureField)
+	data.Here = manyPath
+	if album := params.Get(albumKey); album != "" {
+		data.Here += "?" + url.Values{albumKey: {album}}.Encode()
+		if now.Purpose == albumcare.ForTwice {
+			focusTwice(&data, album)
+		}
+	}
 	data.Left = now.Skipped[:min(len(now.Skipped), manyRows)]
 	data.MoreLeft = len(now.Skipped) - len(data.Left)
 	var err error

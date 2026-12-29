@@ -100,6 +100,10 @@ var storedWordings = []wording{
 	says("problem.books", `this folder of the inbox is for audiobooks`),
 	says("problem.nonames", `the tags name no album or no artist`),
 
+	says("problem.audible.busy", `audible series: too many requests`),
+	says("problem.audible.answer", `audible series: unexpected answer`),
+	says("problem.audible.unknown", `audible series: no such series`),
+	says("problem.audible.refused", `audible series: status (\d+)`),
 	says("problem.mb.busy", `MusicBrainz is busy`),
 	says("problem.mb.unknown", `MusicBrainz does not know this release`),
 	says("problem.mb.refused", `MusicBrainz refuses the request`),

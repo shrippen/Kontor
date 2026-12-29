@@ -165,6 +165,16 @@ func (a *app) suggest(ctx context.Context) {
 	})
 }
 
+// renewVolumes asks again about series asked over a week ago, in the quiet
+// hours (#372).
+func (a *app) renewVolumes(ctx context.Context) {
+	a.quietly(ctx, func(hours context.Context) {
+		if err := a.volumes.Renew(hours, time.Now()); err != nil && hours.Err() == nil {
+			slog.Error("renew the series", "err", err)
+		}
+	})
+}
+
 // quietly runs work once in each span of quiet hours; its ctx ends with them.
 func (a *app) quietly(ctx context.Context, work func(hours context.Context)) {
 	if a.set.CheckHours.Off() {

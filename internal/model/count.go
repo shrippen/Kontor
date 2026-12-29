@@ -1,6 +1,9 @@
 package model
 
-import "cmp"
+import (
+	"cmp"
+	"slices"
+)
 
 // Count is how many things of one kind wait for the owner, with what the
 // start page says of them.
@@ -14,6 +17,7 @@ type Count struct {
 	// Of the entries to tidy up, each once in either:
 	Misplaced int // the rules want another folder
 	Coverless int
+	Bare      int // folders without music, so no albums
 }
 
 // Stage says whose turn something that waits in the inbox is.
@@ -39,7 +43,8 @@ func (c *Count) Waits(stage Stage) {
 // Plus adds the count of another part, such as the audiobooks to the music.
 func (c Count) Plus(other Count) Count {
 	return Count{All: c.All + other.All, Ready: c.Ready + other.Ready, Working: c.Working + other.Working, Latest: cmp.Or(c.Latest, other.Latest), Maybe: c.Maybe + other.Maybe,
-		Misplaced: c.Misplaced + other.Misplaced, Coverless: c.Coverless + other.Coverless}
+		Misplaced: c.Misplaced + other.Misplaced, Coverless: c.Coverless + other.Coverless,
+		Bare: c.Bare + other.Bare}
 }
 
 // misplaced and coverless are the kinds of hints Count tells apart.
@@ -52,15 +57,18 @@ var (
 func CountHints(kinds map[string][]HintKind) Count {
 	out := Count{All: len(kinds)}
 	for _, of := range kinds {
-		var moves, bare bool
+		var moves, uncovered bool
 		for _, kind := range of {
-			moves, bare = moves || misplaced[kind], bare || coverless[kind]
+			moves, uncovered = moves || misplaced[kind], uncovered || coverless[kind]
 		}
 		if moves {
 			out.Misplaced++
 		}
-		if bare {
+		if uncovered {
 			out.Coverless++
+		}
+		if slices.Contains(of, HintBare) {
+			out.Bare++
 		}
 	}
 	return out

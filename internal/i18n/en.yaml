@@ -58,6 +58,7 @@ tile.news.maybe: "Nothing surely new."
 tile.news.undated: "Nothing new with a date."
 tile.news.latest: "latest “%s”"
 tile.upkeep: To tidy up
+tile.upkeep.of: "To tidy up: %s"
 tile.upkeep.none: Everything is fine.
 tile.upkeep.unread: Not everything is read yet.
 tile.upkeep.wrong: Something did not work.
@@ -143,8 +144,18 @@ books.alone: No series
 books.none: No book fits this search.
 books.empty: "No book read yet. Your audiobooks show up here as soon as the first one is there."
 books.scan: "Reading the library: %s of %s books"
-care.total: "%s things stand out."
-care.total.one: "One thing stands out."
+care.found: "%s stand out."
+care.found.one: "%s stands out."
+care.found.and: "%s and %s"
+care.found.albums: "%s albums"
+care.found.albums.one: "%s album"
+care.found.books: "%s audiobooks"
+care.found.books.one: "%s audiobook"
+care.found.folders: "%s folders without music"
+care.found.folders.one: "%s folder without music"
+care.noun.albums: albums
+care.noun.books: audiobooks
+care.noun.folders: folders
 care.calm: "None of it is urgent."
 care.held: "Kontor is held up:"
 care.halted: "Kontor takes nothing in by itself:"
@@ -385,6 +396,20 @@ book.chapters.all: "%s chapters"
 book.volumes: "More volumes: %s"
 book.volume: "Part %s"
 book.volumes.all: Show all volumes
+volumes.count: "%s of %s"
+volumes.missing: "Volume %s missing"
+volumes.coming: "Volume %s on %s"
+volumes.complete: nothing missing
+volumes.lacks: "%s volumes missing"
+volumes.apart: Omnibuses and unnumbered
+volumes.ask: Look up volumes
+volumes.ask.of: "Look up the volumes of %s at Audible"
+volumes.again: Ask again
+volumes.again.of: "Ask again about the volumes of %s"
+volumes.ask.all: Look up all series at Audible
+volumes.asking: Kontor is asking Audible …
+volumes.noasin: "Without an Audible number (ASIN) Kontor cannot find the series."
+volumes.hint: "Kontor asks only when you press the button. It sends Audible the ASINs of the books of a series, with the country of the library. What was asked once it renews at most weekly, in the quiet hours. A volume counts once, whatever its editions; editions in other languages do not count."
 tab.titel: Tracks
 tab.texte: Lyrics
 tab.tags: Tags
@@ -503,6 +528,8 @@ nav.inbox: Inbox
 inbox.background: Kontor searches in the background.
 inbox.ready: "%s are ready."
 inbox.ready.one: "One is ready."
+inbox.working: "%s are in the works."
+inbox.working.one: "One is in the works."
 inbox.yours: "%s need you."
 inbox.yours.one: "One needs you."
 inbox.all: All
@@ -753,9 +780,10 @@ revised.tag.BARCODE: Barcode
 revised.tag.MUSICBRAINZ_ALBUMID: Entry
 revised.tag.TITLE: Title
 revised.tag.ARTIST: Artist
-keys.album: "next, previous album"
+keys.album: "next, previous entry"
 keys.choose: "choose a release"
-keys.preview: "preview"
+keys.preview: "open, preview"
+keys.book: "open an audiobook"
 keys.pick: "select"
 folders.title: Folders of the library
 folders.sub: "As the last scan found them. This only shows, nothing is changed. Hidden folders (starting with a dot) are left out."
@@ -2038,6 +2066,11 @@ history.run.one.remove: "1 double album removed"
 history.run.done.remove: "%s double albums removed"
 many.why.stays: "The album that was to stay is no longer as shown:"
 many.why.kept: "One of the two is to stay, or goes already."
+twice.compare: Compare
+twice.compare.album: "Double album: compare"
+twice.focus: "Only the comparison with “%s”."
+twice.focus.all: Show all
+twice.focus.none: "“%s” does not lie completely in another album. Albums are compared by sound, which is taken at night."
 twice.look: "Find double albums"
 twice.found: "%s albums lie wholly in another."
 twice.found.one: "1 album lies wholly in another."
@@ -2320,6 +2353,10 @@ problem.unsettled: "Nothing settles “%s”: neither number nor title nor lengt
 problem.empty: "The folder holds no audio files."
 problem.books: "This folder of the inbox is for audiobooks, not for music. Move the files to another folder."
 problem.nonames: "The tags name no album or no artist, so Kontor cannot search. Name a MusicBrainz release yourself."
+problem.audible.busy: "Audible is busy at the moment. Try again later."
+problem.audible.answer: "The answer of Audible cannot be read. Try again later."
+problem.audible.unknown: "Audible names no series with volumes for these books. Check their ASIN."
+problem.audible.refused: "Audible refused the request (status %s). Try again later."
 problem.mb.busy: "MusicBrainz is busy right now. Try again later."
 problem.mb.unknown: "MusicBrainz does not know this release. It may have been deleted. Search again or name another."
 problem.mb.refused: "MusicBrainz refused the request. Check what you entered and try again later."
