@@ -169,6 +169,11 @@ func TestChangeTitles(t *testing.T) {
 				back.title = "„" + kind.wish + "“ rückgängig gemacht"
 				back.line = back.title
 			}
+			// Taken back, the list tells it as done, beside its pill.
+			if state == model.StateUndone {
+				one.line = kind.done
+				back.line = "„" + kind.wish + "“ rückgängig gemacht"
+			}
 			all = append(all, one, back)
 		}
 	}

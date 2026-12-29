@@ -6,12 +6,12 @@
   <button class="btn btn-outline btn-sm">{{t $l "arrival.lane.move" (laneName $l .OtherLane)}}</button></form>{{end}}</div>
 <div class="stack">
 {{if not .Problem}}{{/* The first button of a form is the one Enter presses: it must not take the book in. */}}<button form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate hidden></button>{{end}}
-{{if .Refused}}<p class="callout callout-warn" role="alert">{{t $l (print "arrival.refused." .Refused)}}</p>{{end}}
-{{with .Newer}}<p class="callout callout-warn" role="alert">{{t $l "arrival.newer"}} {{range $i, $f := .}}{{if $i}}, {{end}}{{t $l (print "arrival.data.field." $f)}}{{end}}.</p>{{end}}
+{{if .Refused}}<p class="callout callout-warn" role="alert" data-news>{{t $l (print "arrival.refused." .Refused)}}</p>{{end}}
+{{with .Newer}}<p class="callout callout-warn" role="alert" data-news>{{t $l "arrival.newer"}} {{range $i, $f := .}}{{if $i}}, {{end}}{{t $l (print "arrival.data.field." $f)}}{{end}}.</p>{{end}}
 {{if .Problem}}<p class="callout callout-warn">{{t $l (print "arrival.problem." .Problem)}}{{if .Flaw}} <code>{{.Flaw}}</code>{{end}}</p>{{end}}
 {{if .Moving}}<p class="callout" role="status">{{t $l "arrival.moving"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>{{end}}
 {{if .Open}}<p class="callout callout-warn">{{t $l "arrival.stuck"}} <a href="/verlauf/{{.Open}}">{{t $l "history.change" (str .Open)}}</a></p>{{end}}
-{{with .Failed}}{{template "problem" (list $l (plainErr $l .))}}{{end}}
+{{with .Failed}}<div data-news>{{template "problem" (list $l (plainErr $l .))}}</div>{{end}}
 {{if and .Held (not .Storing) (not .Building)}}<p class="callout">{{t $l "arrival.held"}} {{t $l (print "arrival.held." .Held)}}{{with .HeldMore}}: <code>{{.}}</code>{{end}}{{if .HeldByAny}}. {{t $l (print "arrival.held." .Held ".why")}}{{end}}</p>{{end}}
 {{range .Twins}}<p class="callout callout-warn">{{t $l "arrival.twin" .Library}} <a href="{{bookURL .Library .Folder}}">{{.Folder}}</a></p>{{end}}
 {{if .Mix}}{{template "mix" (list $l .Mix)}}{{end}}
@@ -24,20 +24,22 @@
 <div class="stack">
 {{if and (not .Problem) .Asks (not .Building) (not .Storing) (not .Open)}}<section id="audible"><h2 class="h-label">{{t $l "arrival.data"}}</h2>
   <div class="stack"><details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l "arrival.data.hint"}}</p></details>
-  {{if .Asking}}<p class="callout" role="status">{{t $l "arrival.data.asking" .AskedOf.Name}} <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate>{{t $l "arrival.reload"}}</button></p>
-  {{else}}{{if .WhyNot}}<p class="callout callout-warn">{{t $l (print "arrival.data.not." .WhyNot)}}</p>
-  {{else if .Unasked}}<p class="callout callout-warn">{{if and .AskedOf (eq .Unasked "unknown")}}{{t $l "arrival.data.failed.norelease"}}{{else}}{{t $l (print "arrival.data.failed." .Unasked) .AskedOf.Name}}{{end}} {{t $l "arrival.data.byhand"}}</p>{{end}}
+  {{if .Asking}}<p class="callout" role="status" data-news><span data-await="asking">{{t $l "arrival.data.asking" .AskedOf.Name}}</span><span data-await-stale hidden>{{t $l "await.answered"}}</span> <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate>{{t $l "arrival.reload"}}</button></p>
+  <div class="toast-stack">{{template "live-notes" $l}}</div>{{template "renew-js"}}<script src="/static/await.js" defer></script>
+  {{else}}{{if .WhyNot}}<p class="callout callout-warn" data-news>{{t $l (print "arrival.data.not." .WhyNot)}}</p>
+  {{else if .Unasked}}<p class="callout callout-warn" data-news>{{if and .AskedOf (eq .Unasked "unknown")}}{{t $l "arrival.data.failed.norelease"}}{{else}}{{t $l (print "arrival.data.failed." .Unasked) .AskedOf.Name}}{{end}} {{t $l "arrival.data.byhand"}}</p>{{end}}
   <div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/suchen" formnovalidate>{{t $l "arrival.data.search"}}</button>
     <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/suchen" formnovalidate name="bei" value="musicbrainz">{{t $l "arrival.data.release"}}</button>
     <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/holen" formnovalidate>{{t $l "arrival.data.asin"}}</button></div>{{end}}
 
-  {{if not .Asking}}{{with .Offer}}{{$by := .Service.Name}}<h3 class="field-label">{{t $l "arrival.data.offer" $by .Title}}{{with .ASIN}} ({{.}}){{end}}</h3>
+  {{if not .Asking}}{{with .Offer}}{{$by := .Service.Name}}<h3 class="field-label" data-news>{{t $l "arrival.data.offer" $by .Title}}{{with .ASIN}} ({{.}}){{end}}</h3>
   {{with .Service}}<input type="hidden" form="buch" name="von" value="{{.}}">{{end}}
   {{with lengthOff $l .Length $v.Length}}<p class="callout callout-warn">{{t $l "arrival.data.off" $by (clock $v.Offer.Length) (clock $v.Length) .}}</p>{{end}}
   {{with .NoCover}}<p class="callout callout-warn">{{t $l "arrival.data.nocover" $v.Offer.Service.Covers}} {{if eq . "picture"}}{{t $l "arrival.data.failed.picture"}}{{else}}{{t $l (print "arrival.data.failed." .) $v.Offer.Service.Covers}}{{end}}</p>{{end}}
   {{with .NoChapters}}<p class="callout callout-warn">{{t $l "arrival.data.nochapters" $by}} {{t $l (print "arrival.data.failed." .) $by}}</p>{{end}}
   {{if and .Chapters $v.Joins (not $v.ChapterChoice)}}<p class="sub">{{t $l "arrival.data.misfit" $by (clock .Chapters.Length) (clock $v.Length)}}</p>{{end}}
   {{if or $v.Choices $v.CoverChoice $v.ChapterChoice}}<p class="sub">{{t $l "arrival.data.choose" $by}}</p>
+  <div class="btn-row"><button class="btn btn-accent btn-sm" form="buch" formaction="/eingang/hoerbuch/uebernehmen" formnovalidate name="angebot" value="{{$v.Offer.Key}}">{{t $l "arrival.data.take"}}</button></div>
   {{range $v.Choices}}<fieldset class="plain"><legend class="field-label">{{t $l (print "arrival.data.field." .Field)}}</legend><div class="entry-options">
     <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value=""{{if not .Preset}} checked{{end}}> {{t $l "entry.sources.mine"}}</span><span class="arrival-said">{{or .Mine "–"}}</span></label>
     <label class="entry-option"><span class="entry-from"><input type="radio" form="buch" name="aus.{{.Field}}" value="{{$v.Source}}"{{if .Preset}} checked{{end}}> {{$v.Offer.Service.Name}}</span><span class="arrival-said">{{.Theirs}}</span></label></div></fieldset>{{end}}
@@ -52,7 +54,7 @@
   <div class="btn-row"><button class="btn btn-accent btn-sm" form="buch" formaction="/eingang/hoerbuch/uebernehmen" formnovalidate name="angebot" value="{{$v.Offer.Key}}">{{t $l "arrival.data.take"}}</button></div>
   {{else}}<p class="sub">{{t $l "arrival.data.same" $by}}</p>{{end}}{{end}}{{end}}
 
-  {{with .Search}}{{$mb := .Service}}<p class="sub">{{if .Books}}{{t $l "arrival.data.found" .Service.Name (or .Author "–") (or .Title "–")}}{{else}}{{t $l "arrival.data.none" .Service.Name (or .Author "–") (or .Title "–")}}{{end}}{{if and .Books (not $mb)}} {{t $l "arrival.data.own" (clock $v.Length)}}{{end}}</p>
+  {{with .Search}}{{$mb := .Service}}<p class="sub" data-news>{{if .Books}}{{t $l "arrival.data.found" .Service.Name (or .Author "–") (or .Title "–")}}{{else}}{{t $l "arrival.data.none" .Service.Name (or .Author "–") (or .Title "–")}}{{end}}{{if and .Books (not $mb)}} {{t $l "arrival.data.own" (clock $v.Length)}}{{end}}</p>
   {{if .Books}}<div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "col.title"}}</th><th>{{t $l "arrival.authors"}}</th><th>{{t $l "arrival.narrators"}}</th>{{if not $mb}}<th>{{t $l "books.sort.series"}}</th>{{end}}<th>{{t $l "col.year"}}</th><th>{{if $mb}}{{t $l "arrival.data.edition"}}{{else}}{{t $l "col.length"}}{{end}}</th><th>{{t $l "arrival.language"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
     <tbody>{{range .Books}}<tr>
@@ -85,7 +87,7 @@
   <details class="fold"><summary>{{t $l "book.about"}}{{if not .about}} <span class="sub">{{t $l "arrival.empty"}}</span>{{end}}</summary><label class="field"><span class="sr-only">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if $locked}} disabled{{end}} rows="8">
 {{.about}}</textarea></label></details>{{end}}
 </form>
-<script src="/static/book.js" defer></script>{{end}}
+{{template "renew-js"}}<script src="/static/book.js" defer></script>{{end}}
 
 {{if .Parts}}<details class="fold"><summary>{{many $l "arrival.audio" (len .Parts)}}</summary>
   <h2 class="h-label">{{t $l "arrival.parts"}}</h2>
@@ -114,15 +116,15 @@
   {{if $free}}<div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/eigenes" formnovalidate name="was" value="cover">{{if .Color}}{{t $l "arrival.data.own.cover"}}{{else}}{{t $l "arrival.data.no.cover"}}{{end}}</button></div>{{end}}
   {{else if .Color}}<div class="arrival-cover">{{template "picture" (list .Color (arrivalURL "/cover" .Folder))}}</div>{{end}}
   {{if and .Goal (not .Problem)}}<p class="arrival-goal"><code>{{range parts (dir .Goal)}}{{.}}/{{end}}</code><br><code><ins>{{base .Goal}}</ins></code><br><span class="sub">{{t $l "arrival.into.m4b"}}{{if or .Wanted.Cover .Color}}, {{t $l "arrival.into.cover"}}{{end}}{{if .Wanted.Description}}, {{t $l "arrival.into.about"}}{{end}}</span></p>{{end}}
-  {{if .Storing}}<p class="callout" role="status">{{t $l "arrival.storing"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>
-  {{else if .Building}}<section class="callout" data-scan="{{arrivalURL "/stand" .Folder}}" aria-live="polite" data-of="{{t $l "arrival.joining" "%r"}}" data-done="{{t $l "arrival.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+  {{if .Storing}}<p class="callout" role="status" data-news>{{t $l "arrival.storing"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>
+  {{else if .Building}}<section class="callout" data-news data-scan="{{arrivalURL "/stand" .Folder}}" aria-live="polite" data-of="{{t $l "arrival.joining" "%r"}}" data-done="{{t $l "arrival.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
     <div class="detail-progress"><div class="progress-bar{{if not .State.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .State.Read .State.Total}}%"></i></div>
     <span><span data-scan-text>{{if .State.Total}}{{t $l "arrival.joining" (num $l .State.Read)}}{{else}}{{t $l "arrival.building"}}{{end}}</span> <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate data-scan-reload hidden>{{t $l "arrival.reload"}}</button></span></div>
     <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/abbrechen" formnovalidate>{{t $l "arrival.stop"}}</button>
   </section>
-  <script src="/static/kontor.js" defer></script>
+  {{template "renew-js"}}<script src="/static/kontor.js" defer></script>
   {{else if not .Problem}}
-  {{if .Steps}}{{if .Writes}}<div class="btn-row"><button class="btn btn-accent" form="buch" formaction="/eingang/hoerbuch/einlagern" formnovalidate name="change" value="{{.Change.ID}}">{{t $l "inbox.store"}}</button></div>{{end}}
+  {{if .Steps}}{{if .Writes}}<div class="btn-row" data-news><button class="btn btn-accent" form="buch" formaction="/eingang/hoerbuch/einlagern" formnovalidate name="change" value="{{.Change.ID}}">{{t $l "inbox.store"}}</button></div>{{end}}
   <p class="sub">{{many $l "inbox.originals" .Originals}}</p>
   <details class="fold"><summary>{{t $l "arrival.steps" (num $l (len .Steps))}}</summary><div class="stack reasons">{{template "steps" (list $l .Steps)}}</div></details>{{end}}
   {{if and .Writes (not .Open)}}<div class="btn-row"><button class="btn{{if .Steps}} btn-outline btn-sm{{else}} btn-accent{{end}}" form="buch">{{if .Steps}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>

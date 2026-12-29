@@ -27,6 +27,7 @@ const (
 	wholeField = "gross" // the whole picture, not the small copy
 
 	uploadAction = "hochladen"
+	savedField   = "gespeichert" // on the address a write leads to
 	coverPick    = "cover"
 	discPick     = "disc." // disc.2 is the picture of the second disc
 	sentField    = "fehler"
@@ -56,6 +57,23 @@ type pictureData struct {
 	Undo   int64  // the change that can be taken back, or 0
 	Deezer bool   // Deezer is offered: the archive did not answer
 	Place  string // where the picture of an artist goes, or ""
+	Saved  bool   // what was just written is in the files
+	Self   string // the address that keeps saying so
+}
+
+// Only is the one picture found, to be chosen already; "" if there are several,
+// or discs, which keep theirs.
+func (d pictureData) Only() string {
+	var found []string
+	for _, offer := range d.Fronts {
+		if offer.Source != model.SourceThere {
+			found = append(found, offer.Sum)
+		}
+	}
+	if len(found) != 1 || len(d.Discs) > 0 {
+		return ""
+	}
+	return found[0]
 }
 
 // pictureRoutes adds the pages of the pictures.
@@ -178,6 +196,11 @@ func (s *server) pictures(w http.ResponseWriter, r *http.Request, folder string,
 		if len(lines) > 0 && lines[0].Kind == model.ChangePicture && lines[0].Action == history.ActionUndo {
 			data.Undo = lines[0].ID
 		}
+	}
+	data.Self = data.Base
+	if params.Has(savedField) {
+		data.Self += "?" + savedField
+		data.Saved = data.Undo != 0 && !data.Writing
 	}
 	data.Deezer = data.Album != nil && slices.Contains(data.Missed, model.SourceArchive) && !slices.Contains(data.Missed, model.DeezerEmpty) && !slices.Contains(data.Missed, model.DeezerBlind)
 	title := "pictures.cover"
@@ -331,7 +354,7 @@ func (s *server) writeCover(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := folderOf(r)
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	s.back(w, r, coverPageURL(folder), s.library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
+	s.written(w, r, coverPageURL(folder), s.library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
 }
 
 func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
@@ -345,5 +368,13 @@ func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	change, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	s.back(w, r, portraitURL(id), s.library.AskPictureWrite(found.Owner(), found.Key(), change))
+	s.written(w, r, portraitURL(id), s.library.AskPictureWrite(found.Owner(), found.Key(), change))
+}
+
+// written is back after a write: the page says when it is done.
+func (s *server) written(w http.ResponseWriter, r *http.Request, page string, err error) {
+	if err == nil {
+		page += "?" + savedField
+	}
+	s.back(w, r, page, err)
 }

@@ -11,11 +11,22 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
   const reload = strip.querySelector("[data-scan-reload]");
   const lang = document.documentElement.lang;
 
+  // Where the result of a run is shown; "" for the strip of a scan of the
+  // library, which only offers it.
+  const link = reload.getAttribute("href");
+  const result = reload.matches("a") ? link : location.href;
+
   function stop(message, tier) {
     track.classList.remove("is-indeterminate");
     text.textContent = message;
     reload.hidden = false;
     if (tier) bar.dataset.tier = tier;
+  }
+
+  // The run is over: nothing is left to stop.
+  function end(message, tier) {
+    for (const el of strip.querySelectorAll("form, button:not([data-scan-reload])")) el.hidden = true;
+    stop(message, tier);
   }
 
   async function ask() {
@@ -34,12 +45,14 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
       return;
     }
     if (state.err) {
-      stop(strip.dataset.failed.replace("%s", function () { return state.err; }), "red");
+      end(strip.dataset.failed.replace("%s", function () { return state.err; }), "red");
       return;
     }
     if (!state.running) {
       bar.style.setProperty("--p", "100%");
-      stop(strip.dataset.done);
+      end(strip.dataset.done);
+      // The result comes by itself; over what was typed, the button offers it.
+      if (result) await window.kontorRenew.renewFrom(result);
       return;
     }
     track.classList.toggle("is-indeterminate", !state.total);

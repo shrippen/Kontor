@@ -1,19 +1,20 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 {{if .Ask}}{{template "ask" (list $l .Ask)}}
-{{template "ways" (list $l .Digest.Way .Digest)}}
+{{template "reset-ways" (list $l . true)}}
 {{with .Digest.Open}}<section><h2 class="h-label">{{if $.Data.Digest.Stuck}}{{t $l "history.returns.most"}}{{else}}{{t $l "history.returns"}}{{end}}</h2>{{template "tag-table" (list $l . $.Data.Digest)}}</section>{{end}}
 {{template "ask-yes" (list $l .Ask)}}
 {{else}}
 <div class="page-head"><div><h1 class="page-title">{{title $l .Row}}</h1>
 <p class="sub">{{if .Ended.IsZero}}{{t $l "history.preview.at"}} {{end}}{{dayName $l .When}}, {{hour .When}}{{if not .Previewed.IsZero}} · {{t $l "history.planned" (when $l .Previewed)}}{{end}}{{with .By}} · {{.}}{{end}}{{if .Library}} · {{t $l "history.library" .Library}}{{end}} · <small>{{t $l "history.change" (str .ID)}}</small></p></div>
 {{template "change-action" (list $l .Row "btn btn-outline")}}</div>
+{{template "busy" .Row}}{{if .Awaits}}{{template "await-js" $l}}{{end}}
 {{with .Note}}{{template "problem" (list $l (plainText $l .))}}{{end}}
 {{with .Failed}}{{template "problem" (list $l (led "problem.failed" (plainText $l .)))}}{{end}}
 {{if and .ReadOnly (not .Why)}}<p class="callout" role="status">{{t $l "history.readonly"}}</p>{{end}}
 {{if and .Why (not .Waiting)}}<p class="sub">{{if .Other}}{{t $l (print "history.why." .Why)}} <a href="/verlauf/{{.Other}}">{{line $l .Cause}}</a>{{else if eq .Why "library"}}{{t $l "history.why.library" .Library}}{{else}}{{t $l (print "history.why." .Why)}}{{end}}</p>{{end}}
 <div class="change-sum">{{if .Face.Title}}{{template "titled" (list .Face.Color .Cover .Called)}}{{end}}<div class="stack">
   {{if not .Digest.Done}}<p>{{if .Digest.Comes}}{{t $l "history.plan.comes"}}{{else}}{{t $l "history.plan.was"}}{{end}}</p>{{if not .Digest.Way}}<p>{{wish $l .Row}}{{with .Digest.Kept}} ({{many $l "history.files.count" .}}){{end}}</p>{{end}}{{end}}
-  {{template "ways" (list $l .Digest.Way .Digest)}}
+  {{template "reset-ways" (list $l . false)}}
   {{if .Digest.Stuck}}<p>{{t $l "history.plan.stuck"}}</p>{{end}}
   {{if ne .Kind "undo"}}{{if and .Replaces (not .Moves)}}<p>{{if .Digest.Done}}{{t $l "history.replaced" .Replaces}}{{else}}{{t $l "history.replaces" .Replaces}}{{end}}</p>{{end}}{{if .Joins}}<p>{{if .Digest.Done}}{{t $l "history.joined" .Folder}}{{else}}{{t $l "history.joins" .Folder}}{{end}}</p>{{end}}{{end}}
   {{with .Digest}}{{if and .Done .Kept}}<p>{{many $l "history.kept" .Kept}}</p>{{end}}
@@ -32,6 +33,10 @@
 </section>
 {{if not .Ask}}{{template "back" (list $l .Run)}}{{end}}
 {{end}}{{end}}
+
+{{/* reset-ways is ways; where tags go back it says so, and the ways, through
+     the trash, are folded: (language, page, whether it is the question). */}}
+{{define "reset-ways"}}{{$l := index . 0}}{{$p := index . 1}}{{$key := $p.Reset (index . 2)}}{{if $key}}<p><strong>{{t $l $key $p.Called (many $l "history.files.count" $p.Digest.Tagged)}}</strong></p>{{if $p.Digest.Way}}<details class="fold"><summary>{{t $l "history.ways"}}</summary><div class="body">{{template "ways" (list $l $p.Digest.Way $p.Digest)}}</div></details>{{end}}{{else}}{{template "ways" (list $l $p.Digest.Way $p.Digest)}}{{end}}{{end}}
 
 {{/* ways says from where to where files go; a question also names those for the trash: (language, flows, digest). */}}
 {{define "ways"}}{{$l := index . 0}}{{$d := index . 2}}{{range index . 1}}<div class="way"><p>{{if .From}}{{template "move" (list $l (briefly .Source) (briefly .Target))}}{{else}}{{if $d.Done}}{{t $l "history.written"}}{{else}}{{t $l "history.writes"}}{{end}} <code>{{placeName $l .Target}}</code>{{end}} <span class="sub">{{if and $d.Asks $d.Stuck}}{{t $l "history.most" (many $l "history.files.count" (len .Files))}}{{else}}{{many $l "history.files.count" (len .Files)}}{{end}}</span></p>

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"kontor/internal/i18n"
+	"kontor/internal/model"
 	"kontor/internal/services/discover"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
@@ -38,6 +39,12 @@ func TestAwaitOnlyWhileRunning(t *testing.T) {
 		{"papierkorb", 1, trashData{TrashList: history.TrashList{Counting: true}}, trashData{TrashList: history.TrashList{Counting: true, Failed: "no"}}},
 		{"bilder", 1, pictureData{Choice: library.Choice{Looking: true}}, pictureData{}},
 		{"bilder", 1, pictureData{Choice: library.Choice{Writing: true}}, pictureData{}},
+		// A change that waits or runs, on its page and in the list.
+		{"aenderung", 1, waitingChange(history.Entry{Waiting: true}), waitingChange(history.Entry{})},
+		{"aenderung", 1, waitingChange(history.Entry{Change: model.Change{State: model.StateRunning}}), waitingChange(history.Entry{Change: model.Change{State: model.StateRunning, Cut: true}})},
+		{"verlauf", 1, listedRows(history.Line{Entry: history.Entry{Waiting: true}}), listedRows(history.Line{})},
+		{"verlauf", 1, listedRows(history.Line{Entry: history.Entry{Change: model.Change{State: model.StateReverting}}}), listedRows(history.Line{})},
+		{"verlauf", 1, listedRows(history.Line{Run: &history.Run{BatchSum: model.BatchSum{Busy: 1}}}), listedRows(history.Line{Run: &history.Run{}})},
 	} {
 		for _, state := range []struct {
 			data  any
@@ -56,4 +63,13 @@ func TestAwaitOnlyWhileRunning(t *testing.T) {
 			}
 		}
 	}
+}
+
+func waitingChange(e history.Entry) changeData {
+	e.ID = 7
+	return changeData{historyRow: historyRow{Line: history.Line{Entry: e}}}
+}
+
+func listedRows(line history.Line) historyData {
+	return historyData{Days: days([]historyRow{{Line: line}})}
 }

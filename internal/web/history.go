@@ -44,6 +44,14 @@ type changeData struct {
 	ReadOnly bool // nothing can be taken back now
 }
 
+// Awaits says whether something of the list waits or runs.
+func (d historyData) Awaits() bool {
+	return slices.ContainsFunc(d.Days, func(day historyDay) bool { return slices.ContainsFunc(day.Rows, historyRow.awaits) })
+}
+
+// Awaits says whether the page of a change changes by itself.
+func (d changeData) Awaits() bool { return d.awaits() }
+
 // historyPage lists the changes, latest first (A-02), or those of one run.
 func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()

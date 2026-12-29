@@ -17,6 +17,12 @@ func (s *Service) Cover(folder string) ([]byte, error) {
 	return s.matches.Cover(folder)
 }
 
+// CoverOf names the small picture of an inbox folder: the colour it has most,
+// "" if it has none, and its sum.
+func (s *Service) CoverOf(folder string) (color, sum string, err error) {
+	return s.matches.CoverOf(folder)
+}
+
 // PlannedCover is the picture a preview writes as cover, nil if none.
 func (s *Service) PlannedCover(id int64) ([]byte, error) { return s.changes.Cover(id) }
 

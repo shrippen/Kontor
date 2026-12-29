@@ -53,6 +53,9 @@ tr[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
   .edit-tracks .edit-file{grid-column:1/-1;order:-1;white-space:normal;overflow-wrap:anywhere}
 }
 .album-list td{vertical-align:middle}
+.strip-covers .cover b{white-space:normal;overflow-wrap:anywhere}
+/* What came new stays clear of the header and the bars below. */
+[data-news]{scroll-margin-block:5rem}
 .tag-table{table-layout:fixed}.tag-table td{overflow-wrap:anywhere}
 .book-hints{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}.book-hints>.pill{white-space:normal}
 .series-shelf{display:flex;flex-wrap:wrap;gap:1.8rem 2.4rem}

@@ -20,41 +20,18 @@
       if (!over.length) return true;
       if (window.kontorLive.dirty(view)) return offer(over);
       if (view.hasAttribute("aria-busy")) return true; // another page is on its way
-      renew(html, !left.length);
+      window.kontorRenew.renew(html, url);
       return false;
     },
   });
 
+  // The page's own button offers it, else the link of the note.
   function offer(over) {
     for (const el of view.querySelectorAll("[data-await]")) el.hidden = over.includes(el.dataset.await);
     const stale = view.querySelector("[data-await-stale]");
-    stale.querySelector("a").href = url.href;
+    const link = stale.querySelector("a");
+    if (link) link.href = url.href;
     stale.hidden = false;
     return false;
-  }
-
-  async function renew(html, done) {
-    const { rowOf, foldKey, nature, refocus } = window.kontorFocus;
-    const y = scrollY;
-    const at = document.activeElement;
-    const focus = view.contains(at) && at !== view && { el: at, row: rowOf(at), nature: nature(at) };
-    const folds = new Map([...view.querySelectorAll("details")].map((f) => [foldKey(f), f.open]));
-
-    // Before the page is put in: a fold opened later takes no focus at once.
-    const unfold = (page) => {
-      for (const fold of page.querySelectorAll("#view details")) fold.toggleAttribute("open", folds.get(foldKey(fold)) ?? fold.open);
-    };
-    if (!(await window.kontorShow(html, url, unfold))) return location.reload();
-
-    const next = document.getElementById("view");
-    scrollTo(0, y);
-    if (focus) {
-      next.dataset.restoring = ""; // bar.js scrolls to what gets the focus
-      refocus(next, focus);
-      delete next.dataset.restoring;
-    }
-    if (!done) return;
-    const said = document.querySelector("[data-renewed]");
-    said.textContent = said.dataset.done;
   }
 })();
