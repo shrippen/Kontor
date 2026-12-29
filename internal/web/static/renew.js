@@ -10,23 +10,19 @@
 
   // renew shows the page html fetched from url.
   async function renew(html, url) {
-    const { rowOf, foldKey, nature, refocus } = window.kontorFocus;
+    const { keepFolds, noteFocus, refocusStill } = window.kontorFocus;
     const view = document.getElementById("view");
     const y = scrollY;
     const before = seen();
     const at = document.activeElement;
-    const focus = view.contains(at) && at !== view && { el: at, row: rowOf(at), nature: nature(at) };
-    const folds = new Map([...view.querySelectorAll("details")].map((f) => [foldKey(f), f.open]));
+    const focus = view.contains(at) && at !== view && noteFocus(at);
+    const refold = keepFolds(view, "#view details");
 
     // Focus and place come with the new page: later, they would take what the
     // reader has chosen meanwhile.
     const place = (next) => {
       scrollTo(0, y);
-      if (focus) {
-        next.dataset.restoring = ""; // bar.js scrolls to what gets the focus
-        refocus(next, focus);
-        delete next.dataset.restoring;
-      }
+      if (focus) refocusStill(next, focus);
       showNew(before);
 
       if (next.querySelector("[data-await], [data-scan]")) return;
@@ -35,7 +31,7 @@
     };
     // Before the page is put in: a fold opened later takes no focus at once.
     const unfold = (page) => {
-      for (const fold of page.querySelectorAll("#view details")) fold.toggleAttribute("open", folds.get(foldKey(fold)) ?? fold.open);
+      refold(page);
       return place;
     };
     if (!(await window.kontorShow(html, url, unfold))) location.reload();

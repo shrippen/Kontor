@@ -1,5 +1,5 @@
-// Finds a row and a control of the inbox again after its parts were swapped
-// (inplace.js). A control is known by what it is and does, never by its place:
+// Keeps folds and focus across a swap of the parts of the inbox (inplace.js)
+// or of the whole page (renew.js). A control is known by what it is and does, never by its place:
 // a new preview puts buttons above others.
 (function () {
   const FOCUSABLE = "a[href], button, input, select, textarea, summary";
@@ -18,6 +18,17 @@
       el.getAttribute("href"), el.matches("input, select, textarea") ? "" : el.textContent.trim(), sent]);
   }
 
+  // keepFolds notes which folds below root that match selector are open; what
+  // it returns sets those of next so.
+  function keepFolds(root, selector) {
+    const folds = new Map([...root.querySelectorAll(selector)].map((f) => [foldKey(f), f.open]));
+    return (next) => {
+      for (const fold of next.querySelectorAll(selector)) fold.toggleAttribute("open", folds.get(foldKey(fold)) ?? fold.open);
+    };
+  }
+
+  const noteFocus = (el) => ({ el, row: rowOf(el), nature: nature(el) });
+
   // refocus gives the focus back: to the control itself, else to the one that
   // is the same if only one is, else to its row.
   function refocus(view, { el, row, nature: was }) {
@@ -28,5 +39,14 @@
     (same.length === 1 ? same[0] : li ?? document.getElementById("view")).focus({ preventScroll: true });
   }
 
-  window.kontorFocus = { rowOf, rowNamed, foldKey, nature, refocus };
+  // refocusStill is refocus without moving the page: bar.js scrolls to what gets
+  // the focus, unless the page says it is only coming back.
+  function refocusStill(view, focus) {
+    const page = document.getElementById("view");
+    page.dataset.restoring = "";
+    refocus(view, focus);
+    delete page.dataset.restoring;
+  }
+
+  window.kontorFocus = { rowOf, rowNamed, foldKey, nature, refocus, keepFolds, noteFocus, refocusStill };
 })();

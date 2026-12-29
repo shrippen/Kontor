@@ -3,7 +3,7 @@
 // fetched to listen to stay as they are (inbox.js).
 (function () {
   const parts = (view) => [...view.querySelectorAll("[data-inbox-part]")];
-  const { rowOf, rowNamed, foldKey, nature, refocus } = window.kontorFocus;
+  const { rowOf, rowNamed, keepFolds, noteFocus, refocusStill } = window.kontorFocus;
 
   // blockOf names the block a row is in: ready, yours, at work, stored.
   const blockOf = (li) => li.closest("section, details")?.id ?? "";
@@ -19,7 +19,7 @@
     return {
       anchors: (shown.includes(row) ? [row, ...shown] : shown).map((li) =>
         ({ folder: li.dataset.row, block: blockOf(li), top: li.getBoundingClientRect().top, focused: li === row })),
-      focus: inList && { el: at, row: rowOf(at), nature: at === row ? "" : nature(at) },
+      focus: inList && noteFocus(at),
     };
   }
 
@@ -34,12 +34,7 @@
 
   function restore(view, { anchors, focus }) {
     hold(view, anchors);
-    if (!focus) return;
-    // bar.js scrolls to what gets the focus; here it only comes back.
-    const page = document.getElementById("view");
-    page.dataset.restoring = "";
-    refocus(view, focus);
-    delete page.dataset.restoring;
+    if (focus) refocusStill(view, focus);
   }
 
   // bulk adds or drops the bar for many folders, which comes with the first.
@@ -54,12 +49,10 @@
   // keeping runs swap; open folds, fetched lists, scroll and focus stay.
   function keeping(view, swap) {
     const at = place(view);
-    const folds = new Map([...view.querySelectorAll("[data-inbox-part] details")].map((f) => [foldKey(f), f.open]));
+    const refold = keepFolds(view, "[data-inbox-part] details");
     const lists = [...view.querySelectorAll("[data-row] [data-loader]")].filter((l) => l.querySelector("[data-loaded]").hasChildNodes()).map((l) => [rowOf(l), l]);
     swap();
-    for (const fold of view.querySelectorAll("[data-inbox-part] details")) {
-      fold.open = folds.get(foldKey(fold)) ?? fold.open;
-    }
+    refold(view);
     for (const [folder, list] of lists) rowNamed(view, folder)?.querySelector("[data-loader]")?.replaceWith(list);
     dispatchEvent(new PageTransitionEvent("pageshow")); // the player marks the rows
     restore(view, at);
