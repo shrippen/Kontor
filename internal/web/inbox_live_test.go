@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,6 +26,8 @@ const (
 	liveOpen = liveRow + `.querySelector("details.actions").open`
 	typedRow = `document.querySelector('[data-row="prepare/Typed"]')`
 	said     = `document.querySelector("[data-inbox-said]").textContent`
+	// inboxCounts are the numbers at the inbox in the menu: above and in the bar.
+	inboxCounts = `[...document.querySelectorAll('.nav-links a[href="/eingang"], .bottom-nav a[href="/eingang"]')].map((a) => a.querySelector(".count")?.textContent ?? "0").join()`
 )
 
 // hold keeps the queue of the inbox busy until the returned function is
@@ -63,6 +66,7 @@ func TestInboxLiveDone(t *testing.T) {
 	b.wait(said + `.includes("Vorschau fertig: Live")`)
 	b.wait(liveRow + `.querySelector('form[action="/eingang/einlagern"]')`)
 	b.wait(liveOpen + ` && window.loadedOnce`)
+	b.wait(inboxCounts + ` === "2,2"`)
 
 	release = hold(t, in)
 	b.eval(liveRow + `.querySelector('form[action="/eingang/einlagern"] button').click()`)
@@ -71,7 +75,38 @@ func TestInboxLiveDone(t *testing.T) {
 	release()
 	b.wait(said + `.includes("Eingelagert: Live")`)
 	b.wait(`window.loadedOnce`)
+	b.wait(inboxCounts + ` === "1,1"`) // the menu goes with the list
 	b.noErrors()
+}
+
+// The sentence of the inbox names every row: its parts make up what the tab and
+// the menu count, also while something is computed.
+func TestInboxSentence(t *testing.T) {
+	server, in := inboxWith(t)
+	watching(t, in)
+	shows, _ := visit(t, server)
+	says := func(sentence string) {
+		t.Helper()
+		pageHas(t, server, sentence)
+		shows("/eingang", sentence, "Alle 2</a>", here("/eingang", "Eingang", "2"))
+	}
+	preview := func(folder string) {
+		post(t, server, "/eingang/vorschau", url.Values{"folder": {folder}}, "same-origin")
+	}
+	says("2 brauchen dich.")
+
+	release := hold(t, in)
+	preview("bootleg/Live")
+	says("Eines ist in Arbeit. Eines braucht dich.")
+
+	preview("bootleg/Many")
+	says("2 sind in Arbeit.")
+	if _, page := get(t, server, "/eingang", "en"); !strings.Contains(page, "2 are in the works.") {
+		t.Errorf("not said in English:\n%s", page)
+	}
+
+	release()
+	says("2 sind bereit.")
 }
 
 // typedInbox is inboxWith plus a folder that has a field to type in.

@@ -12,6 +12,14 @@
   const said = window.kontorSaid.watch(view);
   let pending = null; // the page seen last, while it may not replace the list
 
+  // The numbers of the menu, above and in the bar, go with the list. Only
+  // what a link says is swapped: an open "more" and the focus stay.
+  const menu = (page) => page.querySelectorAll(".nav-links a, .bottom-nav a");
+  function renumber(page) {
+    const fresh = menu(page);
+    menu(document).forEach((link, i) => link.replaceChildren(...fresh[i].cloneNode(true).childNodes));
+  }
+
   // see fetches the page once per stamp and puts it in when nothing is lost.
   async function see(state) {
     if (state.stamp === view.dataset.inbox) {
@@ -28,6 +36,7 @@
     stale.hidden = !edited;
     if (!pending || edited) return;
     window.kontorInPlace.apply(view, pending);
+    renumber(pending.ownerDocument);
     pending = null;
   }
 

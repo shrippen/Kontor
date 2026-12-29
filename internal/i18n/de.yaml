@@ -58,6 +58,7 @@ tile.news.maybe: "Nichts sicher Neues."
 tile.news.undated: "Nichts Neues mit Datum."
 tile.news.latest: "zuletzt „%s“"
 tile.upkeep: Aufzuräumen
+tile.upkeep.of: "Aufzuräumen: %s"
 tile.upkeep.none: Alles in Ordnung.
 tile.upkeep.unread: Noch nicht alles eingelesen.
 tile.upkeep.wrong: Etwas hat nicht geklappt.
@@ -143,8 +144,18 @@ books.alone: Ohne Reihe
 books.none: Kein Buch passt zu dieser Suche.
 books.empty: "Noch kein Buch eingelesen. Hier erscheinen deine Hörbücher, sobald das erste da ist."
 books.scan: "Liest die Bibliothek ein: %s von %s Büchern"
-care.total: "%s Dinge fallen auf."
-care.total.one: "Eine Sache fällt auf."
+care.found: "%s fallen auf."
+care.found.one: "%s fällt auf."
+care.found.and: "%s und %s"
+care.found.albums: "%s Alben"
+care.found.albums.one: "%s Album"
+care.found.books: "%s Hörbücher"
+care.found.books.one: "%s Hörbuch"
+care.found.folders: "%s Ordner ohne Musik"
+care.found.folders.one: "%s Ordner ohne Musik"
+care.noun.albums: Alben
+care.noun.books: Hörbücher
+care.noun.folders: Ordner
 care.calm: "Nichts davon eilt."
 care.held: "Kontor wird aufgehalten:"
 care.halted: "Kontor lagert nichts von selbst ein:"
@@ -385,6 +396,20 @@ book.chapters.all: "%s Kapitel"
 book.volumes: "Weitere Bände: %s"
 book.volume: "Teil %s"
 book.volumes.all: Alle Bände zeigen
+volumes.count: "%s von %s"
+volumes.missing: "Band %s fehlt"
+volumes.coming: "Band %s am %s"
+volumes.complete: nichts fehlt
+volumes.lacks: "%s Bände fehlen"
+volumes.apart: Sammelbände und ohne Nummer
+volumes.ask: Bände erfragen
+volumes.ask.of: "Bände von %s bei Audible erfragen"
+volumes.again: Neu fragen
+volumes.again.of: "Bände von %s neu erfragen"
+volumes.ask.all: Alle Reihen bei Audible erfragen
+volumes.asking: Kontor fragt Audible …
+volumes.noasin: "Ohne Audible-Nummer (ASIN) findet Kontor die Reihe nicht."
+volumes.hint: "Kontor fragt erst auf Knopfdruck. Es schickt Audible die ASINs der Bücher einer Reihe, mit dem Land der Bibliothek. Einmal Gefragtes erneuert es höchstens wöchentlich in den Ruhestunden. Ein Band zählt einmal, auch mit mehreren Ausgaben; Ausgaben in anderen Sprachen zählen nicht."
 tab.titel: Titel
 tab.texte: Liedtexte
 tab.tags: Tags
@@ -503,6 +528,8 @@ nav.inbox: Eingang
 inbox.background: Kontor sucht im Hintergrund.
 inbox.ready: "%s sind bereit."
 inbox.ready.one: "Eines ist bereit."
+inbox.working: "%s sind in Arbeit."
+inbox.working.one: "Eines ist in Arbeit."
 inbox.yours: "%s brauchen dich."
 inbox.yours.one: "Eines braucht dich."
 inbox.all: Alle
@@ -754,9 +781,10 @@ revised.tag.BARCODE: Barcode
 revised.tag.MUSICBRAINZ_ALBUMID: Eintrag
 revised.tag.TITLE: Titel
 revised.tag.ARTIST: Künstler
-keys.album: "nächstes, voriges Album"
+keys.album: "nächster, voriger Eintrag"
 keys.choose: "Treffer wählen"
-keys.preview: "Vorschau"
+keys.preview: "aufklappen, Vorschau"
+keys.book: "Hörbuch öffnen"
 keys.pick: "auswählen"
 folders.title: Ordner der Bibliothek
 folders.sub: "Stand der letzten Durchsicht. Hier wird nur gezeigt, nichts geändert. Versteckte Ordner (mit Punkt am Anfang) fehlen."
@@ -2041,6 +2069,11 @@ history.run.one.remove: "1 doppeltes Album entfernt"
 history.run.done.remove: "%s doppelte Alben entfernt"
 many.why.stays: "Das Album, das bleiben sollte, ist nicht mehr wie gezeigt:"
 many.why.kept: "Eines der beiden soll bleiben oder geht schon."
+twice.compare: Vergleichen
+twice.compare.album: "Doppeltes Album: Vergleichen"
+twice.focus: "Nur der Vergleich mit „%s“."
+twice.focus.all: Alle zeigen
+twice.focus.none: "„%s“ liegt in keinem anderen Album ganz. Verglichen wird nach Klang, erfasst wird nachts."
 twice.look: "Doppelte Alben suchen"
 twice.found: "%s Alben liegen ganz in einem anderen."
 twice.found.one: "1 Album liegt ganz in einem anderen."
@@ -2323,6 +2356,10 @@ problem.unsettled: "Bei „%s“ passt nichts eindeutig: weder Nummer noch Name 
 problem.empty: "Im Ordner liegen keine Audiodateien."
 problem.books: "Dieser Ordner des Eingangs ist für Hörbücher, nicht für Musik. Verschieb die Dateien in einen anderen Ordner."
 problem.nonames: "In den Tags steht weder Album noch Künstler, so kann Kontor nicht suchen. Nenn selbst eine Ausgabe von MusicBrainz."
+problem.audible.busy: "Audible ist gerade ausgelastet. Versuch es später noch einmal."
+problem.audible.answer: "Die Antwort von Audible war nicht lesbar. Versuch es später noch einmal."
+problem.audible.unknown: "Audible nennt zu diesen Büchern keine Reihe mit Bänden. Prüf ihre ASIN."
+problem.audible.refused: "Audible hat die Anfrage abgelehnt (Status %s). Versuch es später noch einmal."
 problem.mb.busy: "MusicBrainz ist gerade überlastet. Versuch es später noch einmal."
 problem.mb.unknown: "MusicBrainz kennt diese Ausgabe nicht. Vielleicht wurde sie gelöscht. Such noch einmal oder nenn eine andere."
 problem.mb.refused: "MusicBrainz hat die Anfrage abgelehnt. Prüf die Angaben und versuch es später noch einmal."
