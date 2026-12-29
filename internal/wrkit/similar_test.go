@@ -81,3 +81,14 @@ func taggedAs(t *testing.T) (model.Release, []model.Tags) {
 	}
 	return release, same
 }
+
+// A title or an artist the files lack lowers the score too.
+func TestDiffersByLack(t *testing.T) {
+	release, same := taggedAs(t)
+	lacking := append([]model.Tags{}, same...)
+	lacking[0] = model.Tags{"ARTIST": same[0]["ARTIST"]}
+	lacking[1] = model.Tags{"TITLE": same[1]["TITLE"]}
+	if got := Differs(lacking, release); got != (model.Unlike{Lacking: 2}) {
+		t.Errorf("no title and no artist: %+v", got)
+	}
+}

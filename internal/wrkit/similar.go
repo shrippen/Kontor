@@ -51,17 +51,26 @@ func Differs(files []model.Tags, release model.Release) (out model.Unlike) {
 		}
 	}
 
-	// wrtag compares a track as "artist – title": which of both differs is
-	// looked up here.
+	compareTracks(&out, files, tracks)
+	return out
+}
+
+// compareTracks counts the tracks that differ. wrtag compares one as
+// "artist – title": which of both it is, is looked up here.
+func compareTracks(out *model.Unlike, files []model.Tags, tracks []musicbrainz.Track) {
 	for i := range min(len(files), len(tracks)) {
-		if differs(Get(files[i], "TITLE"), tracks[i].Title) {
+		title, artist := Get(files[i], "TITLE"), Get(files[i], "ARTIST")
+		offered := musicbrainz.ArtistsString(tracks[i].Artists)
+		if differs(title, tracks[i].Title) {
 			out.Tracks++
 		}
-		if differs(Get(files[i], "ARTIST"), musicbrainz.ArtistsString(tracks[i].Artists)) {
+		if differs(artist, offered) {
 			out.TrackArtists++
 		}
+		if lacks(title, tracks[i].Title) || lacks(artist, offered) {
+			out.Lacking++
+		}
 	}
-	return out
 }
 
 // differs says whether both sides are filled and otherwise, as wrtag counts it.
@@ -69,6 +78,9 @@ func differs(had, offered string) bool {
 	a, b := bare(had), bare(offered)
 	return a != "" && b != "" && a != b
 }
+
+// lacks says whether the files have nothing where the release has something.
+func lacks(had, offered string) bool { return bare(had) == "" && bare(offered) != "" }
 
 // bare is what of a value wrtag compares: letters and numbers, without case.
 func bare(value string) string {

@@ -74,10 +74,10 @@ func (r Result) Hit() bool {
 	return waits(r.Folder) && (r.Sure || r.Tied) && r.Askable && r.Import == "" && r.Problem == "" && !previewed
 }
 
-// Stored is the library folder an inbox folder was taken into, "" if it was not.
-func (s *Service) Stored(folder string) (string, error) {
-	done, err := s.changes.LastImport(folder)
-	return done.Folder, err
+// Left says what took a folder out of the inbox since the change numbered from,
+// and where it was stored.
+func (s *Service) Left(folder string, from int64) (model.Left, string, error) {
+	return s.changes.Left(folder, from)
 }
 
 // Resting says whether nothing is taken in by itself, as a copy of the database
