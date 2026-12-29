@@ -127,3 +127,17 @@ func TestAwaitVolumesToldApart(t *testing.T) {
 		t.Errorf("8 folds, told apart: %v", keys)
 	}
 }
+
+// The tab of an album with its history waits like the history.
+func TestAlbumHistoryAwaits(t *testing.T) {
+	waiting := history.Line{Entry: history.Entry{Change: model.Change{ID: 7}, Waiting: true}}
+	var out strings.Builder
+	if err := parse()["album"].ExecuteTemplate(&out, "page", view{Lang: i18n.German, Data: albumData{Tab: "verlauf", History: listedRows(waiting).Days}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`data-await="7"`, "/static/await.js"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %s in\n%s", want, out.String())
+		}
+	}
+}

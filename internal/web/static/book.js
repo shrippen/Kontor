@@ -5,7 +5,11 @@
   const folder = form.elements.folder.value;
   const kept = JSON.parse(sessionStorage.getItem(PLACE) ?? "null");
   sessionStorage.removeItem(PLACE);
-  form.addEventListener("submit", () => sessionStorage.setItem(PLACE, JSON.stringify({ folder, y: scrollY, seen: window.kontorRenew.seen() })));
+  form.addEventListener("submit", (event) => {
+    // Taking the book in leads away: no place to come back to.
+    if (event.submitter?.getAttribute("formaction")?.endsWith("/einlagern")) return;
+    sessionStorage.setItem(PLACE, JSON.stringify({ folder, y: scrollY, seen: window.kontorRenew.seen() }));
+  });
   if (kept?.folder !== folder) return;
 
   // Once loaded: the browser would jump to "#audible" or the top after this.

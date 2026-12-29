@@ -55,6 +55,7 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
     } finally {
       asking = false;
     }
+    if (!strip.isConnected) return; // the reader went on meanwhile
     // The sign in the header takes its numbers from here (activity.js).
     if (state.activity) dispatchEvent(new CustomEvent("kontor:stand", { detail: state }));
     if (state.err) {
@@ -65,7 +66,7 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
       bar.style.setProperty("--p", "100%");
       end(strip.dataset.done);
       // The result comes by itself; over what was typed, the button offers it.
-      if (result) await window.kontorRenew.renewFrom(result);
+      if (result) await window.kontorRenew.renewFrom(result, strip.closest("#view"));
       return;
     }
     track.classList.toggle("is-indeterminate", !state.total);

@@ -10,9 +10,16 @@
 
   const waits = (page) => [...page.querySelectorAll("#view [data-await]")].map((el) => el.dataset.await);
 
+  // Where to go once the page itself is no more: a book taken in or moved.
+  const away = view.querySelector("[data-await-gone]");
+  const leave = () => {
+    if (!view.hasAttribute("aria-busy") && !window.kontorLive.dirty(view)) away.click();
+  };
+
   window.kontorLive.poll({
     view,
     url: url.href,
+    gone: away && leave,
     read: (res) => res.text(),
     see: (html) => {
       const left = waits(new DOMParser().parseFromString(html, "text/html"));

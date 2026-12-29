@@ -226,6 +226,9 @@ function renew(next) {
     }
   }
   for (const script of next.querySelectorAll("#view script, .scan-strip script")) script.remove();
+  // The focus on what is replaced goes to what takes its place.
+  const replaced = () => [...document.querySelectorAll("[data-activity-sign], body > .scan-strip :is(a, button)")];
+  const had = replaced().indexOf(document.activeElement);
   const sign = next.querySelector("[data-activity-sign]");
   if (sign) document.querySelector("[data-activity-sign]")?.replaceWith(document.importNode(sign, true));
   for (const strip of document.querySelectorAll("body > .scan-strip")) strip.remove();
@@ -233,6 +236,7 @@ function renew(next) {
   const view = document.importNode(next.getElementById("view"), true);
   view.tabIndex = -1; // for the focus, if its control is gone
   document.getElementById("view").replaceWith(view);
+  if (had >= 0) replaced()[had]?.focus({ preventScroll: true });
 }
 
 function run(src, into) {

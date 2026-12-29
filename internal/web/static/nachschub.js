@@ -25,6 +25,8 @@
     see: (state) => {
       state.running.forEach(move);
       if (state.stamp === view.dataset.live) return true;
+      // A click or a form comes first.
+      if (document.getElementById("view").hasAttribute("aria-busy")) return true;
       if (typed) offer();
       else (window.kontorReload ?? (() => location.reload()))();
       return false;

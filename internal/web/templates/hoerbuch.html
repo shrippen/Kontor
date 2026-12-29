@@ -9,7 +9,7 @@
 {{if .Refused}}<p class="callout callout-warn" role="alert" data-news>{{t $l (print "arrival.refused." .Refused)}}</p>{{end}}
 {{with .Newer}}<p class="callout callout-warn" role="alert" data-news>{{t $l "arrival.newer"}} {{range $i, $f := .}}{{if $i}}, {{end}}{{t $l (print "arrival.data.field." $f)}}{{end}}.</p>{{end}}
 {{if .Problem}}<div class="callout callout-warn"><p>{{t $l (print "arrival.problem." .Problem)}}{{if .Flaw}}{{template "flaw-code" (list $l .Flaw)}}{{end}}</p>{{with .Flaw}}{{template "flaw-said" (list $l .)}}{{end}}</div>{{end}}
-{{if .Moving}}<p class="callout" role="status">{{t $l "arrival.moving"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>{{end}}
+{{if .Moving}}<p class="callout" role="status" data-await="moving">{{t $l "arrival.moving"}} <a href="/eingang" data-await-gone>{{t $l "nav.inbox"}}</a></p>{{template "await-js" $l}}{{end}}
 {{if .Open}}<p class="callout callout-warn">{{t $l "arrival.stuck"}} <a href="/verlauf/{{.Open}}">{{t $l "history.change" (str .Open)}}</a></p>{{end}}
 {{with .Failed}}<div data-news>{{template "problem" (list $l (plainErr $l .))}}</div>{{end}}
 {{if and .Held (not .Storing) (not .Building)}}<p class="callout">{{t $l "arrival.held"}} {{t $l (print "arrival.held." .Held)}}{{with .HeldMore}}: <code>{{.}}</code>{{end}}{{if .HeldByAny}}. {{t $l (print "arrival.held." .Held ".why")}}{{end}}</p>{{end}}
@@ -116,7 +116,7 @@
   {{if $free}}<div class="btn-row"><button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/eigenes" formnovalidate name="was" value="cover">{{if .Color}}{{t $l "arrival.data.own.cover"}}{{else}}{{t $l "arrival.data.no.cover"}}{{end}}</button></div>{{end}}
   {{else if .Color}}<div class="arrival-cover">{{template "picture" (list .Color (arrivalURL "/cover" .Folder))}}</div>{{end}}
   {{if and .Goal (not .Problem)}}<p class="arrival-goal"><code>{{range parts (dir .Goal)}}{{.}}/{{end}}</code><br><code><ins>{{base .Goal}}</ins></code><br><span class="sub">{{t $l "arrival.into.m4b"}}{{if or .Wanted.Cover .Color}}, {{t $l "arrival.into.cover"}}{{end}}{{if .Wanted.Description}}, {{t $l "arrival.into.about"}}{{end}}</span></p>{{end}}
-  {{if .Storing}}<p class="callout" role="status" data-news>{{t $l "arrival.storing"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>
+  {{if .Storing}}<p class="callout" role="status" data-news data-await="storing">{{t $l "arrival.storing"}} <a href="/eingang" data-await-gone>{{t $l "nav.inbox"}}</a></p>{{template "await-js" $l}}
   {{else if .Building}}<section class="callout" data-news data-scan="{{arrivalURL "/stand" .Folder}}" aria-live="polite" data-of="{{t $l "arrival.joining" "%r"}}" data-done="{{t $l "arrival.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
     <div class="detail-progress"><div class="progress-bar{{if not .State.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .State.Read .State.Total}}%"></i></div>
     <span><span data-scan-text>{{if .State.Total}}{{t $l "arrival.joining" (num $l .State.Read)}}{{else}}{{t $l "arrival.building"}}{{end}}</span> <button class="btn btn-outline btn-sm" form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate data-scan-reload hidden>{{t $l "arrival.reload"}}</button></span></div>

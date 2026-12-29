@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -152,6 +153,40 @@ func TestOneCover(t *testing.T) {
 	}
 	if _, later := get(t, server, base, "de"); strings.Contains(later, "Gespeichert") {
 		t.Errorf("still said on a later visit:\n%s", later)
+	}
+}
+
+// A write that fails is not told as saved because an earlier one stands.
+func TestCoverNotSaved(t *testing.T) {
+	var library string
+	server, _, write := pictureSite(t, &services{}, func(folders files.Folders) {
+		library = folders[model.RootLibrary]
+		fogTrack(t, filepath.Join(library, "Ann", "Fog", "1.flac"), model.Tags{"TITLE": {"One"}}, nil)
+	})
+	write()
+	const base = "/albumcover/Ann/Fog"
+	chosen := func(size byte) string {
+		upload(t, server, "/albumcover-hochladen/Ann/Fog", square(t, size))
+		sums := offered(t, settled(t, server, base), "cover", "Hochgeladen")
+		sent(t, server, "/albumcover-waehlen/Ann/Fog", url.Values{"cover": {sums[len(sums)-1]}})
+		id := changeInput.FindStringSubmatch(settled(t, server, base))
+		return id[1]
+	}
+	sent(t, server, "/albumcover-schreiben/Ann/Fog", url.Values{"change": {chosen(3)}})
+	settled(t, server, base)
+
+	second := chosen(5)
+	covers, _ := filepath.Glob(filepath.Join(library, "Ann", "Fog", "cover.*"))
+	if len(covers) != 1 {
+		t.Fatalf("covers: %v", covers)
+	}
+	if err := os.WriteFile(covers[0], []byte("changed by hand"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	at := sent(t, server, "/albumcover-schreiben/Ann/Fog", url.Values{"change": {second}})
+	body := settled(t, server, at)
+	if !strings.Contains(body, "Hat nicht geklappt") || strings.Contains(body, "Gespeichert") {
+		t.Errorf("%s:\n%s", at, body)
 	}
 }
 

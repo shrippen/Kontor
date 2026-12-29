@@ -41,21 +41,34 @@
     if (!(await window.kontorShow(html, url, unfold))) location.reload();
   }
 
-  // renewFrom asks for url and shows it; false if something was typed or
-  // nothing came.
-  async function renewFrom(url) {
-    const view = document.getElementById("view");
-    if (window.kontorLive.dirty(view)) return false;
+  // What a page says once, by its address.
+  const ONCE = ["grund", "haken", "neu", "fehler", "gleich", "neuer"];
+
+  // Where the end of a run shows: at link, but on the same page where the
+  // reader is, to keep what is filtered and which page of a list shows.
+  function address(link) {
+    const to = new URL(link, location.href);
+    const here = to.pathname === location.pathname && (!to.search || to.href === location.href);
+    if (!here) return to;
+    const at = new URL(location.href);
+    for (const name of ONCE) at.searchParams.delete(name);
+    return at;
+  }
+
+  // renewFrom shows link in place of view, that of the run's strip. Not over
+  // what was typed, and not once a click or a form sent has come first.
+  async function renewFrom(link, view) {
+    const barred = () => !view.isConnected || view.hasAttribute("aria-busy") || window.kontorLive.dirty(view);
+    if (barred()) return;
+    const url = address(link);
     let html;
     try {
-      html = await (await window.kontorLive.get(url)).text();
+      html = await (await window.kontorLive.get(url.href)).text();
     } catch (e) {
-      return false;
+      return;
     }
-    if (!view.isConnected) return true; // another page was swapped in
-    if (window.kontorLive.dirty(view)) return false;
-    await renew(html, new URL(url, location.href));
-    return true;
+    if (barred()) return;
+    await renew(html, url);
   }
 
   window.kontorRenew = { renew, renewFrom, seen, showNew };
