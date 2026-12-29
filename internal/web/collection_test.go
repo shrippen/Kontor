@@ -145,7 +145,7 @@ func TestBookAround(t *testing.T) {
 	server := collection(t)
 	const folded = "<summary>10 Kapitel</summary>"
 	body := holds(t, server, "/hoerbuecher/novels/buch/Bo/Ebb", folded, "Part 10", "Weitere Bände",
-		`href="/hoerbuecher/novels/wartung?art=book.asin#liste">Ohne ASIN</a>`,
+		`href="/hoerbuecher/novels/wartung?art=book.asin#liste">Ohne Audible-Nummer</a>`,
 		`href="/hoerbuecher/novels/buch/Bo/Tide"`, `href="/hoerbuecher/novels/buch/Bo/Flood"`, `!href="/hoerbuecher/novels/buch/Bo/Ebb"`, "!buch/Bo/Alone")
 	for _, link := range regexp.MustCompile(`wartung\?art=[a-z.]+`).FindAllString(body, -1) {
 		holds(t, server, "/hoerbuecher/novels/"+link, "Ebb")

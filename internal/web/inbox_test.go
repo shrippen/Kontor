@@ -88,7 +88,7 @@ func TestInboxPreviewForm(t *testing.T) {
 
 	watching(t, in)
 	_, body = get(t, server, "/eingang", "de")
-	for _, want := range []string{`name="folder" value="preview/Sea"`, `name="folder" value="bootleg/Live"`, `<option value="rel-1">Sea – Bo (2001) · CD · 97 %</option>`, `<option value="rel-2">Sea (Live) – Bo · 60 %</option>`, ">Vorschau<", `name="other"`} {
+	for _, want := range []string{`name="folder" value="preview/Sea"`, `name="folder" value="bootleg/Live"`, `<option value="rel-1">Sea – Bo (2001) · CD · 97 %</option>`, `<option value="rel-2">Sea (Live) – Bo · 60 %</option>`, ">Vorschau erstellen<", `name="other"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing:\n%s", want, body)
 		}
@@ -325,7 +325,7 @@ func TestInboxPlanShown(t *testing.T) {
 		t.Fatalf("preview: %d, want 303", got)
 	}
 	body := pageHas(t, server, storeForm)
-	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<", `neu: <code class="diff path-move">`, ".lrc</ins></code>", "Vorschau für: old album – Old Artist", `<details class="fold" open>`, "Die Originale kommen in den Papierkorb ("} {
+	for _, want := range []string{"<details", "RELEASESTATUS", ">neu<", "bootleg", "track 1.flac", ">Einlagern<", `neu: <code class="diff path-move">`, ".lrc</ins></code>", "Vorschau für: old album – Old Artist", `<details class="fold" data-plan>`, "2 Titel, Tags und Dateinamen ansehen", "Dateien aus dem Eingang auf dem Server kommen in Kontors Papierkorb."} {
 		if !strings.Contains(body, want) {
 			t.Errorf("%q missing from the plan:\n%s", want, body)
 		}
@@ -334,8 +334,8 @@ func TestInboxPlanShown(t *testing.T) {
 	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Many"}}, "same-origin"); got != http.StatusSeeOther {
 		t.Fatalf("preview of many: %d, want 303", got)
 	}
-	if body := pageHas(t, server, "Vorschau: 7 Dateien"); !strings.Contains(body, `<details class="fold"><summary>Vorschau: 7`) {
-		t.Errorf("a plan of seven files (five tracks, lyrics, the cover) is not folded:\n%s", body)
+	if body := pageHas(t, server, "5 Titel, Tags"); !strings.Contains(body, `<details class="fold" data-plan><summary>5 Titel, Tags`) {
+		t.Errorf("a plan of five tracks is not folded:\n%s", body)
 	}
 }
 
@@ -402,6 +402,8 @@ func TestInboxImagesShown(t *testing.T) {
 
 	for lang, want := range map[string]string{"de": "eingebettete Bilder", "en": "embedded pictures"} {
 		_, body := get(t, server, "/eingang", lang)
+		// The sentence above the button names them too.
+		body = regexp.MustCompile(`<p class="sub">(Entfernt werden|Will be removed):[^<]*</p>`).ReplaceAllString(body, "")
 		if got := strings.Count(body, want); got != 1 {
 			t.Errorf("%s: %q appears %d times, want once (the cover file keeps its own):\n%s", lang, want, got, body)
 		}

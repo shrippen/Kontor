@@ -91,7 +91,7 @@
 {{else}}<p class="sub">{{t $l "player.nothing"}}</p>{{end}}</div>{{end}}{{end}}
 
 {{/* loader fetches a list to listen to and shows it below: (language, address, text of the button). */}}
-{{define "loader"}}<div class="stack" data-loader><div class="btn-row"><button type="button" class="btn btn-quiet btn-sm" data-load="{{index . 1}}" hidden>{{t (index . 0) (index . 2)}}</button></div><span class="sr-only" role="status" data-note></span><div data-loaded></div></div>{{end}}
+{{define "loader"}}<div class="stack" data-loader><div class="btn-row"><button type="button" class="btn {{if gt (len .) 3}}{{index . 3}}{{else}}btn-quiet{{end}} btn-sm" data-load="{{index . 1}}" hidden>{{t (index . 0) (index . 2)}}</button></div><span class="sr-only" role="status" data-note></span><div data-loaded></div></div>{{end}}
 
 {{/* words are lines of lyrics; a line with a time is a button that plays from it: (sungLines of web/album.go). */}}
 {{define "words"}}{{$at := .At}}<div class="lyrics">{{range .Lines}}{{if and .At (ge $at 0)}}<button type="button" data-cue="{{.At}}" data-track="{{$at}}"><span class="num">{{.Time}}</span><span>{{.Text}}</span></button>{{else}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}{{end}}</div>{{end}}

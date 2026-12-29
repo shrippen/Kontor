@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"kontor/internal/files/apply"
+	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/books"
@@ -23,7 +24,7 @@ import (
 func TestArrivalLane(t *testing.T) {
 	a := newArrivals(t)
 	a.serve(t)
-	a.page(t, arrivalAt("", fogArrival), "Nach preview verschieben")
+	a.page(t, arrivalAt("", fogArrival), "Nach „Mit Vorschau (preview)“ verschieben")
 	form := url.Values{"folder": {fogArrival}, "lane": {model.LanePreview}}
 	moved := filepath.Join(a.inbox, "preview/Audiobooks/#1 Fog?")
 
@@ -43,13 +44,13 @@ func TestArrivalLane(t *testing.T) {
 			t.Fatal("not moved")
 		}
 	}
-	a.page(t, arrivalAt("", "preview/Audiobooks/#1 Fog?"), "In preview lagert Kontor nichts selbst ein.", "Nach auto verschieben")
+	a.page(t, arrivalAt("", "preview/Audiobooks/#1 Fog?"), "Unter „Mit Vorschau“ (preview) lagert Kontor nichts selbst ein.", "Nach „Von selbst (auto)“ verschieben")
 }
 
 // Taking a move from auto to preview back asks with a word about auto, where a
 // sure book is stored by itself; the other way round there is none.
 func TestArrivalLaneBack(t *testing.T) {
-	const note = "In auto lagert Kontor ein sicheres Buch selbst ein."
+	const note = "Unter „Von selbst“ (auto) lagert Kontor ein sicheres Buch ohne Rückfrage ein."
 	for change, c := range []struct {
 		folder, lane string
 		says         bool
@@ -72,7 +73,7 @@ func TestArrivalLaneBack(t *testing.T) {
 // moveLane moves a book to the other lane and waits until it is there.
 func (a arrivals) moveLane(t *testing.T, folder, lane string) {
 	t.Helper()
-	a.page(t, arrivalAt("", folder), "Nach "+lane+" verschieben")
+	a.page(t, arrivalAt("", folder), "Nach „"+i18n.T(i18n.German, "lane."+lane)+"“ verschieben")
 	form := url.Values{"folder": {folder}, "lane": {lane}, "confirm": {"1"}}
 	if status := post(t, a.server, "/eingang/hoerbuch/verschieben", form, "same-origin"); status != 303 {
 		t.Fatal(status)

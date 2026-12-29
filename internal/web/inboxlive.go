@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"html/template"
-	"io"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"kontor/internal/i18n"
@@ -33,7 +33,6 @@ func (s *server) inboxStamped(r *http.Request) (inboxView, error) {
 	}
 	frame := view{Lang: i18n.Pick(r.Header.Get("Accept-Language")), Data: data, Scan: s.library.Progress(), Shut: shut.Told()}
 
-	sum := sha256.New()
 	for name, into := range map[string]*template.HTML{"inbox-head": &data.Head, "inbox-list": &data.Body, "inbox-how": &data.How} {
 		var out strings.Builder
 		if err := s.pages["eingang"].ExecuteTemplate(&out, name, frame); err != nil {
@@ -41,9 +40,17 @@ func (s *server) inboxStamped(r *http.Request) (inboxView, error) {
 		}
 		*into = template.HTML(out.String()) // our own template, escaped there
 	}
-	io.WriteString(sum, string(data.Head+data.Body+data.How))
-	data.Stamp = hex.EncodeToString(sum.Sum(nil)[:stampBytes])
+	data.Stamp = stampOf(string(data.Head + data.Body + data.How))
 	return data, nil
+}
+
+// timeWords are what a time of the list reads, which changes with the day.
+var timeWords = regexp.MustCompile(`(<time [^>]*>)[^<]*`)
+
+// stampOf names what the parts of the list show.
+func stampOf(parts string) string {
+	sum := sha256.Sum256([]byte(timeWords.ReplaceAllString(parts, "$1")))
+	return hex.EncodeToString(sum[:stampBytes])
 }
 
 // inboxStand answers the stamp of the list the query asks to see.

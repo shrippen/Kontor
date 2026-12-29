@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -101,6 +102,12 @@ func TestInboxManyAsk(t *testing.T) {
 		t.Errorf("no note on the page:\n%s", body)
 	}
 	picks := shownPicks(t, server, 2)
+	// By folder: "Live" is stored first, whichever the page lists first.
+	slices.SortFunc(picks, func(a, b string) int {
+		_, one, _ := strings.Cut(a, ":")
+		_, two, _ := strings.Cut(b, ":")
+		return strings.Compare(one, two)
+	})
 
 	// A folder that is not there is skipped.
 	both = url.Values{"pick": append(picks, pickOf("1", "bootleg/Nope"))}
