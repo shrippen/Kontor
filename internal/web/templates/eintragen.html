@@ -6,7 +6,7 @@
   <form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="other" value="{{.}}"><button class="btn btn-accent btn-sm">{{t $l "entry.import"}}</button>
   {{if $v.Pictures}}<a class="btn btn-outline btn-sm" href="https://musicbrainz.org/release/{{.}}/add-cover-art" target="_blank" rel="noopener noreferrer">{{t $l "entry.cover"}}</a>{{end}}</form>
   {{if $v.Pictures}}<p class="sub">{{t $l "entry.pictures"}} {{range $i, $p := $v.Pictures}}{{if $i}}, {{end}}<code>{{$p}}</code>{{end}}</p>{{end}}</div>{{end}}
-{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" .Failed.Error}}</p>{{end}}
+{{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
 {{if .Working}}<p class="callout" aria-live="polite">{{t $l "entry.reading"}} <a href="{{entryURL .Folder}}">{{t $l "watch.reload"}}</a></p>{{end}}
 
 {{if .There}}

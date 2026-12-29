@@ -38,13 +38,13 @@ func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
 	at := rowAddress(r.URL.Query(), base, "")
 	found, err := s.library.Doubles(list, at.value(), doublesShown)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	part := window(found.Total, doublesShown, at)
 	if found.Total > 0 && at.value() >= found.Total {
 		if found, err = s.library.Doubles(list, part.From-1, doublesShown); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
@@ -92,7 +92,7 @@ func (s *server) listDoubles(w http.ResponseWriter, r *http.Request, move func(k
 		return
 	}
 	if err := move(r.PostFormValue(keyField)); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, page, http.StatusSeeOther)

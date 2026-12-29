@@ -90,7 +90,7 @@ type albumData struct {
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	entry, err := s.library.Album(folderOf(r))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -111,7 +111,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	if len(entry.Tracks) > 0 && data.Tab == lyricsTab {
 		draft, err := s.lyrics.Draft(entry.Album.Folder, entry.Tracks[track].Name)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		data.Unread = unreadForm(draft.From)
@@ -132,7 +132,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 		data.Files = append(data.Files, f.Name)
 	}
 	if err = s.pastOf(&data); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "album", entry.Album.Title, data)

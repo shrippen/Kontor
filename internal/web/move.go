@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"net/http"
 	"path"
 
@@ -34,7 +35,7 @@ func (s *server) askMove(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch {
 	case kind != "" && !moveKinds[kind]:
-		http.Error(w, "no such kind", http.StatusBadRequest)
+		refuse(w, r, http.StatusBadRequest, errors.New("no such kind"))
 		return
 	// Not following a special rule may be on purpose: each is ticked by hand.
 	case kind != "" && kind != model.HintRule:

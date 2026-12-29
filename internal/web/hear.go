@@ -65,7 +65,7 @@ func (s *server) inboxTracks(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get(folderParam)
 	tracks, err := s.inbox.Heard(folder)
 	if err != nil {
-		s.failTone(w, err)
+		s.failTone(w, r, err)
 		return
 	}
 	list := playing{Key: inboxTonePath + "?" + folder, Title: folder, Link: "/eingang"}
@@ -90,7 +90,7 @@ func (s *server) bookChapters(w http.ResponseWriter, r *http.Request) {
 	name, folder := r.URL.Query().Get(shelfParam), r.URL.Query().Get(folderParam)
 	sound, err := s.books.Sound(name, folder)
 	if err != nil {
-		s.failTone(w, err)
+		s.failTone(w, r, err)
 		return
 	}
 	list := playing{Link: bookPath(name, folder), Cover: thumbPath(name, folder)}
@@ -101,7 +101,7 @@ func (s *server) arrivalChapters(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get(folderParam)
 	sound, err := s.books.ArrivalSound(folder)
 	if err != nil {
-		s.failTone(w, err)
+		s.failTone(w, r, err)
 		return
 	}
 	list := playing{Key: arrivalTonePath + "?" + folder, Link: "/eingang"}
@@ -162,7 +162,7 @@ func (s *server) fragment(w http.ResponseWriter, r *http.Request, data hearing) 
 	err := s.pages["eingang"].ExecuteTemplate(&out, "hearing", view{Lang: i18n.Pick(r.Header.Get("Accept-Language")), Data: data})
 	if err != nil {
 		slog.Error("list to listen to", "err", err)
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

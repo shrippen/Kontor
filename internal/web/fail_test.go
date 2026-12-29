@@ -3,10 +3,13 @@ package web
 import (
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"kontor/internal/i18n"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
 	"kontor/internal/services/fetch"
@@ -99,8 +102,21 @@ func TestFail(t *testing.T) {
 func answered(t *testing.T, err error, status int, text string) {
 	t.Helper()
 	out := httptest.NewRecorder()
-	(&server{}).fail(out, err)
-	if out.Code != status || out.Body.String() != text+"\n" {
-		t.Errorf("%v: %d %q, want %d %q", err, out.Code, out.Body.String(), status, text)
+	in := httptest.NewRequest(http.MethodGet, "/", nil)
+	in.Header.Set("Accept-Language", "en")
+	(&server{}).fail(out, in, err)
+
+	// The page says the error in the owner's words and keeps its own.
+	body, said := html.UnescapeString(out.Body.String()), plainErr(i18n.Lang("en"), err)
+	if status == http.StatusInternalServerError {
+		said = problemText{Said: "That did not work. The log of Kontor says why."}
+		if strings.Contains(body, err.Error()) {
+			t.Errorf("%v: a 500 tells of itself", err)
+		}
+	} else if !said.Known() || said.Original != "" && !strings.Contains(said.Original, text) {
+		t.Errorf("%v: said %+v", err, said)
+	}
+	if out.Code != status || !strings.Contains(body, said.Said) || !strings.Contains(body, said.Original) {
+		t.Errorf("%v: %d %q, want %d %q", err, out.Code, body, status, said.Said)
 	}
 }

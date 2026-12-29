@@ -24,7 +24,7 @@ type tagRulesData struct {
 }
 
 func (s *server) tagRulesPage(w http.ResponseWriter, r *http.Request) {
-	form, ok := s.startRules(w, s.library.TagRulesText)
+	form, ok := s.startRules(w, r, s.library.TagRulesText)
 	if !ok {
 		return
 	}
@@ -33,7 +33,7 @@ func (s *server) tagRulesPage(w http.ResponseWriter, r *http.Request) {
 	var err error
 	data.Effects, err = s.library.TryTags(data.Text)
 	if err != nil && !errors.Is(err, library.ErrRules) {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.renderTagRules(w, r, data)
@@ -61,7 +61,7 @@ func (s *server) saveTagRules(w http.ResponseWriter, r *http.Request) {
 func (s *server) renderTagRules(w http.ResponseWriter, r *http.Request, data tagRulesData) {
 	genres, err := s.library.TryGenres(data.Text)
 	if err != nil && !errors.Is(err, library.ErrRules) {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data.Genres, data.Run = genres, s.library.HasGenreRules() && s.albumCare.CanBack()
@@ -75,7 +75,7 @@ func (s *server) askGenres(w http.ResponseWriter, r *http.Request) {
 // showTagRules shows what the rules of the form would meet.
 func (s *server) showTagRules(w http.ResponseWriter, r *http.Request, data tagRulesData) {
 	effects, err := s.library.TryTags(data.Text)
-	if !s.tried(w, &data.rulesData, err) {
+	if !s.tried(w, r, &data.rulesData, err) {
 		return
 	}
 	data.Effects = effects

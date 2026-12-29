@@ -1,0 +1,261 @@
+package web
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+
+	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/drivers/navidrome"
+	"kontor/internal/files"
+	"kontor/internal/files/apply"
+	"kontor/internal/i18n"
+	"kontor/internal/model"
+	"kontor/internal/paths"
+	"kontor/internal/repos"
+	"kontor/internal/services/albumcare"
+	"kontor/internal/services/auth"
+	"kontor/internal/services/bookcare"
+	"kontor/internal/services/books"
+	"kontor/internal/services/change"
+	"kontor/internal/services/discover"
+	"kontor/internal/services/fetch"
+	"kontor/internal/services/history"
+	"kontor/internal/services/inbox"
+	"kontor/internal/services/jobs"
+	"kontor/internal/services/library"
+	"kontor/internal/services/lyrics"
+	"kontor/internal/services/originals"
+	"kontor/internal/services/prepare"
+	"kontor/internal/services/waiting"
+	"kontor/internal/services/watch"
+)
+
+// declared is an error of a package that does not export it: the words it is
+// made of must still be in the package's source, else this turns red.
+func declared(t *testing.T, pkg, words string, args ...any) error {
+	t.Helper()
+	names, _ := filepath.Glob(filepath.Join("..", pkg, "*.go"))
+	for _, name := range names {
+		src, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(src), `"`+words) {
+			return fmt.Errorf(words, args...)
+		}
+	}
+	t.Errorf("%s does not say %q any more", pkg, words)
+	return errors.New(words)
+}
+
+// webCases are refused requests.
+func webCases(t *testing.T) []saidAs {
+	_, number := strconv.ParseInt("x", 10, 64)
+	return []saidAs{
+		{errNoPage, "Diese Seite oder Datei gibt es nicht."},
+		{errors.New(formTooLarge), "zu groß"},
+		{errors.New(formIncomplete), "nicht rechtzeitig"},
+		{errors.New(formUnreadable), "nicht lesen"},
+		{errors.New(formMultipart), "nimmt diese Seite nicht an"},
+		{number, "nicht lesen"},
+		{declared(t, "web", "no such kind"), "Diese Art"},
+		{errors.New("Forbidden"), "nicht erlaubt"},
+	}
+}
+
+// serviceCases are errors of outside services.
+func serviceCases(t *testing.T) []saidAs {
+	return []saidAs{
+		{fmt.Errorf("%w: %w", declared(t, "services/change", "no book is stored or taken back while the music is not there"), change.ErrLibrary), "Es liegt an der Musik: Das ist nicht die Bibliothek"},
+		{model.ErrProRequired, "Last.fm verlangt dafür ein Pro-Konto."},
+		{model.ErrKeyRefused, "lehnt den Schlüssel ab"},
+		{navidrome.ErrRefused, "Navidrome hat die Anfrage abgelehnt."},
+		{musicbrainz.ErrCut, "mehr Veröffentlichungen"},
+		{declared(t, "drivers/navidrome", "the request failed"), "nicht erreichbar"},
+	}
+}
+
+// requestCases are what a request is refused with.
+func requestCases(t *testing.T) []saidAs {
+	const gone = "Das gibt es nicht (mehr)."
+	return []saidAs{
+		{inbox.ErrNoFolder, "im Eingang nicht"},
+		{waiting.ErrNoFolder, "im Eingang nicht"},
+		{inbox.ErrNoLane, gone},
+		{library.ErrNoFolder, gone},
+		{library.ErrNoEdit, gone},
+		{books.ErrNoBackup, gone},
+		{watch.ErrNoRelease, gone},
+		{library.ErrNoArtist, gone},
+		{auth.ErrTokenRight, "nur lesen oder schreiben"},
+		{auth.ErrNoToken, "Token"},
+		{auth.ErrSignedOut, "abgemeldet"},
+		{auth.ErrTokenName, "Gib dem Token einen Namen"},
+		{inbox.ErrNoRelease, "Ausgabe"},
+		{inbox.ErrNoPlan, "nicht die neueste"},
+		{books.ErrReadOnly, "abgeschaltet"},
+		{inbox.ErrFull, "zu viele"},
+		{jobs.ErrFull, "zu viele"},
+		{inbox.ErrUnchosen, "welcher Titel"},
+		{prepare.ErrTwice, "Kein Titel zweimal"},
+		{prepare.ErrNoTrack, "welcher Titel"},
+		{inbox.ErrNoPairing, "neu ein"},
+		{waiting.ErrNoDraft, "neu ein"},
+		{inbox.ErrSource, "Webseite"},
+		{waiting.ErrAddress, "Discogs"},
+		{waiting.ErrNoDiscogs, "Token"},
+		{waiting.ErrDraft, "in einem Eintrag nicht"},
+		{history.ErrNotNow, "mit dieser Änderung nicht"},
+		{books.ErrSeries, "zwei Nummern"},
+		{books.ErrDraft, "Feld des Buchs"},
+		{books.ErrSettled, "nicht die neueste Antwort"},
+		{repos.ErrNoOffer, "Bild gibt es nicht"},
+		{books.ErrProblem, "nicht ein einzelnes Buch"},
+		{books.ErrLate, "gerade bearbeitet"},
+		{originals.ErrNotReady, "noch nicht so weit"},
+		{declared(t, "services/originals", "not all is read just now"), "nicht alles gelesen"},
+		{declared(t, "services/originals", "changed since the check"), "seit der Prüfung"},
+		{bookcare.ErrNoneBack, "nichts mehr zurückzunehmen"},
+		{bookcare.ErrNonePicked, "Wähle zuerst"},
+		{albumcare.ErrNonePicked, "Wähle zuerst"},
+		{albumcare.ErrNoLoud, "Wähle zuerst"},
+		{albumcare.ErrBusy, "Ein anderer Durchgang"},
+		{albumcare.ErrLoudBusy, "Ein anderer Durchgang"},
+		{albumcare.ErrOtherDisc, "andere Disc"},
+		{albumcare.ErrNoGroup, "Schreibweisen"},
+		{albumcare.ErrNoPick, "Schreibweisen"},
+		{watch.ErrSince, "2026-12-23"},
+		{watch.ErrQuery, "Namen"},
+		{lyrics.ErrStale, "Liedtexte"},
+		{lyrics.ErrSkipped, "Nicht alle Texte"},
+		{lyrics.ErrUnclear, "Zeichenkodierung"},
+		{lyrics.ErrFixed, "nicht ändern"},
+		{lyrics.ErrBadTime, "Zeitangabe"},
+		{lyrics.ErrEmpty, "Text ist leer"},
+		{jobs.ErrGivenUp, "dreimal"},
+		{library.ErrStale, "Formular neu"},
+		{library.ErrNoPlace, "keinen eigenen Ordner"},
+		{library.ErrNoSave, "kontor.yaml"},
+		{library.ErrTagName, "Tag"},
+		{library.ErrSharedValue, "Discs"},
+		{library.ErrPicture, "JPEG"},
+		{library.ErrNoChoice, "Wähle zuerst ein Bild"},
+		{library.ErrFull, "Bilder"},
+		{library.ErrNotRelease, "MusicBrainz-Ausgabe"},
+		{library.ErrNoCompare, "Vergleichen"},
+		{declared(t, "web", "part of a run over many"), "Durchgang"},
+		{declared(t, "web", "the book would go back to auto"), "auto"},
+		{declared(t, "web", "the library cannot be written just now"), "beschreiben"},
+		{files.ErrNoPlayer, "abspielen"},
+		{declared(t, "services/change", "a misnamed file that keeps its name takes no tags"), "falsch benannte"},
+		{discover.ErrSuggestion, gone},
+	}
+}
+
+// fetchCases are errors of downloads.
+func fetchCases() []saidAs {
+	return []saidAs{
+		{fetch.ErrNoKey, "openssl rand -base64 32"},
+		{fetch.ErrReadOnly, "read_only"},
+		{fetch.ErrBusy, "geht gerade in den Eingang"},
+		{fmt.Errorf("%w: %s", fetch.ErrLong, "Name"), "zu lang"},
+		{fetch.ErrNotNow, "gerade nicht"},
+		{fetch.ErrEmpty, "Künstler und Titel"},
+		{fetch.ErrAddress, "http"},
+		{fetch.ErrNoHit, "Treffer"},
+	}
+}
+
+// libraryCases are errors of scans, originals and books.
+func libraryCases(t *testing.T) []saidAs {
+	return []saidAs{
+		{library.ErrNoScan, "kontor scan"},
+		{library.ErrNotLibrary, "kontor adopt"},
+		{library.ErrEmpty, "keine Musik"},
+		{declared(t, "services/books", "no books in the library; is it mounted?"), "keine Bücher"},
+		{declared(t, "services/originals", "the library is empty; is it mounted?"), "keine Bücher"},
+		{declared(t, "services/originals", "none of the known originals is in backup; is it mounted?"), "Keines"},
+		{declared(t, "services/change", "backup is not the folder this change began in; is it mounted?"), "nicht der Ordner"},
+		{declared(t, "services/change", "backup lacks the file Kontor knows it by; is it mounted?"), "fehlt die Datei"},
+		{originals.ErrNoDecoder, "Originale lassen sich nicht prüfen"},
+		{declared(t, "services/originals", "nothing can be checked while not all is read"), "alles gelesen"},
+		{fmt.Errorf("%w: %s: %w", declared(t, "services/originals", "the file cannot be read"), "/a/b.m4b", syscall.EBADF), "nicht lesen"},
+		{declared(t, "services/originals", "changed while the check ran"), "seit der Prüfung"},
+		{declared(t, "services/books", "the name of a file is not UTF-8, rename it"), "UTF-8"},
+		{declared(t, "services/books", "the fields changed while the preview was made: make it again, the joined file is kept"), "Mach sie neu"},
+		{declared(t, "services/books", "ffmpeg is missing: the files cannot be joined"), "zusammenfügen"},
+		{declared(t, "services/books", "the chapters taken do not fit the files any more: take their own"), "Kapitel"},
+		{declared(t, "services/books", "the cover of Audible is not there any more: look the book up again, or take that of the files"), "Cover"},
+		{declared(t, "services/books", "the file is damaged"), "beschädigt"},
+		{fmt.Errorf("%w for %s: 1 MB free, 2 MB needed", declared(t, "services/books", "too little room"), "work"), "Zu wenig Speicherplatz"},
+		{declared(t, "services/books", "the files of the book still change"), "ändern sich noch"},
+		{declared(t, "services/books", "the inbox cannot be read"), "Eingang lässt sich nicht lesen"},
+		{declared(t, "services/books", "a link to nothing"), "ins Leere"},
+		{books.ErrMixed, "verschiedene Alben"},
+		{declared(t, "drivers/ffmpeg", "ffmpeg cannot decode the file"), "ffmpeg"},
+		{books.ErrNoWords, "Autor oder Titel"},
+		{books.ErrASIN, "ASIN"},
+		{declared(t, "services/books", "the answer could not be kept"), "nicht speichern"},
+		{declared(t, "files/apply", "writing the tags damaged the sound (disk full?)"), "Ton"},
+		{declared(t, "files/apply", "more than %d pictures", 9), "zu viele Bilder"},
+		{declared(t, "files/apply", "moving to another file system needs rsync"), "rsync"},
+		{apply.ErrEnding, "Endung"},
+	}
+}
+
+// ruleErrors are errors of the rules of kontor.yaml.
+func ruleErrors(t *testing.T) []saidAs {
+	return []saidAs{
+		{fmt.Errorf("%w %d (x): %w", paths.ErrRule, 1, declared(t, "paths", "unknown field $%s", "foo")), "Unbekanntes: $foo"},
+		{declared(t, "paths", "{ is not closed"), "Klammer"},
+		{declared(t, "paths", "%%%s needs {…}", "if"), "%if hat"},
+		{declared(t, "paths", "a folder without a name"), "braucht einen Namen"},
+		{declared(t, "paths", "%w %d: the last rule, and only the last, has no \\\"when\\\"", paths.ErrRule, 2), "letzte Regel"},
+		{declared(t, "paths", "%w: paths.rules is empty, see kontor.example.yaml", paths.ErrRule), "leer"},
+		{declared(t, "plan", "genre rules: empty name in drop"), "Genre-Regeln"},
+		{declared(t, "plan", "tag rules: %q is empty or there twice", "x"), "Tag-Regeln"},
+	}
+}
+
+// Each error a page says is a sentence in the owner's language.
+func TestPlainPages(t *testing.T) {
+	cases := [][]saidAs{webCases(t), serviceCases(t), requestCases(t), fetchCases(), libraryCases(t), ruleErrors(t)}
+	var all []saidAs
+	for _, some := range cases {
+		all = append(all, some...)
+	}
+	checkSaid(t, all, pageWordings)
+}
+
+// Every error of a kind, which a page answers with, has its sentence.
+func TestPlainKinds(t *testing.T) {
+	declaration := regexp.MustCompile(`model\.(?:NotFound|BadInput|Unavailable)\(("(?:[^"\\]|\\.)*")\)`)
+	seen := 0
+	err := filepath.WalkDir("..", func(path string, entry os.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, found := range declaration.FindAllStringSubmatch(string(src), -1) {
+			words, _ := strconv.Unquote(found[1])
+			if p := plainErr(i18n.German, errors.New(words)); !p.Known() {
+				t.Errorf("%s: no sentence for %q", path, words)
+			}
+			seen++
+		}
+		return nil
+	})
+	if err != nil || seen < 100 {
+		t.Fatalf("%d errors seen: %v", seen, err)
+	}
+}

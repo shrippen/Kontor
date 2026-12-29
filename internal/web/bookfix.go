@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
@@ -209,7 +210,7 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 		if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
 			ask, err := s.askPicked(library, kind, picks, page)
 			if err != nil {
-				s.fail(w, err)
+				s.fail(w, r, err)
 				return
 			}
 			ask.Action, ask.Fields = r.URL.EscapedPath()+onPage("?", page), fieldsOf(pickField, r.PostForm[pickField])
@@ -286,7 +287,7 @@ func (s *server) leadBack(w http.ResponseWriter, r *http.Request, page string, q
 		}
 	}
 	if err != nil && !query.Has(why.field) {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if len(query) > 0 {
@@ -308,7 +309,7 @@ func (s *server) look(w http.ResponseWriter, r *http.Request) {
 	if err := s.care.Look(library); errors.Is(err, jobs.ErrFull) {
 		query.Set(whyField, "voll")
 	} else if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, carePath(library)+"?"+query.Encode()+"#liste", http.StatusSeeOther)
@@ -319,7 +320,7 @@ func (s *server) lookState(w http.ResponseWriter, r *http.Request) {
 	running, err := s.care.Looking(r.PathValue("library"))
 	state := scanState{Running: running}
 	if err != nil {
-		state.Err = err.Error()
+		state.Err = told(i18n.Pick(r.Header.Get("Accept-Language")), err)
 	}
 	answerState(w, state)
 }
@@ -328,10 +329,10 @@ func (s *server) lookState(w http.ResponseWriter, r *http.Request) {
 func (s *server) fixState(w http.ResponseWriter, r *http.Request) {
 	now, err := s.care.Fixing(r.PathValue("library"))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
-	answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: now.Err})
+	answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: noteSaid(now.Err).in(i18n.Pick(r.Header.Get("Accept-Language")))})
 }
 
 func answerState(w http.ResponseWriter, state scanState) {

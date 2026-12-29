@@ -51,13 +51,13 @@ func (s *server) spellingsPage(w http.ResponseWriter, r *http.Request) {
 	data.Hidden = params.Has(hiddenKey)
 	var err error
 	if data.Apart, err = s.albumCare.Apart(kind); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	found, err := s.albumCare.Spellings()
 	data.Reading = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Reading {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	groups := found.Of(kind)
@@ -84,7 +84,7 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 	back := spellingsPath + "?" + kindParam + "=" + string(kind)
 	if r.PostForm.Has(rejoinField) {
 		if err := s.albumCare.Rejoin(kind, names); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		http.Redirect(w, r, back, http.StatusSeeOther)
@@ -92,7 +92,7 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.PostForm.Has(apartField) {
 		if err := s.albumCare.KeepApart(kind, names); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		http.Redirect(w, r, back, http.StatusSeeOther)

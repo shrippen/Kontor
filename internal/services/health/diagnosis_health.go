@@ -62,7 +62,7 @@ type diagOutside struct {
 var (
 	placeStates = []model.PlaceState{model.PlaceOK, model.PlaceMissing, model.PlaceSilent, model.PlaceFailed}
 	problems    = []model.OutsideProblem{model.OutsideStatus, model.OutsideTimeout, model.OutsideRefused,
-		model.OutsideUnknownHost, model.OutsideCertificate, model.OutsideSilent}
+		model.OutsideUnknownHost, model.OutsideCertificate, model.OutsideSilent, model.OutsidePro}
 )
 
 // diagFolder names a library only for a folder that belongs to one.

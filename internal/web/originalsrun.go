@@ -63,7 +63,7 @@ func (s *server) retireAll(w http.ResponseWriter, r *http.Request) {
 	if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
 		ask, err := s.askOriginals(picks)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		s.render(w, r, "buchfrage", "nav.upkeep", ask)

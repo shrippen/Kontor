@@ -183,3 +183,26 @@ func TestNoForeignRedirect(t *testing.T) {
 		t.Errorf("asked %q: %v", asked.hosts, err)
 	}
 }
+
+// An account without the paid plan is told apart from a wrong key (error 33).
+func TestProRequired(t *testing.T) {
+	body := `{"error":33,"message":"Pro Required - The owner of this API key must have an active Pro subscription to call this method"}`
+	c := answering(t, http.StatusForbidden, body)
+	var heard int
+	c.OnPro(func() { heard++ })
+
+	_, genres := c.Artist(context.Background(), "a")
+	_, similar := c.Similar(context.Background(), model.Artist{Name: "a"})
+	for _, err := range []error{genres, similar} {
+		if !errors.Is(err, model.ErrProRequired) || !errors.Is(err, model.ErrKeyRefused) {
+			t.Error(err)
+		}
+	}
+	if heard != 2 {
+		t.Errorf("heard %d times", heard)
+	}
+
+	if _, err := answering(t, http.StatusForbidden, `{"error":10}`).Artist(context.Background(), "a"); errors.Is(err, model.ErrProRequired) {
+		t.Error("a wrong key asks for Pro:", err)
+	}
+}

@@ -3,11 +3,13 @@ package web
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"kontor/internal/i18n"
+	"kontor/internal/model"
 )
 
 // Errors are stored as their words (the problem of a folder, the note of a
@@ -54,7 +56,12 @@ const (
 )
 
 // wordings are tried in turn: an error that wraps another comes before it.
-var wordings = []wording{
+// Those of the pages come first, as some say more of what is stored too
+// ("path rule 2 …: unknown field x" before "path rule").
+var wordings = slices.Concat(pageWordings, storedWordings)
+
+// storedWordings are of the inbox, the history and the writer.
+var storedWordings = []wording{
 	says("problem.unlike", `the tracks of the album in the library cannot be told apart`),
 	says("problem.count", `number of tracks differs: folder (\d+), release (\d+)`),
 	says("problem.count", `cannot tell which file is which track: (\d+) files, (\d+) tracks`),
@@ -169,13 +176,30 @@ func plainText(lang i18n.Lang, text string) problemText {
 	return problemText{Said: i18n.T(lang, w.key, args...), Original: text}
 }
 
-// plainErr is plainText for an error at hand; what editError knows of an edit
-// comes first and says all.
+// plainErr is plainText for an error at hand; what a page knows by the error
+// itself (an edit, a picture, lyrics) comes first and says all.
 func plainErr(lang i18n.Lang, err error) problemText {
-	if said := editError(lang, err); said != err.Error() {
-		return problemText{Said: said}
+	for _, told := range []func(i18n.Lang, error) string{pictureError, lyricsError} {
+		if said := told(lang, err); said != err.Error() {
+			return problemText{Said: said}
+		}
 	}
 	return plainText(lang, err.Error())
+}
+
+// Known says whether the sentence tells more than that it did not work.
+func (p problemText) Known() bool { return !p.unknown }
+
+// told is an error for a script, which shows it behind "Hat nicht geklappt:"
+// and has no room to fold: words that are not known stay as they are.
+func told(lang i18n.Lang, err error) string {
+	if err == nil {
+		return ""
+	}
+	if p := plainErr(lang, err); p.Known() {
+		return p.Said
+	}
+	return err.Error()
 }
 
 // filling is one group of the words as the sentence shows it.
@@ -189,22 +213,38 @@ func filling(lang i18n.Lang, group, value string) string {
 
 	switch {
 	case group == "file": // "inbox:preview/Fog/01.flac" -> "01.flac"
-		return path.Base(value[strings.Index(value, ":")+1:])
+		return path.Base(unrooted(value))
 	case strings.HasPrefix(group, "span"):
 		if d, err := time.ParseDuration(value); err == nil {
 			return clock(d)
 		}
+	case group == "cause":
+		return plainText(lang, value).Said
 	case group == "tag":
 		return tagLabel(lang, value)
 	}
 	return value
 }
 
+// unrooted drops the root of a place, "inbox:a/b" -> "a/b"; any other colon is
+// the name's: "a/01 Re: Stacks.flac".
+func unrooted(value string) string {
+	for _, root := range []model.Root{model.RootInbox, model.RootLibrary, model.RootTrash, model.RootStaging, model.RootWork, model.RootBackup, model.RootArtists} {
+		if rest, ok := strings.CutPrefix(value, string(root)+":"); ok {
+			return rest
+		}
+	}
+	return value
+}
+
 // led puts a lead before a problem: "Kontor kann nichts einlagern:". That it
-// did not work is not said twice.
+// did not work is not said twice: an unknown error has the lead alone.
 func led(key string, p problemText) problemText {
-	if key == failedLead && p.unknown {
-		return p
+	if p.unknown {
+		if key == failedLead {
+			return p
+		}
+		p.Said = ""
 	}
 	p.Lead = key
 	return p

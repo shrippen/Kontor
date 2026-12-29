@@ -6,7 +6,7 @@
 {{if .ReadOnly}}<p class="callout callout-warn">{{t $l "fetch.readonly"}}</p>{{end}}
 {{if .Exposed}}<p class="callout callout-warn">{{t $l "fetch.exposed"}}</p>{{end}}
 {{with .Key}}<p class="callout callout-warn">{{t $l (print "fetch.key." .)}}</p>{{end}}
-{{with .Broken}}<p class="callout callout-warn">{{t $l "fetch.broken" .}}</p>{{end}}
+{{with .Broken}}{{template "problem" (list $l (led "fetch.broken" (plainText $l .)))}}{{end}}
 <p class="callout" data-live-reload hidden><a href="/neues/holen">{{t $l "fetch.page"}}</a></p>
 
 <h2 class="h-label">{{t $l "fetch.queue"}}</h2>
@@ -17,7 +17,7 @@
     <td data-label="{{t $l "fetch.source"}}">{{if .Plugin}}{{.Plugin}}{{else}}{{t $l "fetch.inorder"}}{{end}}</td>
     <td data-label="{{t $l "history.state"}}"><span class="pill" data-state="{{if eq .State "running"}}run{{else}}off{{end}}">{{t $l (print "fetch.state." .State)}}</span>
       {{if eq .State "running"}}<div class="progress" data-download="{{.ID}}"><div class="progress-head"><span data-download-text>{{if .Total}}{{t $l "fetch.of" (num $l .Done) (num $l .Total)}}{{end}}</span></div><div class="progress-bar{{if not .Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Done .Total}}%"></i></div></div>{{end}}
-      {{if .Note.Held}}<p class="sub">{{t $l "fetch.kept"}}</p><ul class="reasons">{{range .Note.Reasons}}<li>{{fetchReason $l .}}</li>{{end}}</ul>{{end}}</td>
+      {{if .Note.Held}}<p class="sub">{{t $l "fetch.kept"}}</p><ul class="reasons">{{range .Note.Reasons}}<li>{{template "problem-item" (list $l (fetchReason $l .))}}</li>{{end}}</ul>{{end}}</td>
     <td data-label="{{t $l "inbox.action"}}"><form class="btn-row" method="post">
       {{if eq .State "paused"}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/fortsetzen">{{t $l "fetch.resume"}}</button>{{else}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/anhalten">{{t $l "fetch.pause"}}</button>{{end}}
       <button class="btn btn-danger btn-sm" formaction="/nachschub/eintrag/{{.ID}}/loeschen">{{t $l "fetch.delete"}}</button></form></td>
@@ -27,7 +27,7 @@
 {{if .Held}}<h2 class="h-label">{{t $l "fetch.held"}}</h2>
 <p class="sub">{{t $l "fetch.held.hint"}}</p>
 {{range .Held}}<div class="callout callout-warn"><p><strong>{{template "album-name" .}}</strong></p>
-  <ul class="reasons">{{range .Note.Reasons}}<li>{{fetchReason $l .}}</li>{{end}}</ul>
+  <ul class="reasons">{{range .Note.Reasons}}<li>{{template "problem-item" (list $l (fetchReason $l .))}}</li>{{end}}</ul>
   <form class="btn-row" method="post">
     {{if and .CanHand (not $v.ReadOnly)}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/uebergeben">{{t $l "fetch.hand"}}</button>{{end}}
     <button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/wiederholen">{{t $l "fetch.retry"}}</button>
@@ -48,7 +48,7 @@
 {{with .Search}}{{if .ID}}
 {{if .Better}}<p class="sub">{{t $l "lossy.onlylossless"}}</p>{{end}}
 {{if .Running}}<p class="callout" aria-live="polite">{{t $l "inbox.searching"}}</p>{{end}}
-{{range .Failed}}<p class="callout callout-warn">{{fetchReason $l .}}</p>{{end}}
+{{range .Failed}}{{template "problem" (list $l (fetchReason $l .))}}{{end}}
 {{if .Hits}}{{$id := .ID}}<div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "fetch.plugin"}}</th><th>{{t $l "col.album"}}</th><th>{{t $l "fetch.date"}}</th><th>{{t $l "inbox.cmp.tracks"}}</th><th>{{t $l "fetch.quality"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
   <tbody>{{range $i, $h := .Hits}}<tr>
@@ -68,7 +68,7 @@
   <tbody>{{range .Past}}<tr>
     <td data-label="{{t $l "col.album"}}">{{template "album-name" .}}{{with .Folder}}<br><code>{{.}}</code>{{end}}</td>
     <td data-label="{{t $l "history.state"}}"><span class="pill" data-state="{{if eq .State "done"}}applied{{else}}failed{{end}}">{{t $l (print "fetch.state." .State)}}</span> <span class="sub">{{when $l .Ended}}</span>
-      {{if .Note.Reasons}}<ul class="reasons">{{range .Note.Reasons}}<li>{{fetchReason $l .}}</li>{{end}}</ul>{{end}}{{with .Have}}<p><a href="{{albumURL .}}">{{t $l "fetch.there"}}</a></p>{{end}}</td>
+      {{if .Note.Reasons}}<ul class="reasons">{{range .Note.Reasons}}<li>{{template "problem-item" (list $l (fetchReason $l .))}}</li>{{end}}</ul>{{end}}{{with .Have}}<p><a href="{{albumURL .}}">{{t $l "fetch.there"}}</a></p>{{end}}</td>
     <td data-label="{{t $l "inbox.action"}}"><form class="btn-row" method="post">
       {{if .Have}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/trotzdem">{{t $l "fetch.anyway"}}</button>
       {{else if eq .State "failed"}}<button class="btn btn-outline btn-sm" formaction="/nachschub/eintrag/{{.ID}}/wiederholen">{{t $l "fetch.retry"}}</button>{{end}}
@@ -81,7 +81,7 @@
 {{else if not .Plugins}}<p class="callout">{{t $l "fetch.noplugins"}}</p>{{end}}
 {{range .Plugins}}{{$p := .}}<div class="callout">
   <p><strong>{{.Name}}</strong>{{with .Version}} · {{.}}{{end}} <span class="pill" data-state="{{if .Failed}}failed{{else if .Enabled}}ok{{else}}off{{end}}">{{t $l (print "fetch.enabled." (str .Enabled))}}</span>{{if .SignedIn}} <span class="pill" data-state="ok">{{t $l "fetch.signedin"}}</span>{{end}}</p>
-  {{with .Failed}}<p class="callout callout-warn">{{.}}</p>{{end}}
+  {{with .Failed}}{{template "problem" (list $l (plainText $l .))}}{{end}}
   {{if .Locked}}<p class="callout callout-warn">{{t $l "fetch.locked"}}</p>{{end}}
   <form class="btn-row" method="post">
     {{if not .First}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/hoch" aria-label="{{t $l "fetch.up" .Name}}">↑</button>{{end}}
@@ -93,7 +93,7 @@
   {{if eq .Login.State "running"}}<p class="callout reasons" role="status">{{t $l "fetch.signin.wait"}}
     {{if .Login.URL}}<br>{{if .Login.Link}}<a href="{{.Login.URL}}" target="_blank" rel="noopener noreferrer">{{.Login.URL}}</a>{{else}}{{.Login.URL}}{{end}}{{end}}
     {{with .Login.Code}}<br><code>{{.}}</code>{{end}}</p>{{end}}
-  {{with .Login.Failed}}<p class="callout callout-warn">{{t $l "fetch.signin.failed" .}}</p>{{end}}
+  {{with .Login.Failed}}{{template "problem" (list $l (led "fetch.signin.failed" (plainText $l .)))}}{{end}}
   {{if .Fields}}<details class="fold"><summary>{{t $l "fetch.settings"}}</summary>
     <form class="panel-grid" method="post" action="/nachschub/plugin/{{.Name}}/speichern">
       {{range .Fields}}<label class="field"><span class="field-label">{{.Label}}</span>
