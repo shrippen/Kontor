@@ -45,6 +45,9 @@
 {{/* looks switches how a list is shown: (language, looks). */}}
 {{define "looks"}}{{$l := index . 0}}<nav class="seg" aria-label="{{t $l "wall.look"}}">{{range index . 1}}<a href="{{.Link}}"{{if .On}} aria-current="true"{{end}}>{{t $l .Text}}</a>{{end}}</nav>{{end}}
 
+{{/* typing searches a form with data-typing while it is typed in: (language). */}}
+{{define "typing"}}<div class="toast-stack">{{template "live-notes" .}}</div><script src="/static/focus.js" defer></script><script src="/static/typing.js" defer></script>{{end}}
+
 {{/* send is the button of a form with data-now: without scripts alone. (language) */}}
 {{define "send"}}<noscript><button class="btn btn-outline btn-sm">{{t . "wall.apply"}}</button></noscript><script src="/static/sofort.js" defer></script>{{end}}
 

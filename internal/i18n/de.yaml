@@ -1700,6 +1700,9 @@ pick.count.one: "1 Album ausgewählt"
 pick.only: Nur Gewählte zeigen
 pick.all: Alle zeigen
 pick.clear: Auswahl aufheben
+pick.hidden: "%s davon hier nicht zu sehen"
+pick.hidden.one: "1 davon hier nicht zu sehen"
+pick.view: Ausgewählt
 pick.found: "Alle %s wählen"
 pick.found.one: "1 Album wählen"
 pick.unfound: "Alle %s abwählen"
