@@ -781,6 +781,13 @@ revised.tag.BARCODE: Barcode
 revised.tag.MUSICBRAINZ_ALBUMID: Eintrag
 revised.tag.TITLE: Titel
 revised.tag.ARTIST: Künstler
+keys.title: "Tastenkürzel"
+keys.quick: "überall suchen"
+keys.help: "diese Liste"
+keys.search: "im Suchfeld suchen"
+keys.cap.ctrl: "Strg"
+keys.cap.shift: "Umschalt"
+keys.cap.space: "Leertaste"
 keys.album: "nächster, voriger Eintrag"
 keys.choose: "Treffer wählen"
 keys.preview: "aufklappen, Vorschau"
@@ -946,7 +953,7 @@ inbox.resting: "Die Datenbank ist eine zurückgespielte Kopie. Was du seither zu
 inbox.resting.end: Wieder von selbst einlagern
 inbox.upload: Hochladen
 inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, einzelne Dateien oder ein ZIP; das packt Kontor aus. Er erscheint im Eingang erst, wenn alles übertragen ist, in der Liste kurz danach. Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Musik darunter, die Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
-inbox.upload.lane.preview: "Die Vorgabe passt meist: Kontor sucht das Album und lagert erst ein, wenn du die Vorschau bestätigst."
+inbox.upload.lane.preview: "Das passt meist: Kontor sucht das Album und lagert erst ein, wenn du die Vorschau bestätigst."
 inbox.upload.lane.auto: "Ist Kontor sicher, lagert es ohne Rückfrage ein."
 inbox.upload.lane.prepare: "Für Alben, die MusicBrainz noch nicht kennt: Kontor sucht immer wieder."
 inbox.upload.lane.bootleg: "Für Mitschnitte ohne Eintrag: Kontor sucht nicht, die Tags bleiben."
@@ -956,7 +963,9 @@ inbox.upload.folder: Ordner
 inbox.upload.files: Oder Dateien, auch ein ZIP
 inbox.upload.send: Hochladen
 inbox.upload.landing: "Übertragen, wird abgelegt …"
-inbox.upload.done: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist; bei „Bootlegs“ (bootleg) kann es 10 Minuten dauern, bei „Nochmal suchen“ (prepare) länger, wenn dort viele warten."
+inbox.upload.done: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist."
+inbox.upload.done.bootleg: "Hochgeladen. Der Ordner erscheint in der Liste; bei „Bootlegs“ (bootleg) kann das 10 Minuten dauern."
+inbox.upload.done.prepare: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist; warten in „Nochmal suchen“ (prepare) viele, dauert das länger."
 inbox.upload.lost: "Kontor antwortet nicht mehr. Der Ordner liegt entweder ganz im Eingang oder gar nicht; lade die Seite nach der Wartezeit neu."
 inbox.upload.broken: "Das Hochladen ist abgebrochen; im Eingang ist nichts davon. Der Grund steht im Log, wenn Kontor ihn kennt."
 inbox.upload.readonly: "Nicht hochgeladen: Kontor schreibt gerade nicht („nur lesen“)."
@@ -2102,6 +2111,7 @@ twice.side.two: "Album 2"
 twice.tracks: "Titel"
 twice.year: "Jahr"
 twice.alone: "Nur hier"
+twice.others: "Weitere Dateien"
 twice.choose: "Was soll mit „%s“ geschehen?"
 twice.remove: "%s entfernen"
 twice.both: "Beide behalten"
@@ -2133,8 +2143,6 @@ twice.only.lyrics.one: "1 Liedtext"
 twice.only.kept: "Geschützte Felder:"
 twice.only.rated: "%s bewertete Titel"
 twice.only.rated.one: "1 bewerteter Titel"
-twice.only.others: "%s weitere Dateien"
-twice.only.others.one: "1 weitere Datei"
 twice.folder: "Ordner"
 twice.sampler: "Sampler"
 twice.why.damage: "Das andere ist beschädigt."

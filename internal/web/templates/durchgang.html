@@ -117,6 +117,7 @@
     {{template "twice-row" (list $l "twice.tracks" .Gone .Stays "tracks")}}
     {{template "twice-row" (list $l "twice.year" .Gone .Stays "year")}}
     {{template "twice-row" (list $l "twice.alone" .Gone .Stays "alone")}}
+    {{template "twice-row" (list $l "twice.others" .Gone .Stays "others")}}
     </tbody></table></div>
   {{if .Titles}}{{template "twice-hear" (list $l . (.Hear $l))}}{{end}}
   <fieldset class="plain"><legend class="field-label">{{t $l "twice.choose" .Gone.Title}}</legend><div class="entry-options">
@@ -153,6 +154,10 @@
   <td>{{template "twice-cell" (list $l (index . 2) $what)}}</td>
   <td>{{template "twice-cell" (list $l (index . 3) $what)}}</td></tr>{{end}}
 
+{{/* twice-others names the other files of an album, the first five at once: (language, names). */}}
+{{define "twice-others"}}{{$l := index . 0}}{{with index . 1}}{{range $i, $name := shownFiles .}}{{if $i}}, {{end}}<code class="path-move">{{$name}}</code>{{end}}<br>
+{{with foldedFiles .}}<details class="fold"><summary>{{many $l "care.more" (len .)}}</summary><ul class="reasons">{{range .}}<li><code class="path-move">{{.}}</code></li>{{end}}</ul></details>{{end}}{{end}}{{end}}
+
 {{/* twice-cell is a property of an album: (language, side, what). */}}
 {{define "twice-cell"}}{{$l := index . 0}}{{$what := index . 2}}{{with index . 1}}
 {{if eq $what "folder"}}{{range .Folders}}<a class="path-move" href="{{albumURL .}}">{{.}}</a><br>{{end}}<small>{{.Artist}}{{if .Compilation}} · {{t $l "twice.sampler"}}{{end}}</small>
@@ -162,5 +167,6 @@
 {{else if eq $what "length"}}{{clock .Length}}
 {{else if eq $what "tracks"}}{{num $l .Tracks}}
 {{else if eq $what "year"}}{{if .Year}}{{.Year}}{{else}}–{{end}}
-{{else}}{{if .Cover}}{{t $l "twice.only.cover"}}<br>{{end}}{{with .Lyrics}}{{many $l "twice.only.lyrics" .}}<br>{{end}}{{with .Kept}}{{t $l "twice.only.kept"}} {{range $i, $tag := .}}{{if $i}}, {{end}}{{tagLabel $l $tag}}{{end}}<br>{{end}}{{with .Rated}}{{many $l "twice.only.rated" .}}<br>{{end}}{{with .Others}}{{many $l "twice.only.others" .}}<br>{{end}}{{if not (or .Cover .Lyrics .Kept .Rated .Others)}}–{{end}}{{end}}
+{{else if eq $what "others"}}{{with .OtherNames}}{{template "twice-others" (list $l .)}}{{else}}–{{end}}
+{{else}}{{if .Cover}}{{t $l "twice.only.cover"}}<br>{{end}}{{with .Lyrics}}{{many $l "twice.only.lyrics" .}}<br>{{end}}{{with .Kept}}{{t $l "twice.only.kept"}} {{range $i, $tag := .}}{{if $i}}, {{end}}{{tagLabel $l $tag}}{{end}}<br>{{end}}{{with .Rated}}{{many $l "twice.only.rated" .}}<br>{{end}}{{if not (or .Cover .Lyrics .Kept .Rated)}}–{{end}}{{end}}
 {{end}}{{end}}
