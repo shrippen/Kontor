@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"kontor/internal/model"
-	"kontor/internal/settings"
 )
 
 type notes []string
@@ -28,11 +27,18 @@ type answering func(*http.Request) (*http.Response, error)
 
 func (a answering) RoundTrip(r *http.Request) (*http.Response, error) { return a(r) }
 
+// hostsWith are the hosts with this one service of the owner set up.
+func hostsWith(name model.OutsideService, address string) map[string]model.OutsideService {
+	var set outsideServices
+	set.use(name, address)
+	return hostsOf(&app{outside: &set})
+}
+
 // Each answer of a known host is heard by what it says of the service, not of
 // what was asked; other hosts and called off requests are not.
 func TestOverheard(t *testing.T) {
 	var heard notes
-	ears.Store(&ear{to: &heard, hosts: hostsOf(settings.Settings{MusicBrainz: settings.MusicBrainz{URL: "http://mirror.lan:5000/ws/2/"}})})
+	ears.Store(&ear{to: &heard, hosts: hostsWith(model.ServiceMusicBrainz, "http://mirror.lan:5000/ws/2/")})
 	defer ears.Store(nil)
 
 	status, failure := http.StatusOK, error(nil)
@@ -82,7 +88,7 @@ func TestOverheardTimeout(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-stuck }))
 	defer server.Close()
 	defer close(stuck)
-	ears.Store(&ear{to: &heard, hosts: hostsOf(settings.Settings{MusicBrainz: settings.MusicBrainz{URL: server.URL}})})
+	ears.Store(&ear{to: &heard, hosts: hostsWith(model.ServiceMusicBrainz, server.URL)})
 	defer ears.Store(nil)
 
 	client := http.Client{Transport: overheard{http.DefaultTransport}, Timeout: 5 * time.Millisecond}
@@ -104,10 +110,10 @@ func TestOverheardTimeout(t *testing.T) {
 
 // Services of the owner may share a host.
 func TestOutsideSharedHost(t *testing.T) {
-	t.Setenv(navidromeUserEnv, "ann")
-	t.Setenv(navidromePasswordEnv, "x")
-	t.Setenv(notifyEnv, "https://home.lan/apprise/notify/key")
-	e := ear{hosts: hostsOf(settings.Settings{Navidrome: "https://home.lan/navidrome"})}
+	var set outsideServices
+	set.use(model.ServiceNavidrome, "https://home.lan/navidrome")
+	set.use(model.ServiceNotify, "https://home.lan/apprise/notify/key")
+	e := ear{hosts: hostsOf(&app{outside: &set})}
 	for address, want := range map[string]model.OutsideService{
 		"https://home.lan/navidrome/rest/ping": model.ServiceNavidrome,
 		"https://home.lan/apprise/notify/key":  model.ServiceNotify,

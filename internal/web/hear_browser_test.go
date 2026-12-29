@@ -32,6 +32,7 @@ func (b *chromeTab) visit(server *httptest.Server, path string) {
 	b.t.Helper()
 	b.call("Network.setCookie", map[string]any{"name": "kontor_session", "value": tokens[server], "url": server.URL})
 	b.call("Page.navigate", map[string]any{"url": server.URL + path})
+	b.wait(`document.readyState !== "loading"`) // else a test acts on half a page
 }
 
 // noCodec has the browser fail on files until it asks for them converted, as
