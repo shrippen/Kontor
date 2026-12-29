@@ -18,10 +18,13 @@
     <button class="btn btn-accent">{{t $l "bookedit.write"}}</button></form></section>{{end}}
 
 <form class="stack" method="post" action="{{$page}}" enctype="multipart/form-data"><input type="hidden" name="gesehen" value="{{.Seen}}">
-  <p class="sub">{{t $l "bookedit.hint"}}</p>{{with .Inputs}}
+  <p class="sub">{{t $l "bookedit.hint"}}</p>
+  {{if or .Names (eq .FailWhy "mixed")}}<div class="callout callout-warn"><p>{{t $l "bookedit.mixed"}}</p>
+    {{with .Names}}<ul>{{range .}}<li>{{.Title}}{{if .Authors}} · {{range $i, $a := .Authors}}{{if $i}}, {{end}}{{$a}}{{end}}{{end}}</li>{{end}}</ul>{{end}}
+    <label><input type="checkbox" name="einbuch" value="1"{{if .One}} checked{{end}}{{if not $free}} disabled{{end}}> {{t $l "bookedit.mixed.one"}}</label></div>{{end}}{{with .Inputs}}
   <div class="panel-grid">
-    <label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel"{{if not $free}} disabled{{end}} value="{{.titel}}" maxlength="500" autocomplete="off" required></label>
-    <label class="field"><span class="field-label">{{t $l "arrival.authors"}}</span><input class="input" name="autoren"{{if not $free}} disabled{{end}} value="{{.autoren}}" maxlength="1000" autocomplete="off" required></label>
+    <div class="stack"><label class="field"><span class="field-label">{{t $l "col.title"}}</span><input class="input" name="titel"{{if not $free}} disabled{{end}} value="{{.titel}}" maxlength="500" autocomplete="off" required></label>{{if $v.GuessedTitle}}<p class="sub">{{t $l "bookedit.guessed"}}</p><label><input type="checkbox" name="titel_tags" value="1"{{if $v.Adopts "title"}} checked{{end}}{{if not $free}} disabled{{end}}> {{t $l "bookedit.guessed.write"}}</label>{{end}}</div>
+    <div class="stack"><label class="field"><span class="field-label">{{t $l "arrival.authors"}}</span><input class="input" name="autoren"{{if not $free}} disabled{{end}} value="{{.autoren}}" maxlength="1000" autocomplete="off" required></label>{{if $v.GuessedAuthors}}<p class="sub">{{t $l "bookedit.guessed"}}</p><label><input type="checkbox" name="autoren_tags" value="1"{{if $v.Adopts "authors"}} checked{{end}}{{if not $free}} disabled{{end}}> {{t $l "bookedit.guessed.write"}}</label>{{end}}</div>
     <label class="field"><span class="field-label">{{t $l "arrival.narrators"}}</span><input class="input" name="sprecher"{{if not $free}} disabled{{end}} value="{{.sprecher}}" maxlength="1000" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "books.sort.series"}}</span><input class="input" name="reihe"{{if not $free}} disabled{{end}} value="{{.reihe}}" maxlength="500" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "arrival.part"}}</span><input class="input" name="teil"{{if not $free}} disabled{{end}} value="{{.teil}}" maxlength="20" autocomplete="off"></label>

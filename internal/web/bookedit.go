@@ -22,6 +22,9 @@ const (
 	// The radios and the file of the cover.
 	coverChoice = "bild"
 	coverFile   = "datei"
+	// The boxes: the files are one book; a guessed field goes into the tags.
+	oneBook     = "einbuch"
+	adoptSuffix = "_tags"
 )
 
 func bookEditPath(library, folder string) string {
@@ -45,7 +48,7 @@ type bookEditData struct {
 // bookEditRefused are the reasons a request is refused for that the page explains.
 var bookEditRefused = map[string]error{"aus": books.ErrReadOnly, "laeuft": books.ErrNotNow, "anders": books.ErrChanged, "angaben": books.ErrDraft,
 	"reihe": books.ErrSeries, "vorschau": books.ErrNoPlan, "voll": jobs.ErrFull, "bild": bookcare.ErrPicture,
-	"ohne": bookcare.ErrNoPicture}
+	"ohne": bookcare.ErrNoPicture, "einbuch": books.ErrMixed}
 
 // failedWhy names why a job failed, or "" for an error the page tells as is.
 func failedWhy(err error) string {
@@ -58,6 +61,8 @@ func failedWhy(err error) string {
 		return "changed"
 	case errors.Is(err, bookcare.ErrPicture):
 		return "picture"
+	case bookcare.BadPart(err):
+		return "part"
 	case errors.Is(err, books.ErrASIN):
 		return "asin"
 	}
@@ -92,6 +97,15 @@ func (s *server) bookEditPage(w http.ResponseWriter, r *http.Request) {
 	data.Misplaced = slices.Contains(hints, model.BookHintFolder)
 	s.showBooks(w, r, "buchaenderung", "bookedit.title", data)
 }
+
+// GuessedTitle says whether the title is only guessed from the folder.
+func (d bookEditData) GuessedTitle() bool { return d.Book.TitleFrom == model.FromFolder }
+
+// GuessedAuthors is the same of the authors.
+func (d bookEditData) GuessedAuthors() bool { return d.Book.AuthorFrom == model.FromFolder }
+
+// Adopts says whether the box of a guessed field is ticked.
+func (d bookEditData) Adopts(field books.BookField) bool { return slices.Contains(d.Adopt, field) }
 
 // showPreview lists what the planned change does.
 func (d *bookEditData) showPreview() {
@@ -140,7 +154,11 @@ func (s *server) sentBookEdit(w http.ResponseWriter, r *http.Request, page strin
 			return want, false
 		}
 		want.Fields[field] = strings.ReplaceAll(r.PostFormValue(input), "\r\n", "\n")
+		if r.PostForm.Has(input + adoptSuffix) {
+			want.Adopt = append(want.Adopt, field)
+		}
 	}
+	want.One = r.PostForm.Has(oneBook)
 	file, _, err := r.FormFile(coverFile)
 	if errors.Is(err, http.ErrMissingFile) {
 		return want, true

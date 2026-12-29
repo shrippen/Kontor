@@ -137,7 +137,7 @@ func TestBookEditPageRefused(t *testing.T) {
 	says(t, server, to, "Das Buch hat sich geändert")
 }
 
-// Why nothing of a book may change the page says, and offers no preview.
+// Files naming different books are asked about on the page.
 func TestBookEditPageMixed(t *testing.T) {
 	server, service, begin, root := fixing(t, map[string]string{"Ann/Fog": "Old."})
 	testkit.Audio(t, filepath.Join(root, "Ann/Fog/b.m4b"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob"}})
@@ -145,10 +145,32 @@ func TestBookEditPageMixed(t *testing.T) {
 		t.Fatal(err)
 	}
 	begin()
-	body := says(t, server, editFog, "Im Ordner liegen mehrere Bücher")
-	if strings.Contains(body, "Vorschau erstellen") {
-		t.Error("a preview is offered")
+	form := bookFormOf(says(t, server, editFog, `name="einbuch"`, "Sea", "Bob"))
+	form.Set("titel", "Mist")
+	_, to := sendBookEdit(t, server.URL, tokens[server], form, nil)
+	says(t, server, to, "Bestätige zuerst")
+
+	form.Set("einbuch", "1")
+	sendBookEdit(t, server.URL, tokens[server], form, nil)
+	awaitEdit(t, server, `id="vorschau"`)
+}
+
+// A guessed field is named as such, and written when its box is ticked.
+func TestBookEditPageGuessed(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/Fog": "Old."})
+	testkit.Audio(t, filepath.Join(root, "Ann/Fog/a.m4b"), model.Tags{"ALBUM": {"Fog"}})
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
 	}
+	begin()
+	body := says(t, server, editFog, "Aus dem Ordnernamen", `name="autoren_tags"`)
+	if strings.Contains(body, `name="titel_tags"`) {
+		t.Error("the title is of the tags")
+	}
+	form := bookFormOf(body)
+	form.Set("autoren_tags", "1")
+	sendBookEdit(t, server.URL, tokens[server], form, nil)
+	awaitEdit(t, server, `id="vorschau"`, "ARTIST")
 }
 
 // An own picture that is not sent again stays, and the page says so.

@@ -1,7 +1,6 @@
 package plan
 
 import (
-	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,13 +29,62 @@ func ReadBook(tags model.Tags) model.Book {
 	}
 
 	// "Fog Saga #2; All Books #7" is in two; the first is the main one.
-	name, _, _ := strings.Cut(firstTag(tags, seriesTags...), seriesSep)
-	name, number := model.SplitSeries(name)
-	part := cmp.Or(firstTag(tags, partTags...), number)
-	if name = strings.TrimSpace(name); name != "" {
-		book.Series = []model.BookSeries{{Name: name, Part: part}}
+	if all := allSeries(tags); len(all) > 0 {
+		book.Series = all[:1]
 	}
 	return book
+}
+
+// episodeOf names the series a part tag belongs to, where it has one.
+var episodeOf = map[string]string{tagEpisode: tagShow, tagMovementNo: tagMovement}
+
+// allSeries are the series of a file:
+//
+//	SERIES "Saga", "All Books"  SERIES-PART "1", "7" (or "1; 7")
+//	SERIES "Saga #1; All Books #7"
+func allSeries(tags model.Tags) []model.BookSeries {
+	out := seriesIn(anyTag(tags, seriesTags...))
+	if len(out) == 0 {
+		return nil
+	}
+	for i, part := range partsOf(tags, out[0].Name) {
+		if i < len(out) && part != "" {
+			out[i].Part = part
+		}
+	}
+	return out
+}
+
+// seriesIn are the series these values name, each with the number in its name.
+func seriesIn(values []string) (out []model.BookSeries) {
+	for _, value := range values {
+		for one := range strings.SplitSeq(value, seriesSep) {
+			name, part := model.SplitSeries(strings.TrimSpace(one))
+			if name != "" {
+				out = append(out, model.BookSeries{Name: name, Part: part})
+			}
+		}
+	}
+	return out
+}
+
+// partsOf are the parts that pair with the series by their position; "" where
+// there is none. The part of a show or movement that is not the main series
+// says nothing of it.
+func partsOf(tags model.Tags, main string) (out []string) {
+	for _, tag := range partTags {
+		values := anyTag(tags, tag)
+		if other := seriesIn(anyTag(tags, episodeOf[tag])); values == nil || len(other) > 0 && other[0].Name != main {
+			continue
+		}
+		for _, value := range values {
+			for part := range strings.SplitSeq(value, seriesSep) {
+				out = append(out, strings.TrimSpace(part))
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 // SplitPeople parts names that stand together: "Ann; Bob". A comma parts

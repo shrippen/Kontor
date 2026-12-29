@@ -41,15 +41,36 @@ func twoBooks(t *testing.T) intake {
 	return w
 }
 
-// Files of several books are not all given what one of them is to say.
+// Files that name different books are asked about before they are all told one.
 func TestEditBookMixed(t *testing.T) {
 	w := twoBooks(t)
 	now, err := w.Editing(novels, editedFog)
-	if err != nil || now.Why != fixMixed {
-		t.Errorf("why %q %v", now.Why, err)
+	if err != nil || now.Why != "" {
+		t.Fatalf("why %q %v", now.Why, err)
 	}
-	if err := w.AskEdit(novels, editedFog, w.wanted(t, books.Edits{books.FieldTitle: "Mist"})); !errors.As(err, new(FixSkip)) {
-		t.Errorf("asked: %v", err)
+	want := w.wanted(t, books.Edits{books.FieldTitle: "Mist"})
+	if err := w.AskEdit(novels, editedFog, want); !errors.Is(err, books.ErrMixed) {
+		t.Fatalf("asked: %v", err)
+	}
+	want.One = true
+	if now := w.previewed(t, want); now.Failed != nil || now.Planned == nil {
+		t.Errorf("after the yes: %v %+v", now.Failed, now.Planned)
+	}
+}
+
+// A cover alone levels no tags: nothing to ask.
+func TestEditBookMixedCover(t *testing.T) {
+	w := twoBooks(t)
+	want := w.wanted(t, nil)
+	want.Cover, want.Picture = CoverUploaded, jpegData(t, 1)
+	now := w.previewed(t, want)
+	if now.Failed != nil || now.Planned == nil || now.Planned.Kind != model.ChangePicture {
+		t.Fatalf("%v %+v", now.Failed, now.Planned)
+	}
+	for _, step := range now.Planned.Steps {
+		if len(step.After) > 0 {
+			t.Errorf("tags of %s: %v", step.To, step.After)
+		}
 	}
 }
 
@@ -59,10 +80,53 @@ func TestEditBookMixedOnDisk(t *testing.T) {
 	if _, err := w.db.Exec("UPDATE books SET said = ''"); err != nil {
 		t.Fatal(err)
 	}
-	now := w.previewed(t, w.wanted(t, books.Edits{books.FieldTitle: "Mist"}))
-	var skip FixSkip
-	if !errors.As(now.Failed, &skip) || skip.Why != fixMixed || now.Planned != nil {
-		t.Errorf("%v %+v", now.Failed, now.Planned)
+	want := w.wanted(t, books.Edits{books.FieldTitle: "Mist"})
+	now := w.previewed(t, want)
+	if !Mixed(now.Failed) || now.Planned != nil {
+		t.Fatalf("%v %+v", now.Failed, now.Planned)
+	}
+	want.One = true
+	if now := w.previewed(t, want); now.Failed != nil || now.Planned == nil {
+		t.Errorf("after the yes: %v", now.Failed)
+	}
+}
+
+// A guessed field goes into the tags once the owner says so.
+func TestEditBookAdoptsGuess(t *testing.T) {
+	w := newIntake(t)
+	testkit.Audio(t, w.annPath("Fog/a.m4b"), model.Tags{"ALBUM": {"Fog"}})
+	w.readShelf(t)
+
+	want := w.wanted(t, nil)
+	want.Adopt = []books.BookField{books.FieldAuthors}
+	now := w.previewed(t, want)
+	if now.Failed != nil || now.Planned == nil {
+		t.Fatalf("%v", now.Failed)
+	}
+	w.written(t, now.Planned.ID)
+	tags := w.tagsOf(t, "a.m4b")
+	if !slices.Equal(tags["ARTIST"], []string{"Ann"}) || !slices.Equal(tags["ALBUM"], []string{"Fog"}) || len(tags["TITLE"]) != 0 {
+		t.Errorf("%v", tags)
+	}
+}
+
+// Another series in a tag of its own is in the file afterwards.
+func TestEditBookKeepsMovement(t *testing.T) {
+	w := newIntake(t)
+	testkit.Audio(t, w.annPath("Fog/a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "SERIES": {"Saga"},
+		"SERIES-PART": {"1"}, "MVNM": {"All Books"}, "MVIN": {"7"}})
+	w.readShelf(t)
+
+	now := w.previewed(t, w.wanted(t, books.Edits{books.FieldPart: "2"}))
+	if now.Failed != nil || now.Planned == nil {
+		t.Fatalf("%v", now.Failed)
+	}
+	w.written(t, now.Planned.ID)
+	tags := w.tagsOf(t, "a.m4b")
+	for name, want := range map[string]string{"SERIES": "Saga", "SERIES-PART": "2", "MVNM": "All Books", "MVIN": "7"} {
+		if !slices.Equal(tags[name], []string{want}) {
+			t.Errorf("%s = %q, want %q", name, tags[name], want)
+		}
 	}
 }
 

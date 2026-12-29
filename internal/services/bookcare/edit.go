@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -49,6 +50,10 @@ type Wanted struct {
 	Fields  books.Edits `json:"fields"`
 	Cover   CoverSource `json:"cover,omitempty"`
 	Picture []byte      `json:"picture,omitempty"` // of CoverUploaded
+	// One means the owner said that files naming different books are one.
+	One bool `json:"one,omitempty"`
+	// Adopt are fields guessed from the folder that are to go into the tags.
+	Adopt []books.BookField `json:"adopt,omitempty"`
 }
 
 // Editing is what the page of a book to change shows.
@@ -62,9 +67,12 @@ type Editing struct {
 	Busy    bool   // a preview or the writing waits or runs
 	Failed  error  // why the last of them failed
 	Planned *model.Change
-	Written int64 // the change that wrote the book, while it stands
-	Own     bool  // the cover of the preview was uploaded, and stays without a new file
-	Reading bool  // the catalogue does not know yet what was written
+	Written int64            // the change that wrote the book, while it stands
+	Own     bool             // the cover of the preview was uploaded, and stays without a new file
+	Names   []model.BookSaid // what the files name, if that may be several books
+	One     bool             // the owner said they are one
+	Adopt   []books.BookField
+	Reading bool // the catalogue does not know yet what was written
 }
 
 // bookKey names one book in the queue.
@@ -108,13 +116,17 @@ func (s *Care) Editing(library, folder string) (Editing, error) {
 		return out, err
 	}
 
+	if mixed(book.Said) {
+		out.Names = book.Said
+	}
+
 	var last asked
 	if found, ok := lib.edits.Load(folder); ok {
 		last = found.(asked)
 		out.Written = last.written
 		// What was typed for another state of the book would undo what changed.
 		if last.wanted.Seen == out.Seen {
-			out.Cover = last.wanted.Cover
+			out.Cover, out.One, out.Adopt = last.wanted.Cover, last.wanted.One, last.wanted.Adopt
 			maps.Copy(out.Fields, last.wanted.Fields)
 		}
 	}
@@ -206,8 +218,7 @@ func seenOf(book model.BookEntry) string {
 	return books.Shown(books.FilesOf(model.WaitingBook{BookEntry: book}), fields...)
 }
 
-// unfit says why nothing of a book may change, or "". Files that name several
-// books would all be told to be one.
+// unfit says why nothing of a book may change, or "".
 func (l *tended) unfit(book model.BookEntry) (FixWhy, error) {
 	shut, err := l.Books.Shut()
 	if err != nil {
@@ -221,8 +232,6 @@ func (l *tended) unfit(book model.BookEntry) (FixWhy, error) {
 		return fixName, nil
 	case book.Broken > 0:
 		return fixUnread, nil
-	case mixed(book.Said):
-		return fixMixed, nil
 	}
 	return "", nil
 }
@@ -258,8 +267,13 @@ func (s *Care) AskEdit(library, folder string, want Wanted) error {
 	if want.Seen != now.Seen {
 		return books.ErrChanged
 	}
-	if err := books.Complete(want.Fields.On(now.Book.Book)); err != nil {
+	was, then := states(now.Book, want)
+	if err := books.Complete(then); err != nil {
 		return err
+	}
+	// Tags of files that name different books are levelled only on the owner's word.
+	if !want.One && mixed(now.Book.Said) && !reflect.DeepEqual(was, then) {
+		return books.ErrMixed
 	}
 
 	// A browser sends no file twice: that of the preview shown stays.
@@ -376,7 +390,7 @@ func (l *tended) preview(ctx context.Context, shelves *books.Service, kept keptE
 		}
 	}
 
-	editing, err := l.editing(ctx, book, kept.Fields)
+	editing, err := l.editing(ctx, book, kept.Wanted)
 	if err != nil {
 		return err
 	}
@@ -399,12 +413,23 @@ func (l *tended) preview(ctx context.Context, shelves *books.Service, kept keptE
 	return err
 }
 
-// editing is what plan.EditBook needs of a book, read from its files.
-func (l *tended) editing(ctx context.Context, book model.BookEntry, fields books.Edits) (plan.BookEditing, error) {
-	// Compared with what the page showed: what was guessed from the folder and
-	// stays is not written.
-	was, now := book.Book.Clean(), fields.On(book.Book)
+// states are what a book said on the page, and what it is to say. What was
+// guessed from the folder and stays is not written, unless the owner asks.
+func states(book model.BookEntry, want Wanted) (was, now model.Book) {
+	was, now = book.Book.Clean(), want.Fields.On(book.Book)
 	was.Description, now.Description = scan.Shown(was.Description), scan.Shown(now.Description)
+	if slices.Contains(want.Adopt, books.FieldTitle) && book.TitleFrom == model.FromFolder {
+		was.Title = ""
+	}
+	if slices.Contains(want.Adopt, books.FieldAuthors) && book.AuthorFrom == model.FromFolder {
+		was.Authors = nil
+	}
+	return was, now
+}
+
+// editing is what plan.EditBook needs of a book, read from its files.
+func (l *tended) editing(ctx context.Context, book model.BookEntry, want Wanted) (plan.BookEditing, error) {
+	was, now := states(book, want)
 	out := plan.BookEditing{Folder: book.Folder, Was: was, Now: now}
 	if err := books.Complete(now); err != nil {
 		return out, err
@@ -427,7 +452,7 @@ func (l *tended) editing(ctx context.Context, book model.BookEntry, fields books
 		out.Tracks = append(out.Tracks, plan.Wish{Track: track, Sum: sums[found.Below(track)]})
 	}
 
-	if mixed(said) {
+	if !want.One && mixed(said) && !reflect.DeepEqual(was, now) {
 		return out, FixSkip{Folder: book.Folder, Why: fixMixed}
 	}
 
@@ -509,3 +534,6 @@ func Mixed(err error) bool {
 	skip, ok := errors.AsType[FixSkip](err)
 	return ok && skip.Why == fixMixed
 }
+
+// BadPart says whether a request failed for a part that cannot be written.
+func BadPart(err error) bool { return errors.Is(err, plan.ErrPart) }

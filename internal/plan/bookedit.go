@@ -14,11 +14,14 @@ import (
 // seriesSep parts several series in one value.
 const seriesSep = ";"
 
+// ErrPart means a part cannot be written so that it reads as it is.
+var ErrPart = model.BadInput("this part cannot be written beside the other series")
+
 // BookEditing is a book of a library that is to say something else, or to get
 // another cover.
 type BookEditing struct {
 	Folder   string
-	Was, Now model.Book // Was.Title and the like: "" where the tags say nothing
+	Was, Now model.Book // what a page showed and what it is to say; only what differs is written
 	Tracks   []Wish     // every audio file, with Track and Sum
 	Texts    []Kept     // the desc.txt and reader.txt of the folder itself
 	Covers   []Kept     // its cover.* files
@@ -33,7 +36,8 @@ type BookEditing struct {
 //	A/desc.txt, A/cover.png ─► trash ─► A/desc.txt, A/cover.jpg written
 //
 // Only the tags of the changed fields are touched, and of the series only the
-// first: that is the one a page shows. Nothing moves: whether the
+// first: that is the one a page shows. A tag goes only if it names what was
+// changed. Nothing moves: whether the
 // folder still fits the path rules is another matter.
 func EditBook(b BookEditing, now time.Time) (model.Change, error) {
 	tags := bookDiff(b.Was, b.Now)
@@ -71,7 +75,9 @@ func EditBook(b BookEditing, now time.Time) (model.Change, error) {
 func retagged(b BookEditing, tags model.Tags, now time.Time) (steps []model.Step, edited map[model.Place]bool, err error) {
 	folders, wished := map[string][]Wish{}, map[model.Place]Wish{}
 	for _, wish := range b.Tracks {
-		wish.Tags = seriesKept(tags, wish.Track.Tags, b.Now.Series)
+		if wish.Tags, err = wishedFor(b, tags, wish.Track.Tags); err != nil {
+			return nil, nil, err
+		}
 		wished[wish.Track.Place] = wish
 		folder := path.Dir(wish.Track.Place.Rel)
 		folders[folder] = append(folders[folder], wish)
@@ -115,65 +121,119 @@ func named(step model.Step, wish Wish) {
 	}
 }
 
-// seriesKept are the tags for one file if the series changes: its first one is
-// what now says, the others it has stay, and GROUPING goes only with the last.
-func seriesKept(tags, has model.Tags, now []model.BookSeries) model.Tags {
-	if _, changed := tags[model.TagSeries]; !changed {
-		return tags
+// wishedFor are the tags for one file: what the fields ask, without removing
+// what names something else.
+func wishedFor(b BookEditing, tags, has model.Tags) (model.Tags, error) {
+	out := maps.Clone(tags)
+	keepTexts(out, has, b.Was.Description, b.Now.Description)
+	if _, changed := out[model.TagSeries]; !changed {
+		return out, nil
 	}
+	return out, keepSeries(out, has, b.Now.Series)
+}
+
+// keepTexts spares a text that is not the old description, unless there is to
+// be none at all: then it would be read as one.
+//
+//	PODCASTDESC "Old." ─► "New."; COMMENT "Ripped by me." stays
+func keepTexts(out, has model.Tags, was, now string) {
+	if now == "" {
+		return
+	}
+	clean := func(text string) string { return model.Book{Description: text}.Clean().Description }
+	old := []string{clean(was), clean(ReadBook(has).Description)}
+	for _, name := range []string{tagDescription, tagComment} {
+		text := clean(strings.Join(has[name], "\n"))
+		if values, listed := out[name]; listed && values == nil && text != "" && !slices.Contains(old, text) {
+			delete(out, name)
+		}
+	}
+}
+
+// keepSeries makes the first series of a file what now says. The others stay,
+// in SERIES and in every tag that names them; with the last one all go.
+func keepSeries(out, has model.Tags, now []model.BookSeries) error {
+	had := allSeries(has)
 	var all []model.BookSeries
 	if len(now) > 0 && now[0].Name != "" {
 		all = append(all, now[0])
 	}
-	if had := allSeries(has); len(had) > 1 {
-		all = append(all, had[1:]...)
-	}
-	if len(all) == 0 {
-		return tags
-	}
-
-	out := maps.Clone(tags)
-	delete(out, tagGrouping)
-	source := anyTag(has, seriesTags...)
-	joined := len(source) == 1 && strings.Contains(source[0], seriesSep)
-	out[model.TagSeries], out[model.TagSeriesPart] = seriesValues(all, joined)
-	return out
-}
-
-// allSeries are the series of a file, of which ReadBook tells the first:
-//
-//	SERIES "Saga", "All Books"  SERIES-PART "1", "7"
-//	SERIES "Saga #1; All Books #7"
-func allSeries(tags model.Tags) (out []model.BookSeries) {
-	parts := anyTag(tags, partTags...)
-	for _, value := range anyTag(tags, seriesTags...) {
-		for one := range strings.SplitSeq(value, seriesSep) {
-			name, part := model.SplitSeries(strings.TrimSpace(one))
-			if name == "" {
-				continue
-			}
-			if i := len(out); i < len(parts) && strings.TrimSpace(parts[i]) != "" {
-				part = strings.TrimSpace(parts[i])
-			}
-			out = append(out, model.BookSeries{Name: name, Part: part})
+	for _, one := range had[min(1, len(had)):] {
+		if !slices.ContainsFunc(all, func(other model.BookSeries) bool { return other.Name == one.Name }) {
+			all = append(all, one)
 		}
 	}
-	return out
+	if len(all) == 0 {
+		return nil
+	}
+
+	source := anyTag(has, seriesTags...)
+	series, parts, err := seriesValues(all, len(source) == 1 && strings.Contains(source[0], seriesSep))
+	if err != nil {
+		return err
+	}
+	out[model.TagSeries], out[model.TagSeriesPart] = series, parts
+	delete(out, tagGrouping)
+	if len(had) > 0 {
+		keepOthers(out, has, had[0])
+	}
+	return nil
+}
+
+// keepOthers spares the show, movement and part tags that do not speak of the
+// old first series.
+func keepOthers(out, has model.Tags, old model.BookSeries) {
+	written := out[model.TagSeriesPart] != nil
+	// A part without a name is read as that of the first series.
+	spare := func(tag string) {
+		if part := firstTag(has, tag); part != "" && part != old.Part && written {
+			delete(out, tag)
+		}
+	}
+	spare(tagPart)
+
+	// The one the series were read from is now in SERIES.
+	converted := ""
+	for _, tag := range seriesTags {
+		if anyTag(has, tag) != nil {
+			converted = tag
+			break
+		}
+	}
+	for part, name := range episodeOf {
+		named := seriesIn(anyTag(has, name))
+		if len(named) == 0 {
+			spare(part)
+			continue
+		}
+		other := slices.ContainsFunc(named, func(one model.BookSeries) bool { return one.Name != old.Name })
+		if name != converted && other {
+			delete(out, name)
+			delete(out, part)
+		}
+	}
 }
 
 // seriesValues are SERIES and SERIES-PART. The two pair by their position, and
 // an empty part may be lost or skipped: then the number goes into the name, as
-// it does where the file had all series in one value.
-func seriesValues(all []model.BookSeries, joined bool) (series, parts []string) {
+// it does where the file had all series in one value. A part that cannot be
+// read back from a name keeps to SERIES-PART, or is refused.
+func seriesValues(all []model.BookSeries, joined bool) (series, parts []string, err error) {
 	var numbered []string
-	gap := false
+	gap, readable := false, true
 	for i, one := range all {
 		series = append(series, one.Name)
 		if one.Part == "" {
 			numbered = append(numbered, one.Name)
 			continue
 		}
-		numbered = append(numbered, one.Name+" #"+one.Part)
+		if strings.Contains(one.Part, seriesSep) {
+			return nil, nil, ErrPart
+		}
+		text := one.Name + " #" + one.Part
+		name, part := model.SplitSeries(text)
+		readable = readable && name == one.Name && part == one.Part
+		numbered = append(numbered, text)
 		gap = gap || len(parts) < i
 		for len(parts) < i {
 			parts = append(parts, "")
@@ -181,12 +241,14 @@ func seriesValues(all []model.BookSeries, joined bool) (series, parts []string) 
 		parts = append(parts, one.Part)
 	}
 	switch {
-	case len(all) > 1 && joined:
-		return []string{strings.Join(numbered, seriesSep+" ")}, nil
+	case gap && !readable:
+		return nil, nil, ErrPart
+	case len(all) > 1 && joined && readable:
+		return []string{strings.Join(numbered, seriesSep+" ")}, nil, nil
 	case gap:
-		return numbered, nil
+		return numbered, nil, nil
 	}
-	return series, parts
+	return series, parts, nil
 }
 
 // swapped is what is written anew: the text files of the changed fields, and
