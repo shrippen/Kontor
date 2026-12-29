@@ -24,7 +24,7 @@
   </aside>
   <div class="filter-main">
     <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "trash.filter"}}</button></div>
-    {{if .Items}}<ul class="history-list">{{range .Items}}<li>{{template "trash-item" (list $l .)}}</li>{{end}}</ul>
+    {{if .Items}}<ul class="history-list">{{range .Items}}<li data-row="{{.Row.ID}}">{{template "trash-item" (list $l .)}}</li>{{end}}</ul>
     {{else if .Filtered}}<p class="sub">{{t $l "trash.nomatch"}}</p>
     {{else if not .Emptied}}<p class="sub">{{t $l "trash.none"}}</p>{{end}}
     {{if or .Newer .Older}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">

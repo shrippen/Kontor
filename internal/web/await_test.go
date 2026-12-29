@@ -5,10 +5,12 @@ import (
 	"testing"
 
 	"kontor/internal/i18n"
+	"kontor/internal/model"
 	"kontor/internal/services/discover"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/library"
+	"kontor/internal/services/lyrics"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 )
@@ -53,6 +55,36 @@ func TestAwaitOnlyWhileRunning(t *testing.T) {
 			}
 			if script := strings.Contains(out.String(), "/static/await.js"); script != (want > 0) {
 				t.Errorf("%s with %+v: script %v", c.page, data, script)
+			}
+		}
+	}
+}
+
+// Each fold of a list is told apart from the others, so that a page renewed
+// opens those that were open.
+func TestAwaitFoldsToldApart(t *testing.T) {
+	pages := parse()
+	found := func(name string) lyrics.Row {
+		return lyrics.Row{Track: model.TrackRow{Name: name}, Found: &lyrics.Found{Lyric: model.Lyric{Text: "words"}}}
+	}
+	trashed := func(id int64) trashItem {
+		return trashItem{Row: historyRow{Line: history.Line{Entry: history.Entry{Change: model.Change{ID: id}}}}}
+	}
+	for _, c := range []struct {
+		page string
+		data any
+		want []string
+	}{
+		{"liedtexte", lyricsData{Found: []lyrics.Row{found("a.flac"), found("b.flac")}}, []string{`data-row="a.flac"`, `data-row="b.flac"`}},
+		{"papierkorb", trashData{TrashList: history.TrashList{Total: 2}, Items: []trashItem{trashed(1), trashed(2)}}, []string{`data-row="1"`, `data-row="2"`}},
+	} {
+		var out strings.Builder
+		if err := pages[c.page].ExecuteTemplate(&out, "page", view{Lang: i18n.German, Data: c.data}); err != nil {
+			t.Fatalf("%s: %v", c.page, err)
+		}
+		for _, want := range c.want {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("%s: no %s", c.page, want)
 			}
 		}
 	}
