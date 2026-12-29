@@ -19,6 +19,10 @@ const booksPath = "/hoerbuecher"
 func (s *server) bookRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+booksPath+"/{library}", s.booksPage)
 	mux.HandleFunc("GET "+booksPath+"/{library}/buch/{folder...}", s.bookPage)
+	mux.HandleFunc("GET "+booksPath+"/{library}/bearbeiten/{folder...}", s.bookEditPage)
+	mux.HandleFunc("POST "+booksPath+"/{library}/bearbeiten/{folder...}", s.askBookEdit)
+	mux.HandleFunc("POST "+booksPath+"/{library}/schreiben/{folder...}", s.writeBookEdit)
+	mux.HandleFunc("GET "+booksPath+"/{library}/vorschau/{id}", s.bookEditCover)
 	mux.HandleFunc("GET "+booksPath+"/{library}/wartung", s.carePage)
 	mux.HandleFunc("GET "+booksPath+"/{library}/wartung/stand", s.fixState)
 	mux.HandleFunc("POST "+booksPath+"/{library}/wartung/texte", s.askFixes(model.BookHintDesc, s.care.AskTexts))

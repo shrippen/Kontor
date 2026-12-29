@@ -25,7 +25,7 @@ type Books struct {
 func NewBooks(d *sql.DB, library string) *Books { return &Books{db: d, library: library} }
 
 const bookCols = `folder, title, authors, narrators, series, part, year, asin, language, length_ms, format, audio,
-	broken, color, chapters_read, again, desc_other, author_from, title_from, said`
+	broken, color, chapters_read, again, desc_other, author_from, title_from, said, series_unclear`
 
 // Cards returns every book as lists show it.
 func (r *Books) Cards() ([]model.BookEntry, error) {
@@ -181,10 +181,10 @@ func (r *Books) put(tx execer, b model.BookEntry) error {
 	if b.Said != nil {
 		said, _ = json.Marshal(b.Said) // plain texts
 	}
-	res, err := tx.Exec("INSERT INTO books (library, "+bookCols+", description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	res, err := tx.Exec("INSERT INTO books (library, "+bookCols+", description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		r.library, b.Folder, b.Title, strings.Join(b.Authors, model.PeopleSep), strings.Join(b.Narrators, model.PeopleSep),
 		series.Name, series.Part, b.Date, b.ASIN, b.Language, b.Length.Milliseconds(), b.Format, b.Audio, b.Broken, b.Color,
-		!b.Unchaptered, b.Again, b.DescOther, b.AuthorFrom, b.TitleFrom, string(said), b.Description)
+		!b.Unchaptered, b.Again, b.DescOther, b.AuthorFrom, b.TitleFrom, string(said), b.SeriesUnclear, b.Description)
 	if err != nil {
 		return err
 	}
@@ -220,7 +220,7 @@ func scanBook(row scanner, more ...any) (model.BookEntry, error) {
 	var length int64
 	var chaptersRead bool
 	err := row.Scan(append([]any{&b.Folder, &b.Title, &authors, &narrators, &series.Name, &series.Part, &b.Date, &b.ASIN,
-		&b.Language, &length, &b.Format, &b.Audio, &b.Broken, &b.Color, &chaptersRead, &b.Again, &b.DescOther, &b.AuthorFrom, &b.TitleFrom, &said}, more...)...)
+		&b.Language, &length, &b.Format, &b.Audio, &b.Broken, &b.Color, &chaptersRead, &b.Again, &b.DescOther, &b.AuthorFrom, &b.TitleFrom, &said, &b.SeriesUnclear}, more...)...)
 	if err == nil && said != "" {
 		err = json.Unmarshal([]byte(said), &b.Said)
 	}
