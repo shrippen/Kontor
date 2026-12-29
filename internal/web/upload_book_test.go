@@ -20,17 +20,17 @@ import (
 
 const novelsName = "Novels & Plays"
 
-// uploadBooks are the databases whose inbox knows the folders of the books.
-var uploadBooks = map[*sql.DB]bool{}
-
-// bookInboxes are those folders, as cmd/kontor hands them to the inbox.
+// bookInboxes are the folders of the books of a test, which the inbox leaves
+// alone, as cmd/kontor has it. A library without one has none to leave.
 func bookInboxes(d *sql.DB) (out []string) {
 	novels := bookServices[d]
-	if !uploadBooks[d] {
+	if novels == nil {
 		return nil
 	}
 	for _, name := range novels.Names() {
-		out = append(out, novels.InboxFolder(name, model.LaneAuto), novels.InboxFolder(name, model.LanePreview))
+		if novels.Library(name).Inbox != "" {
+			out = append(out, novels.InboxFolder(name, model.LaneAuto), novels.InboxFolder(name, model.LanePreview))
+		}
 	}
 	return out
 }
@@ -45,8 +45,6 @@ func bookForm(novels, lane, name string, sent ...string) string {
 func bookSite(t *testing.T) (arrivals, *httptest.Server) {
 	t.Helper()
 	a := newArrivals(t)
-	uploadBooks[a.db] = true
-	t.Cleanup(func() { delete(uploadBooks, a.db) })
 	server, in := serveInbox(t, a.db, library.New(repos.NewAlbums(a.db), repos.NewMark(a.db), a.music, rules(t)), a.music, nil)
 	watching(t, in)
 	a.server = server
@@ -215,4 +213,23 @@ func TestUploadChoiceInBrowser(t *testing.T) {
 	b.wait(lane + `.value === "preview"`)
 	b.wait(hint + ` === "book-preview"`)
 	b.noErrors()
+}
+
+// The chosen lane shows in full, not cut off by its column.
+func TestUploadLaneFitsInBrowser(t *testing.T) {
+	demand(t)
+	_, server := bookSite(t)
+	b := signedIn(t, server, "/eingang")
+	// The select beside a copy of it that is as wide as its words ask.
+	const short = `(() => { const s = document.querySelector("[data-lane]"); const c = s.cloneNode(true);
+		c.value = s.value; c.style.cssText = "width:auto;position:absolute"; s.after(c);
+		const by = c.offsetWidth - s.offsetWidth; c.remove(); return by })()`
+	for _, width := range []int{1280, 390} {
+		b.window(width, 900)
+		b.wait(`document.readyState === "complete" && document.querySelector("[data-lane]")`)
+		b.eval(`document.querySelector("form[data-upload]").closest("details").open = true; document.fonts.ready`)
+		if by := b.eval(short); by.(float64) > 0 {
+			t.Errorf("%d px: the lane is %v px short", width, by)
+		}
+	}
 }

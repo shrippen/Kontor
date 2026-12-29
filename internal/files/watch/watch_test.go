@@ -36,6 +36,36 @@ func TestChanges(t *testing.T) {
 	expect(t, changes, "file in a new folder")
 }
 
+// A root that is made later is watched too, as a lane of the inbox a first upload
+// makes. What else comes beside it is not told.
+func TestChangesRootMadeLater(t *testing.T) {
+	above := t.TempDir()
+	root := filepath.Join(above, "preview")
+	changes, err := Changes(t.Context(), []string{root})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Mkdir(filepath.Join(above, "other"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-changes:
+		t.Error("told of what lies beside the root")
+	case <-time.After(200 * time.Millisecond):
+	}
+	if err := os.MkdirAll(filepath.Join(root, "Audiobooks"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, changes, "the root made")
+
+	settle(changes)
+	if err := os.WriteFile(filepath.Join(root, "Audiobooks", "1.mp3"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, changes, "a file in it")
+}
+
 // A folder nobody may read is left out; what lies beside it is watched.
 func TestChangesUnreadable(t *testing.T) {
 	if os.Getuid() == 0 {

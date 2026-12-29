@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/fsnotify/fsnotify"
 )
@@ -16,8 +18,8 @@ import (
 // Changes sends a signal on the returned channel whenever a file or
 // folder below one of roots is created, written, moved or removed. A
 // burst of changes may come as one signal. A root that does not exist is
-// skipped with a warning and not watched later (nor one deleted and made
-// again). inotify does not see what another machine writes into a
+// watched once it is made, if the folder above it is there; one deleted and
+// made again is not. inotify does not see what another machine writes into a
 // network mount (SMB, NFS); the caller needs another way for that.
 func Changes(ctx context.Context, roots []string) (<-chan struct{}, error) {
 	w, err := fsnotify.NewWatcher()
@@ -27,8 +29,8 @@ func Changes(ctx context.Context, roots []string) (<-chan struct{}, error) {
 	for _, root := range roots {
 		err := addTree(w, root)
 		if errors.Is(err, fs.ErrNotExist) {
-			slog.Warn("watch: folder missing, not watched", "path", root)
-			continue
+			slog.Warn("watch: folder missing", "path", root)
+			err = addAbove(w, root)
 		}
 		if err != nil {
 			w.Close()
@@ -37,21 +39,41 @@ func Changes(ctx context.Context, roots []string) (<-chan struct{}, error) {
 	}
 
 	out := make(chan struct{}, 1)
-	go follow(ctx, w, out)
+	go follow(ctx, w, roots, out)
 	return out, nil
+}
+
+// addAbove watches the folder that holds a missing root, to see that being made.
+func addAbove(w *fsnotify.Watcher, root string) error {
+	err := w.Add(filepath.Dir(root))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// below says whether a path is one of the roots or lies in one.
+func below(path string, roots []string) bool {
+	return slices.ContainsFunc(roots, func(root string) bool {
+		root = filepath.Clean(root)
+		return path == root || strings.HasPrefix(path, root+string(filepath.Separator))
+	})
 }
 
 // follow passes events on until ctx ends. A new folder is watched too,
 // with all it already holds: a copied tree may be complete before its
 // watch is in place. So is one whose rights change: it, or what lies below, may
 // have been shut before. To watch a folder twice changes nothing.
-func follow(ctx context.Context, w *fsnotify.Watcher, out chan<- struct{}) {
+func follow(ctx context.Context, w *fsnotify.Watcher, roots []string, out chan<- struct{}) {
 	defer w.Close()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case ev := <-w.Events:
+			if !below(ev.Name, roots) {
+				continue // beside a root that is waited for
+			}
 			if ev.Has(fsnotify.Create) || ev.Has(fsnotify.Chmod) {
 				if err := addTree(w, ev.Name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 					slog.Warn("watch: folder not watched", "path", ev.Name, "err", err)
