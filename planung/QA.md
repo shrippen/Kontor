@@ -45,3 +45,8 @@ Den Endzustand liest der Overseer in den Ordnern und der Datenbank der Sitzung.
 ## Runde 1 (Probelauf)
 
 P1 mit A01, A02 und A03.
+
+## Runde 2
+
+P1 mit A01 bis A05 und K01, P2 mit A07 bis A11 und K02, P3 mit A12 bis A15 und K03; dazu F01. Bericht:
+`qa/RUNDE-2.md`.

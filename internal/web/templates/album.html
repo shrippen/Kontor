@@ -27,6 +27,7 @@
   {{range .Own}}{{if .Broken}}<p>{{.Name}} <span class="pill" data-state="bad">{{t $l "album.broken"}}</span></p>{{else}}<details class="fold"><summary>{{.Name}}</summary>{{template "tag-table" (list $l .Tags)}}</details>{{end}}{{end}}</section>{{end}}
 
   {{else if eq .Tab "verlauf"}}
+  {{if and .ReadOnly .History}}<p class="callout" role="status">{{t $l "history.readonly"}}</p>{{end}}
   {{if .History}}{{template "changes" (list $l .History)}}{{else}}<p>{{t $l "album.nohistory"}}</p>{{end}}
 
   {{else}}

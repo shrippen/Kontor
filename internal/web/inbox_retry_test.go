@@ -12,8 +12,10 @@ import (
 	"time"
 
 	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/inbox"
+	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -73,5 +75,74 @@ func TestInboxRetryShown(t *testing.T) {
 	time.Sleep(time.Second)
 	if _, later := get(t, server, "/eingang/stand", "de"); later != first {
 		t.Errorf("stamp %s, then %s", first, later)
+	}
+}
+
+// overdue is a journal whose waits are over.
+type overdue struct{ jobs.Journal }
+
+func (j overdue) List(queue string) ([]model.StoredJob, error) {
+	rows, err := j.Journal.List(queue)
+	past := []byte(`"at":"2000-01-01T00:00:00Z"`)
+	for i := range rows {
+		rows[i].Data = storedAt.ReplaceAll(rows[i].Data, past)
+	}
+	return rows, err
+}
+
+var storedAt = regexp.MustCompile(`"at":"[^"]*"`)
+
+// Behind another retry a wait that is over has no time to show: it says soon.
+func TestInboxRetrySoon(t *testing.T) {
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	testkit.Album(t, folders, "preview/Fog", ".flac", 1)
+	testkit.Album(t, folders, "preview/Haze", ".flac", 1)
+	var busy atomic.Bool
+	mb := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if busy.Load() {
+			http.Error(w, "busy", http.StatusServiceUnavailable)
+			return
+		}
+		w.Write([]byte(`{"count":0,"releases":[]}`))
+	}))
+	t.Cleanup(mb.Close)
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	server, in := serveAsking(t, d, lib, folders, sungLyrics{}.songs, testkit.Unpaced(musicbrainz.New(mb.URL, "test")))
+	if err := in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.OnlySearch); err != nil {
+		t.Fatal(err)
+	}
+	searchedNow(t, d)
+	watching(t, in)
+	if err := in.KeepRetries(repos.NewJobs(d)); err != nil {
+		t.Fatal(err)
+	}
+
+	busy.Store(true)
+	for _, folder := range []string{"preview/Fog", "preview/Haze"} {
+		form := url.Values{"folder": {folder}, "other": {"11111111-2222-3333-4444-555555555555"}}
+		if got := post(t, server, "/eingang/vorschau", form, "same-origin"); got != http.StatusSeeOther {
+			t.Fatalf("preview: %d, want 303", got)
+		}
+	}
+	for deadline := time.Now().Add(pageWait); ; time.Sleep(10 * time.Millisecond) {
+		_, body := get(t, server, "/eingang", "de")
+		if strings.Count(body, `class="sub">Neuer Versuch um `) == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no two waits:\n%s", body)
+		}
+	}
+
+	defer hold(t, in)()
+	if err := in.KeepRetries(overdue{repos.NewJobs(d)}); err != nil {
+		t.Fatal(err)
+	}
+	body := pageHas(t, server, "Neuer Versuch gleich (1 von 3)")
+	if want := "Kontor versucht es gleich noch einmal (1 von 3)."; !strings.Contains(body, want) {
+		t.Errorf("%q missing:\n%s", want, body)
+	}
+	if _, english := get(t, server, "/eingang", "en"); !strings.Contains(english, "Next try shortly (1 of 3)") {
+		t.Errorf("english:\n%s", english)
 	}
 }

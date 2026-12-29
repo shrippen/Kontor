@@ -52,6 +52,11 @@
   sizes.observe(bar);
   sizes.observe(notes);
   sizes.observe(document.body);
+  // Music that starts to play pushes the bar up.
+  const player = document.getElementById("player");
+  if (player) {
+    sizes.observe(player);
+  }
   window.addEventListener("scroll", lift, { passive: true, signal: window.pageSignal });
   window.addEventListener("resize", lift, { signal: window.pageSignal });
 

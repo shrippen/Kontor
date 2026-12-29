@@ -61,7 +61,12 @@ func (a ask) data(since *stamp) ([]byte, error) {
 
 // runOf does the ask, asked now or before a restart.
 func (s *Service) runOf(a ask) func(context.Context) error {
-	return func(ctx context.Context) error { return s.takeAsked(ctx, a) }
+	return func(ctx context.Context) error {
+		if a.try > 0 {
+			defer s.retried(ctx)
+		}
+		return s.takeAsked(ctx, a)
+	}
 }
 
 // resumes tells the queue how the asks come back after a restart.
@@ -71,6 +76,9 @@ func (s *Service) resumes() {
 			var w wish
 			if err := json.Unmarshal(data, &w); err != nil {
 				return nil, err
+			}
+			if w.Try > 0 {
+				s.setQueued(true)
 			}
 			return s.runOf(ask{kind: kind, folder: folder, release: w.Release, lane: w.Lane, seen: w.Seen, old: string(w.Old), change: w.Change, mode: w.Mode, since: w.Since, try: w.Try}), nil
 		})

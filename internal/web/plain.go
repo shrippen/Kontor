@@ -173,7 +173,11 @@ func plainText(lang i18n.Lang, text string) problemText {
 // retrySaid is the problem of a preview that is tried again: when, instead of
 // what to do.
 func retrySaid(lang i18n.Lang, next *inbox.Retry, problem string) problemText {
-	return problemText{Said: i18n.T(lang, "inbox.retry", next.At.Format("15:04"), next.Try, next.Of), Original: problem}
+	said := i18n.T(lang, "inbox.retry", next.At.Format("15:04"), next.Try, next.Of)
+	if next.Soon {
+		said = i18n.T(lang, "inbox.retry.soon", next.Try, next.Of)
+	}
+	return problemText{Said: said, Original: problem}
 }
 
 // plainErr is plainText for an error at hand; what editError knows of an edit

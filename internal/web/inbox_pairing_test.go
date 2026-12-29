@@ -162,7 +162,7 @@ func unreadRelease(t *testing.T, server *httptest.Server, page string) {
 	if got := post(t, server, "/eingang/zuordnen", form, "same-origin"); got != http.StatusSeeOther {
 		t.Fatalf("read: %d, want 303", got)
 	}
-	for lang, want := range map[string]string{"de": "MusicBrainz hat unter dieser ID kein Album", "en": "MusicBrainz has no album with tracks"} {
+	for lang, want := range map[string]string{"de": "unter dieser Nummer oder Adresse keine Ausgabe", "en": "no release with tracks under this number or address"} {
 		var body string
 		for deadline := time.Now().Add(pageWait); !strings.Contains(body, want); time.Sleep(10 * time.Millisecond) {
 			if time.Now().After(deadline) {
