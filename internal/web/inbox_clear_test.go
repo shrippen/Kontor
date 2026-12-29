@@ -345,7 +345,7 @@ func TestInboxPreviewAgain(t *testing.T) {
 		server, in, d, _ := replaceWorld(t)
 		watching(t, in)
 		tags := model.Tags{model.TagReleaseID: {want.release}, model.TagAlbum: {"Sea"}}
-		c := model.Change{Title: "Sea", Folder: replaceHome, Replaces: want.replaces, Joins: want.joins,
+		c := model.Change{Title: "Sea", Folder: replaceHome, Replaces: want.replaces, Joins: want.joins, Report: took(want.release),
 			Steps: []model.Step{copied(want.folder, "03.flac", nil, tags)}}
 		planPreview(t, d, c)
 
@@ -400,4 +400,59 @@ func TestUploadLaneRestored(t *testing.T) {
 		t.Errorf("the sentence of %q shows", shown)
 	}
 	b.noErrors()
+}
+
+// The release of a preview is known also where the files carry its number
+// already, so that no tag of it changes.
+func TestInboxPreviewAgainTagged(t *testing.T) {
+	server, in := bareTagged(t, model.Tags{model.TagReleaseID: {ferryRelease}})
+	watching(t, in)
+	if got := post(t, server, "/eingang/vorschau", url.Values{"folder": {"preview/Bare"}, "other": {ferryRelease}}, "same-origin"); got != http.StatusSeeOther {
+		t.Fatal("asked:", got)
+	}
+	page := pageHas(t, server, `action="/eingang/einlagern"`)
+
+	if form, sent := again(t, page, "preview/Bare"); sent.Get("release") != ferryRelease {
+		t.Errorf("sends release=%q:\n%s", sent.Get("release"), form)
+	}
+}
+
+// Enter previews what a digit has chosen, though the first button of the row
+// would replace the album that is there.
+func TestKeyEnterAfterChoice(t *testing.T) {
+	demand(t)
+	server, in, d, _ := replaceWorld(t)
+	other := model.Candidate{ReleaseID: replaceFresh, Title: "Sea", Artist: "Bo", Match: 60}
+	found := model.Found{Folder: "preview/Sea", Existing: replaceHome, Candidates: []model.Candidate{{ReleaseID: replaceRelease, Title: "Sea", Artist: "Bo", Match: 97.5}, other}}
+	if err := repos.NewMatches(d).Set(found); err != nil {
+		t.Fatal(err)
+	}
+	watching(t, in)
+	planPreview(t, d, replacing())
+	b := signedIn(t, server, "/eingang")
+	const row = `document.querySelector('[data-row="preview/Sea"]')`
+	b.wait(`document.readyState === "complete" && ` + row + `?.querySelector('input[name=replace]')`)
+	b.eval(`window.addEventListener("submit", (e) => { window.sent = new URLSearchParams(new FormData(e.target)).toString(); e.preventDefault(); e.stopImmediatePropagation(); }, true)`)
+
+	press := func(key string) {
+		b.eval(row + `.focus(); ` + row + `.dispatchEvent(new KeyboardEvent("keydown", { key: "` + key + `", bubbles: true }))`)
+	}
+	press("2")
+	press("Enter")
+	sent, _ := b.eval(`window.sent`).(string)
+	if !strings.Contains(sent, "release="+replaceFresh) || strings.Contains(sent, "replace=") {
+		t.Errorf("Enter sends %q", sent)
+	}
+	b.noErrors()
+}
+
+// replacing is a preview of preview/Sea that replaces the album there.
+func replacing() model.Change {
+	return model.Change{Title: "Sea", Folder: replaceHome, Replaces: replaceHome, Report: took(replaceRelease),
+		Steps: []model.Step{copied("preview/Sea", "03.flac", nil, model.Tags{model.TagAlbum: {"Sea"}})}}
+}
+
+// took is the report of a preview that took a release.
+func took(release string) *model.ImportReport {
+	return &model.ImportReport{Chosen: &model.ReportRelease{ID: release}}
 }
