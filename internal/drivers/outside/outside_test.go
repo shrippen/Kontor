@@ -1,6 +1,7 @@
 package outside
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -63,7 +64,7 @@ func TestRedirects(t *testing.T) {
 		"http://a.example/x":     1,
 		"https://b.example/x":    1,
 		"https://a.example:8/x":  1,
-		"https://a.example/loop": maxRedirects,
+		"https://a.example/loop": 1 + maxRedirects,
 	} {
 		to, asked = next, nil
 		_, _, err := New(client, rules(9)).Post(t.Context(), "https://a.example/", url.Values{"key": {secret}})
@@ -147,5 +148,20 @@ func TestRedirectKeepsForm(t *testing.T) {
 		if asked != want || (err == nil) != (want == 2) {
 			t.Errorf("%d: asked %d times, %v", status, asked, err)
 		}
+	}
+}
+
+// A redirect that is taken but finds no time left to keep the pace is no
+// answer: it has no status, else a driver takes it for a refusal.
+func TestRedirectOutOfTime(t *testing.T) {
+	client := &http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusFound, Body: http.NoBody, Header: http.Header{"Location": {"/x"}}}, nil
+	})}
+	slow := rules(9)
+	slow.PerSecond = rate.Every(time.Hour)
+	ctx, stop := context.WithTimeout(t.Context(), time.Minute)
+	defer stop()
+	if _, status, _, err := New(client, slow).Fetch(ctx, "https://a.example/"); err == nil || status != 0 {
+		t.Errorf("status %d, %v", status, err)
 	}
 }

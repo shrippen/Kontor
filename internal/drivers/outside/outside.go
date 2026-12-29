@@ -17,7 +17,7 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// maxRedirects is where a chain of redirects ends.
+// maxRedirects is how many redirects are followed.
 const maxRedirects = 3
 
 var (
@@ -67,7 +67,7 @@ func (c *Client) follow(next *http.Request, via []*http.Request) error {
 	first := via[0].URL
 	downgrade := first.Scheme == "https" && next.URL.Scheme != "https"
 	away := !strings.EqualFold(next.URL.Host, first.Host) || downgrade
-	if away || next.Method != via[0].Method || len(via) >= maxRedirects {
+	if away || next.Method != via[0].Method || len(via) > maxRedirects {
 		return errRedirect
 	}
 	return c.pace.Wait(next.Context())
@@ -108,8 +108,8 @@ func (c *Client) ask(ctx context.Context, method, address string, header http.He
 	req.Header.Set("User-Agent", c.rules.Agent)
 
 	res, err := c.http.Do(req)
-	// net/http hands out both only if follow refused.
-	if err != nil && res != nil {
+	// net/http hands out both whenever follow fails, also for want of time.
+	if errors.Is(err, errRedirect) && res != nil {
 		return nil, res.StatusCode, res.Header, withoutAddress(err)
 	}
 	if err != nil {
