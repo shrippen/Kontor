@@ -46,6 +46,12 @@ func says(key, words string) wording {
 	return wording{key, regexp.MustCompile(`(?:^|: )(?:` + words + `)`)}
 }
 
+// causes is says for words that a name may have too: nothing of a name may
+// follow, as in "…: Permission Denied/Live".
+func causes(key, words string) wording {
+	return says(key, `(?:`+words+`)(?:$|[\n;,]|: | \()`)
+}
+
 const (
 	unknownProblem = "problem.unknown"
 	failedLead     = "problem.failed"
@@ -72,12 +78,12 @@ var composedWordings = []wording{
 // say more than what wraps them: "ffmpeg failed: …: No space left on device"
 // is a full disk.
 var causeWordings = []wording{
-	says("problem.full", `(?i:no space left on device|disk quota exceeded|database or disk is full)`),
-	says("problem.denied", `(?i:permission denied|operation not permitted)`),
-	says("problem.rofs", `(?i:read-only file system)`),
-	says("problem.io", `(?i:input/output error|disk I/O error)`),
-	says("problem.timeout", `(?i:(?:context )?deadline exceeded|connection timed out)`),
-	says("problem.network", `i/o timeout`),
+	causes("problem.full", `(?i:no space left on device|disk quota exceeded|database or disk is full)`),
+	causes("problem.denied", `(?i:permission denied|operation not permitted)`),
+	causes("problem.rofs", `(?i:read-only file system)`),
+	causes("problem.io", `(?i:input/output error|disk I/O error)`),
+	causes("problem.timeout", `(?i:(?:context )?deadline exceeded|connection timed out)`),
+	causes("problem.network", `i/o timeout`),
 }
 
 // storedWordings are of the inbox, the history and the writer.

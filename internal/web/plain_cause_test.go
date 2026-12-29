@@ -51,6 +51,20 @@ func TestPlainCause(t *testing.T) {
 	}
 }
 
+// A folder or title that is called like a cause does not choose the sentence.
+func TestPlainCauseName(t *testing.T) {
+	for err, want := range map[string]string{
+		"this release is in the library already: Permission Denied/Live (2001)": "schon in der Bibliothek",
+		"the library has this folder already: Permission Denied/Live":           "anderes Album",
+		"the library has this folder already: Read-Only File System 2/Live":     "anderes Album",
+		"cannot plan: two files for \"Bo: Permission Denied.flac\"":             "Permission Denied.flac",
+	} {
+		if got := plainText(i18n.German, err).Said; !strings.Contains(got, want) {
+			t.Errorf("%q\n\t got %q\n\twant %q", err, got, want)
+		}
+	}
+}
+
 // Room that is not known is not room that is lacking.
 func TestPlainRoomUnknown(t *testing.T) {
 	err := "too little room: how much is free for work is not known: stat /w: no such file or directory"
