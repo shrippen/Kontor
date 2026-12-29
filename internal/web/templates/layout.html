@@ -20,7 +20,8 @@
   <div class="nav-links">{{range .Items}}{{template "menu-item" (list $.Lang .)}}{{end}}</div>
   <form class="nav-tools" method="post" action="/abmelden">{{template "activity-sign" .}}<a class="btn btn-outline btn-sm" href="/suche" data-quick aria-keyshortcuts="Control+K Meta+K">{{t .Lang "quick.title"}}</a><button class="btn btn-quiet btn-sm nav-out">{{t .Lang "signin.out"}}</button></form>{{end}}
 </div></nav>
-{{if and (ne .Page "anmelden") (ne .Page "laeuft")}}{{template "scan" .}}{{end}}
+{{if ne .Page "anmelden"}}<p class="sr-only" role="status" data-renewed data-done="{{t .Lang "await.done"}}"></p>
+{{end}}{{if and (ne .Page "anmelden") (ne .Page "laeuft")}}{{template "scan" .}}{{end}}
 <main id="view">{{template "page" .}}</main>
 {{if ne .Page "anmelden"}}<dialog class="dialog quick" id="quick" aria-label="{{t .Lang "quick.label"}}" data-lost="{{t .Lang "quick.lost"}}">
   <div class="palette">

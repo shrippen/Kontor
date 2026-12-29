@@ -4,7 +4,7 @@
 <div class="stack">
 {{with .Refused}}<p class="callout callout-warn" role="alert">{{t $l .}}</p>{{end}}
 {{if .Saved}}<p class="callout">{{t $l "pair.kept"}}</p>{{end}}
-{{if eq .State "reading"}}<p class="callout" aria-live="polite">{{t $l "pair.reading"}} <a href="{{pairURL .Folder}}">{{t $l "watch.reload"}}</a></p>
+{{if eq .State "reading"}}{{template "await" (list $l (t $l "pair.reading") (pairURL .Folder))}}
 {{else if eq .State "ready"}}<p class="sub">{{t $l "pair.hint"}}</p>
 {{with .Queue}}<div class="btn-row"><button type="button" class="btn btn-outline btn-sm" data-queue="{{.}}" hidden>{{t $l "player.all"}}</button></div>{{end}}
 <form class="stack" method="post" action="/eingang/zuordnen/vorschau"><input type="hidden" name="folder" value="{{.Folder}}"><input type="hidden" name="release" value="{{.Release}}">

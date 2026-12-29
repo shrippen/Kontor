@@ -4,7 +4,7 @@
 <div class="stack">
 {{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>
-{{else if .Reading}}<p class="callout" aria-live="polite">{{t $l "many.reading"}} <a href="/auswahl/tags">{{t $l "edit.reload"}}</a></p>
+{{else if .Reading}}{{template "await" (list $l (t $l "many.reading") "/auswahl/tags")}}
 {{else}}
 <p class="sub">{{t $l "edit.hint"}}</p>
 {{template "know" (list $l (t $l "edit.about") (t $l "edit.more.values") (t $l "many.empty"))}}
