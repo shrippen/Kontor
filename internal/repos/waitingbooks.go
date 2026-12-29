@@ -1,6 +1,7 @@
 package repos
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -340,33 +341,43 @@ func scanWaiting(row scanner) (model.WaitingBook, error) {
 	return out, errors.Join(draftOf(draft, &out), optional(search, &out.Search), optional(offer, &out.Offer), optional(taken, &out.Taken), optional(chapters, &out.Chosen), optional(auto, &out.Auto))
 }
 
-// The draft names subtitle and publisher only where it differs from the files.
-// Else they count, also those not read yet, as after migration 0086:
+// lateFields are the fields of model.Book that joined after drafts were first
+// stored. A draft names them only where it differs from the files. Else these
+// count, also what was not read yet, as after migration 0086:
 //
 //	files "House", draft without Publisher ─► "House"
 //	files "House", draft Publisher ""      ─► emptied by the owner
+var lateFields = []string{"Subtitle", "Publisher"}
+
+// byName are the fields of a book as they are stored.
+func byName(book model.Book) (map[string]json.RawMessage, error) {
+	data, err := json.Marshal(book)
+	if err != nil {
+		return nil, err
+	}
+	var out map[string]json.RawMessage
+	return out, json.Unmarshal(data, &out)
+}
 
 // draftText is the draft as stored, "" if there is none.
 func draftText(book model.WaitingBook) (string, error) {
 	if book.Draft == nil {
 		return "", nil
 	}
-	data, err := json.Marshal(book.Draft)
+	fields, err := byName(*book.Draft)
 	if err != nil {
 		return "", err
 	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
+	files, err := byName(book.Book.Clean())
+	if err != nil {
 		return "", err
 	}
-	files := book.Book.Clean()
-	if book.Draft.Subtitle == files.Subtitle {
-		delete(fields, "Subtitle")
+	for _, name := range lateFields {
+		if bytes.Equal(fields[name], files[name]) {
+			delete(fields, name)
+		}
 	}
-	if book.Draft.Publisher == files.Publisher {
-		delete(fields, "Publisher")
-	}
-	data, err = json.Marshal(fields)
+	data, err := json.Marshal(fields)
 	return string(data), err
 }
 
@@ -375,9 +386,25 @@ func draftOf(text string, book *model.WaitingBook) error {
 	if text == "" {
 		return nil
 	}
-	files := book.Book.Clean()
-	book.Draft = &model.Book{Subtitle: files.Subtitle, Publisher: files.Publisher}
-	return json.Unmarshal([]byte(text), book.Draft)
+	files, err := byName(book.Book.Clean())
+	if err != nil {
+		return err
+	}
+
+	// What the draft names goes over what the files say.
+	fields := map[string]json.RawMessage{}
+	for _, name := range lateFields {
+		fields[name] = files[name]
+	}
+	if err := json.Unmarshal([]byte(text), &fields); err != nil {
+		return err
+	}
+	data, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	book.Draft = &model.Book{}
+	return json.Unmarshal(data, book.Draft)
 }
 
 // optional reads a JSON column where "" is nil.

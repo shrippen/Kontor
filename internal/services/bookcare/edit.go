@@ -252,13 +252,7 @@ func (l *tended) current(folder string) (model.BookEntry, error) {
 
 // seenOf stands for what a page shows of a book: its files and fields.
 func seenOf(book model.BookEntry) string {
-	texts := books.Texts(book.Book)
-	var fields []string
-	for _, name := range []books.BookField{books.FieldTitle, books.FieldSubtitle, books.FieldPublisher, books.FieldAuthors, books.FieldNarrators, books.FieldSeries,
-		books.FieldPart, books.FieldYear, books.FieldASIN, books.FieldLanguage, books.FieldAbout} {
-		fields = append(fields, texts[name])
-	}
-	return books.Shown(books.FilesOf(model.WaitingBook{BookEntry: book}), fields...)
+	return books.Shown(books.FilesOf(model.WaitingBook{BookEntry: book}), books.Values(book.Book)...)
 }
 
 // unfit says why nothing of a book may change, or "".
