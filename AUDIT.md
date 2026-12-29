@@ -1,65 +1,126 @@
-# Code-Audit Kontor, 28.12.2026, Stand 22b487aa
+# Code-Audit Kontor, 29.12.2026, Stand eb23b8c9
 
 ## Urteil
-Kontor ist wartbar, obwohl sich die Zahl der Quelldateien seit dem letzten Audit wieder fast verdoppelt hat. Die Schichten halten, Musik ändert weiterhin nur ein einziger Weg, und die Suche nach Code, den niemand aufruft, fand nichts. Schlechter geworden ist dreierlei: Der Baustein für die Musikbibliothek ist sehr groß, viele kleine Abläufe wurden zwei- bis achtmal gebaut und verhalten sich teils schon verschieden, und die drei Funde, die beim letzten Mal liegen blieben, sind offen; zwei davon sind gewachsen.
+Kontor ist wartbar und besser geordnet als beim letzten Audit. Der Baustein für die Musikbibliothek ist etwa halb so groß, die alten Funde sind bis auf kleine Reste (jetzt Fund 10 und 15) behoben, und kein Fund gefährdet Musik oder Hörbücher. Geblieben sind Wiederholungen, vor allem in den neuen Teilen für Hörbücher. Gemeinsame Bausteine entstanden, aber nicht alle älteren Stellen zogen um; deshalb verhalten sich einige Seiten bei derselben Störung verschieden.
 
 ## Kennzahlen
 | | letztes Audit | jetzt |
 |---|---|---|
-| Quelldateien | 686 | 1279 |
+| Quelldateien | 1279 | 1446 |
 | Einträge in der Bestandsliste | 0 | 0 |
-| größte Datei (Zeilen) | 793 (ein Test; größte Programmdatei 773) | 800 (der Zusammenbau des Programms, genau an der Grenze; größter Test 796) |
-| längste Funktion (Zeilen) | 79 (Tastenkürzel der Seiten; in Go 78, längster Test 75) | 80 (Tastenkürzel und in Go der Zusammenbau, beide genau an der Grenze; längster Test 75) |
+| größte Datei (Zeilen) | 800 | 800 (ein Test; größte Programmdatei 798, die gemeinsamen Begriffe) |
+| längste Funktion (Zeilen) | 80 | 80 (zwei Skripte der Seiten; in Go 79, der Zusammenbau; längster Test 78) |
 
-Gezählt wie im letzten Audit: Programm, Tests und Werkzeuge, ohne Entwürfe (`skizzen`) und ohne die Kopie von Kante. Drei Prüfer haben je einen Bereich gelesen, manches nur in Stichproben. Die Tests liefen dabei nicht; sie waren für diesen Stand in der CI grün.
+Gezählt wie im letzten Audit. Zwei Prüfer haben je einen Bereich gelesen, manches nur in Stichproben. Die Tests liefen dabei nicht.
 
 ## Funde
-Auswahl (Eigentümer, 28.12.2026): alle zehn vor 0.1.0. Plan und Stand: Issue #335.
+Auswahl (Eigentümer, 29.12.2026): alle 17 vor 0.1.0. Plan und Stand: Issue #401.
+### 1. Der Fortschrittsbalken gibt nach einer einzigen fehlgeschlagenen Frage auf.
+- **Was ist:** Für Seiten, die regelmäßig beim Server nachfragen, gibt es einen gemeinsamen Baustein. Er fragt nach einem Aussetzer weiter, bricht eine hängende Frage nach 20 Sekunden ab und erkennt eine Abmeldung. Der Balken für Einlesen, Lautheit, Originale und Durchgänge hat eine eigene, ältere Fassung. Nach einem Aussetzer meldet er, dass der Server nicht mehr antwortet, und bleibt stehen, obwohl der Lauf weitergeht. Eine hängende Frage bricht er nie ab. Die Suche beim Tippen hat eine dritte Fassung.
+- **Was es kostet:** Jede Änderung am Verhalten bei Störungen muss an drei Stellen geschehen.
+- **Vorschlag:** Den Balken auf den gemeinsamen Baustein stellen; die Suche beim Tippen übernimmt davon das Abrufen.
+- **Aufwand:** klein. **Risiko:** gering bis mittel. Browsertests für den Balken gibt es; einen für den Aussetzer habe ich nicht gefunden, er gehört zuerst dazu.
+- **Beleg:** gemeinsam `internal/web/static/live.js:12-73`; eigene Fassungen `internal/web/static/kontor.js:37-79` (Aufgeben: `:52-54`), `internal/web/static/typing.js:52-61` und `:111-138`.
 
-### 1. Was eine versteckte Datei ist, entscheidet jede Stelle selbst, und nicht gleich.
-macOS legt neben jede Datei eine zweite, deren Name mit „._“ beginnt und die keinen Ton enthält. Manche Stellen überspringen nur diese, andere alles, was mit einem Punkt beginnt. Ein Lied wie „...One.flac“ ist aber Musik. Hochladen und Einlesen achten darauf. Im Eingang lässt es sich dagegen nicht anhören, und kommt eines nach dem letzten Einlesen dazu, bemerkt der Umzug des Albums es nicht. Vorschlag: eine gemeinsame Regel, die alle benutzen; für die zwei Fehler zuerst je ein Test. Aufwand klein, Risiko gering. Beleg: `internal/files/scan/heard.go:31`, `internal/services/library/move.go:465`; richtig `internal/services/inbox/upload.go:235-256`, `internal/services/fetch/deliver.go:90`, `internal/services/books/scan.go:263`, `internal/services/bookcare/move.go:255`, `internal/services/bookcare/apart.go:251`.
+### 2. Was Kontor gerade tut, sagen Seite und API verschieden.
+- **Was ist:** Beide sammeln die laufenden Arbeiten selbst ein. Die Seite lässt Warteschlangen weg, die gerade nicht bedient werden, etwa bei „nur lesen“. Die API nennt deren Aufträge trotzdem. Umgekehrt fehlen in der API Kontors eigene Arbeiten und wartende Downloads, obwohl ihre Beschreibung „What runs or waits“ (was läuft oder wartet) verspricht.
+- **Was es kostet:** Eine neue Art von Arbeit muss an zwei Stellen eingetragen werden.
+- **Vorschlag:** Die API liest aus derselben Sammlung wie die Seite.
+- **Aufwand:** klein. **Risiko:** gering, beide haben Tests. Die Antwort der API ändert sich; vor dem ersten Release ist das erlaubt.
+- **Beleg:** `internal/web/activity.go:65-122`, `internal/web/apidata.go:259-288`, `internal/web/openapi.yaml:96-98`.
 
-### 2. Das Blättern in langen Listen ist mindestens achtmal gebaut und verhält sich verschieden.
-Es gibt eine gemeinsame Funktion dafür, mehrere Seiten rechnen trotzdem selbst oder schneiden die Liste selbst zu. In der Wartung gibt es deshalb bei den meisten Befunden nur „weiter“ und kein „zurück“. Wer dort oder bei der Lautheit eine Adresse öffnet, deren Liste inzwischen kürzer ist, bekommt eine leere Liste statt der letzten Seite. Vorschlag: alle Seiten auf eine Funktion stellen, danach das „zurück“ ergänzen. Aufwand klein bis mittel, Risiko gering (für „hinter dem Ende“ fehlen Tests). Beleg: gemeinsam `internal/web/pages.go:252-268`, `internal/web/carepages.go:43-54`; selbst gerechnet `internal/web/upkeep.go:304-312`, `internal/web/loud.go:65-74`, `internal/web/doubles.go:38-51`, `internal/web/artists.go:128-136`; selbst zugeschnitten `internal/web/many.go:176-178`, `internal/web/lyricsmany.go:61-63`, `internal/web/spellings.go:63-67`; Links doppelt `internal/web/history.go:73-82`, `internal/web/trash.go:82-91`; nur „weiter“ `internal/web/templates/wartung.html:82`.
+### 3. Neue Fehler können ohne verständlichen Satz auf die Seite kommen, und kein Test merkt es.
+- **Was ist:** Kontor erkennt Fehler an ihrem englischen Wortlaut, über gut 220 Textmuster. Ein Test sucht Fehler ohne Satz, sieht aber nur drei Arten von Fehlern. Einfach angelegte Fehler übersieht er. Ändert sich zum Beispiel eine Datei, während sie auf eine andere Platte verschoben wird, steht im deutschen Verlauf der englische Text. Bei einem unterbrochenen Download heißt es nur „Das hat nicht geklappt.“, der englische Grund ist eingeklappt.
+- **Was es kostet:** Wer einen Fehler ergänzt oder umformuliert, muss selbst an das Muster denken.
+- **Vorschlag:** Den Test auf alle Fehler ausweiten, mit einer kurzen Liste derer, die nie auf eine Seite kommen, und die fehlenden Sätze ergänzen.
+- **Aufwand:** mittel. **Risiko:** gering.
+- **Beleg:** Test `internal/web/plain_pages_test.go:256-279`; ohne Satz `internal/files/apply/cross.go:40-41`, `internal/services/change/change.go:58-61`, `internal/services/fetch/deliver.go:31`; Anzeige `internal/web/plain.go:289-293`, `internal/web/history.go:219`, `internal/web/fetch.go:193`.
 
-### 3. Der Papierkorb wird zweimal gezählt, nach verschiedenen Regeln.
-Die Seite „Gesundheit“ zählt einmal am Tag, die Seite des Papierkorbs zählt selbst. Darf Kontor einen Unterordner nicht lesen, überspringt der Papierkorb ihn und nennt ihn; die Gesundheit bricht ab und hat für den Tag keine Zahl. Zwei Seiten können verschiedene Größen für denselben Ordner zeigen. Vorschlag: Die Gesundheit benutzt das Zählen des Papierkorbs. Aufwand klein, Risiko gering. Beleg: `internal/services/health/measure.go:123-153`, `internal/files/size.go:11-37`, `internal/services/change/trash.go:38-107`, `internal/services/history/trash.go:428-430`.
+### 4. Die Datei mit den gemeinsamen Begriffen ist voll.
+Sie hat 798 von 800 erlaubten Zeilen, beim letzten Audit waren es 753. In ihr stehen Album, Titel, Suche im Eingang und Wartungshinweise beieinander. Teurer wird jeder neue Begriff: Er erzwingt das Aufteilen mitten in anderer Arbeit. Vorschlag: die Begriffe der Eingangssuche und der Wartung in zwei eigene Dateien desselben Pakets verschieben. Aufwand klein, Risiko sehr gering (reines Verschieben, der Compiler prüft es). Beleg: `internal/model/model.go:286-410` (Suche), `internal/model/model.go:660-798` (Wartung), Grenze in `RULES.md:43`.
 
-### 4. ARCHITECTURE.md verspricht an sieben Stellen mehr, als der Code hält.
-Die Datei sagt jeder Sitzung, worauf sie sich verlassen darf. Wer etwa liest, dass jeder Lauf seine Ordner sperrt, baut auf einen Schutz, den es so nicht gibt: Es läuft immer nur eine Änderung zur selben Zeit, unter einer gemeinsamen Sperre. Weiter unten sagt die Datei das selbst. Ungenau sind auch die Sätze, wer den Schreiber benutzt, wer verschlüsselt, was der Programmstart direkt aufruft, was ein Plugin schreiben kann (die Grenze gilt nur mit Landlock, einer Sperre im Linux-Kern) was der Baustein für Aufträge leistet und wo er sie aufbewahrt. Vorschlag: die Sätze berichtigen; das ändert den Soll-Aufbau und braucht das Ja des Eigentümers. Aufwand klein, Risiko keins. Beleg: `ARCHITECTURE.md:20`, `:32`, `:59-95`, `:130-131`, `:188`; `internal/arch/layers_test.go:171`, `cmd/kontor/wire.go:38`, `cmd/kontor/diagnosis.go:113`, `internal/services/change/change.go:352-373`, `internal/drivers/plugin/sandbox.go:60-63`.
+### 5. Der Fortschritt eines Auftrags hängt an abgeschriebenen Namen.
+- **Was ist:** Die Seite „Kontor arbeitet“ erkennt an festen Texten wie „library.many.run“, wo der Fortschritt steht. Dieselben Namen sind in den Diensten festgelegt. Für die Beschriftungen prüft ein Test, dass beide zusammenpassen, für den Fortschritt nicht.
+- **Was es kostet:** Wird ein Auftrag umbenannt, verschwindet sein Fortschritt ohne Fehlermeldung. Bei einem neuen Auftrag wird er leicht vergessen.
+- **Vorschlag:** Den Fortschritt in dieselbe Tabelle wie die Beschriftungen aufnehmen, die der Test schon prüft.
+- **Aufwand:** klein. **Risiko:** gering.
+- **Beleg:** `internal/web/activity.go:195-227`, `internal/web/activitytexts.go:48-110`, Test `internal/web/activity_test.go:32-56`; festgelegt zum Beispiel in `internal/services/albumcare/many.go:35`, `internal/services/bookcare/originals_run.go:28`.
 
-### 5. Welches Tag „nur für Programme“ ist, entscheiden zwei Seiten verschieden.
-Der Verlauf und der Abschnitt „Herkunft“ der Albumseite klappen technische Tags weg, jede nach eigener Regel. Barcode, Lautheit und Sortiernamen gelten nur im Verlauf als technisch. Vorschlag: die Regel des Verlaufs für beide. Aufwand klein, Risiko gering. Beleg: `internal/web/digest.go:152-165`, `internal/web/origin.go:57-62`.
+### 6. „Liegen die Dateien des Buchs noch so da wie bekannt?“ ist zweimal gebaut.
+Das Bearbeiten und das Umziehen eines Hörbuchs prüfen es fast wortgleich. Der gewollte Unterschied ist klein: Beim Bearbeiten dürfen andere Bücher im Ordner darunter liegen, beim Umziehen nicht. Teurer wird jede Änderung daran, was als fremde Audiodatei zählt. Vorschlag: eine gemeinsame Prüfung, der man sagt, welche Dateien zu anderen Büchern gehören. Aufwand klein, Risiko gering (beide Wege haben Tests). Beleg: `internal/services/bookcare/edit.go:538-577`, `internal/services/bookcare/move.go:243-271`.
 
-### 6. Der Zusammenbau des Programms und zwei weitere Dateien stehen an der Größengrenze.
-Der Zusammenbau hat 800 von 800 erlaubten Zeilen, seine Hauptfunktion 80 von 80. Der nächste neue Dienst zwingt mitten in anderer Arbeit zum Umbau. Fünfzehn Warteschlangen werden je von Hand angelegt, aufgezählt und gestartet; kein Test prüft für alle, dass sie gestartet werden. In den Dateien für das Ändern von Musik (767 Zeilen) und das Einlesen (725) gibt es fertige Trennstellen: die Prüfungen vor dem Anwenden und den Vergleich mit beets. Vorschlag: eine Tabelle der Warteschlangen, die Werte für die Seiten als ein Bündel, die drei Dateien teilen. Aufwand mittel (drei PRs), Risiko gering bis mittel (vorher ein Test, dass jede Warteschlange bedient wird). Beleg: `cmd/kontor/wire.go:122-256`, `cmd/kontor/jobs.go:18-56`, `cmd/kontor/jobs.go:280-308`, `cmd/kontor/main.go:100-107`, `internal/web/web.go:71-73`, `internal/services/change/change.go:501-676`, `internal/services/library/library.go:485-697`.
+### 7. Welche Felder ein Hörbuch hat, steht an mindestens acht Stellen von Hand.
+Formular, Vergleich, Übernahme von Audible, Säubern, Schreiben und Entwurf führen je eine eigene Liste. Teurer wird jedes neue Feld: Untertitel und Verlag (PR #397) änderten 43 Dateien, Tests und Texte eingerechnet. Wird eine Stelle vergessen, meldet der Compiler nichts. Vorschlag: eine Tabelle der Felder in `books`, aus der Formular, Vergleich und Übernahme lesen, und eine zweite in `plan` für die Tag-Namen je Feld. Aufwand mittel (zwei PRs), Risiko gering (Tests für Formular, Schreiben und Entwurf vorhanden). Beleg: `internal/services/books/edits.go:18-77`, `internal/services/books/data.go:303-314`, `internal/services/books/data.go:361-363`, `internal/services/bookcare/edit.go:254-262`, `internal/plan/book.go:118-145`, `internal/plan/book.go:160-162`, `internal/plan/bookedit.go:174-205`, `internal/plan/readbook.go:26-27`, `internal/model/bookclean.go:39-40`, `internal/repos/waitingbooks.go:363-379`.
 
-### 7. Mehrere kleine Abläufe stehen zwei- bis dreimal da.
-Jeder ist klein, aber jeder ist die Vorlage, aus der der nächste kopiert wird. Wer eine Regel ändert, trifft nur eine Stelle. Vorschlag: je Punkt ein kleiner PR; zuerst der erste, weil sich die Fassungen dort schon verschieden verhalten. Aufwand je klein (die Regelseiten mittel), Risiko gering (überall Tests).
+### 8. Läufe über Hörbücher werden beim Klick anders zusammengesetzt als nach einem Neustart.
+Ein Lauf entsteht einmal aus dem, was angeklickt wurde, und ein zweites Mal aus dem, was gespeichert ist. Das gilt für das Aufräumen, das Wegräumen der Originale und das Zurückholen. Teurer wird jede neue Regel für einen Lauf: Fehlt sie im zweiten Weg, zeigt sich das erst nach einem Neustart mitten im Lauf. Die Läufe über viele Alben machen es für das Gespeicherte schon mit einem Weg. Vorschlag: auch bei den Hörbüchern zuerst das Gespeicherte bilden und die Aufgaben immer daraus bauen. Aufwand mittel, Risiko gering (Neustart-Tests vorhanden: `restart_test.go`, `restart_undone_test.go`). Beleg: Klick `internal/services/bookcare/originals_run.go:37-62`, `internal/services/bookcare/originals_run.go:207-229`, `internal/services/bookcare/fix.go:248-278`; Neustart `internal/services/bookcare/restart.go:111-146`, `internal/services/bookcare/restart.go:165-229`; Vorbild `internal/services/albumcare/run_kept.go:111-205`.
 
-- **Antworten fremder Dienste merken:** Ist eine gemerkte Antwort nicht lesbar, fragen Import und Liedtexte neu, die Bildersuche bricht ab. `internal/services/prepare/answers.go:72-122`, `internal/services/library/pictures_look.go:317-344`, `internal/drivers/lyrics/lyrics.go:165-185`
-- **Drei Regelseiten** (Pfade, Tags, Künstlernamen): Zeigen, Ausprobieren, Speichern je dreimal, in der Seite, im Dienst und in den Einstellungen. `internal/web/rules.go:73-127`, `internal/web/tagrules.go:42-107`, `internal/web/artistrules.go:46-96`, `internal/services/library/trial.go:67-95`, `internal/services/library/tagrules.go:44-77`, `internal/services/library/artistrules.go:30-63`, `internal/settings/save.go:51-133`
-- **Einmal ausrechnen und behalten:** `internal/services/library/once.go:13-72`, `internal/services/library/example.go:50-135`
-- **Suche im Eingang, erste und erneute:** `internal/services/inbox/watch.go:295-325`, `internal/services/inbox/waiting.go:113-143`
-- **Ähnliche Künstler und ihre Alben abfragen:** `internal/services/discover/discover.go:199-293`
-- **Eine Änderung eines Laufs zurücknehmen:** `internal/services/library/many_run.go:277-286`, `internal/services/bookcare/back.go:101-124`, `internal/services/bookcare/originals_run.go:232-251`
-- **Fremde Programme aufrufen:** `internal/drivers/ffmpeg/ffmpeg.go:62-112`, `internal/drivers/fpcalc/fpcalc.go:45-157`, `internal/drivers/keyfinder/keyfinder.go:49-96`, `internal/drivers/rsync/rsync.go:33-39`
-- **Fortschritt, abgelehnte Aufträge, Rückfrage „Durchgang zurücknehmen?“:** `internal/web/bookfix.go:264-329`, `internal/web/originalsrun.go:107-165`, `internal/web/many.go:216-283`, `internal/web/bookback.go:30-90`
+### 9. Welche fremden Dienste eingerichtet sind, wird mehrfach entschieden.
+- **Was ist:** Der Zusammenbau entscheidet, ob ein Dienst benutzt wird. Die Seite „Gesundheit“ rechnet das aus Einstellungen und Schlüsseln noch einmal aus, und eine dritte Liste ordnet Adressen den Diensten zu. Ist die Adresse für Meldungen ungültig, verschickt Kontor nichts und schreibt das nur ins Protokoll. Die Gesundheit führt den Dienst trotzdem auf, als hätte er nur noch nie geantwortet.
+- **Was es kostet:** Ein neuer Dienst braucht Einträge an drei Stellen.
+- **Vorschlag:** Der Zusammenbau merkt sich beim Einrichten jeden Dienst; die Gesundheit liest diese Liste.
+- **Aufwand:** klein bis mittel. **Risiko:** gering, für einzelne Dienste gibt es Tests.
+- **Beleg:** `cmd/kontor/health.go:168-185`, `cmd/kontor/outside.go:136-158`, `cmd/kontor/wireoutside.go:47-53`, `:72-90` und `:116-131`, `cmd/kontor/wire.go:304`.
 
-### 8. Zwei alte Wiederholungen wachsen weiter: Listen aus der Datenbank und Anfragen an fremde Dienste.
-Das Lesen einer Liste ist jetzt 119-mal ausgeschrieben, beim letzten Audit waren es 64. Vergisst eine neue Abfrage die letzte Fehlerprüfung, liefert sie unbemerkt eine halbe Liste; heute fehlt sie nirgends. Die Anfrage an fremde Dienste steht siebenmal da, vorher fünfmal. Vier davon schneiden eine zu große Antwort still ab und melden sie als unlesbar. Vorschlag: je ein gemeinsamer Baustein, den Neues sofort benutzt; das Alte zieht in einigen PRs nach. Aufwand mittel, Risiko gering (beides hat Tests). Beleg: `internal/repos/leftovers.go:65-82`, `internal/repos/wanted.go:62-78`, `internal/repos/discover.go:155-172`; `internal/drivers/deezer/deezer.go:116-152`, `internal/drivers/discogs/discogs.go:90-118`, `internal/drivers/audnexus/audnexus.go:104-144`, `internal/drivers/audible/audible.go:114-141`, `internal/drivers/lastfm/lastfm.go:103-146`, `internal/drivers/acoustid/acoustid.go:118-153`, `internal/drivers/listenbrainz/listenbrainz.go:69-98`.
+### 10. Vier Anbindungen an fremde Dienste bauen die Anfrage noch selbst.
+- **Was ist:** Neun Anbindungen benutzen inzwischen den gemeinsamen Baustein ganz oder teilweise. MusicBrainz nimmt davon nur das Lesen der Antwort, die Bilder nur einen Teil, Navidrome und der Versand von Meldungen nichts. Tempo und Umleitungen stehen dort noch einmal, außer bei den Meldungen auch die Größengrenze. Navidrome schneidet eine zu große Antwort weiterhin still ab und meldet sie als unlesbar; dasselbe Verhalten bemängelte das letzte Audit bei anderen Diensten.
+- **Was es kostet:** Eine neue Regel für Anfragen nach außen trifft diese vier nicht.
+- **Vorschlag:** Zuerst Navidrome und die Meldungen umstellen, dann MusicBrainz mit seinen Wiederholungen auf den Baustein setzen; bei den Bildern nur das Lesen teilen, weil ihre Regeln für Umleitungen eigene Gründe haben. Die Meldungen behalten, was sie besonders macht: Sie erkennen, ob eine Meldung trotz Fehler ankam, und halten ihre geheime Adresse aus Fehlertexten heraus.
+- **Aufwand:** mittel. **Risiko:** mittel, weil Importe an MusicBrainz hängen.
+- **Beleg:** gemeinsam `internal/drivers/outside/outside.go:46-136`; selbst gebaut `internal/drivers/navidrome/navidrome.go:144-215` (Abschneiden: `:178`), `internal/drivers/musicbrainz/musicbrainz.go:66-91` und `:187-224`, `internal/drivers/coverart/coverart.go:159-216`, `internal/drivers/notify/notify.go` (`New`, `post`, `cause`).
 
-### 9. Ob die Bibliothek gerade beschreibbar ist, merken sich Musik und Hörbücher getrennt.
-Das war Fund 9 des letzten Audits. Scheitert ein Import von Musik an der Bibliothek, zeigt die Seite es sofort. Bricht ein Aufräumlauf im Regal deshalb ab, steht der Grund nur beim Lauf; die gemerkte Antwort bleibt die alte. Vorschlag: Merken und Neufragen in den Baustein für Änderungen ziehen. Aufwand mittel, Risiko gering. Beleg: `internal/services/inbox/turn.go:49-128`, `internal/services/inbox/auto.go:275-281`, `internal/services/books/stage.go:13-80`, `internal/services/books/originals_retire.go:301`, `internal/services/bookcare/fix.go:348-379`.
+### 11. „Tabelle leeren und neu füllen“ ist viermal ausgeschrieben.
+Reste, verwaiste Liedtexte, einfache Liedtexte und Wunschordner öffnen, füllen und schließen die Datenbank je von Hand. Für den Rahmen gibt es eine gemeinsame Funktion, die an 42 anderen Stellen benutzt wird. Teurer wird die nächste solche Tabelle, weil sie eine der vier Fassungen kopiert. Vorschlag: eine kleine Funktion „ersetze den Inhalt der Tabelle“ auf Basis der vorhandenen; auch das Vergessen von Eingangsordnern nutzt dann den gemeinsamen Rahmen. Aufwand klein, Risiko gering (für das Ersetzen fehlen eigene Tests in `repos`; zuerst einen schreiben). Beleg: `internal/repos/leftovers.go:6-23`, `internal/repos/leftovers.go:30-48`, `internal/repos/leftovers.go:60-77`, `internal/repos/wanted.go:33-50`, `internal/repos/matches.go:169-185`; gemeinsam `internal/db/db.go:80-92`.
 
-### 10. Zwei Bausteine haben zu viele Aufgaben, und die Seiten entscheiden zweimal zu viel.
-Der Baustein für die Musikbibliothek ist von 13 Dateien mit rund 2.200 Zeilen auf 50 mit rund 10.600 gewachsen: Einlesen, Anzeigen, Bilder, Klangprüfung und alle Läufe über viele Alben hängen an einem Objekt. Bei den Hörbüchern ist die Verwaltung der Originale (rund 2.600 Zeilen) eine eigene Aufgabe im selben Baustein. Außerdem steht in der Weboberfläche, wie ein Lauf über Liedtexte nach einem Neustart weitergeht und ob die Sammlung „in Ordnung“ ist; der Bericht kann das nicht fragen. Vorschlag: die Läufe über viele Alben herauslösen wie das Aufräumen im Regal, später die Originale; die beiden Entscheidungen in ihre Dienste ziehen. Das ändert den Soll-Aufbau und braucht das Ja des Eigentümers. Aufwand groß (mehrere PRs), Risiko mittel (viele Tests, die teils mit umziehen). Beleg: `internal/services/library/library.go:44-67`, `many*.go`, `move*.go`, `twice*.go`, `loud*.go` in `internal/services/library/`; `internal/services/books/originals*.go`; `internal/web/lyricsmany.go:103-152`, `internal/web/upkeep.go:159-292`.
+### 12. Ein Auftrag im Eingang wird Feld für Feld umkopiert.
+Damit er einen Neustart übersteht, wird er in eine zweite Form übertragen und später zurück; wartet eine Vorschau auf einen neuen Versuch, kommt eine dritte Form dazu. Teurer wird jede neue Angabe an einem Auftrag: Wird sie beim Kopieren vergessen, fehlt sie erst nach einem Neustart. Auch der Vergleich „hat sich der Ordner seit dem Klick geändert?“ baut dieselben drei Werte zweimal zusammen. Vorschlag: die gespeicherte Form als Teil des Auftrags führen und den Vergleich an den Stempel hängen. Aufwand klein bis mittel, Risiko gering (Neustart-Tests vorhanden; alte gespeicherte Aufträge müssen lesbar bleiben). Beleg: `internal/services/inbox/ask.go:47-57`, `internal/services/inbox/restart.go:34-43`, `internal/services/inbox/restart.go:59`, `internal/services/inbox/restart.go:83`, `internal/services/inbox/retry.go:52-64`, `internal/services/inbox/retry.go:135`, `internal/services/inbox/retry.go:300`; Vergleich `internal/services/inbox/restart.go:106`, `internal/services/inbox/retry.go:82`.
+
+### 13. „Gezeigte Vorschau schreiben“ steht in der Musikbibliothek dreimal.
+Tags, Bilder und Dateiendungen prüfen je selbst, ob noch die gezeigte Vorschau gilt, ob sie schon geschrieben ist, und schreiben dann. Teurer wird jede neue Prüfung vor dem Schreiben: Man muss jedes Mal entscheiden, ob sie überall hingehört. Heute haben nur die Tags die Schutzprüfungen schon beim Klick; beim Schreiben selbst prüft der gemeinsame Weg geschützte Felder für alle. Vorschlag: eine Funktion „schreibe diese Vorschau, falls nicht geschehen“ mit einem Schritt danach. Aufwand klein, Risiko gering (Tests für Tags und Endungen; für die Bilder vorher prüfen). Beleg: `internal/services/library/edit.go:416-453`, `internal/services/library/covers.go:288-319`, `internal/services/library/ending.go:97-120`; gemeinsame Prüfung `internal/services/change/change.go:502-513`.
+
+### 14. Die nächtlichen Messungen am Klang haben dreimal denselben Rahmen.
+Schadensprüfung, Klangabdruck und Höhenmessung gehen je selbst Datei für Datei durch, mit eigenem Abbruch, Fehlerprotokoll und Zählen. Sie weichen schon ab: Zwei prüfen nach dem Messen, ob die Datei noch dieselbe ist, der Klangabdruck nicht. Die Folge ist klein, denn beim nächsten Einlesen wird ein solcher Abdruck verworfen. Teurer wird die nächste Messung. Vorschlag: ein gemeinsamer Durchgang, dem man nur das Messen und das Speichern gibt; er prüft immer, ob die Datei noch dieselbe ist. Aufwand klein bis mittel, Risiko gering (alle drei haben Tests). Beleg: `internal/services/library/sound.go:16-47`, `internal/services/library/doubles.go:27-62`, `internal/services/library/fakes.go:28-83`; Verwerfen `internal/repos/prints.go:14-22`.
+
+### 15. Mehrere kleine Abläufe der Weboberfläche stehen doppelt da.
+- **Was es kostet:** Jeder ist klein, wird aber zur Vorlage für die nächste Kopie.
+- **Vorschlag:** Je Punkt eine gemeinsame Funktion; bei den ersten beiden gibt es sie schon.
+- **Aufwand:** je klein. **Risiko:** gering.
+
+- **Antwort mit dem Stand eines Laufs:** Die gemeinsame Funktion steht in `internal/web/bookfix.go:338-342`. Von Hand gebaut wird die Antwort in `internal/web/arrival.go:141-143`, `internal/web/loud.go:133-135`, `internal/web/originals.go:170-172`, `internal/web/scanstate.go:35-39`. Auch die Sprache des Besuchers wird an über zehn Stellen ausgeschrieben, obwohl `internal/web/errorpage.go:54` das kann.
+- **Ausblenden und wieder einblenden:** Dreimal fast gleich in `internal/web/fakes.go:17-31`, `internal/web/heard.go:17-31`, `internal/web/lossy.go:35-49`. Ähnlich in `internal/web/doubles.go:91-102`.
+- **Zu großes Bild beim Hochladen:** `internal/web/pictures.go:264-274`, `internal/web/bookedit.go:142-153`.
+- **Aufgeklappte Stellen und Fokus behalten:** `internal/web/static/renew.js:15-40`, `internal/web/static/inplace.js:35-66`.
+- **Zahlen im Menü erneuern:** einmal nach Reihenfolge, einmal nach Adresse, `internal/web/static/inbox.js:19-23`, `internal/web/static/swap.js:222-230`.
+
+### 16. Die Seitenvorlagen packen ganze Blöcke in eine Zeile.
+- **Was ist:** 18 Zeilen sind länger als 600 Zeichen, die längste hat 1.304. Die Vorlage des Eingangs wuchs seit dem letzten Audit von 22 auf 34 KB und wurde in 39 Commits geändert.
+- **Was es kostet:** Zwei Änderungen am selben Block stoßen fast immer zusammen, und im Vergleich ist kaum zu sehen, was sich geändert hat.
+- **Vorschlag:** Zuerst die Vorlage des Eingangs in benannte Teile mit kurzen Zeilen zerlegen, die übrigen erst, wenn sie ohnehin geändert werden.
+- **Aufwand:** mittel. **Risiko:** gering bis mittel, weil Leerraum zwischen Knöpfen das Aussehen ändern kann; Vorher-nachher-Bilder nötig.
+- **Beleg:** `internal/web/templates/eingang.html:137`, `:202` und `:236`, `internal/web/templates/album.html:8` und `:17`, `internal/web/templates/parts.html:114`.
+
+### 17. Einige Namen führen in die Irre.
+- **Was ist:** In den Skripten heißen drei verschiedene Abläufe „renew“: die ganze Seite zeigen, eine Zeile ersetzen, Seite samt Menü einsetzen. „places“ steht einmal für Zeilen des Eingangs und einmal für Scrollpositionen. In der Weboberfläche tragen dieselben Dienste zwei Namen, etwa „Originals“ und „backup“; die Liste der Dienste steht dort zweimal, dazu eine Zeile zum Umkopieren.
+- **Was es kostet:** Wer sucht, landet leicht an der falschen Stelle. Ein neuer Dienst braucht drei Einträge.
+- **Vorschlag:** Die Abläufe nach dem benennen, was sie ersetzen, und die Weboberfläche das übergebene Bündel direkt benutzen lassen.
+- **Aufwand:** klein. **Risiko:** gering.
+- **Beleg:** `internal/web/static/renew.js:12`, `internal/web/static/places.js:9` und `:32`, `internal/web/static/swap.js:26` und `:222`; `internal/web/web.go:53-101`.
 
 ## Sicherheit
-Sicherheitsaudit am 28.12.2026, Stand 22b487aa. Geprüft wurden alle Eingänge und ihre Berechtigung, Anmeldung mit Passwort und OpenID Connect, HTTP-API und Tokens, Schutz vor fremden Webseiten, Ausgabe fremder Texte, Dateipfade und Verknüpfungen, Hochladen samt ZIP und Bildern, Anhören, Aufruf externer Programme, Absperrung der Plugins, Abrufe bei fremden Diensten, Meldungen und Diagnosebericht, Sicherung und Zurückspielen der Datenbank, Dockerfile und Workflows, die Git-Geschichte auf Geheimnisse sowie bekannte Lücken in den Go-Modulen und den Paketen des Basis-Images. Geprüft wurde am Code und an einer lokalen Instanz mit erfundenen Daten. Nicht geprüft wurden das fertige Image im Betrieb, echte Browser, echte fremde Dienste und die Python-Pakete der Plugins.
+Sicherheitsaudit am 29.12.2026, Stand eb23b8c9. Geprüft wurden alle Eingänge und ihre Berechtigung, Anmeldung mit Passwort und OpenID Connect, HTTP-API und Tokens, Schutz vor fremden Webseiten, Ausgabe fremder Texte, die Skripte der Seiten, Hochladen samt ZIP, Bildern und Hörbüchern, Anhören, Zurückspielen der Datenbank, die Unterschiede der beiden Forks zum Original, Dockerfile und Workflow sowie bekannte Lücken in den Go-Modulen und den Paketen des Basis-Images. Geprüft wurde am Code und an einer lokalen Instanz mit erfundenen Daten. Nicht geprüft wurden ein Image von diesem Stand, die Skripte in einem echten Browser, ein echter Anmeldeanbieter, echte fremde Dienste, die Python-Pakete der Plugins und Überlast.
 
 ## Seit dem letzten Audit
-- **Behoben geblieben:** Nr. 1 (gleiche Ordnernamen), Nr. 2 (Säubern fremder Texte, stichprobenartig geprüft), Nr. 4 (kleine gemeinsame Bausteine), Nr. 8 (Antwort auf Fehler) und Nr. 10 für den Eingang und das Aufräumen im Regal.
-- **Behoben, aber zurück:** Nr. 3 (`ARCHITECTURE.md`, andere Stellen, jetzt Fund 4), Nr. 7 (Zusammenbau, jetzt Fund 6) und die Größe aus Nr. 10 (jetzt Fund 10).
-- **Offen:** Nr. 5 und 6 (gewachsen, jetzt Fund 8), Nr. 9 (jetzt Fund 9).
-- **Abgelehnt:** keine.
+Nummern des Berichts vom 28.12.2026. Abgelehnt wurde keiner der Funde.
+
+- **Nr. 1, versteckte Dateien:** behoben. Anhören und Umzug nutzen die gemeinsame Regel (`internal/model/audio.go:23`, `internal/files/scan/heard.go:35`, `internal/services/albumcare/move.go:464`).
+- **Nr. 2, Blättern:** behoben. Es gibt einen Baustein (`internal/web/paging.go`), er zeigt hinter dem Ende die letzte Seite. Die Wartung hat ein „zurück“.
+- **Nr. 3, Papierkorb:** behoben. Die Gesundheit benutzt das Zählen des Papierkorbs (`internal/services/health/measure.go:136`).
+- **Nr. 4, `ARCHITECTURE.md`:** Die Sätze zu Sperren, Schreiber, Programmstart und Plugins sind berichtigt. Den Satz zur Verschlüsselung hat dieses Mal niemand nachgeprüft.
+- **Nr. 5, technische Tags:** behoben. Verlauf und Herkunft benutzen dieselbe Regel (`internal/web/origin.go:38`).
+- **Nr. 6, Zusammenbau und Größengrenze:** behoben. Es gibt eine Tabelle der Warteschlangen (`cmd/kontor/queues.go`), die Hauptdatei hat 382 statt 800 Zeilen, das Ändern von Musik und das Einlesen sind geteilt. An der Grenze stehen jetzt die gemeinsamen Begriffe (Fund 4), und die Hauptfunktion des Programms hat wieder 79 von 80 Zeilen.
+- **Nr. 7, kleine Abläufe:** weitgehend behoben. Gemeinsam sind jetzt gemerkte Antworten, Regeln laden und speichern, einmal Ausrechnen, die Suche im Eingang, ähnliche Künstler, das Zurücknehmen und der Aufruf fremder Programme. Beim Fortschritt blieb ein Rest (Fund 15).
+- **Nr. 8, fremde Dienste und Listen aus der Datenbank:** behoben. Alle sieben genannten Anbindungen benutzen den gemeinsamen Baustein, das Lesen aus der Datenbank läuft über einen (`internal/repos/rows.go:15-21`). Vier damals nicht genannte Anbindungen stehen in Fund 10.
+- **Nr. 9, beschreibbare Bibliothek:** behoben. Das merkt sich der Baustein für Änderungen (`internal/services/change/writable.go`).
+- **Nr. 10, zu große Bausteine:** behoben. Die Musikbibliothek hat noch 34 Dateien mit rund 5.600 Zeilen statt 50 mit rund 10.600. Läufe über viele Alben und Originale sind eigene Dienste, zwei Entscheidungen zogen aus der Weboberfläche in die Dienste (`internal/services/health/order.go`, `internal/services/lyrics/manytask.go`).
+
+Neu sind alle 17 Funde. Fund 7 wurde durch das neue Bearbeiten und durch #397 größer.
