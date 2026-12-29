@@ -462,3 +462,18 @@ func serveQueue(t *testing.T, queue *jobs.Queue) (start func(jobs.Kind, string) 
 		return func() { close(end) }
 	}
 }
+
+// Asks about series lead to the shelf of their library.
+func TestActivityVolumes(t *testing.T) {
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
+	defer serveQueue(t, queues[in])("volumes.all", "Novels")()
+	if err := queues[in].Add(jobs.Job{Kind: "volumes.one", Key: "Novels\x00the sea", Run: func(context.Context) error { return nil }}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := get(t, server, "/laeuft", "de")
+	if n := strings.Count(body, `href="/hoerbuecher/Novels">Bände bei Audible abfragen</a>`); n != 2 || strings.Contains(body, "the sea") {
+		t.Errorf("%d of 2 lead to the shelf:\n%s", n, body)
+	}
+}

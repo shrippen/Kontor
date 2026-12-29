@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files/apply"
 	"kontor/internal/i18n"
@@ -133,6 +134,10 @@ func searchCases(t *testing.T) []saidAs {
 		{planErr(t, fog, 1, http.StatusBadRequest, "", model.OriginOwner), "MusicBrainz hat die Anfrage abgelehnt."},
 		{fmt.Errorf("release x: %w", &fs.PathError{Op: "dial tcp", Path: "host", Err: syscall.ECONNREFUSED}), "erreicht den Dienst nicht"},
 		{fmt.Errorf("release x: %w", context.DeadlineExceeded), "zu lange gedauert"},
+		{fmt.Errorf("audible series: %w", audible.ErrBusy), "Audible ist gerade ausgelastet"},
+		{fmt.Errorf("audible series: %w: %w", audible.ErrAnswer, errors.New("x")), "Antwort von Audible"},
+		{fmt.Errorf("audible series: %w", audible.ErrNoSeries), "keine Reihe mit Bänden"},
+		{fmt.Errorf("audible series: status %d", 503), "Status 503"},
 		{fmt.Errorf("%w: %q", musicbrainz.ErrID, "abc"), "keine MusicBrainz-ID"},
 		{fmt.Errorf("%w: %w", musicbrainz.ErrAnswer, errors.New("x")), "nicht lesbar"},
 	}

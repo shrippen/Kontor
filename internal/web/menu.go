@@ -103,6 +103,66 @@ func (v view) MusicUpkeep() int {
 	return n
 }
 
+// flagged is what the maintenance's number counts, by what each is.
+type flagged struct{ Albums, Books, Folders int }
+
+// Flagged is that of all libraries.
+func (v view) Flagged() flagged {
+	music, bare := v.MusicUpkeep(), v.Menu.Upkeep.Bare
+	return flagged{Albums: music - bare, Books: v.Menu.Upkeep.All - music, Folders: bare}
+}
+
+// CareTotal says it of the maintenance page shown, the music's or that of one
+// library of audiobooks; "" for none. The music's page speaks of the books only
+// if the music has nothing: its number beside the menu counts them too.
+//
+//	1 Album und 2 Ordner ohne Musik fallen auf.
+func (v view) CareTotal() string {
+	picked := v.Flagged()
+	if picked.Albums+picked.Folders > 0 {
+		picked.Books = 0
+	}
+	if v.Shelf != "" {
+		picked = flagged{Books: v.Menu.Books[v.Shelf].All}
+	}
+
+	var words []string
+	for _, p := range []part{{"care.found.albums", picked.Albums}, {"care.found.folders", picked.Folders}, {"care.found.books", picked.Books}} {
+		if p.count > 0 {
+			words = append(words, i18n.T(v.Lang, many(p.key, p.count).Key, number(v.Lang, p.count)))
+		}
+	}
+	if len(words) == 0 {
+		return ""
+	}
+	total := picked.Albums + picked.Books + picked.Folders
+	return i18n.T(v.Lang, many("care.found", total).Key, v.listed(words))
+}
+
+// listed joins words as a sentence does: "a, b und c".
+func (v view) listed(words []string) string {
+	last := len(words) - 1
+	if last == 0 {
+		return words[0]
+	}
+	return i18n.T(v.Lang, "care.found.and", strings.Join(words[:last], ", "), words[last])
+}
+
+// UpkeepName names the tile of the maintenance by what its number counts.
+func (v view) UpkeepName() string {
+	all := v.Flagged()
+	var nouns []string
+	for _, p := range []part{{"care.noun.albums", all.Albums}, {"care.noun.books", all.Books}, {"care.noun.folders", all.Folders}} {
+		if p.count > 0 {
+			nouns = append(nouns, i18n.T(v.Lang, p.key))
+		}
+	}
+	if len(nouns) == 0 {
+		return i18n.T(v.Lang, "tile.upkeep")
+	}
+	return i18n.T(v.Lang, "tile.upkeep.of", v.listed(nouns))
+}
+
 // Items are the points of the menu. All audiobooks are one: it leads to the
 // first library, whose page leads to the others.
 func (v view) Items() []menuItem {

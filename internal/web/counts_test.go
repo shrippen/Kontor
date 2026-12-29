@@ -144,6 +144,33 @@ func TestMenuAgrees(t *testing.T) {
 	shows("/neues", here("/neues", "Neues", "1"), `Erschienen <span class="count">1</span>`)
 }
 
+// The maintenance says what its number counts, of what is picked alone.
+func TestCareTotal(t *testing.T) {
+	d := testkit.Database(t)
+	keep(t, bookFolders, d, map[string]files.Folders{"Novels": testkit.Folders(t), "Plays": testkit.Folders(t)})
+	albums := repos.NewAlbums(d)
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
+	shows, _ := visit(t, server)
+	if err := albums.Put([]model.Entry{credit("Ann/One", "Ann", annID, groupID(1))}); err != nil {
+		t.Fatal(err)
+	}
+	// Nothing of the library that is picked: no number of another one.
+	if body := shows("/hoerbuecher/Plays/wartung"); strings.Contains(body, "auf.") {
+		t.Error("something stands out, says a library with nothing to do")
+	}
+	shows("/wartung", "1 Album fällt auf.")
+
+	if err := albums.SetLeftovers(map[string]int{"Ann/Scans": 2, "Ann/Rest": 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.NewBooks(d, "Novels").Put(model.BookEntry{Folder: "Bo/Fog", Format: "m4b", Audio: 1}); err != nil {
+		t.Fatal(err)
+	}
+	shows("/wartung", "1 Album und 2 Ordner ohne Musik fallen auf.")
+	shows("/hoerbuecher/Novels/wartung", "1 Hörbuch fällt auf.")
+	shows("/", "Aufzuräumen: Alben, Hörbücher und Ordner")
+}
+
 // A count that fails costs the numbers, not the page: the history with its
 // way back must open.
 func TestMenuUncounted(t *testing.T) {

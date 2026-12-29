@@ -116,3 +116,17 @@ books:
     asin: B0MOOR0004
     minutes: 171
     untagged: true   # nothing but a title in the file: author and ASIN are missing
+
+# What Audible knows of the series of the books: the volumes on the shelf, one
+# that is missing, a novella, an omnibus and one that is announced.
+series:
+  Graufeld:
+    asin: B0GRAUSER1
+    volumes:
+      - {asin: B0GRAU0001, title: Die Nacht am Kolk, part: 1, date: "2021-03-13"}
+      - {asin: B0GRAU0002, title: Das Feuerschiff, part: 2, date: "2023-03-13"}
+      - {asin: B0GRAU0025, title: Nebel über Grund, part: 2.5, date: "2024-01-10"}
+      - {asin: B0GRAU0003, title: Sieben Sekunden, part: 3, date: "2025-03-13"}
+      - {asin: B0GRAU0004, title: Der letzte Priel, part: 4, date: "2025-10-01"}
+      - {asin: B0GRAU0005, title: Sturmflut, part: 5, in_days: 75}
+      - {asin: B0GRAU0100, title: "Graufeld: Die ersten drei Fälle", part: 1-3, date: "2025-06-01"}

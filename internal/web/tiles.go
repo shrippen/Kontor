@@ -8,7 +8,7 @@ import (
 
 // tile is a way on from the start page: how much waits there, and what.
 type tile struct {
-	Text  string // key of its text
+	Name  string
 	Link  string
 	Count int
 	Say   string
@@ -20,9 +20,9 @@ type tile struct {
 func (v view) Tiles(state verdict, doubt watch.Doubt) []tile {
 	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
 	return []tile{
-		{"tile.inbox", "/eingang", in.All, v.sayInbox(in)},
-		{"tile.news", newsPath, news.All, v.sayNews(news, doubt)},
-		{"tile.upkeep", "/wartung", upkeep.All, v.sayUpkeep(upkeep, state)},
+		{i18n.T(v.Lang, "tile.inbox"), "/eingang", in.All, v.sayInbox(in)},
+		{i18n.T(v.Lang, "tile.news"), newsPath, news.All, v.sayNews(news, doubt)},
+		{v.UpkeepName(), "/wartung", upkeep.All, v.sayUpkeep(upkeep, state)},
 	}
 }
 

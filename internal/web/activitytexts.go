@@ -16,6 +16,7 @@ const (
 	keyShelf                      // a library, "" the music
 	keyChange                     // a change of the history
 	keyDownload                   // a download
+	keySeries                     // a library and one of its series, see services/volumes
 	keyPicture                    // an album or an artist, as library.Pictured tells
 )
 
@@ -37,6 +38,7 @@ var choreLinks = map[model.Chore]string{
 	model.ChoreMeasure: healthPage,
 	model.ChoreReport:  healthPage,
 	model.ChoreRepair:  historyPath,
+	model.ChoreVolumes: "/",
 	model.ChoreArtists: watchedPath,
 	model.ChoreInbox:   "/eingang",
 	model.ChoreBooks:   "/eingang",
@@ -102,4 +104,7 @@ var jobTexts = map[jobs.Kind]jobText{
 	"watch.search":    {"watch.search", watchedPath, keyNone},
 	"watch.releases":  {"watch.releases", watchedPath, keyNone},
 	"discover.search": {"discover", discoverPath, keyNone},
+
+	"volumes.one": {"volumes", booksPath, keySeries},
+	"volumes.all": {"volumes", booksPath, keySeries},
 }

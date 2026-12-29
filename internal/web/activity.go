@@ -261,6 +261,10 @@ func (s *server) task(lang i18n.Lang, one work) task {
 		out.About, out.Link = s.changeName(one.key)
 	case keyDownload:
 		out.About = strings.TrimPrefix(one.download.Artist+" – "+one.download.Title, " – ")
+	case keySeries:
+		// The series is a key of its own there, no name.
+		library, _, _ := strings.Cut(one.key, "\x00")
+		out.About, out.Link = library, shelfPath(library)
 	case keyShelf:
 		out.About = one.key
 		if one.key == "" {

@@ -29,6 +29,7 @@ import (
 	"kontor/internal/services/lyrics"
 	"kontor/internal/services/menu"
 	"kontor/internal/services/originals"
+	"kontor/internal/services/volumes"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 )
@@ -65,6 +66,7 @@ type server struct {
 	counts    *menu.Service
 	health    *healthsrv.Service
 	finds     *discover.Service // nothing the library lacks is looked for by others
+	volumes   *volumes.Service
 	runs      Runs
 	chores    func() []model.Chore // at work now
 	trusted   []netip.Prefix       // proxies whose X-Forwarded-For counts
@@ -88,14 +90,15 @@ type Parts struct {
 	Counts    *menu.Service
 	Health    *healthsrv.Service
 	Finds     *discover.Service
-	Trusted   []netip.Prefix // proxies that may name the sender of a request
+	Volumes   *volumes.Service // of series of audiobooks
+	Trusted   []netip.Prefix   // proxies that may name the sender of a request
 	Runs      Runs
 	Chores    func() []model.Chore // the runs of Kontor itself that are at work
 }
 
 // Handler returns all routes.
 func Handler(p Parts) http.Handler {
-	s := &server{library: p.Library, albumCare: p.AlbumCare, books: p.Books, care: p.Care, backup: p.Originals, inbox: p.Inbox, history: p.History, artists: p.Artists, fetch: p.Fetch, waiting: p.Waiting, lyrics: p.Lyrics, auth: p.Auth, counts: p.Counts, health: p.Health, finds: p.Finds, trusted: p.Trusted, runs: p.Runs, chores: p.Chores, pages: parse()}
+	s := &server{library: p.Library, albumCare: p.AlbumCare, books: p.Books, care: p.Care, backup: p.Originals, inbox: p.Inbox, history: p.History, artists: p.Artists, fetch: p.Fetch, waiting: p.Waiting, lyrics: p.Lyrics, auth: p.Auth, counts: p.Counts, health: p.Health, finds: p.Finds, volumes: p.Volumes, trusted: p.Trusted, runs: p.Runs, chores: p.Chores, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")

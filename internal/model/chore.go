@@ -13,7 +13,8 @@ const (
 	ChoreBackup  Chore = "backup"
 	ChoreMeasure Chore = "measure" // the disks
 	ChoreReport  Chore = "report"
-	ChoreRepair  Chore = "repair" // of changes a crash cut short
+	ChoreRepair  Chore = "repair"  // of changes a crash cut short
+	ChoreVolumes Chore = "volumes" // of series of audiobooks
 	ChoreArtists Chore = "artists"
 	ChoreInbox   Chore = "inbox"
 	ChoreBooks   Chore = "books" // the inbox of the audiobooks
@@ -21,4 +22,4 @@ const (
 
 // Chores are all of them.
 var Chores = []Chore{ChoreSound, ChoreDoubles, ChoreFakes, ChoreTags, ChoreRevised, ChoreBackup,
-	ChoreMeasure, ChoreReport, ChoreRepair, ChoreArtists, ChoreInbox, ChoreBooks}
+	ChoreMeasure, ChoreReport, ChoreRepair, ChoreVolumes, ChoreArtists, ChoreInbox, ChoreBooks}

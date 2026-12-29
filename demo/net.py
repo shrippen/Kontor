@@ -11,6 +11,7 @@ import ssl
 import subprocess
 import threading
 import unicodedata
+from datetime import date, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +21,9 @@ import yaml
 
 import build
 import catalog
+
+# Audible's path of a product; below it the ASIN of one.
+PRODUCTS = "/1.0/catalog/products"
 
 MB = "musicbrainz.org"
 ARCHIVE = "coverartarchive.org"
@@ -90,6 +94,7 @@ class World:
     def __init__(self, root):
         self.root = root
         world, extra = build.load()
+        self.series = extra["series"]
         self.albums = catalog.albums(world, extra)
         data = yaml.safe_load((root / "services.yaml").read_text(encoding="utf-8"))
         self.releases = {self.albums[r["album"]].release_id(r["edition"]): (self.albums[r["album"]], r["edition"])
@@ -191,9 +196,31 @@ class World:
         return None
 
     def audible(self, query):
+        if "asins" in query:
+            asked = query["asins"].split(",")
+            return {"products": [p for p in map(self.shop_product, asked) if p]}
         asked = f"{query.get('author', '')} {query.get('title', '')}"
         hits = [b for b in self.books if share(asked, f"{b['author']} {b['title']}") >= ENOUGH]
         return {"products": [product(b) for b in hits]}
+
+    def shop_product(self, asin):
+        """A book of the shelf or of a series, as asked for by its ASIN."""
+        for name, series in self.series.items():
+            of = [{"asin": series["asin"], "title": name}]
+            for volume in series["volumes"]:
+                if volume["asin"] == asin:
+                    return {"asin": asin, "title": volume["title"], "language": "german", "release_date": release(volume),
+                            "format_type": "unabridged", "series": [{**of[0], "sequence": str(volume["part"])}]}
+        return next((product(b) for b in self.books if b["asin"] == asin), None)
+
+    def volumes(self, asin):
+        """A series: the ASINs of its books and their numbers."""
+        series = next((s for s in self.series.values() if s["asin"] == asin), None)
+        if series is None:
+            return None
+        return {"product": {"asin": asin, "relationships": [
+            {"asin": v["asin"], "sequence": str(v["part"]), "relationship_type": "series",
+             "relationship_to_product": "child"} for v in series["volumes"]]}}
 
     def audnexus(self, path):
         parts = path.strip("/").split("/")
@@ -240,8 +267,10 @@ class World:
             return self.archive(path)
         if host == LRCLIB and path == "/api/get":
             return self.lyric(query)
-        if host == AUDIBLE and path == "/1.0/catalog/products":
+        if host == AUDIBLE and path == PRODUCTS:
             return self.audible(query)
+        if host == AUDIBLE and path.startswith(PRODUCTS + "/"):
+            return self.volumes(path.rsplit("/", 1)[1])
         if host == AUDNEXUS:
             return self.audnexus(path)
         if host == LISTENBRAINZ and path == "/similar-artists/json":
@@ -251,6 +280,13 @@ class World:
         if host == PICTURES:
             return self.picture(Path(path).stem)
         return None
+
+
+def release(volume):
+    """When a volume comes out: a day, or so many days from today."""
+    if "in_days" in volume:
+        return (date.today() + timedelta(days=volume["in_days"])).isoformat()
+    return volume["date"]
 
 
 def product(book):

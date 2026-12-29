@@ -78,6 +78,7 @@ var runs = map[string]struct {
 	"a.findDoubles":    {chores: []string{"ChoreDoubles"}},
 	"a.findFakes":      {chores: []string{"ChoreFakes"}},
 	"a.checkTags":      {chores: []string{"ChoreTags"}},
+	"a.renewVolumes":   {chores: []string{"ChoreVolumes"}},
 	"a.checkRevised":   {chores: []string{"ChoreRevised"}},
 	"a.watchInbox":     {chores: []string{"ChoreInbox"}},
 	"a.books.Watch":    {chores: []string{"ChoreBooks"}},

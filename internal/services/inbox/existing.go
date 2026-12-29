@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -218,13 +219,16 @@ func chosen(r Result, planned model.Change) model.Candidate {
 	}
 	if planned.ID != 0 && !r.Stale && len(planned.Steps) > 0 {
 		wanted := change.Wanted(planned)
+		// As planOf has it; without a report the tags name it.
+		id := cmp.Or(r.PlanRelease, wrkit.Get(wanted, model.TagReleaseID))
 		for _, c := range r.Candidates {
-			if slices.Contains(wanted[model.TagReleaseID], c.ReleaseID) {
+			if id != "" && c.ReleaseID == id {
 				return prepare.WithNames(c, wanted)
 			}
 		}
-		if ids := wanted[model.TagReleaseID]; len(ids) > 0 {
-			return prepare.WithNames(model.Candidate{ReleaseID: ids[0], Title: wrkit.Get(wanted, model.TagAlbum)}, wanted)
+		if id != "" {
+			title := cmp.Or(wrkit.Get(wanted, model.TagAlbum), r.Album)
+			return prepare.WithNames(model.Candidate{ReleaseID: id, Title: title}, wanted)
 		}
 	}
 	if r.assigned.ReleaseID != "" {

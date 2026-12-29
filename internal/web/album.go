@@ -66,6 +66,7 @@ type albumData struct {
 	Entry  model.Entry
 	Better bool // a better copy can be looked for
 	Loud   bool // its loudness can be recomputed
+	Twice  bool // it has the finding and the comparison can be made
 	Tab    string
 	Tabs   []string
 	Track  int    // the track whose lyrics show, from 0
@@ -136,7 +137,20 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	if data.Twice, err = s.twiceHere(entry.Album.Folder); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	s.render(w, r, "album", entry.Album.Title, data)
+}
+
+// twiceHere says whether the album is offered to be compared with its double.
+func (s *server) twiceHere(folder string) (bool, error) {
+	if !s.albumCare.CanBack() {
+		return false, nil
+	}
+	hints, err := s.library.Hints()
+	return slices.ContainsFunc(hints, func(h model.Hint) bool { return h.Kind == model.HintTwin && h.Card.Folder == folder }), err
 }
 
 // pastOf reads what the history tells of the album.
