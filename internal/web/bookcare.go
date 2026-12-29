@@ -47,12 +47,12 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	// Asked first: a scan that ends meanwhile must not vouch for older findings.
 	gaps, err := s.care.Gaps(name)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	read, err := s.care.Read(name)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	hints := read.Hints()
@@ -65,23 +65,23 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	if len(hints) == 0 {
 		cards, err := s.books.Cards(name)
 		if err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 		data.Empty = len(cards) == 0
 	}
 
 	if data.Blocks, err = s.books.Blocks(name); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
 	if data.Held, err = s.holdups(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if data.Troubles, err = s.health.Troubles(); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data.Halts = toTell(haltsOf(data.Held, name))
@@ -99,7 +99,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		data.Rows, data.Listed = upkeepPage(r, carePath(name), kind, rows)
 	}
 	if data.fixData, err = s.fixOf(r, read, name, data.Kind); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if data.SendTo != "" {

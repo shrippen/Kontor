@@ -70,7 +70,7 @@ func (s *server) showBooks(w http.ResponseWriter, r *http.Request, page, title s
 	name := r.PathValue("library")
 	state, err := s.bookScan(name)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.show(w, r, http.StatusOK, view{Page: page, Title: title, Data: data, Scan: state, Shelf: name})
@@ -95,7 +95,7 @@ func (s *server) booksPage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("library")
 	all, err := s.books.Cards(name)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -152,18 +152,18 @@ func (s *server) bookPage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("library")
 	book, err := s.books.Book(name, folderOf(r))
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
 	data := bookData{Library: name, Book: book, Chapters: chapterRows(book)}
 	data.Folded = len(data.Chapters) >= manyChapters
 	if data.Hints, err = s.care.HintsOf(name, book.Folder); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if data.Volumes, err = s.books.Volumes(name, book, volumesShown); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if data.Volumes.All > len(data.Volumes.Near) {

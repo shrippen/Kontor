@@ -75,7 +75,7 @@ func (s *server) quickPage(w http.ResponseWriter, r *http.Request) {
 	lang := i18n.Pick(r.Header.Get("Accept-Language"))
 	data := quickData{Query: strings.TrimSpace(params.Get(quickText)), Box: params.Has(quickPart)}
 	if err := s.quickFind(lang, &data); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -86,7 +86,7 @@ func (s *server) quickPage(w http.ResponseWriter, r *http.Request) {
 
 	var out strings.Builder
 	if err := s.pages["suche"].ExecuteTemplate(&out, "hits", view{Lang: lang, Data: data}); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

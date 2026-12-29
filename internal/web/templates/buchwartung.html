@@ -1,7 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$lib := .Library}}
 {{template "care-head" (list $ .Held .Troubles)}}
 {{if or .Blocks $.Shut .Halts}}<section id="grund">{{template "shut" $}}
-{{range .Halts}}<p class="callout callout-warn" role="status">{{t $l "care.halted"}} {{t $l (print "arrival.held." .Why)}}: <code>{{.Flaw}}</code></p>{{end}}
+{{range .Halts}}<div class="callout callout-warn" role="status"><p>{{t $l "care.halted"}} {{t $l (print "arrival.held." .Why)}}:{{template "flaw-code" (list $l .Flaw)}}</p>{{template "flaw-said" (list $l .Flaw)}}</div>{{end}}
 {{with .Blocks}}<div class="callout callout-warn"><p>{{t $l "care.blocks"}}</p><ul class="reasons">{{range .}}<li>{{if .Files}}{{template "some" (list $l .Files "")}}{{else}}{{template "some" (list $l .Folders $lib)}}{{end}}. {{t $l (print "arrival.held." .Why ".why")}}</li>{{end}}</ul></div>{{end}}</section>{{end}}
 {{if .Gaps.Partial}}<p class="callout callout-warn" role="status">{{t $l "care.partial"}}</p>{{end}}
 {{template "unread" (list $l "care.unread" .Gaps.Unread .Library (list "unread.why"))}}
@@ -28,16 +28,17 @@
 {{end}}{{if .Running}}<section class="callout" data-scan="{{careURL $lib}}/stand" aria-live="polite" data-of="{{t $l "care.fix.of" "%r" "%t"}}" data-done="{{t $l "care.fix.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar"><i style="--p:{{percent .Seen .Total}}%"></i></div>
   <span><span data-scan-text>{{t $l "care.fix.of" (num $l .Seen) (num $l .Total)}}</span> <a href="{{careURL $lib}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+  <noscript><a href="{{careURL $lib}}">{{t $l "scan.reload"}}</a></noscript>
   <p class="sub">{{t $l "care.fix.leave"}}</p>
   <form method="post" action="{{careURL $lib}}/stopp"><button class="btn btn-outline btn-sm">{{t $l "care.fix.stop"}}</button></form>
 </section>
 <script src="/static/kontor.js" defer></script>
 {{else if .Total}}<section class="callout{{if or .Err .Skipped (lt .Seen .Total)}} callout-warn{{end}}"><p>{{if .Back}}{{t $l "care.back.sum" (num $l .Done) (num $l .Total)}} <a href="/verlauf">{{t $l "nav.history"}}</a>{{else}}{{t $l "care.fix.sum" (num $l .Done) (num $l .Total)}} <a href="/verlauf">{{t $l "care.fix.undo"}}</a>{{end}}</p>
-  {{if .Err}}<p>{{t $l "history.refused" .Err}}</p>{{else if lt .Seen .Total}}<p>{{t $l "care.fix.stopped"}}</p>{{end}}
+  {{if .Err}}{{template "problem-lines" (list $l (led "problem.failed" (plainText $l .Err)))}}{{else if lt .Seen .Total}}<p>{{t $l "care.fix.stopped"}}</p>{{end}}
   {{if .Stale}}<p>{{t $l "care.fix.stale"}}</p>{{end}}
   {{if and .Back .Skipped}}{{template "kept" (list $l $lib .Skipped)}}
   {{else if .Skipped}}<details class="fold" open><summary>{{t $l "care.fix.skipped" (num $l (len .Skipped))}}</summary>
-  <ul class="reasons">{{range .Skipped}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>: {{t $l (print "care.short." .Why)}}{{with .Err}}: {{.}}{{end}}</li>{{end}}</ul>
+  <ul class="reasons">{{range .Skipped}}<li><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a>: {{t $l (print "care.short." .Why)}}{{with .Err}}: {{template "flaw" (list $l .)}}{{end}}</li>{{end}}</ul>
   <p class="sub">{{t $l "care.fix.see"}} <a href="{{careURL $lib}}?art={{.Kind}}#liste">{{t $l (print "hint." .Kind)}}</a></p></details>{{end}}
   {{template "back" (list $l $back)}}
 </section>{{end}}{{end}}{{end}}{{end}}
@@ -50,9 +51,10 @@
   {{if not .Texts}}<details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p></details>{{end}}{{end}}
   {{if .Looks}}<div class="callout" data-scan="{{careURL $lib}}/nachsehen" aria-live="polite" data-of="" data-done="{{t $l "care.look.done"}}" data-failed="{{t $l "care.look.failed" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar is-indeterminate"><i></i></div>
-  <span><span data-scan-text>{{t $l "care.look.runs"}}</span> <a href="{{print (careURL $lib) .Reload}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div></div>
+  <span><span data-scan-text>{{t $l "care.look.runs"}}</span> <a href="{{print (careURL $lib) .Reload}}" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+  <noscript><a href="{{print (careURL $lib) .Reload}}">{{t $l "scan.reload"}}</a></noscript></div>
   <script src="/static/kontor.js" defer></script>{{end}}
-  {{with .Blind}}<p class="callout callout-warn" role="status">{{t $l "care.look.failed" .}}</p>{{end}}
+  {{with .Blind}}<div class="callout callout-warn" role="status">{{t $l "care.look.failed" ""}}{{template "flaw" (list $l .)}}</div>{{end}}
   {{if .Texts}}{{$none := .None}}<form method="post" action="{{careURL $lib}}/texte{{with .Picks.Page}}?seite={{.}}{{end}}" class="stack">
   <details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p><p>{{t $l "care.text.safe"}}</p></details>
   <p class="sub">{{t $l "care.text.hint"}}</p>
@@ -109,14 +111,14 @@
 {{define "held"}}{{$l := index . 0}}{{$lib := index . 1}}{{$why := index . 2}}{{with index . 3}}<article class="hint-card is-row" data-tier="yellow">
   <span class="tier">{{t $l (print "care.short." $why)}}</span>
   <div class="row-main"><span class="title"><a href="{{bookURL $lib .Folder}}">{{.Folder}}</a></span>
-  {{$want := and .Want (or (eq $why "taken") (eq $why "full") (eq $why "one"))}}{{if or .Err $want .By .Files .Holds}}<ul class="reasons"><li>{{.Err}}{{if $want}} → {{.Want}}{{end}}{{if .By}}{{if or .Err $want}}. {{end}}{{t $l "care.why.by"}} {{template "some" (list $l .By $lib)}}{{end}}{{if .Files}}{{if or .Err $want .By}}: {{end}}{{template "some" (list $l .Files "")}}{{end}}{{if .Holds}}{{if not (others .Files)}}.{{end}} {{t $l "care.why.itself" .Folder}}{{end}}</li></ul>{{end}}
+  {{$want := and .Want (or (eq $why "taken") (eq $why "full") (eq $why "one"))}}{{if or .Err $want .By .Files .Holds}}<ul class="reasons"><li>{{with .Err}}{{template "flaw" (list $l .)}}{{end}}{{if $want}} → {{.Want}}{{end}}{{if .By}}{{if or .Err $want}}. {{end}}{{t $l "care.why.by"}} {{template "some" (list $l .By $lib)}}{{end}}{{if .Files}}{{if or .Err $want .By}}: {{end}}{{template "some" (list $l .Files "")}}{{end}}{{if .Holds}}{{if not (others .Files)}}.{{end}} {{t $l "care.why.itself" .Folder}}{{end}}</li></ul>{{end}}
   {{if .Late}}<span class="meta">{{t $l "care.late"}}</span>{{end}}</div>
 </article>{{end}}{{end}}
 
 {{/* kept lists what a run that takes back left, by reason: (language, library, books). */}}
 {{define "kept"}}{{$l := index . 0}}{{$lib := index . 1}}{{$left := index . 2}}<details class="fold" open><summary>{{t $l "care.back.skipped" (num $l (len $left))}}</summary>
 {{range leftovers $left}}<p><strong>{{t $l (print "care.short." .Why)}}.</strong> {{t $l (print "care.why." .Why)}}</p>
-<ul class="reasons">{{range .Books}}{{$files := .Files}}<li><a href="/verlauf/{{.Change}}">{{.Folder}}</a>{{with .Err}}: {{.}}{{end}}{{with .Later}}: <a href="/verlauf/{{.}}">{{t $l "history.change" (str .)}}</a>{{end}}{{with .Files}}: {{template "some" (list $l . "")}}{{end}}{{with .By}}{{if not (others $files)}}.{{end}} {{t $l "care.why.by"}} {{template "some" (list $l . $lib)}}{{end}}</li>{{end}}</ul>{{end}}</details>{{end}}
+<ul class="reasons">{{range .Books}}{{$files := .Files}}<li><a href="/verlauf/{{.Change}}">{{.Folder}}</a>{{with .Err}}: {{template "flaw" (list $l .)}}{{end}}{{with .Later}}: <a href="/verlauf/{{.}}">{{t $l "history.change" (str .)}}</a>{{end}}{{with .Files}}: {{template "some" (list $l . "")}}{{end}}{{with .By}}{{if not (others $files)}}.{{end}} {{t $l "care.why.by"}} {{template "some" (list $l . $lib)}}{{end}}</li>{{end}}</ul>{{end}}</details>{{end}}
 
 {{/* some names files or books, all of them, as the advice is about each; of many the rest is folded: (language, names, library or "" for files). */}}
 {{define "some"}}{{$l := index . 0}}{{$lib := index . 2}}{{template "names" (list $l (first (index . 1)) $lib)}}{{with others (index . 1)}}<details class="fold"><summary>{{many $l "care.more" (len .)}}</summary>{{template "names" (list $l . $lib)}}</details>{{end}}{{end}}

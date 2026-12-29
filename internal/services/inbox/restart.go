@@ -39,6 +39,7 @@ type wish struct {
 	Change  int64               `json:"change,omitempty"`
 	Mode    prepare.PreviewMode `json:"mode,omitempty"`
 	Since   *stamp              `json:"since,omitempty"` // of guardedAsks
+	Try     int                 `json:"try,omitempty"`
 }
 
 // gaveUp says whether something asked for this folder was given up after
@@ -55,12 +56,17 @@ func (a ask) data(since *stamp) ([]byte, error) {
 	if !slices.Contains(keptAsks, a.kind) {
 		return nil, nil
 	}
-	return json.Marshal(wish{Release: a.release, Lane: a.lane, Seen: a.seen, Old: []byte(a.old), Change: a.change, Mode: a.mode, Since: since})
+	return json.Marshal(wish{Release: a.release, Lane: a.lane, Seen: a.seen, Old: []byte(a.old), Change: a.change, Mode: a.mode, Since: since, Try: a.try})
 }
 
 // runOf does the ask, asked now or before a restart.
 func (s *Service) runOf(a ask) func(context.Context) error {
-	return func(ctx context.Context) error { return s.takeAsked(ctx, a) }
+	return func(ctx context.Context) error {
+		if a.try > 0 {
+			defer s.retried(ctx)
+		}
+		return s.takeAsked(ctx, a)
+	}
 }
 
 // resumes tells the queue how the asks come back after a restart.
@@ -71,7 +77,10 @@ func (s *Service) resumes() {
 			if err := json.Unmarshal(data, &w); err != nil {
 				return nil, err
 			}
-			return s.runOf(ask{kind: kind, folder: folder, release: w.Release, lane: w.Lane, seen: w.Seen, old: string(w.Old), change: w.Change, mode: w.Mode, since: w.Since}), nil
+			if w.Try > 0 {
+				s.setQueued(true)
+			}
+			return s.runOf(ask{kind: kind, folder: folder, release: w.Release, lane: w.Lane, seen: w.Seen, old: string(w.Old), change: w.Change, mode: w.Mode, since: w.Since, try: w.Try}), nil
 		})
 	}
 	s.queue.Resume(askStoreAll, s.resumeStores)
@@ -91,14 +100,16 @@ func (s *Service) clicked(a ask) (*stamp, error) {
 }
 
 // replaced says whether a kept ask's folder holds another thing than at the
-// click, and notes it for the page. A folder that is gone is not replaced.
+// click, and notes it for the page, unless it is a retry nobody waits for. A folder that is gone is not replaced.
 func (s *Service) replaced(a ask, current map[string]model.Found) bool {
 	unit, ok := current[a.folder]
 	if a.since == nil || !ok || same(model.Found{Changed: a.since.Changed, Files: a.since.Files, Bytes: a.since.Bytes}, unit) {
 		return false
 	}
 	slog.Warn("kept ask dropped: the folder changed since the click", "folder", a.folder)
-	s.dropped.Store(a.folder, true)
+	if a.try == 0 {
+		s.dropped.Store(a.folder, true)
+	}
 	return true
 }
 

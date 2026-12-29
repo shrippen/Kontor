@@ -26,6 +26,7 @@ type doublesData struct {
 	Heard      []string // per group its queue, for data-queue
 	OfHidden   bool     // the page lists the hidden groups
 	CanRemove  bool     // albums that are there twice can be looked for
+	ReadOnly   bool     // nothing can be removed now
 	Back, More string
 }
 
@@ -38,17 +39,17 @@ func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
 	at := rowAddress(r.URL.Query(), base, "")
 	found, err := s.library.Doubles(list, at.value(), doublesShown)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	part := window(found.Total, doublesShown, at)
 	if found.Total > 0 && at.value() >= found.Total {
 		if found, err = s.library.Doubles(list, part.From-1, doublesShown); err != nil {
-			s.fail(w, err)
+			s.fail(w, r, err)
 			return
 		}
 	}
-	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.albumCare.CanBack(), Back: part.Back, More: part.More}
+	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.albumCare.CanBack(), ReadOnly: !s.history.Writes(), Back: part.Back, More: part.More}
 	for _, group := range found.Groups {
 		data.Heard = append(data.Heard, versionsOf(group))
 	}
@@ -92,7 +93,7 @@ func (s *server) listDoubles(w http.ResponseWriter, r *http.Request, move func(k
 		return
 	}
 	if err := move(r.PostFormValue(keyField)); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, page, http.StatusSeeOther)

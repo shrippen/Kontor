@@ -147,7 +147,7 @@ func Handler(p Parts) http.Handler {
 	s.soundRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
-	return guarded(swappable(limitBody(http.NewCrossOriginProtection().Handler(s.guard(mux)), bodyTimeout)))
+	return guarded(swappable(limitBody(foreignGuard(s.guard(pagedRefusals(mux))), bodyTimeout)))
 }
 
 // newsRoutes are the pages of new releases and of artists.
@@ -281,7 +281,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 	v.Lang, v.Books = i18n.Pick(r.Header.Get("Accept-Language")), s.books.Names()
 	shut, err := s.shutIn(v.Shelf)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	v.Shut = shut.Told()
@@ -289,7 +289,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 	var out strings.Builder
 	err = s.pages[v.Page].Execute(&out, v)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -334,15 +334,6 @@ var statusOf = map[model.Kind]int{
 	model.KindUnavailable: http.StatusConflict,
 }
 
-func (s *server) fail(w http.ResponseWriter, err error) {
-	if status, ok := statusOf[model.KindOf(err)]; ok {
-		http.Error(w, err.Error(), status)
-		return
-	}
-	slog.Error("page", "err", err)
-	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-}
-
 func (s *server) cover(w http.ResponseWriter, r *http.Request) {
 	thumb, err := s.library.Thumb(folderOf(r))
 	s.picture(w, r, thumb, err)
@@ -351,11 +342,11 @@ func (s *server) cover(w http.ResponseWriter, r *http.Request) {
 // picture answers with a small cover, or that there is none.
 func (s *server) picture(w http.ResponseWriter, r *http.Request, thumb []byte, err error) {
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	if len(thumb) == 0 {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "image/jpeg")

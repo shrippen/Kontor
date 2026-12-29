@@ -17,16 +17,16 @@ func (s *server) diagnosisRoutes(mux *http.ServeMux) {
 func (s *server) diagnosisPage(w http.ResponseWriter, r *http.Request) {
 	text, err := s.health.Diagnose()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "diagnose", "diagnosis.title", string(text))
 }
 
-func (s *server) diagnosisDownload(w http.ResponseWriter, _ *http.Request) {
+func (s *server) diagnosisDownload(w http.ResponseWriter, r *http.Request) {
 	text, err := s.health.Diagnose()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/yaml; charset=utf-8")

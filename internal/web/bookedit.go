@@ -64,7 +64,7 @@ func (s *server) bookEditPage(w http.ResponseWriter, r *http.Request) {
 	library, folder := r.PathValue("library"), folderOf(r)
 	now, err := s.care.Editing(library, folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := bookEditData{Editing: now, Library: library, Folder: folder, Inputs: map[string]string{},
@@ -82,7 +82,7 @@ func (s *server) bookEditPage(w http.ResponseWriter, r *http.Request) {
 
 	hints, err := s.care.HintsOf(library, folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data.Misplaced = slices.Contains(hints, model.BookHintFolder)
@@ -120,7 +120,7 @@ func (s *server) sentBookEdit(w http.ResponseWriter, r *http.Request, page strin
 	r.Body = http.MaxBytesReader(w, body, pictureLimit+bookEditLimit)
 	if err := r.ParseMultipartForm(pictureLimit + bookEditLimit); err != nil {
 		if _, big := errors.AsType[*http.MaxBytesError](err); !big {
-			refuseForm(w, err)
+			refuseForm(w, r, err)
 			return want, false
 		}
 		// The browser reads no answer before it has sent everything.
@@ -132,7 +132,7 @@ func (s *server) sentBookEdit(w http.ResponseWriter, r *http.Request, page strin
 	want = bookcare.Wanted{Seen: r.PostFormValue("gesehen"), Fields: books.Edits{}, Cover: bookcare.CoverSource(r.PostFormValue(coverChoice))}
 	for input, field := range bookInputs {
 		if !r.PostForm.Has(input) {
-			http.Error(w, errForm.Error(), http.StatusBadRequest)
+			refuse(w, r, http.StatusBadRequest, errForm)
 			return want, false
 		}
 		want.Fields[field] = strings.ReplaceAll(r.PostFormValue(input), "\r\n", "\n")
@@ -142,12 +142,12 @@ func (s *server) sentBookEdit(w http.ResponseWriter, r *http.Request, page strin
 		return want, true
 	}
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return want, false
 	}
 	defer file.Close()
 	if want.Picture, err = io.ReadAll(file); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return want, false
 	}
 	// A file that was picked counts, unless Audible's was asked for.
@@ -178,7 +178,7 @@ func (s *server) toBookEdit(w http.ResponseWriter, r *http.Request, library, fol
 func (s *server) bookEditCover(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
 	picture, err := s.care.PreviewCover(r.PathValue("library"), id)

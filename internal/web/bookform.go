@@ -116,7 +116,7 @@ func (s *server) refuseBook(w http.ResponseWriter, r *http.Request, folder strin
 		}
 		data, wrong := s.arrivalOf(folder)
 		if wrong != nil {
-			s.fail(w, wrong)
+			s.fail(w, r, wrong)
 			return
 		}
 		status := http.StatusConflict
@@ -127,5 +127,5 @@ func (s *server) refuseBook(w http.ResponseWriter, r *http.Request, folder strin
 		s.renderAs(w, r, status, "hoerbuch", "arrival.title", data)
 		return
 	}
-	s.fail(w, err)
+	s.fail(w, r, err)
 }

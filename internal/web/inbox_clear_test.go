@@ -69,7 +69,7 @@ func TestInboxStoreInSight(t *testing.T) {
 
 	for _, size := range [][2]int{{1280, 800}, {390, 844}} {
 		b.window(size[0], size[1])
-		b.wait(store)
+		b.wait(store + ` && document.readyState === "complete"`) // measured with its styles
 		b.eval(row + `.querySelector("details.actions").open = true`)
 		if below, _ := b.eval(store + `.getBoundingClientRect().bottom - ` + row + `.getBoundingClientRect().top`).(float64); below <= 0 || below > float64(size[1]) {
 			t.Errorf("%d×%d: the button ends %v px below the head of the row", size[0], size[1], below)

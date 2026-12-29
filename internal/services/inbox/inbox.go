@@ -4,6 +4,7 @@ package inbox
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"kontor/internal/files"
 	"kontor/internal/model"
@@ -34,11 +35,14 @@ type Service struct {
 	fulls     atomic.Int64               // see Fulls
 	dropped   sync.Map                   // folders whose kept ask was not done, see replaced
 	player    files.Converting           // nil: what browsers cannot play is not heard
+	retries   retries                    // the previews that are tried again
+	now       func() time.Time
+	after     func(time.Duration, func()) (stop func())
 }
 
 // New returns the service.
 func New(prep *prepare.Planner, folders files.Folders, changes *change.Service, matches *repos.Matches, albums *repos.Albums, rules prepare.Rules, queue *jobs.Queue) *Service {
-	s := &Service{prep: prep, folders: folders, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue}
+	s := &Service{prep: prep, folders: folders, changes: changes, matches: matches, albums: albums, rules: rules, queue: queue, now: time.Now, after: afterFunc}
 	s.resumes()
 	return s
 }

@@ -57,7 +57,7 @@ func stampOf(parts string) string {
 func (s *server) inboxStand(w http.ResponseWriter, r *http.Request) {
 	data, err := s.inboxStamped(r)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

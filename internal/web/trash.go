@@ -67,12 +67,12 @@ func (s *server) trashPage(w http.ResponseWriter, r *http.Request) {
 
 	list, err := s.history.Trash(filter, page)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := trashData{TrashList: list, Filtered: filter.Reason != "", Self: trashLink(query)}
 	if data.Items, err = s.trashItems(list.Rows); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data.Libraries = libraryChoices(query, list.Libraries)

@@ -64,17 +64,16 @@ var funcs = template.FuncMap{
 	"pictureURL":   pictureURL,
 	"wholeURL":     wholeURL,
 	"actionURL":    actionURL,
-	"picError":     pictureError,
 	"i64":          func(n int) int64 { return int64(n) },
 	"compareURL":   compareURL,
 	"lyricsURL":    lyricsURL,
 	"textURL":      textURL,
-	"lyricsError":  lyricsError,
 	"lyricLines":   lines,
 	"compareError": compareError,
 	"editError":    editError,
 	"plainText":    plainText,
 	"plainErr":     plainErr,
+	"unreadySaid":  unreadySaid,
 	"led":          led,
 	"wrongEnding":  wrongEnding,
 	"keptText":     keptText,
@@ -109,6 +108,8 @@ var funcs = template.FuncMap{
 	"rate":        rate,
 	"loudness":    loudness,
 	"when":        when,
+	"coming":      func(lang i18n.Lang, t time.Time) string { return coming(lang, time.Now(), t) },
+	"retrySaid":   retrySaid,
 	"day":         day,
 	"span":        span,
 	"since":       func(lang i18n.Lang, t time.Time) template.HTML { return sinceTag(lang, time.Now(), t) },
@@ -165,6 +166,15 @@ func when(lang i18n.Lang, t time.Time) string {
 		return t.Format("02.01.2006 15:04")
 	}
 	return t.Format("2006-01-02 15:04")
+}
+
+// coming writes when something is to happen; what is due, as after a restart,
+// is "soon" rather than a time of the past.
+func coming(lang i18n.Lang, now, t time.Time) string {
+	if !t.After(now) {
+		return i18n.T(lang, "inbox.soon")
+	}
+	return when(lang, t)
 }
 
 // day writes a date as far as it is known: 2026, 2026-12 or 2026-12-23.

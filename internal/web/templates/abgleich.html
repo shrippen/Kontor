@@ -2,7 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "compare.title"}}</h1>
 <p class="sub"><a href="{{albumURL .Album.Folder}}">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a></p></div></div>
 <div class="stack">
-{{if .Failed}}<p class="callout callout-warn">{{compareError $l .Failed}}</p>{{end}}
+{{if .Failed}}{{template "problem" (list $l (compareError $l .Failed))}}{{end}}
 {{/* Enter in the table asks for the preview, not for the first switch. While
      read-only the boxes are locked, and without the stamp a switch leaves them. */}}
 {{if and .Differ .Pickable .Can}}<button class="sr-only" form="wahl" tabindex="-1" aria-hidden="true">{{t $l "edit.ask"}}</button>{{end}}

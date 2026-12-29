@@ -232,7 +232,8 @@ key: true
 # On import, ask Last.fm for the genres of each track that has none, once per
 # album: up to five, only names MusicBrainz knows as genres, else those of the
 # album artist. Needs an API key in KONTOR_LASTFM_KEY, never in this file;
-# without one no genres are asked for.
+# without one no genres are asked for. Last.fm serves them, like similar
+# artists (discover), only to keys of a Pro account.
 genres: true
 
 # When the tags of an inbox folder lead to no release that fits as well as
