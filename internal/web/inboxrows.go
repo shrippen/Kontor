@@ -250,6 +250,8 @@ func working(r inbox.Result) rowLabel {
 		return rowLabel{"inbox.label.searching", "run"}
 	case r.Queued, r.Importing:
 		return rowLabel{"inbox.import.running", "run"}
+	case r.Retry != nil:
+		return rowLabel{"inbox.label.retry", "run"}
 	}
 	return rowLabel{"inbox.label.next", "run"}
 }

@@ -543,6 +543,7 @@ inbox.label.failed: search failed
 inbox.label.bootleg: Bootleg
 inbox.label.searching: being searched
 inbox.label.next: comes next
+inbox.label.retry: will try again
 inbox.book: Audiobook
 inbox.sum: "%s folders in the inbox; “Bootlegs” (bootleg) are not searched."
 inbox.stored: "Still in the inbox, but stored already: %s"
@@ -556,6 +557,10 @@ inbox.searching: "Will be searched again shortly."
 inbox.next: "Next search: %s"
 inbox.failed: "Search failed; Kontor keeps trying."
 inbox.failed.next: "Search failed; next search: %s"
+inbox.retry: "MusicBrainz was busy or not reachable. Kontor tries again at %s (%d of %d)."
+inbox.retry.soon: "MusicBrainz was busy or not reachable. Kontor tries again shortly (%d of %d)."
+inbox.retry.short: "Next try at %s (%d of %d)"
+inbox.retry.short.soon: "Next try shortly (%d of %d)"
 inbox.unlisted: "Folders whose search fails: %s"
 inbox.hits: "Found under “Search again” (prepare), ready for the preview:"
 inbox.source: Source
