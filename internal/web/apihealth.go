@@ -44,6 +44,7 @@ type apiService struct {
 	Failed   time.Time `json:"failed,omitzero"`
 	Problem  string    `json:"problem"`
 	Status   int       `json:"status"`
+	Misset   bool      `json:"misset"`
 }
 
 type apiCopies struct {
@@ -107,7 +108,7 @@ func (s *server) apiHealth(w http.ResponseWriter, _ *http.Request) {
 		out.Trashes = append(out.Trashes, one)
 	}
 	for _, o := range r.Outside {
-		out.Services = append(out.Services, apiService{Name: string(o.Name), Answered: o.OK, Failed: o.Failed, Problem: string(o.Problem), Status: o.Status})
+		out.Services = append(out.Services, apiService{Name: string(o.Name), Answered: o.OK, Failed: o.Failed, Problem: string(o.Problem), Status: o.Status, Misset: o.Misset})
 	}
 	apiAnswer(w, http.StatusOK, out)
 }

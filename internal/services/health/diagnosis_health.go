@@ -57,6 +57,7 @@ type diagOutside struct {
 	Failed   string `yaml:"failed"`
 	Problem  string `yaml:"problem,omitempty"`
 	Status   int    `yaml:"status,omitempty"`
+	Misset   bool   `yaml:"misset,omitempty"` // its address is none
 }
 
 var (
@@ -114,7 +115,7 @@ func (s *Service) diagHealth(out *diagnosis) error {
 		h.Trashes = append(h.Trashes, one)
 	}
 	for _, o := range r.Outside {
-		one := diagOutside{Service: string(o.Name), Answered: hour(o.OK), Failed: hour(o.Failed), Status: o.Status}
+		one := diagOutside{Service: string(o.Name), Answered: hour(o.OK), Failed: hour(o.Failed), Status: o.Status, Misset: o.Misset}
 		if !o.Failed.IsZero() {
 			one.Problem = oneOf(o.Problem, problems)
 		}
