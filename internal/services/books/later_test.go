@@ -78,3 +78,20 @@ func TestWatchGivesUp(t *testing.T) {
 		t.Errorf("read %d times in 4.5 s", n)
 	}
 }
+
+// Each look of Watch is told, when it begins and when it is over (#370).
+func TestOnPass(t *testing.T) {
+	w := newIntake(t)
+	var begun, over atomic.Int32
+	w.OnPass(func() func() {
+		begun.Add(1)
+		return func() { over.Add(1) }
+	})
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	w.Watch(ctx)
+	if begun.Load() == 0 || begun.Load() != over.Load() {
+		t.Errorf("%d begun, %d over", begun.Load(), over.Load())
+	}
+}

@@ -78,6 +78,9 @@ func (a *app) serve(ctx context.Context) error {
 	}
 	defer release()
 	a.noteKeys()
+	a.inbox.OnPass(a.chores.of(model.ChoreInbox))
+	a.books.OnPass(a.chores.of(model.ChoreBooks))
+	a.artists.OnPass(a.chores.of(model.ChoreArtists))
 	a.repairFirst(ctx, repairWait, a.changes.Repair)
 
 	ctx, cancel := context.WithCancel(ctx)
@@ -126,6 +129,7 @@ func (a *app) repairFirst(ctx context.Context, wait time.Duration, repair func()
 	a.repaired = make(chan struct{})
 	a.running.Go(func() {
 		defer close(a.repaired)
+		defer a.chores.begin(model.ChoreRepair)()
 		if err := repair(); err != nil {
 			slog.Error("repair unfinished changes", "err", err)
 		}
@@ -147,6 +151,7 @@ func (a *app) repairOthers() {
 			continue
 		}
 		a.running.Go(func() {
+			defer a.chores.begin(model.ChoreRepair)()
 			if err := service.Repair(); err != nil {
 				slog.Error("repair unfinished changes", "library", name, "err", err)
 			}
@@ -187,6 +192,7 @@ func (a *app) backup(ctx context.Context) {
 	defer tick.Stop()
 	second := a.newMirror()
 	for ctx.Err() == nil {
+		done := a.chores.begin(model.ChoreBackup)
 		// Before the copy, so that it holds no pictures whose time is over.
 		if err := a.library.ExpirePictures(); err != nil {
 			slog.Error("delete expired pictures", "err", err)
@@ -200,6 +206,7 @@ func (a *app) backup(ctx context.Context) {
 			slog.Error("delete expired answers", "err", err)
 		}
 		a.tellBackup()
+		done()
 		select {
 		case <-ctx.Done():
 			return

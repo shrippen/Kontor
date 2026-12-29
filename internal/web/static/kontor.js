@@ -16,11 +16,16 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
   const link = reload.getAttribute("href");
   const result = reload.matches("a") ? link : location.href;
 
+  let timer, asking = false, over = false;
+
+  // Every end of the asking comes here: the sign asks by itself again.
   function stop(message, tier) {
+    over = true;
     track.classList.remove("is-indeterminate");
     text.textContent = message;
     reload.hidden = false;
     if (tier) bar.dataset.tier = tier;
+    dispatchEvent(new Event("kontor:stopped"));
   }
 
   // The run is over: nothing is left to stop.
@@ -35,15 +40,23 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
     return res.json();
   }
 
+  // Nothing is asked in a hidden tab; back in it, at once.
   async function look() {
-    if (!strip.isConnected) return; // another page was swapped in
+    clearTimeout(timer);
+    // Not connected: another page was swapped in.
+    if (over || asking || document.hidden || !strip.isConnected) return;
+    asking = true;
     let state;
     try {
       state = await ask();
     } catch (e) {
       stop(strip.dataset.lost, "yellow");
       return;
+    } finally {
+      asking = false;
     }
+    // The sign in the header takes its numbers from here (activity.js).
+    if (state.activity) dispatchEvent(new CustomEvent("kontor:stand", { detail: state }));
     if (state.err) {
       end(strip.dataset.failed.replace("%s", function () { return state.err; }), "red");
       return;
@@ -59,9 +72,10 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
     const p = state.total ? Math.floor(state.read * 100 / state.total) : 0;
     bar.style.setProperty("--p", p + "%");
     if (state.total) text.textContent = strip.dataset.of.replace("%r", function () { return state.read.toLocaleString(lang); }).replace("%t", function () { return state.total.toLocaleString(lang); });
-    setTimeout(look, 2000);
+    timer = setTimeout(look, 2000);
   }
-  setTimeout(look, 2000);
+  document.addEventListener("visibilitychange", look, { signal: window.pageSignal });
+  timer = setTimeout(look, 2000);
 });
 
 // The button of a list of ticks says how many are picked; without this script it
