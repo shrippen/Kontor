@@ -12,6 +12,7 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/prepare"
+	"kontor/internal/wrkit"
 )
 
 // Result is an inbox folder with what its last search found.
@@ -28,39 +29,40 @@ type Result struct {
 	Originals int               // the files that preview takes from the inbox to the trash
 	// Archive is what the Cover Art Archive said for that preview, "" if it
 	// was not asked; ArchiveSum names the picture it gave.
-	Archive    model.ArchiveAnswer
-	ArchiveSum string
-	Album      string          // which album the preview is for
-	Replaces   string          // the library folder the preview puts in the trash (E-10), or ""
-	Joins      string          // the library folder the preview adds lacking tracks to (E-10), or ""
-	Doubts     []model.Doubt   // why that replacement is not proven better and whole (Z-12)
-	Computing  bool            // a preview of it waits or runs
-	Queued     bool            // its import, move, trash or split waits or runs
-	Storing    bool            // of those, its import: queued, ordered or in a pass
-	Auto       bool            // it is in auto and sure: Kontor imports it by itself
-	Divisible  bool            // the owner may ask to split it now (AskSplit)
-	Stale      bool            // the folder changed after the preview: a new one is needed
-	Dropped    bool            // a request from before a restart was not done: the folder changed
-	Source     Come            // the page it comes from (W-02); empty: not known
-	Searching  bool            // the owner asked for a new search that waits or runs
-	Next       time.Time       // when it is searched again by itself (W-01); zero: never
-	Failed     bool            // the last search failed; it is tried again
-	GivenUp    bool            // what the owner asked for was given up after restarts
-	Importing  bool            // a pass imports it just now
-	Blocked    Block           // why it is not imported by itself, though it is in auto and sure
-	onward     bool            // without a job, Kontor gets on with it by itself
-	Bootleg    bool            // from bootleg: never searched, keeps its own tags (E-03)
-	There      *There          // the album of the library it is in already, with both sounds (E-10); nil if none
-	release    model.Candidate // the release it stands for, see chosen
-	tagged     model.Candidate // the names in the tags of a bootleg
-	Cover      string          // the colour of its cover, "" none; see Service.Cover
-	CoverSum   string          // names that picture: another one, another sum
-	Paired     bool            // the owner assigned its files to tracks by hand (E-08)
-	Unpaired   bool            // he did, but the folder changed since: it holds no longer
-	void       int64           // previews up to this one are not to be stored (E-08)
-	assigned   model.Candidate // the release the owner assigned its files to
-	short      bool            // the preview lacks tracks of that release (E-09)
-	shut       bool            // folders of the library cannot be read, see importSure
+	Archive     model.ArchiveAnswer
+	ArchiveSum  string
+	Album       string          // which album the preview is for
+	PlanRelease string          // the release of the preview, "" for none or from own tags
+	Replaces    string          // the library folder the preview puts in the trash (E-10), or ""
+	Joins       string          // the library folder the preview adds lacking tracks to (E-10), or ""
+	Doubts      []model.Doubt   // why that replacement is not proven better and whole (Z-12)
+	Computing   bool            // a preview of it waits or runs
+	Queued      bool            // its import, move, trash or split waits or runs
+	Storing     bool            // of those, its import: queued, ordered or in a pass
+	Auto        bool            // it is in auto and sure: Kontor imports it by itself
+	Divisible   bool            // the owner may ask to split it now (AskSplit)
+	Stale       bool            // the folder changed after the preview: a new one is needed
+	Dropped     bool            // a request from before a restart was not done: the folder changed
+	Source      Come            // the page it comes from (W-02); empty: not known
+	Searching   bool            // the owner asked for a new search that waits or runs
+	Next        time.Time       // when it is searched again by itself (W-01); zero: never
+	Failed      bool            // the last search failed; it is tried again
+	GivenUp     bool            // what the owner asked for was given up after restarts
+	Importing   bool            // a pass imports it just now
+	Blocked     Block           // why it is not imported by itself, though it is in auto and sure
+	onward      bool            // without a job, Kontor gets on with it by itself
+	Bootleg     bool            // from bootleg: never searched, keeps its own tags (E-03)
+	There       *There          // the album of the library it is in already, with both sounds (E-10); nil if none
+	release     model.Candidate // the release it stands for, see chosen
+	tagged      model.Candidate // the names in the tags of a bootleg
+	Cover       string          // the colour of its cover, "" none; see Service.Cover
+	CoverSum    string          // names that picture: another one, another sum
+	Paired      bool            // the owner assigned its files to tracks by hand (E-08)
+	Unpaired    bool            // he did, but the folder changed since: it holds no longer
+	void        int64           // previews up to this one are not to be stored (E-08)
+	assigned    model.Candidate // the release the owner assigned its files to
+	short       bool            // the preview lacks tracks of that release (E-09)
+	shut        bool            // folders of the library cannot be read, see importSure
 }
 
 // Hit says whether an album that waited in prepare has a release now, sure or
@@ -232,6 +234,7 @@ func (s *Service) planOf(r *Result) (model.Change, error) {
 	planned, err := s.changes.Planned(r.Folder)
 	r.Plan, r.Originals = change.Originals(change.View(planned))
 	r.Album = change.Album(planned)
+	r.PlanRelease = wrkit.Get(change.Wanted(planned), model.TagReleaseID)
 	r.Replaces, r.Doubts = planned.Replaces, planned.Doubts
 	if len(planned.Joins) > 0 {
 		r.Joins = planned.Folder

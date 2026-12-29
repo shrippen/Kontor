@@ -596,6 +596,12 @@ inbox.refused: "Kontor kann nichts einlagern:"
 inbox.action: Aktion
 inbox.preview: "Vorschau erstellen"
 inbox.preview.again: "Vorschau neu erstellen"
+inbox.preview.add: "Vorschau als eigenes Album"
+inbox.drops: "Entfernt werden:"
+inbox.drops.tags: "%s Tags"
+inbox.drops.tags.one: "1 Tag"
+inbox.drops.images: "eingebettete Bilder aus %s Dateien"
+inbox.drops.images.one: "eingebettete Bilder aus 1 Datei"
 inbox.preview.then: "Danach siehst du, was sich ändert, und kannst einlagern."
 inbox.other: "MusicBrainz-Adresse oder -Nummer"
 inbox.plan: "%s Titel, Tags und Dateinamen ansehen"
@@ -1319,7 +1325,7 @@ arrival.building: Vorschau wird vorbereitet
 arrival.storing: Wird eingelagert
 arrival.moving: Wird verschoben
 arrival.preview.lane: "Unter „Mit Vorschau“ (preview) lagert Kontor nichts selbst ein."
-arrival.lane.move: "Nach %s verschieben"
+arrival.lane.move: "Nach „%s“ verschieben"
 arrival.busy: in Arbeit
 arrival.failed: hat nicht geklappt
 arrival.open: Einlagern hängt

@@ -140,7 +140,7 @@
     {{with .OldPreview}}<p class="callout callout-warn">{{t $l "inbox.oldpreview" .}}</p>{{end}}
     {{if $row.Shut}}<p class="callout callout-warn">{{t $l "inbox.why.shut"}}</p>{{end}}
     {{with .Import}}<p><span class="pill" data-state="{{pill .}}">{{t $l (print "inbox.import." .)}}</span></p>{{end}}
-    {{if and .Found.Candidates (not .Found.Problem) (not .Bootleg)}}{{$best := index .Found.Candidates 0}}{{$match := $row.Matched}}{{$more := add (len .Found.Candidates) -1}}{{if or $match.Key $best.ByFingerprint $best.Wide .Tied $more}}<p class="sub">{{if $match.Key}}<span class="pill" data-state="{{$match.State}}">{{t $l $match.Key}}</span> {{end}}{{if $best.ByFingerprint}}{{t $l "inbox.byfingerprint"}} {{end}}{{if $best.Wide}}{{t $l "inbox.bywide"}} {{end}}{{if .Tied}}{{t $l "inbox.tied"}} {{end}}{{if $more}}{{many $l "inbox.others" $more}}{{end}}</p>{{end}}{{end}}
+    {{if and .Found.Candidates (not .Found.Problem) (not .Bootleg)}}{{$best := index .Found.Candidates 0}}{{$match := $row.Matched}}{{$more := 0}}{{if .Askable}}{{$more = add (len .Found.Candidates) -1}}{{end}}{{if or $match.Key $best.ByFingerprint $best.Wide .Tied $more}}<p class="sub">{{if $match.Key}}<span class="pill" data-state="{{$match.State}}">{{t $l $match.Key}}</span> {{end}}{{if $best.ByFingerprint}}{{t $l "inbox.byfingerprint"}} {{end}}{{if $best.Wide}}{{t $l "inbox.bywide"}} {{end}}{{if .Tied}}{{t $l "inbox.tied"}} {{end}}{{if $more}}{{many $l "inbox.others" $more}}{{end}}</p>{{end}}{{end}}
     {{if .Unpaired}}<p class="callout callout-warn">{{t $l "pair.expired"}}</p>{{else if .Paired}}<p class="sub"><a href="{{pairURL .Found.Folder}}">{{t $l "pair.used"}}</a></p>{{end}}
     {{with .Blocked}}<p class="sub">{{if and (eq . "unchecked") $v.Scan.Running}}{{t $l "inbox.blocked.reading"}}{{else}}{{t $l (print "inbox.blocked." .)}}{{end}}</p>{{end}}
     {{if and (eq .Stage "yours") (or (eq .Import "running") (eq .Import "reverting"))}}<p class="sub">{{t $l "inbox.hung"}}</p>{{end}}
@@ -176,7 +176,8 @@
       {{with .Replaces}}<p class="callout callout-warn">{{t $l "inbox.replaces" .}}</p>{{end}}
       {{if .Doubts}}<div class="callout callout-warn" role="alert">{{if .Loses}}<p><span class="pill" data-state="bad">{{t $l "inbox.doubt.loses"}}</span></p>{{end}}<p>{{t $l "inbox.doubt.title"}}</p>
         <ul class="reasons">{{range .Doubts}}<li>{{if .Name}}{{t $l (print "inbox.doubt." .Kind) .Name}}{{else}}{{t $l (print "inbox.doubt." .Kind)}}{{end}}</li>{{end}}</ul></div>{{end}}
-      {{if .There}}{{if and .There.Twice (not .Replaces)}}<p class="callout callout-warn">{{t $l "inbox.there.twice"}}</p>{{end}}{{end}}{{end}}
+      {{if .There}}{{if and .There.Twice (not .Replaces)}}<p class="callout callout-warn">{{t $l "inbox.there.twice"}}</p>{{end}}{{end}}
+      {{$tags := $row.DroppedTags}}{{$images := $row.DroppedImages}}{{if or $tags $images}}<p class="sub">{{t $l "inbox.drops"}} {{if $tags}}{{many $l "inbox.drops.tags" $tags}}{{end}}{{if and $tags $images}}, {{end}}{{if $images}}{{many $l "inbox.drops.images" $images}}{{end}}.</p>{{end}}{{end}}
     {{if or .Plan .Computing .Queued}}{{if .Computing}}<p class="callout">{{t $l "inbox.computing"}}</p>
       {{else if .Queued}}<p class="callout">{{t $l "inbox.queued"}}</p>
       {{else if .Stale}}<p class="callout callout-warn">{{t $l "inbox.stale"}}</p>
@@ -189,15 +190,20 @@
 {{/* inbox-preview asks for a preview (view, row, result). Without one it is the
      next step; where the release is open, choosing it comes first. */}}
 {{define "inbox-preview"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}{{$next := $row.Next}}
-    {{if .Askable}}<form class="stack" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Found.Folder}}">
-      {{if eq $next "make"}}{{template "inbox-ask" (list $l $row $next)}}{{end}}
-      <div class="btn-row">{{if .Choices}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{range .Choices}}<option value="{{.Candidate.ReleaseID}}">{{.Candidate.Title}} – {{.Candidate.Artist}}{{if .Candidate.Year}} ({{.Candidate.Year}}){{end}}{{if .Candidate.Format}} · {{.Candidate.Format}}{{end}}{{if not .Candidate.Unscored}} · {{.Percent}} %{{end}}{{if .Candidate.Missing}} · {{t $l "inbox.missing" (num $l .Candidate.Missing)}}{{end}}{{if .Candidate.ByFingerprint}} · {{t $l "inbox.byfingerprint"}}{{end}}{{if .Candidate.Wide}} · {{t $l "inbox.bywide"}}{{end}}{{with .Apart}} · {{.}}{{end}}</option>{{end}}</select></label>{{end}}
+    {{if .Askable}}{{$label := "inbox.preview"}}{{$shown := .PlanRelease}}{{$album := .Album}}
+    {{if and .Plan (or .Replaces .Joins)}}<form method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Found.Folder}}"><input type="hidden" name="release" value="{{.PlanRelease}}"><input type="hidden" name="{{if .Replaces}}replace{{else}}join{{end}}" value="{{or .Replaces .Joins}}">
+      {{template "inbox-ask" (list $l "inbox.preview.again" $next)}}</form>{{$label = "inbox.preview.add"}}{{$next = ""}}{{$shown = ""}}
+    {{else if $row.Current}}{{$label = "inbox.preview.again"}}{{end}}
+    {{$entered := $shown}}{{range .Choices}}{{if eq .Candidate.ReleaseID $shown}}{{$entered = ""}}{{end}}{{end}}
+    <form class="stack" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{.Found.Folder}}">
+      {{if eq $next "make"}}{{template "inbox-ask" (list $l $label $next)}}{{end}}
+      <div class="btn-row">{{if or .Choices $entered}}<label><span class="sr-only">{{t $l "inbox.release"}}</span><select class="select" name="release">{{with $entered}}<option value="{{.}}" selected>{{$album}}</option>{{end}}{{range .Choices}}<option value="{{.Candidate.ReleaseID}}"{{if eq .Candidate.ReleaseID $shown}} selected{{end}}>{{.Candidate.Title}} – {{.Candidate.Artist}}{{if .Candidate.Year}} ({{.Candidate.Year}}){{end}}{{if .Candidate.Format}} · {{.Candidate.Format}}{{end}}{{if not .Candidate.Unscored}} · {{.Percent}} %{{end}}{{if .Candidate.Missing}} · {{t $l "inbox.missing" (num $l .Candidate.Missing)}}{{end}}{{if .Candidate.ByFingerprint}} · {{t $l "inbox.byfingerprint"}}{{end}}{{if .Candidate.Wide}} · {{t $l "inbox.bywide"}}{{end}}{{with .Apart}} · {{.}}{{end}}</option>{{end}}</select></label>{{end}}
       {{if not .Bootleg}}<label><span class="sr-only">{{t $l "inbox.other"}}</span><input class="input" type="text" name="other" size="34" placeholder="{{t $l "inbox.other"}}" autocomplete="off"></label>{{end}}</div>
-      {{if ne $next "make"}}{{template "inbox-ask" (list $l $row $next)}}{{end}}
+      {{if ne $next "make"}}{{template "inbox-ask" (list $l $label $next)}}{{end}}
       {{if not .Bootleg}}<div class="inbox-side"><button class="btn btn-outline btn-sm" formaction="/eingang/zuordnen">{{t $l "pair.start"}}</button></div>{{end}}</form>{{end}}{{end}}{{end}}
 
-{{/* inbox-ask is the button of inbox-preview, the first of its form, which Enter presses: (language, row, step). */}}
-{{define "inbox-ask"}}{{$l := index . 0}}{{$row := index . 1}}{{$next := index . 2}}<div class="{{if $next}}btn-row{{else}}inbox-side{{end}}"><button class="btn {{if $next}}btn-accent{{else}}btn-outline{{end}} btn-sm" data-preview>{{t $l (or (and $row.Current "inbox.preview.again") "inbox.preview")}}</button></div>
+{{/* inbox-ask is a button of inbox-preview for a preview; Enter presses the first of the row: (language, its words, step). */}}
+{{define "inbox-ask"}}{{$l := index . 0}}{{$next := index . 2}}<div class="{{if $next}}btn-row{{else}}inbox-side{{end}}"><button class="btn {{if $next}}btn-accent{{else}}btn-outline{{end}} btn-sm" data-preview>{{t $l (index . 1)}}</button></div>
       {{if $next}}<p class="sub">{{t $l "inbox.preview.then"}}</p>{{end}}{{end}}
 
 {{/* inbox-there is the album of the library a folder is in already: (language, result). */}}
