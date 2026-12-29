@@ -10,15 +10,16 @@ Text ihres Releases auf Gitea.
 The first version. Kontor takes in new music and audiobooks, tags and files them, and keeps the collection in order, next to Navidrome. Every change shows a preview first and can be taken back; only sure matches in `auto` are stored without asking.
 
 #### New
-- Inbox with four lanes (`auto`, `preview`, `prepare`, `bootleg`): searches MusicBrainz, on request also by the sound (AcoustID). Upload in the browser, ZIP files too. An album without a cover gets the one of its release from the Cover Art Archive, shown in the preview. The list renews itself and says when a preview or an import is done.
+- Inbox with four lanes (`auto`, `preview`, `prepare`, `bootleg`): searches MusicBrainz, on request also by the sound (AcoustID). Upload in the browser, ZIP files too. An album without a cover gets the one of its release from the Cover Art Archive, shown in the preview. The list renews itself, the row you work on stays in its place and names the next step. A preview MusicBrainz was too busy for is tried again.
 - Library: edit tags of one or many albums, choose covers and artist pictures, find and time lyrics, compute loudness, move albums by your own path rules. A run over many albums can be tried on five first and taken back as one.
 - Maintenance: incomplete, damaged and double albums, wrong file endings, names written in several ways, lossless files made from lossy ones. On request (`check_sound`) Kontor asks AcoustID at night whether tags and sound agree.
 - Better quality: lists lossy albums and fetches a lossless copy through a plugin; before it replaces one, the preview says what would be lost.
-- Audiobooks: joins several files into one m4b with chapters, takes data from Audible or MusicBrainz, keeps the shelf in order.
+- Audiobooks: upload in the browser, join several files into one m4b with chapters, take data from Audible or MusicBrainz, edit fields and cover on the shelf, keep the folders in order. On request Kontor says which volumes of a series are missing or announced.
 - New releases: watches artists, labels and series and fetches through plugins. Kontor comes with none.
 - Discover: similar artists, and studio albums your collection lacks.
 - Listen in the browser: albums, inbox, double albums, lyrics and audiobook chapters.
-- Search from every page (`Ctrl`+`K`) for pages, albums, artists, books and actions.
+- Search from every page (`Ctrl`+`K`) for pages, albums, artists, books and actions. `?` lists the keys.
+- Every page shows what Kontor is doing right now, and says errors in plain words.
 - "Origin" on the album page: why this release was chosen and where each field comes from.
 - History with undo for every change. After a crash Kontor repairs what it had begun.
 - Health page, regular report, daily copy of the database, on request to a second disk.
@@ -29,6 +30,7 @@ The first version. Kontor takes in new music and audiobooks, tags and files them
 #### Note
 - `read_only: true` is the default: Kontor changes no music file until you turn it off.
 - Nothing empties the trash but you.
+- Kontor lays a small hidden file into library and inbox (`.kontor-library`, `.kontor-inbox`), to tell them from a disk that is not mounted. Leave it there.
 - Have a backup of your music. Navidrome may lose ratings and playlists when folders are renamed.
 
 ### Deutsch
@@ -36,15 +38,16 @@ The first version. Kontor takes in new music and audiobooks, tags and files them
 Die erste Version. Kontor nimmt neue Musik und Hörbücher an, taggt und sortiert sie ein und pflegt die Sammlung, neben Navidrome. Jede Änderung zeigt vorher eine Vorschau und lässt sich zurücknehmen; nur sichere Treffer in `auto` lagert Kontor von selbst ein.
 
 #### Neu
-- Eingang mit vier Fächern (`auto`, `preview`, `prepare`, `bootleg`): Suche bei MusicBrainz, auf Wunsch auch über den Klang (AcoustID). Hochladen im Browser, auch als ZIP. Ein Album ohne Cover bekommt das seiner Ausgabe aus dem Cover Art Archive, die Vorschau zeigt es.
+- Eingang mit vier Fächern (`auto`, `preview`, `prepare`, `bootleg`): Suche bei MusicBrainz, auf Wunsch auch über den Klang (AcoustID). Hochladen im Browser, auch als ZIP. Ein Album ohne Cover bekommt das seiner Ausgabe aus dem Cover Art Archive, die Vorschau zeigt es. Die Liste erneuert sich, die Zeile, an der du arbeitest, bleibt an ihrem Platz und nennt den nächsten Schritt. War MusicBrainz überlastet, versucht Kontor die Vorschau noch einmal.
 - Bibliothek: Tags eines oder vieler Alben ändern, Cover und Künstlerbilder wählen, Liedtexte suchen und mit Zeiten versehen, Lautheit berechnen, Alben nach eigenen Pfadregeln umziehen. Ein Durchgang über viele Alben lässt sich erst an fünf ausprobieren und als Ganzes zurücknehmen.
 - Wartung: unvollständige, beschädigte und doppelte Alben, falsche Dateiendungen, verschieden geschriebene Namen, verlustfreie Dateien aus verlustbehafteten. Auf Wunsch (`check_sound`) fragt Kontor nachts AcoustID, ob Tags und Klang zusammenpassen.
 - Bessere Qualität: verlustbehaftete Alben auflisten und über ein Plugin eine verlustfreie Fassung holen; vor dem Ersetzen sagt die Vorschau, was verloren ginge.
-- Hörbücher: mehrere Dateien zu einer m4b mit Kapiteln zusammenfügen, Daten von Audible oder MusicBrainz, Ordnung im Regal.
+- Hörbücher: im Browser hochladen, mehrere Dateien zu einer m4b mit Kapiteln zusammenfügen, Daten von Audible oder MusicBrainz übernehmen, Angaben und Cover im Regal ändern, Ordner in Ordnung halten. Auf Wunsch sagt Kontor, welche Bände einer Reihe fehlen oder angekündigt sind.
 - Neues: Künstler, Labels und Reihen beobachten, über Plugins holen. Kontor bringt keines mit.
 - Entdecken: ähnliche Künstler und Studioalben, die der Sammlung fehlen.
 - Hineinhören im Browser: Alben, Eingang, doppelte Alben, Liedtexte und Hörbuchkapitel.
-- Suche auf jeder Seite (`Strg`+`K`) nach Seiten, Alben, Künstlern, Büchern und Aktionen.
+- Suche auf jeder Seite (`Strg`+`K`) nach Seiten, Alben, Künstlern, Büchern und Aktionen. `?` zeigt die Tasten.
+- Jede Seite zeigt, was Kontor gerade tut, und nennt Fehler in verständlichen Worten.
 - „Herkunft“ auf der Albumseite: warum diese Ausgabe gewählt wurde und woher jedes Feld stammt.
 - Verlauf mit „Rückgängig“ für jede Änderung. Nach einem Absturz bringt Kontor Angefangenes selbst in Ordnung.
 - Gesundheitsseite, regelmäßiger Bericht, tägliche Kopie der Datenbank, auf Wunsch auf eine zweite Platte.
@@ -55,4 +58,5 @@ Die erste Version. Kontor nimmt neue Musik und Hörbücher an, taggt und sortier
 #### Hinweis
 - Voreingestellt ist `read_only: true`: Kontor ändert keine Musikdatei, bis du es ausschaltest.
 - Den Papierkorb leerst nur du.
+- Kontor legt eine kleine versteckte Datei in Bibliothek und Eingang (`.kontor-library`, `.kontor-inbox`), um sie von einer nicht eingehängten Platte zu unterscheiden. Lass sie liegen.
 - Halte eine Sicherung deiner Musik bereit. Navidrome kann Wertungen und Playlisten verlieren, wenn Ordner anders heißen.
