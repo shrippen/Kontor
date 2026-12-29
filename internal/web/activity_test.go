@@ -53,8 +53,8 @@ func TestActivityNoSpareKinds(t *testing.T) {
 	}
 }
 
-// The progress of a run hangs on its row of words, which the tests above hold
-// to the services: no second list of names that a renamed job would miss.
+// These runs show how far they are. A new one that keeps count belongs here and
+// needs progress in its row; no test can tell that it does.
 func TestActivityProgressKinds(t *testing.T) {
 	want := []jobs.Kind{"download", "fix", "library.loudness", "library.many.run", "originals",
 		"originals.retire-all", "preview", "scan"}
@@ -491,7 +491,7 @@ func TestActivityVolumes(t *testing.T) {
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	server, in := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 	defer serveQueue(t, queues[in])("volumes.all", "Novels")()
-	if err := queues[in].Add(jobs.Job{Kind: "volumes.one", Key: "Novels\x00the sea", Run: func(context.Context) error { return nil }}); err != nil {
+	if err := queues[in].Add(jobs.Job{Kind: "volumes.one", Key: "Novels/the sea", Run: func(context.Context) error { return nil }}); err != nil {
 		t.Fatal(err)
 	}
 

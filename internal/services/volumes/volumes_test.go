@@ -111,6 +111,9 @@ func TestAsk(t *testing.T) {
 	if err := w.Ask("books", "weather "); err != nil {
 		t.Fatal(err)
 	}
+	if got := w.queue.List(); len(got) != 1 || got[0].Key != "books/weather" { // the API tells it
+		t.Errorf("queued %+v", got)
+	}
 	if got := w.of(t, "Weather"); !got.Waiting {
 		t.Errorf("queued: %+v", got)
 	}

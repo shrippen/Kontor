@@ -589,7 +589,7 @@ components:
             originals.retire, originals.retire-all, preview, recheck, store,
             tidy, volumes.all, volumes.one, waiting.check, waiting.discogs,
             waiting.read, watch.releases, watch.search]
-        key: { type: string, description: 'What the job is for, such as a folder or a change; may be ""' }
+        key: { type: string, description: 'What the job is for, such as a folder, a change or "library/series"; may be ""' }
         running: { type: boolean }
     Scan:
       type: object
