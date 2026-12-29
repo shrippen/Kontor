@@ -991,18 +991,24 @@ history.preview.at: "Vorschau:"
 inbox.resting: "Die Datenbank ist eine zurückgespielte Kopie. Was du seither zurückgenommen hast, weiß Kontor nicht mehr; deshalb lagert es nichts von selbst ein und holt nichts Neues; angefangene Downloads sind angehalten. Sieh nach, was unter „Von selbst“ (auto) liegt, verschiebe, was nicht in die Bibliothek soll, und gib es dann frei."
 inbox.resting.end: Wieder von selbst einlagern
 inbox.upload: Hochladen
-inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, einzelne Dateien oder ein ZIP; das packt Kontor aus. Er erscheint im Eingang erst, wenn alles übertragen ist, in der Liste kurz danach. Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Musik darunter, die Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
+inbox.upload.hint: "Wähle einen Ordner, auch mit CD-Unterordnern, einzelne Dateien oder ein ZIP; das packt Kontor aus. Er erscheint im Eingang erst, wenn alles übertragen ist, in der Liste kurz danach. Bricht es ab, bleibt nichts zurück. Versteckte Dateien kommen nicht mit; ist Ton darunter, den Kontor dort nicht fände, wird abgelehnt. Höchstens 50 GiB auf einmal."
 inbox.upload.lane.preview: "Das passt meist: Kontor sucht das Album und lagert erst ein, wenn du die Vorschau bestätigst."
 inbox.upload.lane.auto: "Ist Kontor sicher, lagert es ohne Rückfrage ein."
 inbox.upload.lane.prepare: "Für Alben, die MusicBrainz noch nicht kennt: Kontor sucht immer wieder."
 inbox.upload.lane.bootleg: "Für Mitschnitte ohne Eintrag: Kontor sucht nicht, die Tags bleiben."
 inbox.upload.lane: Fach
+inbox.upload.kind: Was
+inbox.upload.kind.music: Musik
+inbox.upload.kind.book: Hörbuch
+inbox.upload.book.preview: "Das passt meist: Kontor liest das Buch und lagert erst ein, wenn du die Vorschau bestätigst."
+inbox.upload.book.auto: "Nennen alle Dateien dieselbe ASIN, denselben Titel und Autor und passt die Länge zu Audible, lagert Kontor ohne Rückfrage ein. Sonst wartet das Buch."
 inbox.upload.name: "Ordnername (leer: wie der gewählte Ordner oder das ZIP)"
 inbox.upload.folder: Ordner
 inbox.upload.files: Oder Dateien, auch ein ZIP
 inbox.upload.send: Hochladen
 inbox.upload.landing: "Übertragen, wird abgelegt …"
 inbox.upload.done: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist."
+inbox.upload.done.book: "Hochgeladen. Das Buch erscheint in der Liste, sobald Kontor es gelesen hat."
 inbox.upload.done.bootleg: "Hochgeladen. Der Ordner erscheint in der Liste; bei „Bootlegs“ (bootleg) kann das 10 Minuten dauern."
 inbox.upload.done.prepare: "Hochgeladen. Der Ordner erscheint in der Liste, sobald er gesucht ist; warten in „Nochmal suchen“ (prepare) viele, dauert das länger."
 inbox.upload.lost: "Kontor antwortet nicht mehr. Der Ordner liegt entweder ganz im Eingang oder gar nicht; lade die Seite nach der Wartezeit neu."
@@ -1011,15 +1017,15 @@ inbox.upload.readonly: "Nicht hochgeladen: Kontor schreibt gerade nicht („nur 
 inbox.upload.nolane: "Nicht hochgeladen: Dieses Fach gibt es nicht."
 inbox.upload.noname: "Nicht hochgeladen: Einzelne Dateien brauchen einen Ordnernamen."
 inbox.upload.badname: "Nicht hochgeladen: Ein Name ist im Eingang nicht möglich (zu lang, beginnt mit einem Punkt oder enthält Sonderzeichen wie einen Schrägstrich). Welcher, steht im Log."
-inbox.upload.nomusic: "Nicht hochgeladen: Es ist keine Musikdatei dabei."
+inbox.upload.nomusic: "Nicht hochgeladen: Es ist keine Audiodatei dabei."
 inbox.upload.taken: "Nicht hochgeladen: In diesem Fach gibt es schon einen Ordner mit diesem Namen."
-inbox.upload.used: "Nicht hochgeladen: Unter diesem Namen lag hier schon ein anderes Album, das Kontor noch damit verbindet. Trag einen anderen Ordnernamen ein."
+inbox.upload.used: "Nicht hochgeladen: Unter diesem Namen lag hier schon etwas anderes, das Kontor noch damit verbindet. Trag einen anderen Ordnernamen ein."
 inbox.upload.full: "Nicht hochgeladen: Der Speicherplatz im Eingang reicht nicht."
 inbox.upload.toobig: "Nicht hochgeladen: Mehr als 50 GiB auf einmal gehen nicht."
 inbox.upload.onezip: "Nicht hochgeladen: Ein ZIP geht nur allein, ohne weitere Dateien."
 inbox.upload.badzip: "Nicht hochgeladen: Dieses ZIP kann Kontor nicht lesen. Es ist beschädigt oder ungewöhnlich gepackt; entpacke es selbst und lade den Ordner hoch."
 inbox.upload.lockedzip: "Nicht hochgeladen: Das ZIP hat ein Passwort. Entpacke es selbst und lade den Ordner hoch."
-inbox.upload.bigzip: "Nicht hochgeladen: Im ZIP steckt mehr, als ein Album haben kann (über 50 GiB, über 10 000 Dateien oder ungewöhnlich stark gepackt)."
+inbox.upload.bigzip: "Nicht hochgeladen: Im ZIP steckt zu viel (über 50 GiB, über 10 000 Dateien oder ungewöhnlich stark gepackt)."
 edit.title: "Tags ändern"
 edit.hint: "Vor dem Schreiben zeigt Kontor eine Vorschau."
 edit.album: "Ganzes Album"

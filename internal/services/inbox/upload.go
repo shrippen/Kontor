@@ -23,7 +23,7 @@ var (
 	// ErrBadName means a name could not be a file's in the inbox.
 	ErrBadName = errors.New("this name cannot be used in the inbox")
 	// ErrNoMusic means no audio file came.
-	ErrNoMusic = errors.New("there is no music among the files")
+	ErrNoMusic = errors.New("there is no audio among the files")
 	// ErrOneZIP means something else came beside a ZIP.
 	ErrOneZIP = errors.New("a ZIP has to come alone")
 	// What a ZIP is refused for.
@@ -45,14 +45,15 @@ type Upload struct {
 }
 
 // Take puts the files next gives, until io.EOF, into a new folder of a
-// lane (E-15) and returns the folder. name is the folder's; empty, it is
-// that of the folder chosen in the browser, or of the ZIP. A single ZIP is
+// lane (E-15) and returns the folder. A lane is one of the music, or the
+// folder of a library of audiobooks, e.g. "preview/Audiobooks". name is the
+// folder's; empty, it is that of the folder chosen in the browser, or of the ZIP. A single ZIP is
 // unpacked. Hidden files stay out (wanted).
 func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, error) {
 	if !s.Writes() {
 		return "", ErrReadOnly
 	}
-	if !slices.Contains(listed, lane) {
+	if !slices.Contains(listed, lane) && !slices.Contains(s.rules.Books, lane) {
 		return "", ErrNoLane
 	}
 	file, err := next()
@@ -73,7 +74,7 @@ func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, 
 	if name == "" {
 		return "", unnamed(next)
 	}
-	if strings.Contains(name, "/") || !usable(name) || hidden(name) || s.rules.ForBooks(lane+"/"+name) {
+	if !s.mayName(lane, name) {
 		return "", fmt.Errorf("%w: %q", ErrBadName, name)
 	}
 
@@ -91,6 +92,15 @@ func (s *Service) Take(lane, name string, next func() (Upload, error)) (string, 
 	}
 	err = s.changes.Receive(to, func(put change.Put) error { return putAll(put, chosen, file, alone) })
 	return to.Rel, ofDisk(err)
+}
+
+// mayName says whether a folder of a lane may have this name. In a lane of the
+// music it must not be the one of a library of audiobooks.
+func (s *Service) mayName(lane, name string) bool {
+	if strings.Contains(name, "/") || !usable(name) || hidden(name) {
+		return false
+	}
+	return !slices.Contains(listed, lane) || !s.rules.ForBooks(lane+"/"+name)
 }
 
 // sentAs tells from the first file how an album comes: chosen is the folder

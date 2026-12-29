@@ -33,7 +33,7 @@ asked:
     - SEND /eingang/eintragen folder=preview/Mixed
     - SEND /eingang/eintragen folder=preview/Nothing
     - SEND /eingang/eintragen folder=preview/Sea
-    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] library[,Novels & Plays] name
     - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
     - SEND /eingang/quelle folder=prepare/Fog source
     - SEND /eingang/quelle folder=prepare/Hit source
@@ -100,7 +100,7 @@ gone:
     - SEND /eingang/eintragen folder=preview/Mixed
     - SEND /eingang/eintragen folder=preview/Nothing
     - SEND /eingang/eintragen folder=preview/Sea
-    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] library[,Novels & Plays] name
     - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
     - SEND /eingang/quelle folder=prepare/Fog source
     - SEND /eingang/quelle folder=prepare/Hit source
@@ -166,7 +166,7 @@ held care:
     - SEND /eingang/eintragen folder=preview/Mixed
     - SEND /eingang/eintragen folder=preview/Nothing
     - SEND /eingang/eintragen folder=preview/Sea
-    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] library[,Novels & Plays] name
     - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
     - SEND /eingang/quelle folder=prepare/Fog source
     - SEND /eingang/quelle folder=prepare/Hit source
@@ -232,7 +232,7 @@ held carename:
     - SEND /eingang/eintragen folder=preview/Mixed
     - SEND /eingang/eintragen folder=preview/Nothing
     - SEND /eingang/eintragen folder=preview/Sea
-    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] library[,Novels & Plays] name
     - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
     - SEND /eingang/quelle folder=prepare/Fog source
     - SEND /eingang/quelle folder=prepare/Hit source
@@ -298,7 +298,7 @@ held length:
     - SEND /eingang/eintragen folder=preview/Mixed
     - SEND /eingang/eintragen folder=preview/Nothing
     - SEND /eingang/eintragen folder=preview/Sea
-    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] library[,Novels & Plays] name
     - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
     - SEND /eingang/quelle folder=prepare/Fog source
     - SEND /eingang/quelle folder=prepare/Hit source
@@ -364,7 +364,7 @@ held tags:
     - SEND /eingang/eintragen folder=preview/Mixed
     - SEND /eingang/eintragen folder=preview/Nothing
     - SEND /eingang/eintragen folder=preview/Sea
-    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] library[,Novels & Plays] name
     - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
     - SEND /eingang/quelle folder=prepare/Fog source
     - SEND /eingang/quelle folder=prepare/Hit source
@@ -444,7 +444,7 @@ writing:
     - SEND /eingang/eintragen folder=preview/Mixed
     - SEND /eingang/eintragen folder=preview/Nothing
     - SEND /eingang/eintragen folder=preview/Sea
-    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] name
+    - SEND /eingang/hochladen file lane[preview,auto,prepare,bootleg] library[,Novels & Plays] name
     - SEND /eingang/loeschen-alle lane[auto,preview,prepare,bootleg]
     - SEND /eingang/quelle folder=prepare/Fog source
     - SEND /eingang/quelle folder=prepare/Hit source

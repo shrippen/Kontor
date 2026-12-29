@@ -190,22 +190,23 @@ func (u unit) flaw(folder string) (model.BookProblem, string) {
 // units finds the books in the inbox: each folder below that of a library in
 // auto or preview, with all its subfolders. Audio files in the folder of the
 // library itself are a unit too, which is no book. there is false when the
-// inbox has no auto: it is not mounted. What cannot be read is the err of its
+// inbox has no lane: it is not mounted. What cannot be read is the err of its
 // unit alone.
 func (s *Service) units(ctx context.Context) (out map[string]unit, there bool, err error) {
 	out = map[string]unit{}
 	for _, lane := range bookLanes {
 		found, err := s.lane(ctx, lane, out)
-		if err != nil || !found && lane == model.LaneAuto {
+		if err != nil {
 			return nil, false, err
 		}
+		there = there || found
 	}
 	for folder, one := range out {
 		if one.err == nil && !sounds(one.files) {
 			delete(out, folder)
 		}
 	}
-	return out, true, ctx.Err()
+	return out, there, ctx.Err()
 }
 
 // lane adds the units of one lane; there is false when the inbox has none.

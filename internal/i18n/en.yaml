@@ -991,18 +991,24 @@ history.preview.at: "Preview:"
 inbox.resting: "The database is a copy that was put back. Kontor no longer knows what you have taken back since, so it takes in nothing and fetches nothing new by itself; downloads that had begun are paused. Look at what lies in “By itself” (auto), move what should not go into the library, then allow it again."
 inbox.resting.end: Take in by itself again
 inbox.upload: Upload
-inbox.upload.hint: "Choose a folder, also one with CD folders in it, single files, or a ZIP, which Kontor unpacks. It shows in the inbox only once everything has come, and in the list shortly after. If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
+inbox.upload.hint: "Choose a folder, also one with CD folders in it, single files, or a ZIP, which Kontor unpacks. It shows in the inbox only once everything has come, and in the list shortly after. If it breaks off, nothing stays behind. Hidden files are left out; if there is sound among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
 inbox.upload.lane.preview: "This usually fits: Kontor searches the album and stores it only once you confirm the preview."
 inbox.upload.lane.auto: "If Kontor is sure, it stores without asking."
 inbox.upload.lane.prepare: "For albums MusicBrainz does not know yet: Kontor searches again and again."
 inbox.upload.lane.bootleg: "For recordings without an entry: Kontor does not search, the tags stay."
 inbox.upload.lane: Lane
+inbox.upload.kind: What
+inbox.upload.kind.music: Music
+inbox.upload.kind.book: Audiobook
+inbox.upload.book.preview: "This usually fits: Kontor reads the book and stores it only once you confirm the preview."
+inbox.upload.book.auto: "If all files name the same ASIN, title and author and the length fits Audible, Kontor stores without asking. Else the book waits."
 inbox.upload.name: "Folder name (empty: that of the chosen folder or the ZIP)"
 inbox.upload.folder: Folder
 inbox.upload.files: Or files, also a ZIP
 inbox.upload.send: Upload
 inbox.upload.landing: "Sent, being put in place …"
 inbox.upload.done: "Uploaded. The folder shows in the list once it was searched."
+inbox.upload.done.book: "Uploaded. The book shows in the list once Kontor has read it."
 inbox.upload.done.bootleg: "Uploaded. The folder shows in the list; under “Bootlegs” (bootleg) that can take 10 minutes."
 inbox.upload.done.prepare: "Uploaded. The folder shows in the list once it was searched; that takes longer if many wait under “Search again” (prepare)."
 inbox.upload.lost: "Kontor no longer answers. The folder is in the inbox either whole or not at all; reload the page after the waiting time."
@@ -1011,15 +1017,15 @@ inbox.upload.readonly: "Not uploaded: Kontor does not write now (read-only)."
 inbox.upload.nolane: "Not uploaded: there is no such lane."
 inbox.upload.noname: "Not uploaded: single files need a folder name."
 inbox.upload.badname: "Not uploaded: a name cannot be used in the inbox (too long, starts with a dot, or holds special characters such as a slash). The log says which."
-inbox.upload.nomusic: "Not uploaded: there is no music file among them."
+inbox.upload.nomusic: "Not uploaded: there is no audio file among them."
 inbox.upload.taken: "Not uploaded: this lane has a folder of that name already."
-inbox.upload.used: "Not uploaded: another album lay here under this name, and Kontor still ties it to that. Enter another folder name."
+inbox.upload.used: "Not uploaded: something else lay here under this name, and Kontor still ties it to that. Enter another folder name."
 inbox.upload.full: "Not uploaded: the inbox has not enough space left."
 inbox.upload.toobig: "Not uploaded: more than 50 GiB at once is not possible."
 inbox.upload.onezip: "Not uploaded: a ZIP has to come alone, without other files."
 inbox.upload.badzip: "Not uploaded: Kontor cannot read this ZIP. It is damaged or packed in an unusual way; unpack it yourself and upload the folder."
 inbox.upload.lockedzip: "Not uploaded: the ZIP has a password. Unpack it yourself and upload the folder."
-inbox.upload.bigzip: "Not uploaded: the ZIP holds more than an album can (over 50 GiB, over 10,000 files, or packed unusually small)."
+inbox.upload.bigzip: "Not uploaded: the ZIP holds too much (over 50 GiB, over 10,000 files, or packed unusually small)."
 edit.title: "Edit tags"
 edit.hint: "Kontor shows a preview before it writes."
 edit.album: "Whole album"
