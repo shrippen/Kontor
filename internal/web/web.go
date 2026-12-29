@@ -137,7 +137,7 @@ func Handler(p Parts) http.Handler {
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("GET "+oidcPath, s.oidcStart)
 	mux.HandleFunc("GET "+oidcReturnPath, s.oidcReturn)
-	mux.HandleFunc("POST /abmelden", s.signOut)
+	mux.HandleFunc("POST "+signOutPath, s.signOut)
 	mux.HandleFunc("GET "+statePath, s.scanState)
 	mux.HandleFunc("GET "+activityPath, s.activityPage)
 	s.lyricsRoutes(mux)

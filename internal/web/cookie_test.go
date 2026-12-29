@@ -89,6 +89,27 @@ func TestCookieOutGoes(t *testing.T) {
 	t.Error("the mark stays")
 }
 
+// Whose sign-in is over already leaves the mark as well.
+func TestCookieOutOfEnded(t *testing.T) {
+	server := site(t)
+	res := ask(t, server, overHTTP, http.MethodPost, "/abmelden", nil)
+	got := res.Cookies()
+	if res.Header.Get("Location") != "/anmelden" || len(got) != 1 || got[0].Name != outCookie || got[0].MaxAge <= 0 {
+		t.Errorf("%d %v", res.StatusCode, got)
+	}
+}
+
+// The sign-in page takes the mark from who is signed in, e.g. from a sign-out
+// over HTTP while HTTPS is still signed in.
+func TestCookieOutGoesSignedIn(t *testing.T) {
+	server := site(t)
+	sent := []*http.Cookie{{Name: plainCookie, Value: tokens[server]}, {Name: outCookie, Value: "1"}}
+	got := ask(t, server, overHTTP, http.MethodGet, "/anmelden", nil, sent...).Cookies()
+	if len(got) != 1 || got[0].Name != outCookie || got[0].MaxAge >= 0 {
+		t.Errorf("%v", got)
+	}
+}
+
 // Only the name that fits the request counts: a plain cookie, which a
 // neighbour could plant, is nothing over HTTPS.
 func TestCookieRead(t *testing.T) {
