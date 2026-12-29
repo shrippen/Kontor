@@ -143,4 +143,4 @@
 {{define "volume-missing"}}{{$l := index . 0}}{{with index . 1}}<a href="{{.URL}}" rel="noreferrer" title="{{.Title}}">{{t $l "volumes.missing" .Part}}</a>{{end}}{{end}}
 
 {{/* volumes-wait shows the page anew once Audible has answered: (language, address). */}}
-{{define "volumes-wait"}}{{$l := index . 0}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/await.js" defer></script><p class="callout" aria-live="polite" data-await>{{t $l "volumes.asking"}} <a href="{{index . 1}}">{{t $l "edit.reload"}}</a></p>{{end}}
+{{define "volumes-wait"}}{{$l := index . 0}}{{template "await" (list $l (t $l "volumes.asking") (index . 1))}}{{end}}
