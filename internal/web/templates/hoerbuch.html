@@ -8,7 +8,7 @@
 {{if not .Problem}}{{/* The first button of a form is the one Enter presses: it must not take the book in. */}}<button form="buch" formaction="/eingang/hoerbuch/speichern" formnovalidate hidden></button>{{end}}
 {{if .Refused}}<p class="callout callout-warn" role="alert">{{t $l (print "arrival.refused." .Refused)}}</p>{{end}}
 {{with .Newer}}<p class="callout callout-warn" role="alert">{{t $l "arrival.newer"}} {{range $i, $f := .}}{{if $i}}, {{end}}{{t $l (print "arrival.data.field." $f)}}{{end}}.</p>{{end}}
-{{if .Problem}}<p class="callout callout-warn">{{t $l (print "arrival.problem." .Problem)}}{{if .Flaw}} <code>{{.Flaw}}</code>{{end}}</p>{{end}}
+{{if .Problem}}<div class="callout callout-warn"><p>{{t $l (print "arrival.problem." .Problem)}}{{if .Flaw}}{{template "flaw-code" (list $l .Flaw)}}{{end}}</p>{{with .Flaw}}{{template "flaw-said" (list $l .)}}{{end}}</div>{{end}}
 {{if .Moving}}<p class="callout" role="status">{{t $l "arrival.moving"}} <a href="/eingang">{{t $l "nav.inbox"}}</a></p>{{end}}
 {{if .Open}}<p class="callout callout-warn">{{t $l "arrival.stuck"}} <a href="/verlauf/{{.Open}}">{{t $l "history.change" (str .Open)}}</a></p>{{end}}
 {{with .Failed}}{{template "problem" (list $l (plainErr $l .))}}{{end}}

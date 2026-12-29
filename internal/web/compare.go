@@ -56,12 +56,12 @@ func (s *server) comparePage(w http.ResponseWriter, r *http.Request) {
 	folder := folderOf(r)
 	entry, err := s.library.Album(folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	found, err := s.library.Comparison(folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := compareData{Album: entry.Album, Comparison: found, Empty: r.URL.Query().Has(sameKey)}
@@ -97,7 +97,7 @@ func (s *server) fetchCompared(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := folderOf(r)
 	if err := s.library.AskCompare(folder, r.PostFormValue(otherField)); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, compareURL(folder), http.StatusSeeOther)
@@ -112,7 +112,7 @@ func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
 	folder := folderOf(r)
 	cleared, ticked, err := s.boxes(folder, r.PostForm)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	tag, guard := r.PostFormValue(guardName), library.GuardField
@@ -120,7 +120,7 @@ func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
 		tag, guard = r.PostFormValue(freeName), library.FreeField
 	}
 	if err := s.library.SetKept(folder, tag, guard); err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 
@@ -179,9 +179,12 @@ func (s *server) take(w http.ResponseWriter, r *http.Request) {
 }
 
 // compareError says why MusicBrainz was asked in vain.
-func compareError(lang i18n.Lang, err error) string {
+func compareError(lang i18n.Lang, err error) problemText {
 	if errors.Is(err, library.ErrNoEntry) {
-		return i18n.T(lang, "compare.gone")
+		return problemText{Said: i18n.T(lang, "compare.gone")}
 	}
-	return i18n.T(lang, "compare.failed", err.Error())
+	if p := plainErr(lang, err); p.Known() {
+		return led("compare.failed", p)
+	}
+	return problemText{Said: i18n.T(lang, "compare.failed"), Original: err.Error()}
 }

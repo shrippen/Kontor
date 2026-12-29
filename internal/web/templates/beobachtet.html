@@ -7,7 +7,7 @@
 <section id="suche"><h2 class="h-label">{{t $l "watch.search"}}</h2>
   <div class="stack">
   <form class="btn-row" method="post" action="/kuenstler/suchen">{{$what := .What}}<label><span class="sr-only">{{t $l "watch.what"}}</span><select class="select" name="was">{{range .Whats}}<option value="{{.}}"{{if eq . $what}} selected{{end}}>{{t $l (print "watch.what." .)}}</option>{{end}}</select></label><label><span class="sr-only">{{t $l "watch.search"}}</span><input class="input" type="search" name="suche" value="{{.Query}}" required></label><button class="btn btn-accent btn-sm">{{t $l "watch.find"}}</button></form>
-  {{if .Search.Failed}}<p class="callout callout-warn">{{t $l "history.refused" (editError $l .Search.Failed)}}</p>{{end}}
+  {{if .Search.Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Search.Failed)))}}{{end}}
   {{if .Search.Waiting}}{{template "await" (list $l (t $l "watch.waiting") "")}}{{end}}
   {{if .Search.Done}}{{if .Search.Found}}<div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l (print "watch.what." .What)}}</th><th>{{t $l "watch.comment"}}</th><th>{{t $l "watch.country"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
@@ -35,7 +35,7 @@
     </div></details>
   {{else}}<p class="sub">{{t $l "watch.nobody"}}</p>{{end}}</section>
 
-{{if .Unread}}<p class="callout callout-warn">{{t $l "watch.unread" .Unread.Error}}</p>{{end}}
+{{if .Unread}}{{template "problem" (list $l (led "watch.unread" (plainErr $l .Unread)))}}{{end}}
 {{if .All}}<section id="vorschlaege"><h2 class="h-label">{{t $l "watch.suggestions"}}</h2>
   <p class="sub">{{if .Favourites}}{{t $l "watch.suggested" (num $l .All)}}{{else}}{{t $l "watch.suggested.albums" (num $l .All)}}{{end}}</p>
   <form class="stack" method="post" action="/kuenstler/beobachten">

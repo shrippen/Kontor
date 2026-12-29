@@ -43,7 +43,7 @@ func (d rulesData) FitsNow() int { return d.Albums - d.OffNow }
 func (d rulesData) Open() bool { return d.Done || d.Stale || d.Wrong != "" }
 
 func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
-	data, ok := s.startRules(w, s.library.RulesText)
+	data, ok := s.startRules(w, r, s.library.RulesText)
 	if !ok {
 		return
 	}
@@ -52,7 +52,7 @@ func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 	data.Shown, err = s.library.Shown(data.Text)
 	data.Counting = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Counting && !errors.Is(err, library.ErrRules) {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	s.render(w, r, "regeln", "rules.title", data)
@@ -60,10 +60,10 @@ func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 
 // startRules is the form of a page of rules before anything was sent; false if
 // it answered.
-func (s *server) startRules(w http.ResponseWriter, read func() (library.RuleText, error)) (rulesData, bool) {
+func (s *server) startRules(w http.ResponseWriter, r *http.Request, read func() (library.RuleText, error)) (rulesData, bool) {
 	text, err := read()
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return rulesData{}, false
 	}
 	return rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread}, true
@@ -105,7 +105,7 @@ func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave
 	case errors.Is(err, library.ErrOutdated):
 		data.Stale = true
 	case err != nil:
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	default:
 		http.Redirect(w, r, page.path, http.StatusSeeOther)
@@ -137,12 +137,12 @@ func (s *server) tryRules(w http.ResponseWriter, r *http.Request) {
 }
 
 // tried takes in how trying the rules went; false if it answered.
-func (s *server) tried(w http.ResponseWriter, data *rulesData, err error) bool {
+func (s *server) tried(w http.ResponseWriter, r *http.Request, data *rulesData, err error) bool {
 	switch {
 	case errors.Is(err, library.ErrRules):
 		data.Wrong = whyWrong(err)
 	case err != nil:
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return false
 	default:
 		data.Done = true
@@ -153,7 +153,7 @@ func (s *server) tried(w http.ResponseWriter, data *rulesData, err error) bool {
 // showTried shows what the rules of the form would do.
 func (s *server) showTried(w http.ResponseWriter, r *http.Request, data rulesData) {
 	found, err := s.library.Try(data.Text)
-	if !s.tried(w, &data, err) {
+	if !s.tried(w, r, &data, err) {
 		return
 	}
 	data.Trial = found // empty when the rules do not work

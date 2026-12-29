@@ -4,7 +4,7 @@
 <div class="stack">
 {{if .Taken}}<p class="callout callout-warn" role="status">{{t $l "ending.taken" .Taken}}</p>
 {{else if .Long}}<p class="callout callout-warn" role="status">{{t $l "ending.long" .Long}}</p>
-{{else if .Failed}}<p class="callout callout-warn" role="status">{{t $l "history.refused" (editError $l .Failed)}}</p>{{end}}
+{{else if .Failed}}<div role="status">{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}</div>{{end}}
 {{if .Waiting}}{{template "await" (list $l (t $l "edit.waiting") (endingURL .Folder))}}
 {{else if not .Files}}<p class="callout" role="status">{{t $l "ending.none"}}</p>
 {{else}}

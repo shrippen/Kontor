@@ -52,7 +52,7 @@ func (s *server) endingPage(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get("album")
 	ending, err := s.library.Ending(folder)
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	data := endingData{Folder: folder, Ending: ending}
@@ -91,7 +91,7 @@ func (s *server) writeEnding(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) toEnding(w http.ResponseWriter, r *http.Request, folder string, err error) {
 	if err != nil {
-		s.fail(w, err)
+		s.fail(w, r, err)
 		return
 	}
 	http.Redirect(w, r, endingURL(folder), http.StatusSeeOther)

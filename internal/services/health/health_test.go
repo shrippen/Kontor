@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -329,5 +330,20 @@ func TestSmallCopyDisk(t *testing.T) {
 	w.disks[w.dirs[KindLibrary]] = w.disks[dir]
 	if got := w.measure(); got.LowDisks() != 1 {
 		t.Errorf("%+v", got.Disks)
+	}
+}
+
+// What a driver reads in a refusal replaces the status heard just before, also
+// when the next run brings both again.
+func TestHeardPro(t *testing.T) {
+	w := newWorld(t)
+	for range 2 {
+		w.Heard(model.ServiceMusicBrainz, model.OutsideStatus, 403)
+		w.Heard(model.ServiceMusicBrainz, model.OutsidePro, 403)
+		got := w.report().Outside
+		if !slices.ContainsFunc(got, func(o model.Outside) bool { return o.Name == model.ServiceMusicBrainz && o.Problem == model.OutsidePro }) {
+			t.Fatalf("heard %+v", got)
+		}
+		w.now = w.now.Add(2 * again)
 	}
 }

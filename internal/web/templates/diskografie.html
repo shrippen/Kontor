@@ -5,7 +5,7 @@
 {{if .Portrait}}<a class="btn btn-outline btn-sm" href="{{portraitURL .ID}}">{{t $l "pictures.artist"}}</a>{{end}}<form method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-sm {{if and .Watched .Asked.IsZero}}btn-accent{{else}}btn-outline{{end}}">{{if .Asked.IsZero}}{{t $l "watch.load"}}{{else}}{{t $l "watch.ask"}}{{end}}</button></form></div></div>
 {{template "news-tabs" $}}
 <div class="stack">
-{{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" (editError $l .Failed)}}</p>{{end}}
+{{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
 {{if .Asking}}{{template "await" (list $l (t $l "watch.waiting") "")}}{{end}}
 
 {{if .All}}<div><p>{{t $l "watch.have" (num $l .Have) (num $l .All)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Have .All}}%"></i></div></div>

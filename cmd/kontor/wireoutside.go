@@ -96,7 +96,9 @@ func newLastfm() *lastfm.Client {
 	if key == "" {
 		return nil // see noteKeys
 	}
-	return lastfm.New(nil, key)
+	client := lastfm.New(nil, key)
+	client.OnPro(heardPro)
+	return client
 }
 
 // useGenres has the planner ask Last.fm for genres, as far as the settings ask
