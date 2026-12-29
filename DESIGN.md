@@ -132,10 +132,10 @@ Farbe steht nie allein; der Zustand ist immer auch ausgeschrieben.
 ## Tastatur
 
 `Strg`+`K` (Mac: `Cmd`+`K`) oder „Suchen“ im Kopf öffnet die Suche über alles: Pfeile wählen,
-`Enter` öffnet, `Esc` schließt. `/` suchen (wo die Seite ein Suchfeld hat), `J` / `K` nächstes / voriges Album (Bibliothek,
+`Enter` öffnet, `Esc` schließt. `?` oder der Knopf „?“ im Kopf (nicht am Handy) öffnet die Liste der Kürzel, die auf der Seite gelten; ihre Zeilen stehen mit denen aus „So arbeitet der Eingang“ in `internal/web/keyhelp.go`. `/` suchen (wo die Seite ein Suchfeld hat), `J` / `K` nächstes / voriges Album (Bibliothek,
 Eingang: jede Zeile, auch Hörbücher). Im Eingang an der Zeile mit dem Fokus: `Enter` klappt sie
 auf, in der offenen Vorschau (beim Hörbuch: seine Seite); am Album `1` bis `9` Treffer wählen,
-`X` auswählen. `P` hält an, was spielt, und spielt es wieder. Beim Bearbeiten von Liedtexten setzt `Strg+Enter` im Textfeld die laufende Zeit vor die Zeile (auch als Knopf). Einlagern, Rückgängig und Löschen haben kein Kürzel. Nur `Enter` lädt die Seite neu, wie
+`X` oder Leertaste auswählen. Ist etwas ausgewählt, macht `Umschalt+Enter` die Vorschau für gewählte. `P` hält an, was spielt, und spielt es wieder. Beim Bearbeiten von Liedtexten setzt `Strg+Enter` im Textfeld die laufende Zeit vor die Zeile (auch als Knopf). Einlagern, Rückgängig und Löschen haben kein Kürzel. Nur `Enter` lädt die Seite neu, wie
 der Knopf „Vorschau erstellen“. In Eingabefeldern und mit Strg, Alt oder Meta gilt von den übrigen keines.
 
 ## Sprache

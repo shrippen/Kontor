@@ -112,6 +112,10 @@ func fieldsOf(name string, values []string) (out []formValue) {
 func shownNames(list []named) []named  { return list[:min(len(list), namesShown)] }
 func foldedNames(list []named) []named { return list[min(len(list), namesShown):] }
 
+// shownFiles and foldedFiles cut a list of file names the same way.
+func shownFiles(names []string) []string  { return names[:min(len(names), namesShown)] }
+func foldedFiles(names []string) []string { return names[min(len(names), namesShown):] }
+
 // inboxPlace is a folder of the inbox, with or without "inbox/" before it, as
 // model.Place writes it.
 func inboxPlace(folder string) string {

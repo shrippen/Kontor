@@ -38,6 +38,8 @@ var funcs = template.FuncMap{
 	"briefly":      briefly,
 	"shownNames":   shownNames,
 	"foldedNames":  foldedNames,
+	"shownFiles":   shownFiles,
+	"foldedFiles":  foldedFiles,
 	"filesNamed":   filesNamed,
 	"trashed":      func(flow change.Flow) bool { return flow.To == model.RootTrash },
 	"placeName":    placeName,
