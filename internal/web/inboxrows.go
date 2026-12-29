@@ -88,6 +88,9 @@ func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt) inbo
 	}
 	out.All = out.Music + out.Books
 	out.markTwins()
+	for _, block := range [][]inboxRow{out.Ready, out.Yours, out.Working, out.Stored} {
+		newestFirst(block)
+	}
 	return out
 }
 

@@ -8,6 +8,15 @@
   const text = box.querySelector("[data-upload-text]");
   const button = form.querySelector("button");
 
+  // The sentence about the chosen lane shows, the others not.
+  // A browser that comes back to the page puts the choice back without a change.
+  const lane = form.querySelector("[data-lane]");
+  function say() {
+    for (const hint of form.querySelectorAll("[data-lane-hint]")) hint.hidden = hint.dataset.laneHint !== lane.value;
+  }
+  lane.addEventListener("change", say);
+  window.addEventListener("pageshow", say, { signal: window.pageSignal });
+
   function stop(why) {
     text.textContent = why;
     bar.dataset.tier = "red";

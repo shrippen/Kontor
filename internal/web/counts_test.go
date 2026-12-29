@@ -133,7 +133,7 @@ func TestMenuAgrees(t *testing.T) {
 		Steps: []model.Step{{Kind: model.StepCopy, From: from, To: to}}}); err != nil {
 		t.Fatal(err)
 	}
-	shows("/eingang", here("/eingang", "Eingang", "1"), "1 Ordner in auto", "schon eingelagert: 1")
+	shows("/eingang", here("/eingang", "Eingang", "1"), "1 Ordner im Eingang", "schon eingelagert: 1")
 
 	if err := watched.Add(model.Watched{ID: annID, Name: "Ann", Kind: model.WatchArtist, Since: "2020-01-01", Kinds: []string{model.KindAlbum}}); err != nil {
 		t.Fatal(err)

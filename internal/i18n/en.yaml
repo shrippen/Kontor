@@ -364,8 +364,8 @@ hint.book.folder: Folder does not fit the rules
 hint.book.folder.text: "The tags and the path rules of the library in kontor.yaml give another folder. Check the tags first: if they are wrong or incomplete, so is the wanted folder. Then you can pick books here for Kontor to move, or change the rule, which holds for all books. “Taken” means: another book lies or belongs there, in it or above it. Kontor does not move such books. What you can do is told below for each reason."
 hint.book.nopath: Tags not enough for the folder
 hint.book.nopath.text: "The path rules lack a tag, such as the author. You can add it to all audio files of the book."
-hint.book.asin: Without an ASIN
-hint.book.asin.text: "Without an ASIN the book cannot be told for sure at Audible. You can write it into all audio files of the book as the tag ASIN. Take the ASIN of this very edition: other narrators have another one."
+hint.book.asin: "Without an Audible number"
+hint.book.asin.text: "The ASIN is the number of the audiobook at Audible. Without it the book cannot be told for sure at Audible. You can write it into all audio files of the book as the tag ASIN. Take the ASIN of this very edition: other narrators have another one."
 hint.book.cover: No cover
 hint.book.cover.text: "Kontor finds no picture it can show in the folder or in the audio files. You can put a JPEG of at most 64 megapixels into the folder as cover.jpg. If a cover.jpg is there already, Kontor cannot read it: keep a copy before you replace it."
 hint.book.desc: desc.txt not in UTF-8
@@ -520,8 +520,8 @@ inbox.label.loses: "loses something"
 inbox.label.unproven: "not proven better"
 inbox.label.hung: "stuck: you have to act"
 inbox.chosen: "%s chosen"
-inbox.empty.music: "No music is waiting. Put a folder into auto, preview, prepare or bootleg, or upload it."
-inbox.empty.books: "No audiobook is waiting. Put each book as a folder of its own into auto, into the folder named like its library, e.g. auto/Audiobooks."
+inbox.empty.music: "No music is waiting. Put a folder into the inbox, e.g. into “With preview” (preview) or “By itself” (auto), or upload it. There are also “Search again” (prepare) and “Bootlegs” (bootleg)."
+inbox.empty.books: "No audiobook is waiting. Put each book as a folder of its own into “By itself” (auto), into the folder named like its library, e.g. auto/Audiobooks."
 inbox.label.unchecked: "not checked"
 inbox.label.lacking: "tracks lacking"
 inbox.label.taken: "target taken"
@@ -544,18 +544,20 @@ inbox.label.bootleg: Bootleg
 inbox.label.searching: being searched
 inbox.label.next: comes next
 inbox.book: Audiobook
-inbox.sum: "%s folders in auto, preview, prepare and bootleg; bootleg is not searched."
+inbox.sum: "%s folders in the inbox; “Bootlegs” (bootleg) are not searched."
 inbox.stored: "Still in the inbox, but stored already: %s"
-inbox.none: No folder in auto, preview, prepare and bootleg has been quiet yet.
-inbox.readonly: "The search runs in the background, once nothing was written to a folder for a while (quiet_for in kontor.yaml, else 30 s); if MusicBrainz cannot be reached, it tries again later. This page only shows what it stored; a folder not yet quiet, or not yet answered by MusicBrainz, is missing here. Folders in bootleg show unsearched, within 10 minutes of being quiet. Kontor searches the folders in prepare again and again, at most ten in each pass (every 10 minutes and after each write to auto or preview), so many new ones show little by little (waits: search_again in kontor.yaml, else after 1, 3 and 7 days, then every week). Kontor imports a sure album in auto by itself, once. Storing puts the originals in the trash; what is not stored stays in the inbox. You store any other album in two steps: \"Preview\" works out in the background what Kontor would change (choose a match, or enter a MusicBrainz ID or address), then the list of changes is behind \"Look\" or \"Compare\", and \"Store\" carries out exactly that list. Requests wait in a queue, also over a restart. The state shows once the import has begun. With the read-only switch on, nothing is stored and there are no buttons."
-inbox.others: Others
+inbox.none: "No folder in the inbox has been quiet yet."
+inbox.readonly: "The search runs in the background, once nothing was written to a folder for a while (quiet_for in kontor.yaml, else 30 s); if MusicBrainz cannot be reached, it tries again later. This page only shows what it stored; a folder not yet quiet, or not yet answered by MusicBrainz, is missing here. Folders in “Bootlegs” (bootleg) show unsearched, within 10 minutes of being quiet. Kontor searches the folders in “Search again” (prepare) again and again, at most ten in each pass (every 10 minutes and after each write to “By itself” (auto) or “With preview” (preview)), so many new ones show little by little (waits: search_again in kontor.yaml, else after 1, 3 and 7 days, then every week). Kontor imports a sure album in “By itself” by itself, once. Storing puts the stored files of the inbox in Kontor’s trash; what is not stored stays in the inbox. You store any other album in two steps: \"Create preview\" works out in the background what Kontor would change (choose a match, or enter a MusicBrainz address or number), then the list of changes is behind \"Look\" or \"Compare\", and \"Store\" carries out exactly that list. Requests wait in a queue, also over a restart. The state shows once the import has begun. With the read-only switch on, nothing is stored and there are no buttons."
+inbox.others: "%s other releases to choose from."
+inbox.others.one: "1 other release to choose from."
+inbox.goes: "Goes to:"
 inbox.searchmany: Search now
 inbox.searching: "Will be searched again shortly."
 inbox.next: "Next search: %s"
 inbox.failed: "Search failed; Kontor keeps trying."
 inbox.failed.next: "Search failed; next search: %s"
 inbox.unlisted: "Folders whose search fails: %s"
-inbox.hits: "Found in the waiting place (prepare), ready for the preview:"
+inbox.hits: "Found under “Search again” (prepare), ready for the preview:"
 inbox.source: Source
 inbox.source.url: "Address of the page the album comes from"
 inbox.source.keep: Keep and search
@@ -569,7 +571,7 @@ inbox.problem: Problem
 inbox.shut: "Kontor may not look into %s. Give it the right to read and enter the folder; then it searches by itself."
 inbox.odd: "%s is not an ordinary file (pipe, socket or device). Kontor does not read this folder; take it out."
 inbox.nothing: Nothing found
-inbox.nothing.do: Name a release or enter the album yourself.
+inbox.nothing.do: "Name the release at MusicBrainz or enter the album yourself."
 inbox.hung: "Not finished yet. If no Kontor command is working on it, remove the cause and restart Kontor; it is made up for at the start."
 inbox.blocked.held: "Cannot be stored while the note about the library holds."
 inbox.blocked.unchecked: "Not checked yet whether Kontor can write the library; reload the page. While Kontor is reading, that works only afterwards."
@@ -592,19 +594,36 @@ inbox.blocked.refused: "Not by itself: Kontor cannot write the library, see the 
 inbox.newlibrary: "The library is empty and not confirmed yet: Kontor stores nothing. If the empty folder is right, run once:"
 inbox.refused: "Kontor cannot store anything:"
 inbox.action: Action
-inbox.preview: Preview
-inbox.other: or ID / address
-inbox.plan: "Preview: %s files"
+inbox.preview: "Create preview"
+inbox.preview.again: "Create preview again"
+inbox.preview.add: "Preview as an album of its own"
+inbox.drops: "Will be removed:"
+inbox.drops.tags: "%s tags"
+inbox.drops.tags.one: "1 tag"
+inbox.drops.images: "embedded pictures from %s files"
+inbox.drops.images.one: "embedded pictures from 1 file"
+inbox.preview.then: "Then you see what will change, and can store."
+inbox.other: "MusicBrainz address or number"
+inbox.plan: "Show %s tracks, their tags and file names"
+inbox.plan.one: "Show 1 track, its tags and file name"
+inbox.plan.none: "Show tags and file names"
 inbox.previewmany: Preview chosen
 inbox.previewmany.hint: Folders with a current preview are skipped.
 inbox.lane: Target lane
+lane.auto: "By itself (auto)"
+lane.preview: "With preview (preview)"
+lane.prepare: "Search again (prepare)"
+lane.bootleg: "Bootlegs (bootleg)"
+inbox.since.today: "since today %s"
+inbox.since.yesterday: "since yesterday %s"
+inbox.since.days: "for %s days"
 inbox.movemany: Move
 inbox.trashmany: To the trash
 inbox.shelvehint: "Moving and deleting skips folders with a running preview; a stored folder goes to the trash only. A confirmation comes first."
 confirm.move: "Move %s folders?"
 confirm.trash: "Put %s folders in the trash?"
 confirm.undo: Every change can be taken back under "History"; nothing is deleted for good.
-confirm.lane.auto: "In auto Kontor stores a sure book by itself."
+confirm.lane.auto: "Under “By itself” (auto) Kontor stores a sure book without asking."
 confirm.yesmove: Yes, move
 confirm.yestrash: Yes, to the trash
 inbox.split: Split
@@ -637,21 +656,21 @@ inbox.computing: Preview is being worked out
 inbox.queued: Kontor is on it.
 inbox.oldpreview: "%s: The preview is out of date and would write into a misnamed file. Make a new preview."
 inbox.ending: "Wrong file ending: %s"
-inbox.ending.hint: "auto does not import this folder. On import the files get the right ending; in the inbox they keep their names. If one cannot, the folder cannot be imported."
+inbox.ending.hint: "“By itself” (auto) does not import this folder. On import the files get the right ending; in the inbox they keep their names. If one cannot, the folder cannot be imported."
 inbox.damaged: "Damaged files: %s"
-inbox.damaged.hint: "auto does not store this folder. Best get the files again; you can still store it by hand."
+inbox.damaged.hint: "“By itself” (auto) does not store this folder. Best get the files again; you can still store it by hand."
 inbox.damaged.cut: "the end is missing (of an MP3 perhaps only the last fraction of a second)"
 inbox.damaged.holed: "something in the middle is missing or altered"
 inbox.damaged.alien: "is not the format its name says"
 inbox.damaged.unread: "cannot be read; Kontor tries again each night"
-inbox.mixed: "Several albums in one folder, auto does not store it:"
+inbox.mixed: "Several albums in one folder, “By itself” (auto) does not store it:"
 inbox.mixed.group: "%s (%s tracks)"
 inbox.there: "Already in the library: %s"
 inbox.replace: "Replace (preview)"
 inbox.replaces: "%s goes to the trash and the new album takes its place; undo brings it back."
 inbox.join: "Add missing tracks (preview)"
-inbox.originals.one: "The originals go to the trash (1 file)."
-inbox.originals: The originals go to the trash (%s files).
+inbox.originals.one: "1 file of the inbox on the server goes to Kontor’s trash. Nothing changes on your device."
+inbox.originals: "%s files of the inbox on the server go to Kontor’s trash. Nothing changes on your device."
 inbox.joins: "The missing tracks go into the folder %s. What is there stays."
 inbox.trashed: "to the trash:"
 inbox.there.twice: Storing adds the album a second time.
@@ -672,7 +691,7 @@ inbox.tag.changed: changed
 inbox.store: Store
 inbox.release: Choose a release
 inbox.missing: "missing tracks: %s"
-inbox.bootleg: "Bootleg: keeps its tags and gets RELEASESTATUS=bootleg. First \"Preview\", then \"Store\" once you confirm."
+inbox.bootleg: "Bootleg: keeps its tags and gets RELEASESTATUS=bootleg. First \"Create preview\", then \"Store\" once you confirm."
 inbox.import.applied: stored
 inbox.import.undone: undone
 inbox.import.running: in progress
@@ -889,17 +908,21 @@ history.first.later: "Undo first:"
 history.first.open: "Finishes first:"
 history.planned: "Previewed %s"
 history.preview.at: "Preview:"
-inbox.resting: "The database is a copy that was put back. Kontor no longer knows what you have taken back since, so it takes in nothing and fetches nothing new by itself; downloads that had begun are paused. Look at what lies in “auto”, move what should not go into the library, then allow it again."
+inbox.resting: "The database is a copy that was put back. Kontor no longer knows what you have taken back since, so it takes in nothing and fetches nothing new by itself; downloads that had begun are paused. Look at what lies in “By itself” (auto), move what should not go into the library, then allow it again."
 inbox.resting.end: Take in by itself again
 inbox.upload: Upload
-inbox.upload.hint: "Choose a folder, also one with CD folders in it, single files, or a ZIP, which Kontor unpacks. It shows in the inbox only once everything has come, and in the list after the waiting time (quiet_for). If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
+inbox.upload.hint: "Choose a folder, also one with CD folders in it, single files, or a ZIP, which Kontor unpacks. It shows in the inbox only once everything has come, and in the list shortly after. If it breaks off, nothing stays behind. Hidden files are left out; if there is music among them that Kontor would not find, the upload is refused. At most 50 GiB at once."
+inbox.upload.lane.preview: "The default usually fits: Kontor searches the album and stores it only once you confirm the preview."
+inbox.upload.lane.auto: "If Kontor is sure, it stores without asking."
+inbox.upload.lane.prepare: "For albums MusicBrainz does not know yet: Kontor searches again and again."
+inbox.upload.lane.bootleg: "For recordings without an entry: Kontor does not search, the tags stay."
 inbox.upload.lane: Lane
 inbox.upload.name: "Folder name (empty: that of the chosen folder or the ZIP)"
 inbox.upload.folder: Folder
 inbox.upload.files: Or files, also a ZIP
 inbox.upload.send: Upload
 inbox.upload.landing: "Sent, being put in place …"
-inbox.upload.done: "Uploaded. The folder shows in the list once it was searched; in bootleg that can take 10 minutes, in prepare longer if many wait there."
+inbox.upload.done: "Uploaded. The folder shows in the list once it was searched; under “Bootlegs” (bootleg) that can take 10 minutes, under “Search again” (prepare) longer if many wait there."
 inbox.upload.lost: "Kontor no longer answers. The folder is in the inbox either whole or not at all; reload the page after the waiting time."
 inbox.upload.broken: "The upload broke off; nothing of it is in the inbox. The log says why, if Kontor knows."
 inbox.upload.readonly: "Not uploaded: Kontor does not write now (read-only)."
@@ -925,6 +948,7 @@ edit.mixed: "differs by track"
 edit.clear: "clear on all tracks"
 edit.ask: "Show preview"
 edit.preview: "Nothing is written yet. This would change:"
+edit.originals: "The originals go to the trash (%s files)."
 edit.undo: "Undo in the history brings them back."
 edit.write: "Write to the files"
 edit.again: "Enter other values"
@@ -956,7 +980,42 @@ edit.tag.DISCNUMBER: "Disc"
 edit.tag.TRACKNUMBER: "No."
 edit.tag.TITLE: "Title"
 edit.tag.ARTIST: "Artist"
-history.ask.undo: "If one of the files was changed since, nothing happens."
+edit.tag.ALBUMARTISTS: "Album artists one by one"
+edit.tag.ARTISTS: "Artists one by one"
+edit.tag.ALBUMARTIST_CREDIT: "Album artist as credited"
+edit.tag.ALBUMARTISTS_CREDIT: "Album artists as credited"
+edit.tag.ARTIST_CREDIT: "Artist as credited"
+edit.tag.ARTISTS_CREDIT: "Artists as credited"
+edit.tag.BARCODE: "Barcode"
+edit.tag.ISRC: "Recording code"
+edit.tag.COMPILATION: "Compilation"
+edit.tag.TRACKTOTAL: "Number of tracks"
+edit.tag.DISCTOTAL: "Number of discs"
+edit.tag.DISCSUBTITLE: "Name of the disc"
+edit.tag.GENRES: "Genres one by one"
+edit.tag.COMPOSER: "Composer"
+edit.tag.LYRICIST: "Lyricist"
+edit.tag.CONDUCTOR: "Conductor"
+edit.tag.PERFORMER: "Performer"
+edit.tag.PRODUCER: "Producer"
+edit.tag.ENGINEER: "Engineer"
+edit.tag.REMIXER: "Remixer"
+edit.tag.BPM: "Tempo"
+edit.tag.INITIALKEY: "Key"
+edit.tag.REPLAYGAIN_TRACK_GAIN: "Loudness of the track"
+edit.tag.REPLAYGAIN_TRACK_PEAK: "Peak of the track"
+edit.tag.REPLAYGAIN_ALBUM_GAIN: "Loudness of the album"
+edit.tag.REPLAYGAIN_ALBUM_PEAK: "Peak of the album"
+edit.tag.R128_TRACK_GAIN: "Loudness of the track"
+edit.tag.R128_ALBUM_GAIN: "Loudness of the album"
+edit.tag.MUSICBRAINZ_ALBUMID: "MusicBrainz number of the album"
+edit.tag.MUSICBRAINZ_RELEASEGROUPID: "MusicBrainz number of the release group"
+edit.tag.MUSICBRAINZ_ARTISTID: "MusicBrainz number of the artist"
+edit.tag.MUSICBRAINZ_ALBUMARTISTID: "MusicBrainz number of the album artist"
+edit.tag.MUSICBRAINZ_TRACKID: "MusicBrainz number of the recording"
+edit.tag.MUSICBRAINZ_RELEASETRACKID: "MusicBrainz number of the track"
+edit.tag.MUSICBRAINZ_ALBUMCOMMENT: "Note on the edition"
+history.ask.undo: "If you changed the files since, Kontor refuses and leaves everything as it is."
 history.ask.retry: "The change got stuck. What it has done so far goes back; it is not carried on. First remove what is in the way."
 history.safe: "Nothing is deleted for good. Taking back cannot be reversed itself."
 history.note: "Reason: %s"
@@ -1265,8 +1324,8 @@ arrival.ready: preview ready
 arrival.building: Preview is being prepared
 arrival.storing: Being stored
 arrival.moving: Being moved
-arrival.preview.lane: "In preview Kontor stores nothing by itself."
-arrival.lane.move: "Move to %s"
+arrival.preview.lane: "Under “With preview” (preview) Kontor stores nothing by itself."
+arrival.lane.move: "Move to “%s”"
 arrival.busy: in the works
 arrival.failed: did not work
 arrival.open: storing is stuck
@@ -1280,8 +1339,8 @@ arrival.held.owner: begun by you
 arrival.held.unread: not all read
 arrival.held.tried: tried before
 arrival.held.folders: check the folders
-arrival.held.asin: no ASIN
-arrival.held.asins: ASIN does not fit
+arrival.held.asin: "no Audible number (ASIN)"
+arrival.held.asins: "Audible number (ASIN) does not fit"
 arrival.held.tags: tags do not suffice
 arrival.held.twin: maybe a duplicate
 arrival.held.library: library shut
@@ -1389,7 +1448,7 @@ arrival.data.field.authors: Authors
 arrival.data.field.narrators: Narrators
 arrival.data.field.series: Series and part
 arrival.data.field.year: Year
-arrival.data.field.asin: ASIN
+arrival.data.field.asin: "Number at Audible (ASIN)"
 arrival.data.field.language: Language
 arrival.data.field.about: Description
 arrival.data.release: Search MusicBrainz
@@ -1483,7 +1542,7 @@ compare.hint: "Kontor gets the entry and shows field by field what differs. Noth
 compare.ask: "Compare"
 compare.ask.other: "Get this entry"
 compare.other: "Another release"
-compare.release: "Address or ID at MusicBrainz"
+compare.release: "Address or number at MusicBrainz"
 compare.noid: "This album names no entry at MusicBrainz."
 compare.waiting: "Kontor is asking MusicBrainz."
 compare.entry: "Entry at MusicBrainz"
@@ -1752,7 +1811,7 @@ history.run.done.lyrics: "Wrote lyrics of %s albums"
 hint.loudness: No loudness
 hint.loudness.text: "Some or all tracks lack a loudness value (ReplayGain, R128 for Opus). Proposal: compute it, look at it, write it."
 loud.title: Loudness
-loud.album: Compute loudness
+loud.album: "Compute loudness (even volume)"
 loud.all: Compute for all
 loud.write: "Write %s albums"
 loud.measuring: "%s of %s tracks measured"
@@ -1779,7 +1838,7 @@ loud.other.left: "Written, though another disc of the album failed. Take the run
 loud.none: "What computing loudness finds appears here."
 loud.off: "Not possible now: read-only, or ffmpeg is missing."
 loud.about: Measuring and writing
-loud.sub: "Measuring only reads. Only the loudness tags are written, the sound stays."
+loud.sub: "With these values a player plays all tracks at the same volume. Measuring only reads. Only the loudness tags are written, the sound stays."
 loud.undo: "Take it back in the history."
 doubles.title: Same recordings
 doubles.count: "Groups: %s"

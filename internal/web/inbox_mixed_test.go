@@ -30,8 +30,8 @@ func TestInboxMixed(t *testing.T) {
 	server, _ := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)
 
 	for lang, want := range map[string]string{
-		"de": "Mehrere Alben in einem Ordner, auto lagert ihn nicht ein: Fog (2 Titel), Sea (3 Titel)",
-		"en": "Several albums in one folder, auto does not store it: Fog (2 tracks), Sea (3 tracks)",
+		"de": "Mehrere Alben in einem Ordner, „Von selbst“ (auto) lagert ihn nicht ein: Fog (2 Titel), Sea (3 Titel)",
+		"en": "Several albums in one folder, “By itself” (auto) does not store it: Fog (2 tracks), Sea (3 tracks)",
 	} {
 		_, body := get(t, server, "/eingang", lang)
 		if !strings.Contains(body, want) {
