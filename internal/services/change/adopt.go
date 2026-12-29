@@ -67,9 +67,15 @@ func (l Libraries) Adopt(name string) error {
 		return err
 	}
 	if found == "" {
-		return s.mark(mark)
+		err = s.mark(mark)
+	} else {
+		err = s.marks.Set(mark)
 	}
-	return s.marks.Set(mark)
+	// The inbox of all libraries goes with the music.
+	if err != nil || name != model.MusicLibrary {
+		return err
+	}
+	return s.adoptInbox()
 }
 
 // look reads what the other libraries have and know. Their folders are only

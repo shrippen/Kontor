@@ -44,7 +44,11 @@ func (s *Service) Receive(to model.Place, fill func(Put) error) error {
 }
 
 func (s *Service) receive(to model.Place, fill func(*apply.Incoming) error) error {
-	// Before the files come, so none is written for nothing.
+	// Before the files come, so none is written for nothing, or onto the disk
+	// below the empty mount point of the inbox.
+	if err := s.knowInbox(); err != nil {
+		return err
+	}
 	if err := s.unused(to); err != nil {
 		return err
 	}

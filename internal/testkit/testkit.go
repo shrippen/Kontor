@@ -152,7 +152,7 @@ func Grow(t *testing.T, path string, size int64) {
 }
 
 // Tree maps every file and folder below dir to a hash of its content. The
-// mark of the library is left out, and a probe that is on its way.
+// marks of the library and the inbox are left out, and a probe that is on its way.
 func Tree(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -160,7 +160,7 @@ func Tree(t *testing.T, dir string) map[string]string {
 		if err != nil {
 			return err
 		}
-		if entry.Name() == scan.MarkName {
+		if entry.Name() == scan.MarkName || entry.Name() == scan.InboxMarkName {
 			return nil
 		}
 		if entry.IsDir() {

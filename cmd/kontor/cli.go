@@ -57,7 +57,8 @@ const usage = `usage:
                                      music; once for an empty one, always once
                                      for one with a name, also after it got a
                                      new one, or if its file .kontor-library is
-                                     gone
+                                     gone; without a name also the inbox, if
+                                     its file .kontor-inbox is gone
   kontor scan                        read what is new in the library and in
                                      those of "libraries"
   kontor rebuild                     read every album and book anew from the

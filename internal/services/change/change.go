@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -81,6 +82,8 @@ type Writer interface {
 	Trashable(root model.Root) error
 	Mark() (string, error)
 	SetMark(mark string) error
+	InboxMark() (string, error)
+	SetInboxMark(mark string) error
 	Status(model.Step) (apply.Status, error)
 	Sum(model.Place) (string, error)
 	Fits(model.Place, model.Tags) error
@@ -102,6 +105,7 @@ type Service struct {
 	guard   func(model.Change) error    // see Guard; nil: nothing is asked
 	music   *Service                    // see Require; nil: nothing else is needed
 	known   atomic.Pointer[Writability] // see Known
+	marking sync.Mutex                  // one first mark of the inbox at a time
 }
 
 // New returns the service.
