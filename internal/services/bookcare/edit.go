@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/services/books"
+	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 )
 
@@ -38,6 +40,9 @@ const (
 // ErrPicture means the new cover is no picture that can be used.
 var ErrPicture = model.BadInput("this is no JPEG, PNG or WebP picture of at most 20 MB and 64 megapixels")
 
+// ErrNoPicture means "own file" was chosen and there is none.
+var ErrNoPicture = model.BadInput("choose a picture first")
+
 // Wanted is what the owner asks a book to be.
 type Wanted struct {
 	Seen    string      `json:"seen"` // what the page showed, see Editing.Seen
@@ -58,6 +63,7 @@ type Editing struct {
 	Failed  error  // why the last of them failed
 	Planned *model.Change
 	Written int64 // the change that wrote the book, while it stands
+	Own     bool  // the cover of the preview was uploaded, and stays without a new file
 	Reading bool  // the catalogue does not know yet what was written
 }
 
@@ -83,7 +89,8 @@ type keptWrite struct {
 type asked struct {
 	wanted  Wanted
 	written int64
-	writing bool // the writing was asked for last, so its failure counts
+	writing bool  // the writing was asked for last, so its failure counts
+	own     int64 // the preview whose cover was uploaded
 }
 
 // Editing tells what there is to show of a book that is to change.
@@ -132,6 +139,7 @@ func (s *Care) Editing(library, folder string) (Editing, error) {
 		return out, nil
 	}
 	out.Planned, err = lib.planned(folder)
+	out.Own = out.Planned != nil && out.Planned.ID == last.own
 	return out, err
 }
 
@@ -198,7 +206,8 @@ func seenOf(book model.BookEntry) string {
 	return books.Shown(books.FilesOf(model.WaitingBook{BookEntry: book}), fields...)
 }
 
-// unfit says why nothing of a book may change, or "".
+// unfit says why nothing of a book may change, or "". Files that name several
+// books would all be told to be one.
 func (l *tended) unfit(book model.BookEntry) (FixWhy, error) {
 	shut, err := l.Books.Shut()
 	if err != nil {
@@ -212,6 +221,8 @@ func (l *tended) unfit(book model.BookEntry) (FixWhy, error) {
 		return fixName, nil
 	case book.Broken > 0:
 		return fixUnread, nil
+	case mixed(book.Said):
+		return fixMixed, nil
 	}
 	return "", nil
 }
@@ -243,12 +254,22 @@ func (s *Care) AskEdit(library, folder string, want Wanted) error {
 	// Kept for the page, without the picture: it can be large.
 	typed := want
 	typed.Picture = nil
-	s.tended[library].edits.Store(folder, asked{wanted: typed})
+	s.tended[library].typed(folder, typed)
 	if want.Seen != now.Seen {
 		return books.ErrChanged
 	}
 	if err := books.Complete(want.Fields.On(now.Book.Book)); err != nil {
 		return err
+	}
+
+	// A browser sends no file twice: that of the preview shown stays.
+	if want.Cover == CoverUploaded && len(want.Picture) == 0 {
+		if !now.Own {
+			return ErrNoPicture
+		}
+		if want.Picture, err = s.PreviewCover(library, now.Planned.ID); err != nil {
+			return err
+		}
 	}
 
 	key := bookKey{library, folder}
@@ -270,6 +291,21 @@ func (s *Care) AskWrite(library, folder string, id int64) error {
 	key := bookKey{library, folder}
 	fixes, _ := s.books.Queues()
 	return jobs.AddData(fixes, askWrite, key.String(), keptWrite{key, id}, s.writeWork)
+}
+
+// typed notes what the owner asked for, for the page to show.
+func (l *tended) typed(folder string, want Wanted) {
+	found, _ := l.edits.Load(folder)
+	last, _ := found.(asked)
+	l.edits.Store(folder, asked{wanted: want, own: last.own})
+}
+
+// uploaded notes that the cover of this preview is the owner's file.
+func (l *tended) uploaded(folder string, id int64) {
+	found, _ := l.edits.Load(folder)
+	last, _ := found.(asked)
+	last.own = id
+	l.edits.Store(folder, last)
 }
 
 // writingAsked has the page tell why the writing fails, beside the fields.
@@ -356,39 +392,43 @@ func (l *tended) preview(ctx context.Context, shelves *books.Service, kept keptE
 	if err != nil {
 		return err
 	}
-	_, err = l.Changes.Preview(planned, model.OriginOwner)
+	stored, err := l.Changes.Preview(planned, model.OriginOwner)
+	if err == nil && kept.Cover == CoverUploaded {
+		l.uploaded(kept.Folder, stored.ID)
+	}
 	return err
 }
 
 // editing is what plan.EditBook needs of a book, read from its files.
 func (l *tended) editing(ctx context.Context, book model.BookEntry, fields books.Edits) (plan.BookEditing, error) {
-	// Tags say nothing of what was only guessed from the folder, so what the
-	// page showed of it is written.
-	was, now := book.Tagged().Clean(), fields.On(book.Book)
+	// Compared with what the page showed: what was guessed from the folder and
+	// stays is not written.
+	was, now := book.Book.Clean(), fields.On(book.Book)
 	was.Description, now.Description = scan.Shown(was.Description), scan.Shown(now.Description)
 	out := plan.BookEditing{Folder: book.Folder, Was: was, Now: now}
 	if err := books.Complete(now); err != nil {
 		return out, err
 	}
 
-	// Every file with its hash, none other than the catalogue has.
-	held, err := l.held(ctx, FolderFix{Pick: Pick{Folder: book.Folder}, book: book})
+	sums, err := l.own(ctx, book)
 	if err != nil {
 		return out, err
-	}
-	sums := map[string]string{}
-	for _, file := range held {
-		sums[file.Name] = file.Sum
 	}
 	found, err := l.readNow(book)
 	if err != nil {
 		return out, err
 	}
+	var said []model.BookSaid
 	for _, track := range found.Tracks {
 		if !track.Readable() {
 			return out, books.ErrChanged
 		}
+		said = append(said, books.SaidBy(track))
 		out.Tracks = append(out.Tracks, plan.Wish{Track: track, Sum: sums[found.Below(track)]})
+	}
+
+	if mixed(said) {
+		return out, FixSkip{Folder: book.Folder, Why: fixMixed}
 	}
 
 	for _, file := range book.Files {
@@ -407,6 +447,51 @@ func (l *tended) editing(ctx context.Context, book model.BookEntry, fields books
 	return out, nil
 }
 
+// own are the hashes of the files of a book, none other than the catalogue has.
+// Books may lie below its folder: what is theirs is left alone.
+//
+//	Fog/a.m4b, Fog/Sea/b.m4b ─► of Fog: a.m4b
+func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]string, error) {
+	folder := model.Place{Root: model.RootLibrary, Rel: book.Folder}
+	list, _, err := scan.Tree(ctx, l.Folders, folder)
+	if err != nil {
+		return nil, err
+	}
+	all, err := l.Books.Cards()
+	if err != nil {
+		return nil, err
+	}
+	theirs := func(name string) bool {
+		rel := path.Join(book.Folder, name)
+		return slices.ContainsFunc(all, func(other model.BookEntry) bool {
+			return other.Folder != book.Folder && strings.HasPrefix(rel, other.Folder+"/")
+		})
+	}
+	known, names := map[string]bool{}, []string{}
+	for _, file := range book.Files {
+		known[file.Name], names = true, append(names, file.Name)
+	}
+	var same []model.File
+	for _, file := range list {
+		if known[file.Name] || scan.Music(file.Name) && !model.AppleDouble(file.Name) && !theirs(file.Name) {
+			same = append(same, file)
+		}
+	}
+	if !scan.Same(books.FilesOf(model.WaitingBook{BookEntry: book}), same) {
+		return nil, books.ErrChanged
+	}
+
+	held, err := change.Sums(ctx, l.Folders, folder, names)
+	if err != nil {
+		return nil, err
+	}
+	sums := map[string]string{}
+	for _, file := range held {
+		sums[file.Name] = file.Sum
+	}
+	return sums, nil
+}
+
 // PreviewCover is the new cover of a preview, nil if it has none.
 func (s *Care) PreviewCover(library string, id int64) ([]byte, error) {
 	lib, err := s.shelf(library)
@@ -418,3 +503,9 @@ func (s *Care) PreviewCover(library string, id int64) ([]byte, error) {
 
 // Unchanged says whether a request failed for changing nothing.
 func Unchanged(err error) bool { return errors.Is(err, plan.ErrSame) }
+
+// Mixed says whether a request failed for files that name several books.
+func Mixed(err error) bool {
+	skip, ok := errors.AsType[FixSkip](err)
+	return ok && skip.Why == fixMixed
+}

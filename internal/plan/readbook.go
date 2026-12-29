@@ -30,7 +30,7 @@ func ReadBook(tags model.Tags) model.Book {
 	}
 
 	// "Fog Saga #2; All Books #7" is in two; the first is the main one.
-	name, _, _ := strings.Cut(firstTag(tags, seriesTags...), ";")
+	name, _, _ := strings.Cut(firstTag(tags, seriesTags...), seriesSep)
 	name, number := model.SplitSeries(name)
 	part := cmp.Or(firstTag(tags, partTags...), number)
 	if name = strings.TrimSpace(name); name != "" {

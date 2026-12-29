@@ -38,16 +38,20 @@ type bookEditData struct {
 	NewCover        bool // the preview writes a cover
 	DropsImages     bool // and takes the pictures out of the audio files
 	Misplaced       bool // the folder does not fit the path rules
-	Refused, Why    string
+	Refused         string
+	FailWhy         string // of Failed, where the page has words for it
 }
 
 // bookEditRefused are the reasons a request is refused for that the page explains.
 var bookEditRefused = map[string]error{"aus": books.ErrReadOnly, "laeuft": books.ErrNotNow, "anders": books.ErrChanged, "angaben": books.ErrDraft,
-	"reihe": books.ErrSeries, "vorschau": books.ErrNoPlan, "voll": jobs.ErrFull, "bild": bookcare.ErrPicture}
+	"reihe": books.ErrSeries, "vorschau": books.ErrNoPlan, "voll": jobs.ErrFull, "bild": bookcare.ErrPicture,
+	"ohne": bookcare.ErrNoPicture}
 
 // failedWhy names why a job failed, or "" for an error the page tells as is.
 func failedWhy(err error) string {
 	switch {
+	case bookcare.Mixed(err):
+		return "mixed"
 	case bookcare.Unchanged(err):
 		return "same"
 	case errors.Is(err, books.ErrChanged), errors.Is(err, change.ErrChanged):
@@ -76,7 +80,7 @@ func (s *server) bookEditPage(w http.ResponseWriter, r *http.Request) {
 		data.Refused = why
 	}
 	if now.Failed != nil {
-		data.Why = failedWhy(now.Failed)
+		data.FailWhy = failedWhy(now.Failed)
 	}
 	data.showPreview()
 

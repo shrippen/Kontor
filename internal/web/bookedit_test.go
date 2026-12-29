@@ -14,6 +14,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"kontor/internal/model"
+	"kontor/internal/testkit"
 )
 
 const (
@@ -132,4 +135,31 @@ func TestBookEditPageRefused(t *testing.T) {
 	form.Set("gesehen", "old")
 	_, to := sendBookEdit(t, server.URL, tokens[server], form, nil)
 	says(t, server, to, "Das Buch hat sich geändert")
+}
+
+// Why nothing of a book may change the page says, and offers no preview.
+func TestBookEditPageMixed(t *testing.T) {
+	server, service, begin, root := fixing(t, map[string]string{"Ann/Fog": "Old."})
+	testkit.Audio(t, filepath.Join(root, "Ann/Fog/b.m4b"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob"}})
+	if _, err := service.Scan(t.Context(), "Novels & Plays", func(look func() error) error { return look() }); err != nil {
+		t.Fatal(err)
+	}
+	begin()
+	body := says(t, server, editFog, "Im Ordner liegen mehrere Bücher")
+	if strings.Contains(body, "Vorschau erstellen") {
+		t.Error("a preview is offered")
+	}
+}
+
+// An own picture that is not sent again stays, and the page says so.
+func TestBookEditPageUpload(t *testing.T) {
+	server, _, begin, _ := fixing(t, map[string]string{"Ann/Fog": "Old."})
+	begin()
+	form := bookFormOf(says(t, server, editFog))
+	form.Set("bild", "upload")
+	_, to := sendBookEdit(t, server.URL, tokens[server], form, nil)
+	says(t, server, to, "Wähle zuerst ein Bild")
+
+	sendBookEdit(t, server.URL, tokens[server], form, testkit.Cover(t))
+	awaitEdit(t, server, `id="vorschau"`, "bleibt das Bild der Vorschau")
 }

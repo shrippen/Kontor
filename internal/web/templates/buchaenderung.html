@@ -2,8 +2,8 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "bookedit.title"}}</h1>
 <p class="sub"><a href="{{bookURL .Library .Folder}}">{{$b.Title}}</a> · <code>{{.Folder}}</code></p></div></div>
 <div class="stack">
-{{if .Refused}}<p class="callout callout-warn" role="alert">{{t $l (print "bookedit.refused." .Refused)}}</p>{{end}}
-{{with .Failed}}{{if $v.Why}}<p class="callout callout-warn" role="alert">{{t $l (print "bookedit.failed." $v.Why)}}</p>{{else}}{{template "problem" (list $l (plainErr $l .))}}{{end}}{{end}}
+{{if .Refused}}<p class="callout callout-warn" role="alert">{{if eq .Refused "ohne"}}{{t $l "problem.picture.none"}}{{else}}{{t $l (print "bookedit.refused." .Refused)}}{{end}}</p>{{end}}
+{{with .Failed}}{{if $v.FailWhy}}<p class="callout callout-warn" role="alert">{{t $l (print "bookedit.failed." $v.FailWhy)}}</p>{{else}}{{template "problem" (list $l (plainErr $l .))}}{{end}}{{end}}
 {{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{else if .Why}}<p class="callout callout-warn">{{t $l (print "bookedit.unfit." .Why)}}</p>{{end}}
 {{if or .Busy .Reading}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/await.js" defer></script><p class="callout" aria-live="polite" data-await>{{if .Busy}}{{t $l "edit.waiting"}}{{else}}{{t $l "bookedit.reading"}}{{end}} <a href="{{$page}}">{{t $l "edit.reload"}}</a></p>{{end}}
 {{if and .Written (not .Busy)}}<p class="callout" role="status">{{t $l "bookedit.written"}} <a href="/verlauf/{{.Written}}">{{t $l "bookedit.written.undo"}}</a></p>{{end}}
@@ -29,6 +29,7 @@
     <label class="field"><span class="field-label">{{t $l "arrival.language"}}</span><input class="input" name="sprache"{{if not $free}} disabled{{end}} value="{{.sprache}}" maxlength="50" autocomplete="off"></label>
     <label class="field"><span class="field-label">{{t $l "arrival.data.field.asin"}}</span><input class="input" name="asin"{{if not $free}} disabled{{end}} value="{{.asin}}" pattern="[A-Za-z0-9]{10}" autocomplete="off"></label>
   </div>
+  <p class="sub">{{t $l "bookedit.series.more"}}</p>
   <label class="field"><span class="field-label">{{t $l "book.about"}}</span><textarea class="input arrival-text" name="beschreibung"{{if not $free}} disabled{{end}} rows="8">
 {{.beschreibung}}</textarea></label>{{end}}
 
@@ -38,7 +39,8 @@
       <label class="entry-option"><span class="entry-from"><input type="radio" name="bild" value="upload"{{if eq .Cover "upload"}} checked{{end}}{{if not $free}} disabled{{end}}> {{t $l "bookedit.cover.upload"}}</span></label>
       <label class="entry-option"><span class="entry-from"><input type="radio" name="bild" value="audible"{{if eq .Cover "audible"}} checked{{end}}{{if not $free}} disabled{{end}}> {{t $l "bookedit.cover.audible"}}</span></label>
     </div>
-    <label class="field"><span class="field-label">{{t $l "bookedit.cover.file"}}</span><input class="input" type="file" name="datei" accept="image/jpeg,image/png,image/webp"{{if not $free}} disabled{{end}}></label></fieldset>
+    <label class="field"><span class="field-label">{{t $l "bookedit.cover.file"}}</span><input class="input" type="file" name="datei" accept="image/jpeg,image/png,image/webp"{{if not $free}} disabled{{end}}></label>
+    {{if and .Own $free (eq .Cover "upload")}}<p class="sub">{{t $l "bookedit.cover.stays"}}</p>{{end}}</fieldset>
   {{if $free}}<div class="btn-row"><button class="btn{{if .Planned}} btn-outline btn-sm{{else}} btn-accent{{end}}">{{if .Planned}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>{{end}}
 </form>
 </div>

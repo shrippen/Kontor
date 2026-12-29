@@ -189,7 +189,7 @@ func (s *Care) fixFolder(ctx context.Context, lib *tended, run int64, pick Pick)
 	for _, track := range now.Tracks {
 		said = append(said, books.SaidBy(track))
 	}
-	if titles, authors := books.Mixed(said); titles || authors {
+	if mixed(said) {
 		return FixSkip{Why: fixMixed}
 	}
 	if to, err := lib.placeNow(fix.book, now); err != nil {
@@ -268,4 +268,10 @@ func (l *tended) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 		return nil, FixSkip{Why: fixName}
 	}
 	return change.Sums(ctx, l.Folders, folder, names)
+}
+
+// mixed says whether files name more than one book.
+func mixed(said []model.BookSaid) bool {
+	titles, authors := books.Mixed(said)
+	return titles || authors
 }

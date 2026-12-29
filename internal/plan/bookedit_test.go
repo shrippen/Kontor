@@ -40,7 +40,11 @@ func TestEditBookTags(t *testing.T) {
 		if err != nil || len(got.Steps) < 2 {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if names := slices.Sorted(maps.Keys(got.Steps[1].After)); !slices.Equal(names, c.want) {
+		// Named but unchanged tags are in the step too, see TestEditBookDropsTwins.
+		step := got.Steps[1]
+		changed := maps.Clone(step.After)
+		maps.DeleteFunc(changed, func(name string, values []string) bool { return slices.Equal(step.Before[name], values) })
+		if names := slices.Sorted(maps.Keys(changed)); !slices.Equal(names, c.want) {
 			t.Errorf("%s: %q, want %q", name, names, c.want)
 		}
 	}
