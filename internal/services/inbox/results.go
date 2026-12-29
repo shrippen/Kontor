@@ -12,7 +12,6 @@ import (
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
 	"kontor/internal/services/prepare"
-	"kontor/internal/wrkit"
 )
 
 // Result is an inbox folder with what its last search found.
@@ -238,20 +237,20 @@ func (s *Service) planOf(r *Result) (model.Change, error) {
 	planned, err := s.changes.Planned(r.Folder)
 	r.Plan, r.Originals = change.Originals(change.View(planned))
 	r.Album = change.Album(planned)
-	r.PlanRelease = wrkit.Get(change.Wanted(planned), model.TagReleaseID)
 	r.Replaces, r.Doubts = planned.Replaces, planned.Doubts
 	if len(planned.Joins) > 0 {
 		r.Joins = planned.Folder
 	}
 	if err == nil && planned.ID != 0 {
-		s.coverSaid(r, planned)
+		s.reportSaid(r, planned)
 	}
 	return planned, err
 }
 
-// coverSaid fills what the report of a preview tells of the archive. A report
-// that cannot be read only hides that line.
-func (s *Service) coverSaid(r *Result, planned model.Change) {
+// reportSaid fills what the report of a preview tells: the release it took,
+// which its steps name only where a tag changes, and the archive. A report
+// that cannot be read only leaves these out.
+func (s *Service) reportSaid(r *Result, planned model.Change) {
 	report, err := s.changes.Report(planned.ID)
 	if err != nil {
 		slog.Warn("report of a preview", "change", planned.ID, "err", err)
@@ -259,6 +258,9 @@ func (s *Service) coverSaid(r *Result, planned model.Change) {
 	}
 	if report == nil {
 		return
+	}
+	if report.Chosen != nil {
+		r.PlanRelease = report.Chosen.ID
 	}
 	r.Archive = report.Archive
 	for _, step := range planned.Steps {

@@ -33,3 +33,15 @@ func TestSinceAlone(t *testing.T) {
 		t.Errorf("something before the time:\n%s", page.String())
 	}
 }
+
+// A bootleg has no release to repeat, whatever its preview says.
+func TestBootlegNoRelease(t *testing.T) {
+	result := inbox.Result{Found: model.Found{Folder: "bootleg/Fog"}, Bootleg: true, Askable: true, Album: "Fog", PlanRelease: "r"}
+	var page strings.Builder
+	if err := parse()["eingang"].Execute(&page, view{Page: "eingang", Lang: i18n.German, Data: inboxView{Results: []inbox.Result{result}}}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(page.String(), `name="release"`) {
+		t.Errorf("a release to send:\n%s", page.String())
+	}
+}
