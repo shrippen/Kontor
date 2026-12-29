@@ -599,6 +599,12 @@ inbox.refused: "Kontor cannot store anything:"
 inbox.action: Action
 inbox.preview: "Create preview"
 inbox.preview.again: "Create preview again"
+inbox.preview.add: "Preview as an album of its own"
+inbox.drops: "Will be removed:"
+inbox.drops.tags: "%s tags"
+inbox.drops.tags.one: "1 tag"
+inbox.drops.images: "embedded pictures from %s files"
+inbox.drops.images.one: "embedded pictures from 1 file"
 inbox.preview.then: "Then you see what will change, and can store."
 inbox.other: "MusicBrainz address or number"
 inbox.plan: "Show %s tracks, their tags and file names"
@@ -1322,7 +1328,7 @@ arrival.building: Preview is being prepared
 arrival.storing: Being stored
 arrival.moving: Being moved
 arrival.preview.lane: "Under “With preview” (preview) Kontor stores nothing by itself."
-arrival.lane.move: "Move to %s"
+arrival.lane.move: "Move to “%s”"
 arrival.busy: in the works
 arrival.failed: did not work
 arrival.open: storing is stuck

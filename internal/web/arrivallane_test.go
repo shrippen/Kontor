@@ -24,7 +24,7 @@ import (
 func TestArrivalLane(t *testing.T) {
 	a := newArrivals(t)
 	a.serve(t)
-	a.page(t, arrivalAt("", fogArrival), "Nach Mit Vorschau (preview) verschieben")
+	a.page(t, arrivalAt("", fogArrival), "Nach „Mit Vorschau (preview)“ verschieben")
 	form := url.Values{"folder": {fogArrival}, "lane": {model.LanePreview}}
 	moved := filepath.Join(a.inbox, "preview/Audiobooks/#1 Fog?")
 
@@ -44,7 +44,7 @@ func TestArrivalLane(t *testing.T) {
 			t.Fatal("not moved")
 		}
 	}
-	a.page(t, arrivalAt("", "preview/Audiobooks/#1 Fog?"), "Unter „Mit Vorschau“ (preview) lagert Kontor nichts selbst ein.", "Nach Von selbst (auto) verschieben")
+	a.page(t, arrivalAt("", "preview/Audiobooks/#1 Fog?"), "Unter „Mit Vorschau“ (preview) lagert Kontor nichts selbst ein.", "Nach „Von selbst (auto)“ verschieben")
 }
 
 // Taking a move from auto to preview back asks with a word about auto, where a
@@ -73,7 +73,7 @@ func TestArrivalLaneBack(t *testing.T) {
 // moveLane moves a book to the other lane and waits until it is there.
 func (a arrivals) moveLane(t *testing.T, folder, lane string) {
 	t.Helper()
-	a.page(t, arrivalAt("", folder), "Nach "+i18n.T(i18n.German, "lane."+lane)+" verschieben")
+	a.page(t, arrivalAt("", folder), "Nach „"+i18n.T(i18n.German, "lane."+lane)+"“ verschieben")
 	form := url.Values{"folder": {folder}, "lane": {lane}, "confirm": {"1"}}
 	if status := post(t, a.server, "/eingang/hoerbuch/verschieben", form, "same-origin"); status != 303 {
 		t.Fatal(status)
