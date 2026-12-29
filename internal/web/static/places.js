@@ -25,6 +25,8 @@
     });
   }
 
+  const LEFT = ["stored", "gone"]; // what a row does whose folder left the inbox
+
   // places are the held rows: folder ─► its block, its time, the preview it
   // showed. query names them for the page fetched.
   function places(view) {
@@ -32,8 +34,17 @@
 
     // note keeps the number of the preview a row shows: what takes its folder
     // later than that is told as its own.
-    const note = (folder, change) => {
+    const note = (folder, change, row) => {
       const at = held.get(folder);
+
+      // What left and is there again is another album: no number of the old
+      // one is its own.
+      const doing = row?.dataset.doing;
+      if (doing !== undefined) {
+        const left = LEFT.includes(doing);
+        if (at.left && !left) at.change = 0;
+        at.left = left;
+      }
       at.change = Math.max(at.change, Number(change ?? 0));
     };
 
@@ -48,7 +59,8 @@
       query() {
         const all = new URLSearchParams(location.search);
         for (const [folder, at] of held) {
-          note(folder, rowNamed(view, folder)?.dataset.change);
+          const row = rowNamed(view, folder);
+          note(folder, row?.dataset.change, row);
           all.append(HELD, `${at.block}@${at.since}@${at.change}:${folder}`);
         }
         return all.size ? `?${all}` : "";

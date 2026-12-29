@@ -28,7 +28,7 @@
 
       held.hold(row);
       const body = new URLSearchParams(new FormData(form, event.submitter));
-      held.note(folder, body.get("change") ?? row.dataset.change);
+      held.note(folder, body.get("change") ?? row.dataset.change, row);
       asked();
 
       const res = await fetch(action, { method: "POST", body }).catch(() => null);

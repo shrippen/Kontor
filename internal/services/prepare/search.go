@@ -162,31 +162,32 @@ func reweigh(tracks []model.Track, candidates []model.Candidate, loaded map[stri
 
 // weigh scores a release against the folder's tags and keeps what differs.
 func weigh(c *model.Candidate, tracks []model.Track, release model.Release) {
-	files := assigned(tracks, release)
-	c.Match, c.Unlike = wrkit.Similarity(files, release), wrkit.Differs(files, release)
+	files, stands := assigned(tracks, release)
+	c.Match, c.Unlike = wrkit.Similarity(files, release), wrkit.Differs(files, release, stands...)
 }
 
 // assigned is the folder's tags in the order of the release's tracks as
 // match assigns them, or in playing order when it cannot. A track the
 // folder lacks gets the album's tags without artist and title, which
-// count for nothing in the score (E-09).
-func assigned(tracks []model.Track, release model.Release) []model.Tags {
+// count for nothing in the score (E-09). The stands say which is which.
+func assigned(tracks []model.Track, release model.Release) ([]model.Tags, []wrkit.Stand) {
 	order, err := match.Assign(tracks, release.Tracks)
 	if err != nil {
-		return tagsOf(tracks)
+		return tagsOf(tracks), slices.Repeat([]wrkit.Stand{wrkit.Unplaced}, len(tracks))
 	}
 
-	out := make([]model.Tags, len(order))
+	out, stands := make([]model.Tags, len(order)), make([]wrkit.Stand, len(order))
 	for t, f := range order {
 		if f != match.NoFile {
 			out[t] = tracks[f].Tags
 			continue
 		}
+		stands[t] = wrkit.Absent
 		out[t] = maps.Clone(tracks[0].Tags)
 		delete(out[t], model.TagTitle)
 		delete(out[t], model.TagArtist)
 	}
-	return out
+	return out, stands
 }
 
 func tagsOf(tracks []model.Track) []model.Tags {

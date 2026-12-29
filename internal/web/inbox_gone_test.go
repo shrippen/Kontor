@@ -70,14 +70,20 @@ func storedBefore(t *testing.T) (*httptest.Server, string, func()) {
 			t.Fatal("not stored")
 		}
 	}
+	newAlbum(t, dir)
+	look()
+	return server, dir, look
+}
+
+// newAlbum brings another album in as bootleg/Live.
+func newAlbum(t *testing.T, dir string) {
+	t.Helper()
 	for i := 1; i <= 3; i++ {
 		testkit.Audio(t, filepath.Join(dir, "bootleg/Live", fmt.Sprintf("%d.flac", i)), model.Tags{
 			model.TagAlbum: {"new album"}, model.TagAlbumArtist: {"New Artist"}, model.TagArtist: {"New Artist"},
 			model.TagTitle: {fmt.Sprintf("new title %d", i)}, model.TagTrack: {strconv.Itoa(i)},
 		})
 	}
-	look()
-	return server, dir, look
 }
 
 // A held folder that was not stored says what became of it, and leads to no
@@ -177,5 +183,30 @@ func TestInboxRowSorryGone(t *testing.T) {
 	b.eval(liveRow + `.querySelector("[data-preview]").click()`)
 	b.wait(liveStore)
 	b.wait(`!document.querySelector("[data-sorry]") && window.loadedOnce`)
+	b.noErrors()
+}
+
+// Another album under the name of a stored one is not said to be stored once
+// it is gone.
+func TestInboxHeldNameAgain(t *testing.T) {
+	demand(t)
+	server, folders, look := goneInbox(t)
+	dir := folders[model.RootInbox]
+	b := signedIn(t, server, "/eingang")
+	heldAsking(b, liveRow, "[data-preview]")
+	b.wait(liveStore)
+	b.eval(liveStore + `.querySelector("button").click()`)
+	b.wait(liveAlbum) // stored as before
+
+	newAlbum(t, dir)
+	look()
+	b.wait(`!` + liveAlbum + ` && ` + liveRow + `.querySelector("[data-preview]")`)
+	if err := os.RemoveAll(filepath.Join(dir, "bootleg/Live")); err != nil {
+		t.Fatal(err)
+	}
+	look()
+
+	b.wait(liveStays + `liegt nicht mehr im Eingang")`)
+	b.wait(`!` + liveAlbum + ` && window.loadedOnce`)
 	b.noErrors()
 }
