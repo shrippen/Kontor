@@ -12,7 +12,7 @@
 
 <div data-inbox-part="list">{{with .Body}}{{.}}{{else}}{{template "inbox-list" $}}{{end}}</div>
 
-{{if and .Results .Pick}}<form id="many" class="bulk-bar inbox-many" method="post" action="/eingang/vorschau-alle"><span class="n" data-of="{{t $l "inbox.chosen" "%s"}}"></span><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
+{{if and .Results .Pick}}<form id="many" class="bulk-bar is-wrapped inbox-many" method="post" action="/eingang/vorschau-alle"><span class="n" data-of="{{t $l "inbox.chosen" "%s"}}"></span><button class="btn btn-sm">{{t $l "inbox.previewmany"}}</button>
   <button class="btn btn-accent btn-sm" formaction="/eingang/einlagern-alle">{{t $l "inbox.storemany"}}</button>
   <button class="btn btn-sm" formaction="/eingang/suchen-alle">{{t $l "inbox.searchmany"}}</button>
   <label><span class="sr-only">{{t $l "inbox.lane"}}</span><select class="select" name="lane"><option value="auto">{{laneName $l "auto"}}</option><option value="preview">{{laneName $l "preview"}}</option><option value="prepare">{{laneName $l "prepare"}}</option><option value="bootleg">{{laneName $l "bootleg"}}</option></select></label>

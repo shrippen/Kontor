@@ -1,16 +1,19 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.books"}}</h1>
-<p class="sub">{{t $l "books.found" (num $l .Found)}} · <a href="{{careURL .Library}}">{{t $l "nav.upkeep"}}</a></p></div></div>
+<p class="sub" data-part="found" aria-live="polite">{{t $l "books.found" (num $l .Found)}} · <a href="{{careURL .Library}}">{{t $l "nav.upkeep"}}</a></p></div></div>
 
 {{template "shelf-tabs" $}}
 <div class="stack">
   {{if .Asking}}{{template "volumes-wait" (list $l (print (shelfURL .Library) "?" .Address))}}{{end}}
-  <form class="btn-row" data-now method="get" action="{{shelfURL .Library}}">
+  <form class="btn-row" data-now data-typing method="get" action="{{shelfURL .Library}}">
     <label class="search"><span class="sr-only">{{t $l "books.search"}}</span><input class="input" type="search" name="q" placeholder="{{t $l "books.search"}}" value="{{.Query.Text}}"><kbd aria-hidden="true">/</kbd></label>
     {{if .Series}}<input type="hidden" name="ansicht" value="{{.Series}}">{{with .Query.Order}}<input type="hidden" name="sortierung" value="{{.}}">{{end}}{{else}}<label><span class="sr-only">{{t $l "wall.sort"}}</span><select class="select" name="sortierung" autocomplete="off">{{range .Orders}}<option value="{{.}}"{{if eq . $.Data.Query.Order}} selected{{end}}>{{t $l (print "books.sort." .)}}</option>{{end}}</select></label>{{end}}
     {{template "send" $l}}
     {{template "looks" (list $l .Looks)}}
   </form>
+  {{template "typing" $l}}
+
+  <div class="stack" data-part="list">
 
   {{if .Groups}}
   <div class="btn-row"><form method="post" action="{{shelfURL .Library}}/reihen"><input type="hidden" name="zurueck" value="{{.Address}}"><button class="btn btn-outline btn-sm">{{t $l "volumes.ask.all"}}</button></form></div>
@@ -22,6 +25,7 @@
   {{else if .All}}{{template "empty" (list (t $l "books.none") (shelfURL .Library) (t $l "books.reset"))}}
   {{else}}{{template "empty" (list (t $l "books.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
   <nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>
+  </div>
 </div>
 {{end}}{{end}}
 

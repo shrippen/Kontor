@@ -1,10 +1,11 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.library"}}</h1>
-<p class="sub">{{t $l "wall.found" (num $l .Found)}}</p></div>
-<div class="btn-row"><a class="btn btn-outline btn-sm" href="{{.Pick.Start}}">{{if .Pick.Picking}}{{t $l "pick.done"}}{{else}}{{t $l "pick.start"}}{{end}}</a><a class="btn btn-outline btn-sm" href="/auswertung">{{t $l "stats.title"}}</a></div></div>
+<p class="sub" data-part="found" aria-live="polite">{{t $l "wall.found" (num $l .Found)}}</p></div>
+<div class="btn-row" data-part="head">{{if not .Pick.Only}}<a class="btn btn-outline btn-sm" href="{{.Pick.Start}}">{{if .Pick.Picking}}{{t $l "pick.done"}}{{else}}{{t $l "pick.start"}}{{end}}</a>{{end}}<a class="btn btn-outline btn-sm" href="/auswertung">{{t $l "stats.title"}}</a></div></div>
 
 <div class="filter-layout">
   <aside class="filter-side facets" id="filter">
+    {{if .Pick.Count}}<div><ul class="filter-list"><li><a href="{{.Pick.OnlyAt}}"{{if .Pick.Only}} aria-current="true"{{end}}>{{t $l "pick.view"}}<small>{{num $l .Pick.Count}}</small></a></li></ul></div>{{end}}
     {{template "facets" (list $l "wall.decade" .Decades)}}
     {{template "facets" (list $l "wall.quality" .Qualities)}}
     {{template "facets" (list $l "wall.words" .Words)}}
@@ -13,7 +14,7 @@
   <div class="filter-main">
   <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "wall.filter"}}{{if .Set}} ({{num $l .Set}}){{end}}</button></div>
   <div class="stack">
-    <form class="btn-row" data-now method="get" action="/bibliothek">
+    <form class="btn-row" data-now data-typing method="get" action="/bibliothek">
       {{if .Query.Decade}}<input type="hidden" name="jahrzehnt" value="{{.Query.Decade}}">{{end}}
       {{if .Query.Quality}}<input type="hidden" name="qualitaet" value="{{.Query.Quality}}">{{end}}
       {{if .Query.Words}}<input type="hidden" name="texte" value="{{.Query.Words}}">{{end}}
@@ -25,20 +26,23 @@
       {{template "send" $l}}
       {{template "looks" (list $l .Looks)}}
     </form>
+    {{template "typing" $l}}
 
+    <div class="stack" data-part="list">
     {{template "pick-bar" (list $l .)}}
 
     {{if not .Cards}}{{if or .Pick.Only .Query.Text .Query.Decade .Query.Quality .Query.Words}}{{template "empty" (list (t $l "wall.none") "/bibliothek" (t $l "wall.reset"))}}{{else}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
     {{else if .List}}
-    <div class="table-wrap"><table class="table album-list"><thead><tr>{{if .Pick.Picking}}<th><span class="sr-only">{{t $l "pick.start"}}</span></th>{{end}}<th><span class="sr-only">{{t $l "wall.covers"}}</span></th><th>{{t $l "col.album"}}</th><th>{{t $l "col.artist"}}</th><th class="num">{{t $l "col.year"}}</th><th class="num">{{t $l "col.tracks"}}</th><th>{{t $l "wall.quality"}}</th><th>{{t $l "wall.words"}}</th></tr></thead><tbody>
-    {{range .Cards}}<tr{{if $.Data.Pick.Picking}} id="{{.Spot}}"{{end}}>{{if $.Data.Pick.Picking}}<td>{{template "pick-one" (list $l $.Data.Pick.Action .)}}</td>{{end}}<td><span class="cover-art is-row"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span></td><td><a data-item href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist}}</td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks}}</td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}
+    <div class="table-wrap"><table class="table album-list"><thead><tr>{{if .Pick.Choose}}<th><span class="sr-only">{{t $l "pick.start"}}</span></th>{{end}}<th><span class="sr-only">{{t $l "wall.covers"}}</span></th><th>{{t $l "col.album"}}</th><th>{{t $l "col.artist"}}</th><th class="num">{{t $l "col.year"}}</th><th class="num">{{t $l "col.tracks"}}</th><th>{{t $l "wall.quality"}}</th><th>{{t $l "wall.words"}}</th></tr></thead><tbody>
+    {{range .Cards}}<tr{{if $.Data.Pick.Choose}} id="{{.Spot}}"{{end}}>{{if $.Data.Pick.Choose}}<td>{{template "pick-one" (list $l $.Data.Pick.Action .)}}</td>{{end}}<td><span class="cover-art is-row"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span></td><td><a data-item href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist}}</td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks}}</td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}
     </tbody></table></div>
-    {{else if .Pick.Picking}}
+    {{else if .Pick.Choose}}
     <div class="cover-wall">{{range .Cards}}<div class="cover-cell" id="{{.Spot}}">{{template "wall-cover" (list $l .)}}<div class="btn-row">{{template "pick-one" (list $l $.Data.Pick.Action .)}}</div></div>{{end}}</div>
     {{else}}
     <div class="cover-wall">{{range .Cards}}{{template "wall-cover" (list $l .)}}{{end}}</div>
     {{end}}
     <nav class="btn-row" aria-label="{{t $l "wall.pages"}}">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>
+    </div>
   </div>
   </div>
 </div>
@@ -53,7 +57,7 @@
 {{define "pick-one"}}{{$l := index . 0}}{{$action := index . 1}}{{with index . 2}}<form method="post" action="{{$action}}"><input type="hidden" name="album" value="{{.Folder}}"><input type="hidden" name="stelle" value="{{.Spot}}"><button class="btn btn-outline btn-sm" name="wie" value="{{if .Picked}}weg{{else}}dazu{{end}}" aria-pressed="{{.Picked}}">{{if .Picked}}{{t $l "pick.picked"}}{{else}}{{t $l "pick.pick"}}{{end}}<span class="sr-only"> {{.Title}}</span></button></form>{{end}}{{end}}
 
 {{/* pick-bar says how many albums are picked, what can be done with them, and picks or drops all of the filters: (language, data). What is done to many albums gets one link here each. */}}
-{{define "pick-bar"}}{{$l := index . 0}}{{with index . 1}}{{if .Pick.Count}}<div class="bulk-bar pick-many" role="status"><span class="n">{{many $l "pick.count" .Pick.Count}}</span><span class="grow"></span>
+{{define "pick-bar"}}{{$l := index . 0}}{{with index . 1}}{{if .Pick.Count}}<div class="bulk-bar is-wrapped" role="status"><span class="n">{{many $l "pick.count" .Pick.Count}}{{if .Pick.Unseen}}, {{many $l "pick.hidden" .Pick.Unseen}}{{end}}</span><span class="grow"></span>
   <a class="btn btn-accent btn-sm" href="/auswahl/tags">{{t $l "edit.title"}}</a>
   <a class="btn btn-outline btn-sm" href="/auswahl/liedtexte">{{t $l "lyrics.search"}}</a>
   <a class="btn btn-outline btn-sm" href="/wartung/liedtexte?auswahl=1">{{t $l "lyrics.plain.title"}}</a>
@@ -61,4 +65,4 @@
   <form method="post" action="/umzug"><button class="btn btn-outline btn-sm" name="wahl" value="1">{{t $l "move.title"}}</button></form>
   <a class="btn btn-outline btn-sm" href="{{.Pick.OnlyAt}}">{{if .Pick.Only}}{{t $l "pick.all"}}{{else}}{{t $l "pick.only"}}{{end}}</a>
   <form method="post" action="{{.Pick.Action}}"><button class="btn btn-quiet btn-sm" name="leeren" value="1">{{t $l "pick.clear"}}</button></form></div>{{end}}
-{{if and .Pick.Picking .Found}}<form class="btn-row" method="post" action="{{.Pick.Action}}"><button class="btn btn-outline btn-sm" name="alle" value="dazu">{{many $l "pick.found" .Found}}</button><button class="btn btn-quiet btn-sm" name="alle" value="weg">{{many $l "pick.unfound" .Found}}</button></form>{{end}}{{end}}{{end}}
+{{if and .Pick.Picking .Found (not .Pick.Only)}}<form class="btn-row" method="post" action="{{.Pick.Action}}"><button class="btn btn-outline btn-sm" name="alle" value="dazu">{{many $l "pick.found" .Found}}</button><button class="btn btn-quiet btn-sm" name="alle" value="weg">{{many $l "pick.unfound" .Found}}</button></form>{{end}}{{end}}{{end}}
