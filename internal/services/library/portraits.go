@@ -45,7 +45,7 @@ type Artist struct {
 }
 
 // Owner names the pictures of the artist.
-func (a Artist) Owner() string { return "artist:" + a.ID }
+func (a Artist) Owner() string { return artistOwner + a.ID }
 
 // Key is the folder of the changes of the picture, "" if there is no place.
 func (a Artist) Key() string {
@@ -56,6 +56,37 @@ func (a Artist) Key() string {
 		return imageFolderKey + a.ID
 	}
 	return ""
+}
+
+// Pictured tells whom the key of a job of pictures names: an artist, by
+// Owner or Key, else the album of this folder, by AlbumOwner or itself.
+// ErrNoArtist once the artist has no album left.
+func (s *Service) Pictured(key string) (artist Artist, folder string, err error) {
+	if folder, ok := strings.CutPrefix(key, albumOwner); ok {
+		return Artist{}, folder, nil
+	}
+	for _, prefix := range []string{artistOwner, imageFolderKey} {
+		if id, ok := strings.CutPrefix(key, prefix); ok {
+			artist, _, err = s.artist(id)
+			return artist, "", err
+		}
+	}
+
+	// A folder is the artist's own, which lies above albums, or an album's.
+	credits, err := s.albums.Credits()
+	if err != nil {
+		return Artist{}, "", err
+	}
+	for _, c := range credits {
+		if c.ArtistID == "" || !strings.HasPrefix(c.Folder, key+"/") {
+			continue
+		}
+		artist, _, err = s.artist(c.ArtistID)
+		if err == nil && artist.Folder == key {
+			return artist, "", nil
+		}
+	}
+	return Artist{}, key, nil
 }
 
 // Portrait is what the page of an artist's picture shows.

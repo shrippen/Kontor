@@ -237,7 +237,7 @@ func holdFirst(t *testing.T, server *httptest.Server, fits func(*http.Request) b
 	return asked, release
 }
 
-func searching(text string) func(*http.Request) bool {
+func searchFor(text string) func(*http.Request) bool {
 	return func(r *http.Request) bool { return r.URL.Path == "/bibliothek" && r.URL.Query().Get("q") == text }
 }
 
@@ -295,7 +295,7 @@ func TestTypingThenBack(t *testing.T) {
 	server, _, _ := soundSite(t)
 	var leaving atomic.Bool
 	page, showPage := holdFirst(t, server, func(r *http.Request) bool { return leaving.Load() && strings.HasPrefix(r.URL.Path, "/album/") })
-	search, answer := holdFirst(t, server, searching("ton"))
+	search, answer := holdFirst(t, server, searchFor("ton"))
 	b := signedIn(t, server, "/album/Cy/Tones%20&%20more")
 	b.wait(`document.querySelector("[data-queue]") && !document.querySelector("[data-queue]").hidden`)
 	b.eval(`document.querySelector("[data-queue]").click()`)
@@ -323,7 +323,7 @@ func TestTypingThenBack(t *testing.T) {
 func TestTypingKeepsFocus(t *testing.T) {
 	demand(t)
 	server, _ := wallSite(t, 8)
-	asked, release := holdFirst(t, server, searching("alpha"))
+	asked, release := holdFirst(t, server, searchFor("alpha"))
 	b := signedIn(t, server, "/bibliothek")
 	b.focusSearch()
 
@@ -341,7 +341,7 @@ func TestTypingKeepsFocus(t *testing.T) {
 func TestTypingThenPick(t *testing.T) {
 	demand(t)
 	server, _ := wallSite(t, 8)
-	asked, _ := holdFirst(t, server, searching("alpha"))
+	asked, _ := holdFirst(t, server, searchFor("alpha"))
 	b := signedIn(t, server, "/bibliothek?auswahl=1")
 	b.focusSearch()
 
@@ -357,7 +357,7 @@ func TestTypingThenPick(t *testing.T) {
 func TestTypingThenPickPage(t *testing.T) {
 	demand(t)
 	server, _ := wallSite(t, 400)
-	asked, _ := holdFirst(t, server, searching("alpha"))
+	asked, _ := holdFirst(t, server, searchFor("alpha"))
 	b := signedIn(t, server, "/bibliothek?auswahl=1&seite=3")
 	b.focusSearch()
 
