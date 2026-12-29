@@ -58,6 +58,8 @@ Formular, Vergleich, Übernahme von Audible, Säubern, Schreiben und Entwurf fü
 Ein Lauf entsteht einmal aus dem, was angeklickt wurde, und ein zweites Mal aus dem, was gespeichert ist. Das gilt für das Aufräumen, das Wegräumen der Originale und das Zurückholen. Teurer wird jede neue Regel für einen Lauf: Fehlt sie im zweiten Weg, zeigt sich das erst nach einem Neustart mitten im Lauf. Die Läufe über viele Alben machen es für das Gespeicherte schon mit einem Weg. Vorschlag: auch bei den Hörbüchern zuerst das Gespeicherte bilden und die Aufgaben immer daraus bauen. Aufwand mittel, Risiko gering (Neustart-Tests vorhanden: `restart_test.go`, `restart_undone_test.go`). Beleg: Klick `internal/services/bookcare/originals_run.go:37-62`, `internal/services/bookcare/originals_run.go:207-229`, `internal/services/bookcare/fix.go:248-278`; Neustart `internal/services/bookcare/restart.go:111-146`, `internal/services/bookcare/restart.go:165-229`; Vorbild `internal/services/albumcare/run_kept.go:111-205`.
 
 ### 9. Welche fremden Dienste eingerichtet sind, wird mehrfach entschieden.
+Behoben: #408
+
 - **Was ist:** Der Zusammenbau entscheidet, ob ein Dienst benutzt wird. Die Seite „Gesundheit“ rechnet das aus Einstellungen und Schlüsseln noch einmal aus, und eine dritte Liste ordnet Adressen den Diensten zu. Ist die Adresse für Meldungen ungültig, verschickt Kontor nichts und schreibt das nur ins Protokoll. Die Gesundheit führt den Dienst trotzdem auf, als hätte er nur noch nie geantwortet.
 - **Was es kostet:** Ein neuer Dienst braucht Einträge an drei Stellen.
 - **Vorschlag:** Der Zusammenbau merkt sich beim Einrichten jeden Dienst; die Gesundheit liest diese Liste.
