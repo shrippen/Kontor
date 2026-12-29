@@ -76,6 +76,11 @@ func (r *Downloads) Get(id int64) (model.Download, error) {
 // All returns every download, the oldest first.
 func (r *Downloads) All() ([]model.Download, error) { return r.query("") }
 
+// Open lists the downloads that run or wait.
+func (r *Downloads) Open() ([]model.Download, error) {
+	return r.query("WHERE state IN (?, ?)", model.DownloadRunning, model.DownloadWaiting)
+}
+
 func (r *Downloads) query(where string, args ...any) ([]model.Download, error) {
 	return collect(r.db, "SELECT id, "+downloadCols+" FROM downloads "+where+" ORDER BY created, id", args, func(row scanner) (model.Download, error) {
 		var d model.Download

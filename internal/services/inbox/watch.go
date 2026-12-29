@@ -251,6 +251,10 @@ const (
 	AlsoImport
 )
 
+// OnPass has begin told of each pass of Watch, and its done once that is
+// over. Call it before Watch.
+func (s *Service) OnPass(begin func() (done func())) { s.onPass = begin }
+
 // Watch searches new albums in auto and preview, and lists those in
 // bootleg, until ctx ends: at
 // start, once the folders are quiet after the last write, and every so often; in mode
@@ -258,6 +262,9 @@ const (
 // waits in the queue, which is served apart.
 func (s *Service) Watch(ctx context.Context, mode Mode) {
 	watch.Follow(ctx, s.watched(), s.rules.Quiet, func() {
+		if s.onPass != nil {
+			defer s.onPass()()
+		}
 		if err := s.Pass(ctx, time.Now(), mode); err != nil && ctx.Err() == nil {
 			slog.Error("search the inbox", "err", err)
 		}
