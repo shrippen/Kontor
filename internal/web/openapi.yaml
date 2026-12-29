@@ -121,8 +121,8 @@ paths:
       description: >
         What the page "Entdecken" shows. Reading starts no search. Without
         a source (on: false) both lists are empty. A search asks about a few
-        artists only, so the lists grow over several nights until
-        artists_not_asked is 0.
+        artists only, so the lists grow over several nights, mostly
+        until artists_not_asked is 0.
       responses:
         "200":
           description: OK
@@ -589,7 +589,7 @@ components:
         ran: { type: boolean, description: 'A search has asked somebody' }
         asked: { type: string, format: date-time, description: 'When a source was last asked for an artist, except where it refused the key; answers are kept for weeks' }
         no_artist_ids: { type: boolean, description: 'No artist of the music has a MusicBrainz ID, so nothing can be suggested' }
-        artists_not_asked: { type: integer, description: 'Artists of the music not yet asked about, for similar artists or for their albums; 0: the search is complete' }
+        artists_not_asked: { type: integer, description: 'Artists of the music not yet asked about, for similar artists or for their albums; 0: each was asked about at least once. A failed ask is tried again and a source added later asks anew, which may still add to the lists' }
         albums_not_listed: { type: integer, description: 'Missing albums beyond those in /discover/albums' }
         troubles: { type: array, items: { $ref: "#/components/schemas/Trouble" }, description: 'Sources that failed when last asked' }
     Trouble:
