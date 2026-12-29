@@ -645,7 +645,7 @@ spoken.spanish: Spanisch
 spoken.italian: Italienisch
 spoken.dutch: Niederländisch
 inbox.hung: "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran, behebe die Ursache und starte Kontor neu; beim Start wird es nachgeholt."
-inbox.blocked.held: "Nicht einzulagern, solange der Hinweis zur Bibliothek gilt."
+inbox.blocked.held: "Nicht einzulagern, solange der Hinweis auf dieser Seite gilt."
 inbox.blocked.unchecked: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann; lade die Seite neu. Während Kontor einliest, geht das erst danach."
 inbox.blocked.reading: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann: Kontor liest gerade ein; lade die Seite neu, wenn das fertig ist."
 inbox.said.preview: "Vorschau fertig: %s"

@@ -15,6 +15,8 @@ import (
 type Writability struct {
 	Asked bool  // false: not since the start of Kontor
 	Err   error // why it cannot be written; nil: it can
+
+	inbox bool // Err is about the inbox: the library alone does not lift it
 }
 
 // Known is the kept answer. It touches no disk.
@@ -36,7 +38,7 @@ func (s *Service) keep(err error) {
 	case errors.Is(err, ErrBusy), errors.Is(err, apply.ErrReadOnly):
 	case err != nil:
 		s.Refuse(err)
-	case !errors.Is(s.Known().Err, ErrInbox):
+	case !s.Known().inbox:
 		s.allow()
 	}
 }
@@ -62,8 +64,13 @@ func (s *Service) InboxWritable() error {
 	if err := s.Writable(); err != nil {
 		return err
 	}
+	return s.askInbox()
+}
+
+// askInbox asks the inbox and keeps its answer; the library has answered.
+func (s *Service) askInbox() error {
 	if err := s.PresentInbox(); err != nil {
-		s.Refuse(err)
+		s.known.Store(&Writability{Asked: true, Err: err, inbox: true})
 		return err
 	}
 	s.allow()
@@ -73,9 +80,16 @@ func (s *Service) InboxWritable() error {
 // TryWritable is Writable that waits for no other writer: ErrBusy while one
 // holds the lock. For what only the pages of the inbox ask, so the inbox has to
 // be there as well.
-func (s *Service) TryWritable() (err error) {
-	defer func() { s.keep(err) }()
+func (s *Service) TryWritable() error {
+	if err := s.tryLibrary(); err != nil {
+		s.keep(err)
+		return err
+	}
+	return s.askInbox()
+}
 
+// tryLibrary is the part of TryWritable about the library.
+func (s *Service) tryLibrary() error {
 	if err := s.needed(); err != nil {
 		return err
 	}
@@ -87,9 +101,5 @@ func (s *Service) TryWritable() (err error) {
 	if err := s.identify(); err != nil {
 		return s.named(err)
 	}
-	if err := s.PresentInbox(); err != nil {
-		return err
-	}
-	s.allow()
 	return nil
 }

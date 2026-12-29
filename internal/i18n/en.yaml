@@ -645,7 +645,7 @@ spoken.spanish: Spanish
 spoken.italian: Italian
 spoken.dutch: Dutch
 inbox.hung: "Not finished yet. If no Kontor command is working on it, remove the cause and restart Kontor; it is made up for at the start."
-inbox.blocked.held: "Cannot be stored while the note about the library holds."
+inbox.blocked.held: "Cannot be stored while the note on this page holds."
 inbox.blocked.unchecked: "Not checked yet whether Kontor can write the library; reload the page. While Kontor is reading, that works only afterwards."
 inbox.blocked.reading: "Not checked yet whether Kontor can write the library: Kontor is reading; reload the page once that is done."
 inbox.said.preview: "Preview ready: %s"
