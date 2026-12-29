@@ -79,6 +79,22 @@ func TestInboxLiveDone(t *testing.T) {
 	b.noErrors()
 }
 
+// The numbers of the menu find their point by its address: one that the page
+// shown lacks, as after a restart with other libraries, moves none of them.
+func TestInboxLiveMenuGap(t *testing.T) {
+	demand(t)
+	server, in := inboxWith(t)
+	watching(t, in)
+	b := signedIn(t, server, "/eingang")
+	b.wait(liveRow)
+	b.eval(`document.querySelector(".nav-links a").remove()`) // the first, before the inbox
+
+	post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Live"}}, "same-origin")
+	b.wait(liveRow + `?.querySelector('form[action="/eingang/einlagern"]')`)
+	b.wait(inboxCounts + ` === "2,2"`)
+	b.noErrors()
+}
+
 // The sentence of the inbox names every row: its parts make up what the tab and
 // the menu count, also while something is computed.
 func TestInboxSentence(t *testing.T) {

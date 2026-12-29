@@ -48,5 +48,5 @@
     delete page.dataset.restoring;
   }
 
-  window.kontorFocus = { rowOf, rowNamed, foldKey, nature, refocus, keepFolds, noteFocus, refocusStill };
+  window.kontorFocus = { rowOf, rowNamed, nature, refocus, keepFolds, noteFocus, refocusStill };
 })();
