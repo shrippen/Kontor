@@ -1,12 +1,12 @@
 # QA-Runde 2, Kontor, 29.12.2026, Stand 0f6f4710
 
-Drei Testpersonen (P1 Tarek, P2 Ines, P3 Renate am Handy), 17 Aufgaben, rund 110 Aktionen je Person,
-erfundene Alben und Bücher. Funde mit „ja“ sind am Stand 86241f4b in frischer Sitzung nachgespielt,
-„Bild“ heißt: am Bild der Testperson und am Code geprüft.
+Drei Testpersonen (P1 Tarek, P2 Ines, P3 Renate am Handy), 17 Aufgaben, 89 bis 107 Aktionen je
+Person, erfundene Alben und Bücher. Funde mit „ja“ sind am Stand 86241f4b in frischer Sitzung nachgespielt,
+„Bild“ heißt: nicht nachgespielt, weil am Bild der Testperson und am Code eindeutig (14 Funde).
 
 ## Kurz
 
-8 Aufgaben gelangen direkt, 7 auf Umwegen, eine halb, eine gar nicht. Keine Datei ging verloren. Am
+8 Aufgaben gelangen direkt, 5 auf Umwegen, 3 halb, eine gar nicht. Keine Datei ging verloren. Am
 meisten stört dasselbe wie in Runde 1, nur an anderen Stellen: Eine Seite sagt nicht von selbst,
 dass etwas fertig ist. Der Eingang für Musik kann es inzwischen; Hörbuch, Verlauf, Cover und
 Durchgang noch nicht.
@@ -19,6 +19,7 @@ Durchgang noch nicht.
 4. **Q2-09** Das Album wandert nach „Vorschau erstellen“ und klappt zu.
 5. **Q2-07** Von „Doppelt“ führt kein Weg zur Entscheidung.
 6. **Q2-10** Eine alte Auswahl bleibt unbemerkt bestehen.
+7. **Q2-24** Findet Kontor nichts, sind die nächsten Schritte für Neulinge unverständlich.
 
 ## Aufgaben
 
@@ -34,13 +35,13 @@ Durchgang noch nicht.
 | A08 Doppeltes Album | P2 | mit Umweg: über „Doppelte Titel“ statt „Doppelt“ |
 | A09 Überblick | P2 | erreicht, Zahlen passen nicht zusammen |
 | A10 Jahr hinter den Titel | P2 | erreicht |
-| A11 Eingang ohne Maus | P2 | mit Umweg: Kürzel geraten |
+| A11 Eingang ohne Maus | P2 | halb: Kürzel geraten, Vorschau für zwei Alben erstellt, nichts eingelagert |
 | K02 Vereinheitlichen und zurück | P2 | erreicht |
 | A12 Buch aus Einzelteilen | P3 | mit Umweg: erst das falsche geöffnet |
 | A13 Angaben ergänzen | P3 | mit Umweg: zweimal neu geladen |
 | A14 Reihe und nächster Band | P3 | halb: Bände gefunden, nächster nicht |
 | A15 Tut es noch etwas? | P3 | nicht gefunden |
-| K03 Buch, Bild, zurück | P3 | mit Umweg: nahm ein Album statt eines Buchs |
+| K03 Buch, Bild, zurück | P3 | halb: nahm ein Album statt eines Buchs und wieder zurück; fand keine Stelle für ein eigenes Bild |
 
 ## Funde
 
@@ -50,7 +51,7 @@ T, I, R = Bild aus Tareks, Ines' oder Renates Sitzung.
 |---|---|---|---|---|---|---|---|
 | Q2-01 | Fehler, mittel | alle, Eingang | Menü „Eingang 6“, Seite „5 brauchen dich“ | eine Zahl | T 12, 16, 20, 48; R 20, 43, 69 | ja | Menü zählt auch, was gerade in Arbeit ist, und zieht nicht mit |
 | Q2-02 | Fehler, hoch | A03, K03, Verlauf | „Wartet“ auch nach 20 s; fertig war es längst | „Zurückgenommen“ | T 22–25; R 73, 74 | ja | Die Seite einer Änderung aktualisiert sich nicht (A-06) |
-| Q2-03 | Fehler, mittel | A04, A08, A13, K02 | „Seite neu laden“ nach Cover, Durchgang, Suche bei Audible; nach dem Cover kein „Gespeichert“; „Nach diesem Album aufhören“ noch unter „Fertig“ | Ergebnis erscheint von selbst | T 33–36; I 17, 23, 27, 53; R 23–30 | ja (Audible), sonst Bild | wie Q2-02 |
+| Q2-03 | Fehler, mittel | A04, A07, A08, A13, K01, K02 | „Seite neu laden“ nach Cover, Durchgang, Suche bei Audible; nach dem Cover kein „Gespeichert“; „Nach diesem Album aufhören“ noch unter „Fertig“ | Ergebnis erscheint von selbst | T 33–36, 56–58; I 17, 23, 27, 53; R 23–30 | ja (Audible), sonst Bild | wie Q2-02 |
 | Q2-04 | Fehler, mittel | A12, A13 | „Die Vorschau ist fertig.“, darunter nur „neu laden“ und „Zusammenfügen abbrechen“; Seite springt nach jedem Knopf nach oben | „Einlagern“, am selben Platz | R 13, 14, 17, 18, 37, 40, 41 | ja | „Einlagern“ kommt erst mit dem Neuladen |
 | Q2-05 | Reibung, mittel | A13 | „Auswahl in die Felder übernehmen“ nur ganz unten | auch oben | R 30–36 | Bild | |
 | Q2-06 | unverständlich, mittel | A09, Hörbücher | „15 Dinge fallen auf“, Posten ergeben 19; bei Hörbüchern „15 Dinge“ und „nichts zu tun“ zugleich | sagt, was gezählt wird | I 4, 29; R 9 | ja | Gezählt werden Alben, eines kann mehrere Befunde haben |
@@ -71,8 +72,10 @@ T, I, R = Bild aus Tareks, Ines' oder Renates Sitzung.
 | Q2-21 | kosmetisch, niedrig | A03 | Zurückgenommenes mit Textkachel und „… einlagern“ | Cover, gleicher Satzbau | T 25, 60 | ja | |
 | Q2-22 | unverständlich, niedrig | K02 | Rücknahme von Tags zeigt Wege durch den Papierkorb | „Tags werden zurückgesetzt“ | I 58 | Bild | |
 | Q2-23 | kosmetisch, niedrig | A14 | Titel unter „Weitere Bände“ abgeschnitten, kleine Schrift unten | lesbar | R 8, 46, 48 | Bild | Schrift gehört zu Kante |
+| Q2-24 | unverständlich, mittel | F01, A01, A12, A13 | Bei „Nichts gefunden“ gibt Tarek auf: „Nenne die Ausgabe bei MusicBrainz“, „KONTOR_DISCOGS_TOKEN“, „VGMdb“, „Lesezeichen einrichten“. Dazu „ALBUMARTISTS_CREDIT“, „Audible-Nummer (ASIN) fehlt“, „m4b“, „german“, Ordnerpfade | ein Weg in einfachen Worten | T 45, 67, 69; R 6, 26, 27, 31 | Bild | setzt Q1-06 fort; dort nur Fächer und Lautheit erklärt |
+| Q2-25 | Reibung, niedrig | A08, A11 | Leertaste scrollt, statt anzuhaken; „Vorschau für gewählte“ erst nach fünfmal Tab; der Vergleich nennt „1 weitere Datei“ ohne Namen | anhaken, kurzer Weg, Name | I 24, 42, 44 | Bild | |
 
-Status: alle gewählt (Eigentümer, 29.12.2026, #265), außer der Schriftgröße in Q2-23. Q2-10: Die Auswahl bleibt, wird aber sichtbar. Eigene Issues: Q2-13 #370, Q2-14 #371, Q2-15 #372, Q2-16 #373.
+Status: alle gewählt (Eigentümer, 29.12.2026, #265), außer der Schriftgröße in Q2-23. Q2-10: Die Auswahl bleibt, wird aber sichtbar. Q2-24 kam nach der Auswahl dazu und fällt unter „alles ab mittel“; Q2-25 ist offen. Eigene Issues: Q2-13 #370, Q2-14 #371, Q2-15 #372, Q2-16 #373.
 
 ## Nicht bestätigt
 
