@@ -82,7 +82,7 @@ func (s *Service) AskPairing(folder, release string) error {
 	if saved := p.Assigned(); saved != nil && saved.Release == id && saved.Of(f) {
 		return s.matches.SetPairing(*saved)
 	}
-	return s.enqueue(ask{kind: askPair, folder: folder, release: id})
+	return s.enqueue(ask{kind: askPair, folder: folder, wish: wish{previewWish: previewWish{Release: id}}})
 }
 
 // pairLocked reads a pairing and keeps it, or why that was not possible.

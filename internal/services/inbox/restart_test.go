@@ -175,7 +175,7 @@ func TestStoresOutliveRestart(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := fogWorld(t, "preview/Fog", true)
-			must(t, w.takeAsked(context.Background(), ask{kind: askPreview, folder: "preview/Fog", release: foggy}))
+			must(t, w.takeAsked(context.Background(), ask{kind: askPreview, folder: "preview/Fog", wish: wish{previewWish: previewWish{Release: foggy}}}))
 			planned, err := w.changes.Planned("preview/Fog")
 			must(t, err)
 			s := w.rewired()
@@ -204,7 +204,7 @@ func TestStoresOutliveRestart(t *testing.T) {
 // nothing out.
 func TestStoreAllRepeated(t *testing.T) {
 	w := fogWorld(t, "preview/Fog", true)
-	must(t, w.takeAsked(context.Background(), ask{kind: askPreview, folder: "preview/Fog", release: foggy}))
+	must(t, w.takeAsked(context.Background(), ask{kind: askPreview, folder: "preview/Fog", wish: wish{previewWish: previewWish{Release: foggy}}}))
 	planned, err := w.changes.Planned("preview/Fog")
 	must(t, err)
 	must(t, w.changes.Apply(planned.ID))

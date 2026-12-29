@@ -118,7 +118,7 @@ func TestPassUnwritable(t *testing.T) {
 func TestPreviewLiftsRefusal(t *testing.T) {
 	w := fogWorld(t, "preview/Fog", true)
 	w.refuse(errors.New("permission denied"))
-	must(t, w.takeAsked(context.Background(), ask{kind: askPreview, folder: "preview/Fog", release: foggy}))
+	must(t, w.takeAsked(context.Background(), ask{kind: askPreview, folder: "preview/Fog", wish: wish{previewWish: previewWish{Release: foggy}}}))
 	if why, _ := w.Refused(); why != "" {
 		t.Errorf("still told: %q", why)
 	}

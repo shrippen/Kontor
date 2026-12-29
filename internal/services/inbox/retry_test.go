@@ -650,7 +650,7 @@ func TestRetryAndClickKept(t *testing.T) {
 			click := r.w.rewired() // takes up no wait, so drops none
 			must(t, click.queue.Restore())
 			// Not served, so past the check of AskPreview.
-			must(t, click.enqueue(ask{kind: askPreview, folder: fog, release: twoDisc}))
+			must(t, click.enqueue(ask{kind: askPreview, folder: fog, wish: wish{previewWish: previewWish{Release: twoDisc}}}))
 
 			s, clock := r.w.rewired(), &alarms{time: r.clock.now().Add(later)}
 			s.now, s.after = clock.now, clock.after

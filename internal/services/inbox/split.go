@@ -70,7 +70,7 @@ func (s *Service) AskSplit(folder, seen string) error {
 	if s.seen(f) != seen {
 		return ErrMoved
 	}
-	return s.enqueue(ask{kind: askSplit, folder: folder, seen: seen})
+	return s.enqueue(ask{kind: askSplit, folder: folder, wish: wish{Seen: seen}})
 }
 
 // splittable returns the stored search of a folder that can be split now.
