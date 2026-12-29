@@ -8,7 +8,7 @@
 <p class="sr-only" aria-live="polite" data-inbox-heard></p>
 {{/* The parts as stamped (inboxStamped); a view without them renders them here. */}}
 <div data-inbox-part="head">{{with .Head}}{{.}}{{else}}{{template "inbox-head" $}}{{end}}</div>
-{{if .Pick}}{{template "upload" (list $l .Limit)}}{{end}}
+{{if .Pick}}{{template "upload" (list $l .Limit)}}{{else}}<p class="callout" role="status">{{t $l "arrival.readonly"}}</p>{{end}}
 
 <div data-inbox-part="list">{{with .Body}}{{.}}{{else}}{{template "inbox-list" $}}{{end}}</div>
 
@@ -118,7 +118,7 @@
      looked up anew each time, which a thousand rows feel. */}}
 {{define "inbox-album"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}{{$label := $row.Label}}<li class="hint-card is-row" data-item="{{.Found.Folder}}" data-row="{{.Found.Folder}}" data-doing="{{$row.Doing}}" tabindex="-1">
   {{if $v.Data.Pick}}<label class="check"><input type="checkbox" name="pick" value="{{.Seen}}:{{.Found.Folder}}" form="many" aria-label="{{t $l "inbox.pick" .Found.Folder}}"><span class="check-box"><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7-8"/></svg></span></label>{{end}}
-  {{template "row-cover" (list .Cover (musicCover .Found.Folder .CoverSum))}}
+  {{if and .Plan (eq .Archive "found")}}<span class="cover-art is-row"><img src="{{planCover .PlanID .ArchiveSum}}" alt="" loading="lazy" decoding="async"></span>{{else}}{{template "row-cover" (list .Cover (musicCover .Found.Folder .CoverSum))}}{{end}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
     <span class="meta">{{if $row.Path}}<code>{{dir .Found.Folder}}</code> {{end}}{{if .Shut}}{{t $l "inbox.shut" .Shut}}{{else if and .Found.Candidates (not .Bootleg)}}{{$best := index .Found.Candidates 0}}{{$best.Title}} – {{$best.Artist}}{{if $best.Year}} ({{$best.Year}}){{end}}{{if $best.Format}} · {{$best.Format}}{{end}}{{if not $best.Unscored}} · {{.Percent}} %{{end}}{{end}}{{range $row.Also}} · <b>{{t $l .}}</b>{{end}}{{if .GivenUp}} · <b>{{t $l "job.givenup.short"}}</b>{{end}}{{with since $l $row.Since}}{{if $row.Said}} · {{end}}{{.}}{{end}}</span>{{with .Retry}}<p class="sub">{{if .Soon}}{{t $l "inbox.retry.short.soon" .Try .Of}}{{else}}{{t $l "inbox.retry.short" (.At.Format "15:04") .Try .Of}}{{end}}</p>{{end}}{{if and .Failed (not .Searching)}}<p class="sub">{{if .Next.IsZero}}{{t $l "inbox.failed"}}{{else}}{{t $l "inbox.failed.next" (when $l .Next)}}{{end}}</p>{{end}}</div>
   <span class="pill"{{with $label.State}} data-state="{{.}}"{{end}}>{{t $l $label.Key}}</span>
@@ -144,13 +144,13 @@
     {{if .Unpaired}}<p class="callout callout-warn">{{t $l "pair.expired"}}</p>{{else if .Paired}}<p class="sub"><a href="{{pairURL .Found.Folder}}">{{t $l "pair.used"}}</a></p>{{end}}
     {{with .Blocked}}<p class="sub">{{if and (eq . "unchecked") $v.Scan.Running}}{{t $l "inbox.blocked.reading"}}{{else}}{{t $l (print "inbox.blocked." .)}}{{end}}</p>{{end}}
     {{if and (eq .Stage "yours") (or (eq .Import "running") (eq .Import "reverting"))}}<p class="sub">{{t $l "inbox.hung"}}</p>{{end}}
-    {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if and (not .Failed) (not .Next.IsZero)}}<p class="sub">{{t $l "inbox.next" (when $l .Next)}}</p>{{end}}
+    {{if .Searching}}<p class="sub">{{t $l "inbox.searching"}}</p>{{else if and (not .Failed) (not .Next.IsZero)}}<p class="sub">{{t $l "inbox.next" (coming $l .Next)}}</p>{{end}}
     {{if .Found.Damaged}}<details class="fold" open><summary>{{t $l "inbox.damaged" (num $l (len .Found.Damaged))}}</summary>
       <p class="callout callout-warn">{{t $l "inbox.damaged.hint"}}</p>
-      <ul>{{range .Found.Damaged}}<li><code>{{.File}}</code>: {{t $l (print "inbox.damaged." .What)}}</li>{{end}}</ul></details>{{end}}
+      <ul class="reasons">{{range .Found.Damaged}}<li><code>{{.File}}</code>: {{t $l (print "inbox.damaged." .What)}}</li>{{end}}</ul></details>{{end}}
     {{if .Found.Misnamed}}<details class="fold" open><summary>{{t $l "inbox.ending" (num $l (len .Found.Misnamed))}}</summary>
       <p class="callout callout-warn">{{t $l "inbox.ending.hint"}}</p>
-      <ul>{{range .Found.Misnamed}}<li>{{if .Format.Renamable}}<code>{{.File}}</code>: {{.Format.Label}}{{else}}{{keptText $l .}}{{end}}</li>{{end}}</ul></details>{{end}}
+      <ul class="reasons">{{range .Found.Misnamed}}<li>{{if .Format.Renamable}}<code>{{.File}}</code>: {{.Format.Label}}{{else}}{{keptText $l .}}{{end}}</li>{{end}}</ul></details>{{end}}
     {{if gt (len .Found.Albums) 1}}<p class="callout callout-warn">{{t $l "inbox.mixed"}} {{range $i, $g := .Found.Albums}}{{if $i}}, {{end}}{{t $l "inbox.mixed.group" $g.Name (num $l $g.Tracks)}}{{end}}</p>
       {{if .Divisible}}<form class="btn-row" method="post" action="/eingang/teilen"><input type="hidden" name="folder" value="{{.Found.Folder}}"><button class="btn btn-sm">{{t $l "inbox.split"}}</button></form>{{end}}{{end}}
     {{if .There}}{{template "inbox-there" (list $l .)}}{{end}}

@@ -9,6 +9,7 @@ import (
 	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/bookcare"
+	"kontor/internal/services/books"
 	"kontor/internal/services/originals"
 )
 
@@ -195,6 +196,10 @@ func (s *server) retire(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.backup.Writes() {
+		s.toOriginals(w, r, books.ErrReadOnly) // no question about what is refused
+		return
+	}
 	match, err := s.backup.Retirable(name)
 	if err != nil {
 		s.toOriginals(w, r, err)

@@ -555,6 +555,7 @@ inbox.goes: "Goes to:"
 inbox.searchmany: Search now
 inbox.searching: "Will be searched again shortly."
 inbox.next: "Next search: %s"
+inbox.soon: "shortly"
 inbox.failed: "Search failed; Kontor keeps trying."
 inbox.failed.next: "Search failed; next search: %s"
 inbox.retry: "MusicBrainz was busy or not reachable. Kontor tries again at %s (%d of %d)."
@@ -1557,7 +1558,7 @@ compare.take: "Take"
 compare.alike: "Nothing differs."
 compare.same: "Alike (%s)"
 compare.nothing: "Nothing picked."
-compare.gone: "MusicBrainz has no release under this ID."
+compare.gone: "MusicBrainz has no release under this number or address."
 compare.failed: "MusicBrainz did not answer."
 compare.guard: "Protection"
 compare.kept: "protected"
@@ -1803,7 +1804,7 @@ inbox.dropped: "Your request from before the restart was not carried out: the fo
 inbox.left.out: These files stayed, you did not take them into the album.
 inbox.left.join: These files stayed, as you left them out or the library has them already.
 pair.bad.folder: Kontor cannot read the files of the folder.
-pair.bad.release: MusicBrainz has no album with tracks under this ID.
+pair.bad.release: MusicBrainz has no release with tracks under this number or address.
 pair.bad.later: MusicBrainz does not answer right now. Try again later.
 lyrics.many.sum: "Last search: Albums searched: %s. Texts found: %s."
 lyrics.many.hint: "Searches for tracks without lyrics. Write sure finds together, unsure ones on the album's page."
@@ -1924,6 +1925,7 @@ trash.open: "Not over (%s): do not delete these files while the change is open."
 trash.look: See the change
 trash.wrong: "Could not be counted:"
 trash.readonly: "Nothing can be put back while Kontor only reads."
+history.readonly: "Nothing can be taken back while Kontor only reads."
 trash.counting: "Counting …"
 trash.reload: Reload
 trash.waiting: counting

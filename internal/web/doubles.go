@@ -26,6 +26,7 @@ type doublesData struct {
 	Heard      []string // per group its queue, for data-queue
 	OfHidden   bool     // the page lists the hidden groups
 	CanRemove  bool     // albums that are there twice can be looked for
+	ReadOnly   bool     // nothing can be removed now
 	Back, More string
 }
 
@@ -48,7 +49,7 @@ func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.albumCare.CanBack(), Back: part.Back, More: part.More}
+	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.albumCare.CanBack(), ReadOnly: !s.history.Writes(), Back: part.Back, More: part.More}
 	for _, group := range found.Groups {
 		data.Heard = append(data.Heard, versionsOf(group))
 	}

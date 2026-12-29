@@ -11,6 +11,7 @@
 {{if .Checking.Running}}<section class="callout" data-scan="/wartung/originale/stand?pruefen" aria-live="polite" data-of="{{t $l "originals.of" "%r" "%t"}}" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar{{if not .Checking.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Checking.Read .Checking.Total}}%"></i></div>
   <span><span data-scan-text>{{if .Checking.Total}}{{t $l "originals.of" (num $l .Checking.Read) (num $l .Checking.Total)}}{{else}}{{t $l "originals.looking"}}{{end}}</span> <a href="/wartung/originale" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+  <noscript><a href="/wartung/originale">{{t $l "scan.reload"}}</a></noscript>
   <form method="post" action="/wartung/originale/stopp"><button class="btn btn-outline btn-sm">{{t $l "originals.stop"}}</button></form>
 </section>
 <script src="/static/kontor.js" defer></script>
@@ -18,6 +19,7 @@
 {{if or .Reading .Moving}}<section class="callout" data-scan="/wartung/originale/stand" aria-live="polite" data-of="" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar is-indeterminate"><i></i></div>
   <span><span data-scan-text>{{if .Moving}}{{t $l "originals.moving"}}{{else}}{{t $l "originals.reading"}}{{end}}</span> <a href="/wartung/originale" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+  <noscript><a href="/wartung/originale">{{t $l "scan.reload"}}</a></noscript>
 </section>
 <script src="/static/kontor.js" defer></script>{{end}}
 {{with .Checking.Err}}<div role="status">{{template "problem" (list $l (led "problem.failed" (plainText $l .)))}}</div>{{end}}
@@ -49,6 +51,7 @@
 {{define "originals-run"}}{{$l := index . 0}}{{with index . 1}}{{$stand := .Stand}}{{with .Run}}{{if .Running}}<section class="callout" data-scan="/wartung/originale/stand?lauf" aria-live="polite" data-of="{{t $l "originals.of" "%r" "%t"}}" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
   <div class="detail-progress"><div class="progress-bar"><i style="--p:{{percent .Seen .Total}}%"></i></div>
   <span><span data-scan-text>{{t $l "originals.of" (num $l .Seen) (num $l .Total)}}</span> <a href="/wartung/originale" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
+  <noscript><a href="/wartung/originale">{{t $l "scan.reload"}}</a></noscript>
   <p class="sub">{{t $l "originals.run.leave"}}</p>
   <form method="post" action="/wartung/originale/anhalten"><button class="btn btn-outline btn-sm">{{t $l "originals.stop"}}</button></form>
 </section>

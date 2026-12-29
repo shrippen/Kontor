@@ -27,6 +27,9 @@ func inboxOn(t *testing.T, prep *prepare.Planner, folders files.Folders, changes
 	return in
 }
 
+// frameAround is what a frame adds to the width of its picture, at most.
+const frameAround = 40
+
 type coverArchive struct{ data []byte }
 
 func (a coverArchive) Front(context.Context, string, string) ([]byte, error) { return a.data, nil }
@@ -56,6 +59,10 @@ func TestInboxArchiveCover(t *testing.T) {
 					t.Errorf("no %q in\n%s", want, page)
 				}
 			}
+			// The row shows the same picture, not an empty square (row: `is-row`).
+			if row := strings.Contains(page, `cover-art is-row"><img src="/eingang/vorschau-cover?`); row != (c.data != nil) {
+				t.Errorf("picture in the row: %v", row)
+			}
 			address := regexp.MustCompile(`src="(/eingang/vorschau-cover\?[^"]*)"`).FindStringSubmatch(page)
 			if (address != nil) != (c.data != nil) {
 				t.Fatalf("picture: %v", address)
@@ -69,4 +76,30 @@ func TestInboxArchiveCover(t *testing.T) {
 			}
 		})
 	}
+}
+
+// In the preview the frame of the cover is as wide as the picture, and no list
+// has its bullets left of the card.
+func TestInboxPreviewLook(t *testing.T) {
+	demand(t)
+	w := originOf(t, "preview/Ferry", ferry)
+	preps[w.in].UseArchive(coverArchive{testkit.Cover(t)}, nil)
+	watching(t, w.in)
+	post(t, w.server, "/eingang/vorschau", url.Values{"folder": {w.folder}, "other": {ferryRelease}}, "same-origin")
+	pageHas(t, w.server, storeForm)
+	b := signedIn(t, w.server, "/eingang")
+
+	for _, width := range []int{1280, 390} {
+		b.window(width, 800)
+		b.eval(`document.querySelectorAll("[data-row] details").forEach((d) => d.open = true)`)
+		b.wait(`document.querySelector("figure.entry-option img")?.complete`)
+		// The frame has a padding and a border around the picture.
+		if got := b.eval(`document.querySelector("figure.entry-option").offsetWidth - document.querySelector("figure.entry-option img").offsetWidth`).(float64); got > frameAround {
+			t.Errorf("%d: the frame is %v wider than the picture", width, got)
+		}
+		if got := b.eval(`[...document.querySelectorAll("[data-row] li")].filter((li) => getComputedStyle(li).listStyleType !== "none" && parseFloat(getComputedStyle(li.parentElement).paddingLeft) < 16).length`); got != 0.0 {
+			t.Errorf("%d: %v bullets hang out", width, got)
+		}
+	}
+	b.noErrors()
 }

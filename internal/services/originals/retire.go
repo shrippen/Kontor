@@ -64,6 +64,12 @@ type Refusal struct {
 	Err  string // of RefusedOther
 }
 
+// Writes says whether originals can be moved now.
+func (s *Service) Writes() bool {
+	fixes, _ := s.books.Queues()
+	return fixes != nil && fixes.Serving()
+}
+
 // Retirable is the original of a row, if it may go now as the database tells.
 func (s *Service) Retirable(name string) (Match, error) {
 	if s.backup == nil {
@@ -93,9 +99,8 @@ func (s *Service) AskRetire(name string, shown BookAt) error {
 	s.backup.asking.Lock()
 	defer s.backup.asking.Unlock()
 
-	fixes, _ := s.books.Queues()
 	switch {
-	case fixes == nil || !fixes.Serving():
+	case !s.Writes():
 		return books.ErrReadOnly
 	case s.moving(name):
 		return nil
@@ -112,6 +117,7 @@ func (s *Service) AskRetire(name string, shown BookAt) error {
 		return ErrNotReady
 	}
 	s.backup.refused.Store(nil)
+	fixes, _ := s.books.Queues()
 	return jobs.AddData(fixes, askRetire, name, keptRetire{Book: shown, Seen: match.Seen}, s.retireKept)
 }
 

@@ -79,7 +79,8 @@ type albumData struct {
 	Path   []string    // the folders down to the album
 	Files  []string    // its files, tracks first
 
-	History []historyDay // its changes, on historyTab
+	History  []historyDay // its changes, on historyTab
+	ReadOnly bool         // none of them can be taken back now
 
 	Queue sounds // what player.js plays of the album
 
@@ -148,6 +149,7 @@ func (s *server) pastOf(data *albumData) (err error) {
 	if data.Tab != historyTab {
 		return nil
 	}
+	data.ReadOnly = !s.history.Writes()
 	data.History, err = s.daysOf(folder)
 	return err
 }

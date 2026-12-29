@@ -118,6 +118,7 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .arrival-text{height:auto;line-height:1.5}
 .arrival-said{display:block;white-space:pre-line;max-height:16rem;overflow:auto}
 .arrival-cover{display:block;max-width:12rem}
+:not(.entry-options)>figure.entry-option:has(>.arrival-cover){width:fit-content}
 .arrival-goal{overflow-wrap:anywhere}
 .entry-result>.btn-row>.btn-accent{flex:1}
 .tabs+.stack{margin-top:1.4rem}

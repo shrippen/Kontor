@@ -55,24 +55,28 @@ func (r *Health) ChangeCounts() ([]ChangeCount, error) {
 
 // BrokenChange is a change that did not go through.
 type BrokenChange struct {
-	Kind    model.ChangeKind
-	State   model.ChangeState
-	Note    string // free text: never to be shown in the report
-	Created time.Time
+	Kind  model.ChangeKind
+	State model.ChangeState
+	Note  string    // free text: never to be shown in the report
+	When  time.Time // when it failed; else when it was previewed
 }
+
+// failedAt is when a change failed. Only that state has an end of its own to
+// tell: a stuck one may still have that of its apply.
+const failedAt = "coalesce(nullif(iif(state = 'failed', ended, 0), 0), created)"
 
 // BrokenChanges are those that failed since then, and all that are not over
 // because something went wrong: one cut short has StateCut.
 func (r *Health) BrokenChanges(since time.Time) ([]BrokenChange, error) {
-	return collect(r.db, `SELECT kind, state, note, created FROM changes
-		WHERE state IN (?, ?) OR state = ? AND created >= ? OR state = ? AND note = ? ORDER BY created`,
+	return collect(r.db, `SELECT kind, state, note, `+failedAt+` AS at FROM changes
+		WHERE state IN (?, ?) OR state = ? AND `+failedAt+` >= ? OR state = ? AND note = ? ORDER BY at`,
 		[]any{model.StateStuck, model.StateReverting, model.StateFailed, since.Unix(), model.StateRunning, cutNote}, func(row scanner) (BrokenChange, error) {
 			var c BrokenChange
-			var created int64
-			if err := row.Scan(&c.Kind, &c.State, &c.Note, &created); err != nil {
+			var at int64
+			if err := row.Scan(&c.Kind, &c.State, &c.Note, &at); err != nil {
 				return c, err
 			}
-			c.Created = time.Unix(created, 0)
+			c.When = time.Unix(at, 0)
 			if c.State == model.StateRunning {
 				c.State = model.StateCut
 			}
