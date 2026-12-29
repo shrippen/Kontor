@@ -6,7 +6,7 @@
 {{if .Shared}}<p class="callout callout-warn" role="status">{{t $l "loud.shared"}} <a href="/wartung/lautheit">{{t $l "loud.title"}}</a></p>{{end}}
 {{if .Unread}}<p class="callout">{{t $l "edit.unread"}}</p>
 {{else if .Edit.Failed}}<p class="callout callout-warn">{{t $l "history.refused" (editError $l .Edit.Failed)}}{{if wrongEnding .Edit.Failed}} {{template "fix-ending" (list $l .Album.Folder)}}{{end}}</p>{{end}}
-{{if .Edit.Waiting}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="{{editURL .Album.Folder}}">{{t $l "edit.reload"}}</a></p>
+{{if .Edit.Waiting}}{{template "await" (list $l (t $l "edit.waiting") (editURL .Album.Folder))}}
 {{else if not .Edit.Can}}<p class="callout">{{t $l "edit.off"}}</p>
 {{else if and .Edit.Planned (not .Fresh)}}
 <p class="sub">{{t $l "edit.preview"}}</p>

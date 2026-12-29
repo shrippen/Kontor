@@ -1,0 +1,59 @@
+package web
+
+import (
+	"strings"
+	"testing"
+
+	"kontor/internal/i18n"
+	"kontor/internal/services/discover"
+	"kontor/internal/services/history"
+	"kontor/internal/services/inbox"
+	"kontor/internal/services/library"
+	"kontor/internal/services/waiting"
+	"kontor/internal/services/watch"
+)
+
+// A page has something to wait for only while it is waited for.
+func TestAwaitOnlyWhileRunning(t *testing.T) {
+	pages := parse()
+	for _, c := range []struct {
+		page     string
+		waits    int
+		on, idle any
+	}{
+		{"entdecken", 1, discoverData{Overview: discover.Overview{On: true, Searching: true}}, discoverData{Overview: discover.Overview{On: true}}},
+		{"beobachtet", 1, watchedData{Search: watch.Search{Waiting: true}}, watchedData{}},
+		{"beobachtet", 1, watchedData{Watched: []watchedRow{{Profile: watch.Profile{Asking: true}}}}, watchedData{Watched: []watchedRow{{}}}},
+		{"diskografie", 1, discographyData{Discography: watch.Discography{Asking: true}}, discographyData{}},
+		{"abgleich", 1, compareData{Comparison: library.Comparison{Waiting: true}}, compareData{}},
+		{"tags", 1, editData{Edit: library.Edit{Waiting: true}}, editData{}},
+		{"auswahltags", 1, manyFormData{Can: true, Reading: true}, manyFormData{Can: true}},
+		{"eintragen", 3, entryData{Page: waiting.Page{Working: true, Checking: true, Asking: true, There: true}}, entryData{Page: waiting.Page{There: true}}},
+		{"endungen", 1, endingData{Ending: library.Ending{Waiting: true}}, endingData{}},
+		{"zuordnen", 1, pairingView{PairView: inbox.PairView{State: inbox.PairReading}}, pairingView{PairView: inbox.PairView{State: inbox.PairNone}}},
+		{"schreibweisen", 1, spellingsData{Reading: true}, spellingsData{}},
+		{"regeln", 1, rulesData{Counting: true}, rulesData{}},
+		{"papierkorb", 1, trashData{TrashList: history.TrashList{Counting: true}}, trashData{}},
+		// A count that failed is not waited for.
+		{"papierkorb", 1, trashData{TrashList: history.TrashList{Counting: true}}, trashData{TrashList: history.TrashList{Counting: true, Failed: "no"}}},
+		{"bilder", 1, pictureData{Choice: library.Choice{Looking: true}}, pictureData{}},
+		{"bilder", 1, pictureData{Choice: library.Choice{Writing: true}}, pictureData{}},
+	} {
+		for _, state := range []struct {
+			data  any
+			waits int
+		}{{c.on, c.waits}, {c.idle, 0}} {
+			data, want := state.data, state.waits
+			var out strings.Builder
+			if err := pages[c.page].ExecuteTemplate(&out, "page", view{Lang: i18n.German, Data: data}); err != nil {
+				t.Fatalf("%s: %v", c.page, err)
+			}
+			if got := strings.Count(out.String(), ` data-await="`); got != want {
+				t.Errorf("%s with %+v: %d waits, want %d", c.page, data, got, want)
+			}
+			if script := strings.Contains(out.String(), "/static/await.js"); script != (want > 0) {
+				t.Errorf("%s with %+v: script %v", c.page, data, script)
+			}
+		}
+	}
+}

@@ -35,6 +35,17 @@ history.replaceState({ kontor: entry }, "", location.href);
 // As a reload, keeping the place on the page, for scripts that want one.
 window.kontorReload = () => (player.hidden ? location.reload() : visit(new URL(location.href), { keep: true }));
 
+// Shows the page just fetched from url in place of this one, keeping the place
+// on it (await.js); false if that takes a load. ready may change what comes.
+window.kontorShow = async (html, url, ready) => {
+  const next = ours(html);
+  if (!next) return false;
+  ready(next);
+  asking?.abort();
+  await show(next, { url }, { keep: true }, ++turn);
+  return true;
+};
+
 // load has the browser load url. To an address that differs only in "#…" it
 // would jump instead, so that one is set and the page loaded anew.
 function load(url) {
@@ -63,7 +74,11 @@ async function answer(url, body, signal) {
 // null: the sign-in page has no bar.
 function parse(got) {
   if (!got.res?.headers.get("Content-Type")?.startsWith("text/html")) return null;
-  const next = new DOMParser().parseFromString(got.text, "text/html");
+  return ours(got.text);
+}
+
+function ours(html) {
+  const next = new DOMParser().parseFromString(html, "text/html");
   const same = next.querySelector('meta[name="kontor-build"]')?.content === build;
   return same && next.getElementById("player") && next.getElementById("view") ? next : null;
 }
@@ -173,7 +188,7 @@ function swap(next) {
   root.toggleAttribute("data-own-lang", next.documentElement.hasAttribute("data-own-lang"));
   document.querySelector("body > .nav > .nav-inner").replaceWith(document.importNode(next.querySelector("body > .nav > .nav-inner"), true));
 
-  const stays = (el) => el.id === "player" || el.matches(".nav:not(.bottom-nav)");
+  const stays = (el) => el.id === "player" || el.matches(".nav:not(.bottom-nav), [data-renewed]");
   for (const el of [...document.body.children]) {
     if (!stays(el)) el.remove();
   }

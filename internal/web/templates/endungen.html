@@ -5,7 +5,7 @@
 {{if .Taken}}<p class="callout callout-warn" role="status">{{t $l "ending.taken" .Taken}}</p>
 {{else if .Long}}<p class="callout callout-warn" role="status">{{t $l "ending.long" .Long}}</p>
 {{else if .Failed}}<p class="callout callout-warn" role="status">{{t $l "history.refused" (editError $l .Failed)}}</p>{{end}}
-{{if .Waiting}}<p class="callout" aria-live="polite">{{t $l "edit.waiting"}} <a href="{{endingURL .Folder}}">{{t $l "edit.reload"}}</a></p>
+{{if .Waiting}}{{template "await" (list $l (t $l "edit.waiting") (endingURL .Folder))}}
 {{else if not .Files}}<p class="callout" role="status">{{t $l "ending.none"}}</p>
 {{else}}
 {{if not .Planned}}<div class="table-wrap"><table class="table cards-sm">

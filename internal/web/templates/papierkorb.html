@@ -13,7 +13,7 @@
   {{with .Wrong}}<br>{{t $l "trash.wrong" .}}{{end}}</li>{{end}}</ul></section>
 {{with .Failed}}<p class="callout callout-warn" role="status">{{t $l "trash.wrong" .}}</p>{{end}}
 {{if .ReadOnly}}<p class="callout" role="status">{{t $l "trash.readonly"}}</p>{{end}}
-{{if .Counting}}<p class="callout" role="status">{{t $l "trash.counting"}} <a href="{{.Self}}">{{t $l "trash.reload"}}</a></p>{{end}}
+{{if and .Counting (not .Failed)}}{{template "await" (list $l (t $l "trash.counting") .Self)}}{{else if .Counting}}<p class="callout" role="status">{{t $l "trash.counting"}} <a href="{{.Self}}">{{t $l "trash.reload"}}</a></p>{{end}}
 
 {{if or .Total .Filtered .Libraries}}<div class="filter-layout">
   <aside class="filter-side" id="filter">

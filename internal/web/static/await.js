@@ -1,17 +1,60 @@
-// A page that waits for a search (data-await) is shown anew once the wait is
-// gone from it, by its own link, which stays for who has no script. Not over
-// what was typed or ticked.
+// A page that waits for something (data-await) is shown anew once a wait is
+// gone from it: folds stay open, the focus and the place on the page stay.
+// Not over what was typed or ticked: then a button offers it.
 (function () {
-  const wait = document.querySelector("[data-await]");
-  if (!wait) return;
+  const view = document.getElementById("view");
+  const wait = view.querySelector("[data-await]");
+  if (!wait || view.dataset.awaiting) return; // each wait brings this script
+  view.dataset.awaiting = "1";
+  const url = new URL(wait.dataset.url || location.href, location.href);
+
+  const waits = (page) => [...page.querySelectorAll("#view [data-await]")].map((el) => el.dataset.await);
+
   window.kontorLive.poll({
-    view: wait,
-    url: location.href,
-    read: async (res) => new DOMParser().parseFromString(await res.text(), "text/html"),
-    see: (next) => {
-      if (next.querySelector("[data-await]") || window.kontorLive.dirty(document.getElementById("view"))) return true;
-      wait.querySelector("a").click();
+    view,
+    url: url.href,
+    read: (res) => res.text(),
+    see: (html) => {
+      const left = waits(new DOMParser().parseFromString(html, "text/html"));
+      const over = waits(document).filter((one) => !left.includes(one));
+      if (!over.length) return true;
+      if (window.kontorLive.dirty(view)) return offer(over);
+      if (view.hasAttribute("aria-busy")) return true; // another page is on its way
+      renew(html, !left.length);
       return false;
     },
   });
+
+  function offer(over) {
+    for (const el of view.querySelectorAll("[data-await]")) el.hidden = over.includes(el.dataset.await);
+    const stale = view.querySelector("[data-await-stale]");
+    stale.querySelector("a").href = url.href;
+    stale.hidden = false;
+    return false;
+  }
+
+  async function renew(html, done) {
+    const { rowOf, foldKey, nature, refocus } = window.kontorFocus;
+    const y = scrollY;
+    const at = document.activeElement;
+    const focus = view.contains(at) && at !== view && { el: at, row: rowOf(at), nature: nature(at) };
+    const folds = new Map([...view.querySelectorAll("details")].map((f) => [foldKey(f), f.open]));
+
+    // Before the page is put in: a fold opened later takes no focus at once.
+    const unfold = (page) => {
+      for (const fold of page.querySelectorAll("#view details")) fold.toggleAttribute("open", folds.get(foldKey(fold)) ?? fold.open);
+    };
+    if (!(await window.kontorShow(html, url, unfold))) return location.reload();
+
+    const next = document.getElementById("view");
+    scrollTo(0, y);
+    if (focus) {
+      next.dataset.restoring = ""; // bar.js scrolls to what gets the focus
+      refocus(next, focus);
+      delete next.dataset.restoring;
+    }
+    if (!done) return;
+    const said = document.querySelector("[data-renewed]");
+    said.textContent = said.dataset.done;
+  }
 })();

@@ -8,7 +8,7 @@
   <button class="btn btn-quiet btn-sm" name="zeigen" value="1">{{t $l "doubles.unhide"}}</button></form>{{else}}{{template "empty" (list (t $l "spell.none") "/wartung" (t $l "nav.upkeep"))}}{{end}}
 {{else}}
 {{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
-{{if .Reading}}<p class="callout" aria-live="polite">{{t $l "spell.reading"}} <a href="/wartung/schreibweisen?art={{.Kind}}">{{t $l "edit.reload"}}</a></p>
+{{if .Reading}}{{template "await" (list $l (t $l "spell.reading") (print "/wartung/schreibweisen?art=" .Kind))}}
 {{else if not .Total}}{{template "empty" (list (t $l "spell.none") "/wartung" (t $l "nav.upkeep"))}}
 {{else}}
 {{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{end}}

@@ -6,7 +6,7 @@
 {{template "news-tabs" $}}
 <div class="stack">
 {{if .Failed}}<p class="callout callout-warn">{{t $l "history.refused" (editError $l .Failed)}}</p>{{end}}
-{{if .Asking}}<p class="callout" aria-live="polite">{{t $l "watch.waiting"}} <a href="">{{t $l "watch.reload"}}</a></p>{{end}}
+{{if .Asking}}{{template "await" (list $l (t $l "watch.waiting") "")}}{{end}}
 
 {{if .All}}<div><p>{{t $l "watch.have" (num $l .Have) (num $l .All)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Have .All}}%"></i></div></div>
 <div>{{template "looks" (list $l .Looks)}}</div>
