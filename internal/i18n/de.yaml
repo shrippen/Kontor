@@ -767,7 +767,7 @@ revised.tag.BARCODE: Barcode
 revised.tag.MUSICBRAINZ_ALBUMID: Eintrag
 revised.tag.TITLE: Titel
 revised.tag.ARTIST: Künstler
-keys.album: "nächstes, voriges Album"
+keys.album: "nächster, voriger Eintrag"
 keys.choose: "Treffer wählen"
 keys.preview: "aufklappen, Vorschau"
 keys.pick: "auswählen"

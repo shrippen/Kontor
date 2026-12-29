@@ -242,3 +242,25 @@ func TestTwiceFromFinding(t *testing.T) {
 		t.Error("another album's pair for one without any")
 	}
 }
+
+// The finding stands at every disc, so the comparison knows an album of which
+// none is proposed by each of them.
+func TestTwiceFromAnyDisc(t *testing.T) {
+	w := manyAlbums(t)
+	for _, artist := range []string{"Bo", "Cy"} {
+		for disc, titles := range map[string][]string{"1": {"Tide", "Gull"}, "2": {"Foam", "Kelp"}} {
+			for _, name := range titles {
+				testkit.Audio(t, filepath.Join(w.dir, artist, "Sea", "CD"+disc, name+".flac"), model.Tags{"ALBUM": {"Sea"}, "TITLE": {name},
+					"DISCNUMBER": {disc}, "MUSICBRAINZ_ALBUMID": {groupID(7)}, "RELEASESTATUS": {"Bootleg"}})
+			}
+		}
+	}
+	w.printed(t)
+	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
+	w.stage(t, albumcare.StagePlanned)
+
+	for _, folder := range []string{"Bo/Sea/CD1", "Bo/Sea/CD2", "Cy/Sea/CD1", "Cy/Sea/CD2"} {
+		_, one := get(t, w.server, "/durchgang?"+url.Values{"album": {folder}}.Encode(), "de")
+		inOrder(t, one, "Nur der Vergleich mit", "Ohne Vorschlag: 1", "Bootleg")
+	}
+}

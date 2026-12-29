@@ -111,7 +111,7 @@ func focusTwice(data *manyData, album string) {
 			twins = append(twins, pairRow{Index: i, Pair: pair})
 		}
 	}
-	other := func(u albumcare.Unsure) bool { return u.Folder != album && u.Other != album }
+	other := func(u albumcare.Unsure) bool { return !slices.Contains(u.Folders, album) }
 	data.Only, data.Twins, data.Parts = album, twins, 1
 	data.Unsure = slices.DeleteFunc(slices.Clone(data.Unsure), other)
 	data.Barred, data.BarredParts, data.Earlier, data.Later = data.Unsure, 1, "", ""
