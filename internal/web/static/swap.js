@@ -213,8 +213,9 @@ function swap(next) {
   }
 }
 
-// renew puts in the page, its title and the numbers of the menu. The open
-// search, an open menu and the focus outside the page stay.
+// renew puts in the page, its title and the numbers of the menu, and what asks
+// by itself: the sign and the strips of a scan, so that their scripts, run
+// again, start over. The open search, an open menu and the focus outside stay.
 function renew(next) {
   document.title = next.title;
   for (const menu of ["body > .nav .nav-links a", "body > .bottom-nav a"]) {
@@ -224,10 +225,18 @@ function renew(next) {
       if (now) link.replaceChildren(...document.importNode(now, true).childNodes);
     }
   }
-  for (const script of next.querySelectorAll("#view script")) script.remove();
+  for (const script of next.querySelectorAll("#view script, .scan-strip script")) script.remove();
+  // The focus on what is replaced goes to what takes its place.
+  const replaced = () => [...document.querySelectorAll("[data-activity-sign], body > .scan-strip :is(a, button)")];
+  const had = replaced().indexOf(document.activeElement);
+  const sign = next.querySelector("[data-activity-sign]");
+  if (sign) document.querySelector("[data-activity-sign]")?.replaceWith(document.importNode(sign, true));
+  for (const strip of document.querySelectorAll("body > .scan-strip")) strip.remove();
+  for (const strip of next.querySelectorAll("body > .scan-strip")) document.getElementById("view").before(document.importNode(strip, true));
   const view = document.importNode(next.getElementById("view"), true);
   view.tabIndex = -1; // for the focus, if its control is gone
   document.getElementById("view").replaceWith(view);
+  if (had >= 0) replaced()[had]?.focus({ preventScroll: true });
 }
 
 function run(src, into) {

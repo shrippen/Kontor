@@ -257,6 +257,7 @@ type view struct {
 	Shelf string     // the one of them the page is about, or ""
 	Shut  model.Shut // the folders of its library, or of the music, that nobody may look into
 	Menu  menu.Counts
+	Keys  []keyHint // of the list "?" opens
 	// Activity is what Kontor does, for the sign in the header.
 	Activity load
 
@@ -293,6 +294,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 		return
 	}
 	v.Shut = shut.Told()
+	v.Keys = pageKeys()
 	s.count(&v)
 	if v.Page != signInView {
 		v.Activity = s.doing().load(v.Lang)

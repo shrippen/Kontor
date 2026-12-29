@@ -306,6 +306,19 @@ func TestActivityChores(t *testing.T) {
 	}
 }
 
+// Renewing volumes shows on the shelf of the first library of audiobooks.
+func TestActivityVolumesLink(t *testing.T) {
+	d, _, lib := oneAlbum(t)
+	keep(t, bookFolders, d, map[string]files.Folders{"Plays": testkit.Folders(t), "Novels": testkit.Folders(t)})
+	keep(t, choresAt, d, []model.Chore{model.ChoreVolumes})
+	server := serve(t, d, lib)
+
+	_, body := get(t, server, "/laeuft", "de")
+	if want := `<a href="/hoerbuecher/Novels">Fehlende Bände erneuern</a>`; !strings.Contains(body, want) {
+		t.Errorf("/laeuft: no %s", want)
+	}
+}
+
 // An idle page asks now and then, so that the sign comes on by itself; a
 // hidden one never.
 func TestActivityWakes(t *testing.T) {

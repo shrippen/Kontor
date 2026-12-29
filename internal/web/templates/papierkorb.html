@@ -3,7 +3,7 @@
 <p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "trash.sub"}}</p></div></div>
 
 <section class="callout"><p>{{t $l "trash.hand"}}</p>
-<ul class="reasons">{{range .Bins}}<li>{{if gt (len $.Data.TrashList.Libraries) 1}}{{t $l "trash.bin" (or .Library (t $l "trash.music"))}} {{end}}<code>{{.Dir}}</code>
+<ul class="reasons">{{range .Bins}}<li data-row="{{.Dir}}">{{if gt (len $.Data.TrashList.Libraries) 1}}{{t $l "trash.bin" (or .Library (t $l "trash.music"))}} {{end}}<code>{{.Dir}}</code>
   {{if not .At.IsZero}}<br><small>{{t $l "trash.at" (dayName $l .At) (hour .At)}}</small>{{end}}
   {{if and .Loose.Files (not $.Data.Filtered)}}<br>{{t $l "trash.loose" (many $l "history.files.count" .Loose.Files) (size $l .Loose.Bytes)}}{{end}}
   {{if .Empty}}<br><strong>{{t $l "trash.empty" (or .Library (t $l "trash.music"))}}</strong>{{end}}

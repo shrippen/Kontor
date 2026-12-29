@@ -1,8 +1,9 @@
 // The keys of DESIGN.md: "/" goes to the search, J and K to the next and the
 // previous album. In the inbox they go over every row, books too; 1 to 9
-// choose a release for the album that has the focus, X ticks it, Enter opens
-// its row and in an open one asks for its preview. P pauses what plays and
-// plays it again. Nothing here stores or
+// choose a release for the album that has the focus, X or Space tick it, Enter
+// opens its row and in an open one asks for its preview, Shift+Enter previews
+// the ticked ones. P pauses what plays and plays it again. help.js lists the
+// keys on "?". Nothing here stores or
 // deletes. Only Enter loads the page anew, as its button does; the others stay
 // on it: a draft or an upload would be lost. An album is an element with
 // data-item, in the inbox with its folder in it.
@@ -41,11 +42,29 @@ window.kontorRow = (function () {
     return press(button);
   }
 
-  return { LAST, press, choose, open };
+  // Shift+Enter previews the ticked ones; a button or a link keeps its Enter.
+  function previewTicked(focus) {
+    if (!focus.matches("body, #view, [data-item], input[name=pick]")) return false;
+    if (!document.querySelector("input[name=pick]:checked")) return false;
+    return press(document.querySelector("[data-preview-many]"));
+  }
+
+  // The keys of the row that has the focus, in it or on it.
+  function onRow(row, key, shift) {
+    if (/^[1-9]$/.test(key)) return choose(row, Number(key));
+    if (key === "x") return press(row.querySelector("input[name=pick]"));
+    // On a button or a link within the row Space and Enter are that one's.
+    if (document.activeElement !== row) return false;
+    // Space ticks the marked row instead of scrolling.
+    if (key === " " && !shift) return press(row.querySelector("input[name=pick]"));
+    return key === "enter" ? open(row) : false;
+  }
+
+  return { LAST, press, previewTicked, onRow };
 })();
 
 (function () {
-  const { LAST, press, choose, open } = window.kontorRow;
+  const { LAST, press, previewTicked, onRow } = window.kontorRow;
   // Those in a closed fold take no focus: they are passed over.
   const items = () => [...document.querySelectorAll("[data-item]")].filter((item) => !item.closest("details:not([open])"));
 
@@ -83,14 +102,10 @@ window.kontorRow = (function () {
     if (key === "j") return go(1);
     if (key === "k") return go(-1);
     if (key === "p") return press(document.querySelector("#player:not([hidden]) [data-do=toggle]"));
+    if (key === "enter" && event.shiftKey && previewTicked(document.activeElement)) return true;
 
     const row = document.activeElement.closest("[data-item]");
-    if (!row) return false;
-    if (/^[1-9]$/.test(key)) return choose(row, Number(key));
-    if (key === "x") return press(row.querySelector("input[name=pick]"));
-    // On a button or a link within the row Enter is that one's.
-    if (key === "enter" && document.activeElement === row) return open(row);
-    return false;
+    return row ? onRow(row, key, event.shiftKey) : false;
   }
 
   const last = sessionStorage.getItem(LAST);

@@ -3,6 +3,9 @@
 {{/* menu-item is a point of the menu: (language, item). */}}
 {{define "menu-item"}}{{$l := index . 0}}{{with index . 1}}<a href="{{.Link}}"{{if .On}} aria-current="page"{{end}}><span>{{t $l .Text}}{{if .Count}} <span class="count">{{num $l .Count}}</span>{{end}}</span></a>{{end}}{{end}}
 
+{{/* key-hint is a line of the keys: (language, hint). */}}
+{{define "key-hint"}}{{$l := index . 0}}{{with index . 1}}{{$join := .Join}}{{range $i, $cap := .Caps $l}}{{if $i}}{{$join}}{{end}}<kbd>{{$cap}}</kbd>{{end}} {{.Does $l}}{{end}}{{end}}
+
 {{/* activity-sign says whether Kontor works and leads to what: the view. */}}
 {{define "activity-sign"}}{{with .Activity}}<a class="btn btn-quiet btn-sm" href="/laeuft" data-activity-sign aria-label="{{.Label}}" title="{{.Label}}"><span class="pill" data-state="{{if .Busy}}run{{else}}off{{end}}" aria-hidden="true">{{if .Busy}}{{.Sum}}{{end}}</span></a>{{end}}{{end}}
 
