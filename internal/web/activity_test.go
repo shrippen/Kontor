@@ -155,7 +155,7 @@ func busyScan(t *testing.T, lib *library.Service) (end func()) {
 	return end
 }
 
-// The sign goes on asking when the strip of a scan lost the server.
+// The sign follows the work though an asking of the strip of a scan failed.
 func TestActivityStripLost(t *testing.T) {
 	demand(t)
 	d, _, lib := oneAlbum(t)
@@ -172,7 +172,7 @@ func TestActivityStripLost(t *testing.T) {
 	})
 
 	b := signedIn(t, server, "/")
-	b.wait(`document.querySelector("[data-scan-reload]")?.hidden === false`)
+	until(t, lost.Load)
 	end()
 	b.wait(`document.querySelector("[data-activity-sign] .pill").dataset.state === "off"`)
 }

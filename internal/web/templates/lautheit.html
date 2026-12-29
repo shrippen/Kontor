@@ -4,7 +4,7 @@
 <div class="stack">
 {{with .Run.Err}}<div role="status">{{template "problem" (list $l (led "problem.failed" (plainErr $l .)))}}</div>{{end}}
 
-{{if or .Run.Measuring .Run.Writing}}<section class="callout" data-scan="/wartung/lautheit/stand" aria-live="polite" data-of="{{t $l (print "loud." (or (and .Run.Writing "writing") "measuring")) "%r" "%t"}}" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}">
+{{if or .Run.Measuring .Run.Writing}}<section class="callout" data-scan="/wartung/lautheit/stand" aria-live="polite" data-of="{{t $l (print "loud." (or (and .Run.Writing "writing") "measuring")) "%r" "%t"}}" data-done="{{t $l "originals.done"}}" data-failed="{{t $l "history.refused" "%s"}}" data-lost="{{t $l "scan.lost"}}" data-out="{{t $l "player.signedout"}}">
   <div class="detail-progress"><div class="progress-bar{{if not .Run.Total}} is-indeterminate{{end}}"><i style="--p:{{percent .Run.Done .Run.Total}}%"></i></div>
   <span><span data-scan-text>{{t $l (print "loud." (or (and .Run.Writing "writing") "measuring")) (num $l .Run.Done) (num $l .Run.Total)}}</span> <a href="/wartung/lautheit" data-scan-reload hidden>{{t $l "scan.reload"}}</a></span></div>
   <noscript><a href="/wartung/lautheit">{{t $l "scan.reload"}}</a></noscript>
