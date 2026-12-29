@@ -40,6 +40,7 @@ Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
   Bei „Wartung“ kommen die Warnungen von „Gesundheit“ dazu; die Wartung nennt sie beim Link dorthin.
 - „Nichts zu tun“ oder „nichts gefunden“ sagt eine Seite nur, wenn `Gaps` des Dienstes alles bekannt nennt.
 - Unter 640 px stehen vier Punkte unten, der Rest unter „Mehr“.
+- Neben „Suchen“ steht auf jeder Breite ein Etikett: „–“ ruhig, „▶ 4“, solange etwas läuft oder wartet. Es führt zu „Was Kontor tut“ (`/laeuft`), dort nur ansehen. Unter 640 px bleibt der Kopf einzeilig, „Abmelden“ steht dort unter „Mehr“.
 
 ## Bausteine
 

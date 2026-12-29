@@ -99,6 +99,10 @@ func (s *Service) UseInbox(in Inbox) {
 	}
 }
 
+// OnPass has begin told of each pass of Watch, and its done once that is
+// over. Call it before Watch.
+func (s *Service) OnPass(begin func() (done func())) { s.onPass = begin }
+
 // Watch keeps the list of waiting books up to date until ctx ends, and has those
 // that are sure taken in; all others are up to the owner.
 func (s *Service) Watch(ctx context.Context) {
@@ -117,7 +121,14 @@ func (s *Service) Watch(ctx context.Context) {
 	}
 	again := later{first: max(s.in.Quiet, time.Second)}
 	defer again.stop()
-	watch.Follow(ctx, roots, s.in.Quiet, func() { again.run(func() left { return s.glance(ctx) }) })
+	watch.Follow(ctx, roots, s.in.Quiet, func() {
+		again.run(func() left {
+			if s.onPass != nil {
+				defer s.onPass()()
+			}
+			return s.glance(ctx)
+		})
+	})
 }
 
 // glance is one pass of Watch.

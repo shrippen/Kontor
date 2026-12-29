@@ -27,6 +27,7 @@ const (
 var menuOf = map[string]menuEntry{
 	signInView:      "",
 	"suche":         "", // found from anywhere, under no point
+	"laeuft":        "", // behind the sign in the header
 	"regal":         menuShelf,
 	"bibliothek":    menuMusic,
 	"album":         menuMusic,

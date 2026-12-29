@@ -24,6 +24,7 @@ type Service struct {
 	rules     prepare.Rules
 	queue     *jobs.Queue                // where the owner's requests wait
 	onHit     func(model.Hit) error      // nil: hits are told to no one
+	onPass    func() (done func())       // nil: nobody asks, see OnPass
 	storing   sync.Mutex                 // one import at a time, whoever asks
 	lanes     atomic.Pointer[model.Shut] // see Shut
 	stalled   atomic.Pointer[stall]      // see Stalled

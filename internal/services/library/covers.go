@@ -40,8 +40,14 @@ type Wish struct {
 	Discs map[int]string
 }
 
+// What starts the names of the pictures of an album and of an artist.
+const (
+	albumOwner  = "album:"
+	artistOwner = "artist:"
+)
+
 // AlbumOwner names the pictures of an album.
-func AlbumOwner(folder string) string { return "album:" + folder }
+func AlbumOwner(folder string) string { return albumOwner + folder }
 
 // Covers returns the cover page of an album.
 func (s *Service) Covers(folder string) (Covers, error) {
