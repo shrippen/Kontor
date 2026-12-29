@@ -21,35 +21,52 @@ var (
 	numberRun = regexp.MustCompile(`^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)$`)
 )
 
-// widestRun caps what one omnibus may cover, against "1-1000000".
-const widestRun = 200
+// widestRun caps what one omnibus may cover, against "1-1000000"; mostNumber
+// its numbers, as counting up stands still at huge ones.
+const (
+	widestRun  = 200
+	mostNumber = 100_000
+)
 
-// Volumes tells what a library has of a series and lacks. A number counts
-// once, whatever its editions:
+// Volumes tells what a library has of a series and lacks, for each series
+// Audible parts it into. A number counts once, whatever its editions:
 //
 //	Audible: 1, 1 (abridged), 2, 3 (next year), "1-3"   shelf: "1"
 //	 ─► 1 of 2, missing 2, coming 3, bundle "1-3"
 //
-// ours are the books of the series, by ASIN also any other of the library;
-// today is "2026-12-29".
-func Volumes(answer model.SeriesAnswer, ours []ShelfBook, today string) model.SeriesState {
-	var out model.SeriesState
+// What an earlier row has is not counted again. ours are the books of the
+// series, by ASIN also any other of the library; today is "2026-12-29".
+func Volumes(answer model.SeriesAnswer, ours []ShelfBook, today string) []model.SeriesState {
+	has := hadNumbers(answer.Rows, ours)
+	before := map[string]bool{} // ASINs of the rows so far
+	var out []model.SeriesState
+	for i, row := range answer.Rows {
+		out = append(out, rowState(row, has[i], before, today))
+		for _, v := range row.Volumes {
+			before[v.ASIN] = true
+		}
+	}
+	return out
+}
+
+func rowState(row model.ShopRow, has map[float64]bool, before map[string]bool, today string) model.SeriesState {
+	out := model.SeriesState{Name: row.Name}
 	numbered := map[float64][]model.ShopVolume{}
+	listed := map[float64]bool{} // numbers an earlier row has
 	apart := map[string]bool{}
-	var shown []model.ShopVolume
-	for _, v := range answer.Volumes {
-		if v.Language != "" && len(answer.Languages) > 0 && !slices.Contains(answer.Languages, v.Language) {
+	for _, v := range row.Volumes {
+		if v.Language != "" && len(row.Languages) > 0 && !slices.Contains(row.Languages, v.Language) {
 			continue
 		}
-		shown = append(shown, v)
 		if oneNumber.MatchString(v.Part) {
 			n := number(v.Part)
 			numbered[n] = append(numbered[n], v)
+			listed[n] = listed[n] || before[v.ASIN]
 			continue
 		}
 
 		key := v.Part + "\n" + wrkit.TitleKey(v.Title)
-		if v.Date == "" || apart[key] {
+		if v.Date == "" || apart[key] || before[v.ASIN] {
 			continue
 		}
 		apart[key] = true
@@ -60,9 +77,10 @@ func Volumes(answer model.SeriesAnswer, ours []ShelfBook, today string) model.Se
 		out.Bundles = append(out.Bundles, v)
 	}
 
-	has := hadNumbers(shown, ours)
 	for _, n := range slices.Sorted(maps.Keys(numbered)) {
-		countNumber(&out, numbered[n], has[n], today)
+		if !listed[n] {
+			countNumber(&out, numbered[n], has[n], today)
+		}
 	}
 	return out
 }
@@ -105,27 +123,73 @@ func editionRank(v model.ShopVolume, today string) int {
 	return wholeRank
 }
 
-// hadNumbers are the numbers the library has: by the part of its books, and by what
-// Audible calls the books with their ASIN or title.
-func hadNumbers(volumes []model.ShopVolume, ours []ShelfBook) map[float64]bool {
-	asins, titles := map[string]bool{}, map[string]bool{}
-	out := map[float64]bool{}
-	for _, book := range ours {
-		if book.ASIN != "" {
-			asins[book.ASIN] = true
-		}
-		if book.Title != "" {
-			titles[wrkit.TitleKey(book.Title)] = true
-		}
-		covered(out, book.Part)
+// volumeAt is a number in a row of the answer.
+type volumeAt struct {
+	row  int
+	part string
+}
+
+// hadNumbers are the numbers the library has of each row: by the ASIN of its
+// books and by their part. A book without a number whose ASIN Audible does not
+// name counts by its title, if only one volume has it.
+func hadNumbers(rows []model.ShopRow, ours []ShelfBook) []map[float64]bool {
+	asins, titles := places(rows)
+	out := make([]map[float64]bool, len(rows))
+	for i := range out {
+		out[i] = map[float64]bool{}
 	}
-	for _, v := range volumes {
-		if asins[v.ASIN] || titles[wrkit.TitleKey(v.Title)] {
-			covered(out, v.Part)
+	if len(rows) == 0 {
+		return out
+	}
+
+	for _, book := range ours {
+		found := asins[book.ASIN]
+		for _, at := range found {
+			covered(out[at.row], at.part)
+		}
+		// Its own part counts in the row it is in, else in the first.
+		home := 0
+		if len(found) > 0 {
+			home = found[0].row
+		}
+		covered(out[home], book.Part)
+
+		if len(found) > 0 || numbered(book.Part) || book.Title == "" {
+			continue
+		}
+		if same := titles[wrkit.TitleKey(book.Title)]; len(same) == 1 {
+			for at := range same {
+				covered(out[at.row], at.part)
+			}
 		}
 	}
 	return out
 }
+
+// places are the volumes of the rows by their ASIN, and the numbers each title
+// has.
+func places(rows []model.ShopRow) (asins map[string][]volumeAt, titles map[string]map[volumeAt]bool) {
+	asins, titles = map[string][]volumeAt{}, map[string]map[volumeAt]bool{}
+	for i, row := range rows {
+		for _, v := range row.Volumes {
+			if v.ASIN != "" {
+				asins[v.ASIN] = append(asins[v.ASIN], volumeAt{i, v.Part})
+			}
+			if !numbered(v.Part) {
+				continue
+			}
+			key := wrkit.TitleKey(v.Title)
+			if titles[key] == nil {
+				titles[key] = map[volumeAt]bool{}
+			}
+			titles[key][volumeAt{i, v.Part}] = true
+		}
+	}
+	return asins, titles
+}
+
+// numbered says whether a part is a number or a run of them.
+func numbered(part string) bool { return oneNumber.MatchString(part) || numberRun.MatchString(part) }
 
 // covered adds the numbers of a part: "2.5" is one, "1-3" is 1, 2 and 3.
 func covered(into map[float64]bool, part string) {
@@ -138,7 +202,7 @@ func covered(into map[float64]bool, part string) {
 		return
 	}
 	from, to := number(run[1]), number(run[2])
-	if to-from > widestRun {
+	if to-from > widestRun || to > mostNumber || from > mostNumber {
 		return
 	}
 	into[from], into[to] = true, true

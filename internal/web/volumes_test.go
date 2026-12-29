@@ -27,14 +27,27 @@ var audibleOf = series{}
 
 type shopOf struct{ d *sql.DB }
 
+// shelfOf and rowsOf are what Audible says of the books and of each series,
+// where a test has more than the one series.
+var (
+	shelfOf = map[*sql.DB][]model.ShopBook{}
+	rowsOf  = map[*sql.DB]map[string][]model.ShopVolume{}
+)
+
 func (s shopOf) Books(context.Context, []string, string) ([]model.ShopBook, error) {
+	if books := shelfOf[s.d]; books != nil {
+		return books, nil
+	}
 	if audibleOf[s.d] == nil {
 		return nil, fmt.Errorf("audible series: %w", audible.ErrBusy)
 	}
 	return []model.ShopBook{{ASIN: "A000000001", Language: "german", Series: []model.ShopSeries{{ASIN: "S1", Name: "Water", Part: "1"}}}}, nil
 }
 
-func (s shopOf) Volumes(context.Context, string, string) ([]model.ShopVolume, error) {
+func (s shopOf) Volumes(_ context.Context, series, _ string) ([]model.ShopVolume, error) {
+	if rows := rowsOf[s.d]; rows != nil {
+		return rows[series], nil
+	}
 	return audibleOf[s.d], nil
 }
 
@@ -99,5 +112,44 @@ func await(t *testing.T, server *httptest.Server, path, want string) {
 		if time.Now().After(deadline) {
 			t.Fatalf("%s: no %q\n%s", path, want, body)
 		}
+	}
+}
+
+// Audible parts some series of the shelf into several: each is counted.
+func TestSeveralShopSeries(t *testing.T) {
+	d := testkit.Database(t)
+	keep(t, bookFolders, d, map[string]files.Folders{"Novels": testkit.Folders(t)})
+	novels := repos.NewBooks(d, "Novels")
+	for folder, part := range map[string]string{"Ann/5": "5", "Ann/6": "6", "Ann/55": "55"} {
+		if err := novels.Put(model.BookEntry{Folder: folder, Format: "m4b", Audio: 1,
+			Book: model.Book{Title: folder, ASIN: "A0000000" + part, Series: []model.BookSeries{{Name: "Water", Part: part}}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edition := func(part string) model.ShopVolume {
+		return model.ShopVolume{ASIN: "A0000000" + part, Title: "Sea " + part, Part: part, Language: "german", Date: "2020-01-01", URL: "https://www.audible.de/pd/" + part}
+	}
+	in := func(asin, series, name string) model.ShopBook {
+		return model.ShopBook{ASIN: asin, Language: "german", Series: []model.ShopSeries{{ASIN: series, Name: name}, {ASIN: "ALL", Name: "Fives"}}}
+	}
+	// "Fives" holds only two of the books and is part of the first: nothing of it shows.
+	shelfOf[d] = []model.ShopBook{in("A00000005", "C1", "Water: Ebb"), in("A00000006", "C1", "Water: Ebb"),
+		{ASIN: "A000000055", Language: "german", Series: []model.ShopSeries{{ASIN: "C2", Name: "Water: Flood"}}}}
+	audibleOf[d] = []model.ShopVolume{}
+	rowsOf[d] = map[string][]model.ShopVolume{
+		"C1":  {edition("5"), edition("6")},
+		"ALL": {edition("5"), edition("6"), edition("7")},
+		"C2":  {edition("55"), edition("57")},
+	}
+	t.Cleanup(func() { delete(shelfOf, d); delete(audibleOf, d); delete(rowsOf, d) })
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
+	_, form := visit(t, server)
+
+	const list = "/hoerbuecher/Novels?ansicht=reihe"
+	form("/hoerbuecher/Novels/reihen", url.Values{"reihe": {"Water"}}, http.StatusSeeOther)
+	await(t, server, list, "Band 57 fehlt")
+	_, body := get(t, server, list, "de")
+	if !strings.Contains(body, "Water: Ebb") || !strings.Contains(body, "Water: Flood") || strings.Contains(body, "Band 7 ") {
+		t.Error(body)
 	}
 }

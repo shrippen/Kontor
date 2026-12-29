@@ -11,6 +11,11 @@ func vol(asin, part, date string) model.ShopVolume {
 	return model.ShopVolume{ASIN: asin, Title: "T " + asin, Part: part, Language: "german", Date: date}
 }
 
+func retitled(v model.ShopVolume, title string) model.ShopVolume {
+	v.Title = title
+	return v
+}
+
 func asins(volumes []model.ShopVolume) []string {
 	var out []string
 	for _, v := range volumes {
@@ -55,14 +60,46 @@ func TestVolumes(t *testing.T) {
 		"no part: by ASIN or title": {
 			volumes: []model.ShopVolume{vol("a", "1", out), vol("b", "2", out), vol("c", "3", out)},
 			ours:    []ShelfBook{{ASIN: "a"}, {Title: "t B!"}}, have: 2, all: 3, missing: []string{"c"}},
+		"volumes of one title": {
+			volumes: []model.ShopVolume{retitled(vol("a", "1", out), "Monte"), retitled(vol("b", "2", out), "Monte")},
+			ours:    []ShelfBook{{ASIN: "a", Part: "1", Title: "Monte"}}, have: 1, all: 2, missing: []string{"b"}},
+		"a title two volumes have says nothing": {
+			volumes: []model.ShopVolume{retitled(vol("a", "1", out), "Monte"), retitled(vol("b", "2", out), "Monte")},
+			ours:    []ShelfBook{{Title: "Monte"}}, all: 2, missing: []string{"a", "b"}},
+		"a number or a known ASIN beat the title": {
+			volumes: []model.ShopVolume{vol("a", "1", out), vol("b", "2", out), vol("c", "3", out)},
+			ours:    []ShelfBook{{Part: "1", Title: "T b"}, {ASIN: "a", Title: "T c"}}, have: 1, all: 3, missing: []string{"b", "c"}},
 		"a run too wide is not one": {
 			volumes: []model.ShopVolume{vol("a", "1", out)}, ours: []ShelfBook{{Part: "0-1000000"}}, all: 1, have: 0, missing: []string{"a"}},
 	} {
-		got := Volumes(model.SeriesAnswer{Languages: []string{"german"}, Volumes: c.volumes}, c.ours, "2026-12-29")
+		row := model.ShopRow{Languages: []string{"german"}, Volumes: c.volumes}
+		got := Volumes(model.SeriesAnswer{Rows: []model.ShopRow{row}}, c.ours, "2026-12-29")[0]
 		if got.Have != c.have || got.All != c.all || !slices.Equal(asins(got.Missing), c.missing) || !slices.Equal(asins(got.Coming), c.coming) ||
 			!slices.Equal(asins(got.Bundles), c.bundles) || !slices.Equal(asins(got.Unnumbered), c.unnumbered) {
 			t.Errorf("%s: %d of %d, missing %v, coming %v, bundles %v, unnumbered %v", name, got.Have, got.All,
 				asins(got.Missing), asins(got.Coming), asins(got.Bundles), asins(got.Unnumbered))
 		}
+	}
+}
+
+// Numbers from tags or Audible may be so big that counting up does not move.
+func TestHugeNumbers(t *testing.T) {
+	Volumes(model.SeriesAnswer{Rows: []model.ShopRow{{Volumes: []model.ShopVolume{vol("a", "1", "2020-01-01")}}}},
+		[]ShelfBook{{Part: "100000000000000000-100000000000000100"}}, "2026-12-29")
+}
+
+// Each series at Audible has its numbers; what two share shows once.
+func TestSeveralRows(t *testing.T) {
+	const out = "2020-01-01"
+	got := Volumes(model.SeriesAnswer{Rows: []model.ShopRow{
+		{Name: "One", Volumes: []model.ShopVolume{vol("a", "1", out), vol("b", "2", out), vol("x", "", out)}},
+		{Name: "Two", Volumes: []model.ShopVolume{vol("b", "1", out), vol("c", "2", out), vol("d", "3", out), vol("x", "", out)}},
+	}}, []ShelfBook{{ASIN: "a", Part: "1"}, {ASIN: "c", Part: "2"}}, "2026-12-29")
+	one, two := got[0], got[1]
+	if one.Name != "One" || one.Have != 1 || one.All != 2 || !slices.Equal(asins(one.Missing), []string{"b"}) || len(one.Unnumbered) != 1 {
+		t.Errorf("first: %+v", one)
+	}
+	if two.Name != "Two" || two.Have != 1 || two.All != 2 || !slices.Equal(asins(two.Missing), []string{"d"}) || len(two.Unnumbered) != 0 {
+		t.Errorf("second: %+v", two)
 	}
 }

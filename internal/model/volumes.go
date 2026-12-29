@@ -30,15 +30,23 @@ type ShopVolume struct {
 	URL      string // its page
 }
 
-// SeriesAnswer is what Audible said of a series of the shelf.
+// SeriesAnswer is what Audible said of a series of the shelf, which it may
+// part into several, e.g. one per cycle; the one that is most ours first.
 type SeriesAnswer struct {
+	Rows []ShopRow
+}
+
+// ShopRow is one series at Audible with its own numbers.
+type ShopRow struct {
+	Name      string
 	Languages []string // of the books of the shelf, as Audible names them
 	Volumes   []ShopVolume
 }
 
-// SeriesState is what a library has of a series and what it lacks, one edition
-// per number.
+// SeriesState is what a library has of a series at Audible and what it lacks,
+// one edition per number.
 type SeriesState struct {
+	Name            string
 	Have, All       int // numbered volumes that are out, or on the shelf
 	Missing, Coming []ShopVolume
 	// Listed apart, never as missing.

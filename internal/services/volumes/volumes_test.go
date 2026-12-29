@@ -20,10 +20,14 @@ type shop struct {
 	volumes []model.ShopVolume
 	err     error
 	asked   []string
+	of      func(asins []string) ([]model.ShopBook, error) // instead of books and err
 }
 
 func (s *shop) Books(_ context.Context, asins []string, _ string) ([]model.ShopBook, error) {
 	s.asked = append(s.asked, asins...)
+	if s.of != nil {
+		return s.of(asins)
+	}
 	return s.books, s.err
 }
 
@@ -110,7 +114,7 @@ func TestAsk(t *testing.T) {
 	}
 	w.serve(t)
 	got := w.of(t, "Weather")
-	if !got.Known || got.Have != 1 || got.All != 2 || len(got.Missing) != 1 || got.Waiting {
+	if !got.Known || got.Rows[0].Have != 1 || got.Rows[0].All != 2 || len(got.Rows[0].Missing) != 1 || got.Waiting {
 		t.Errorf("after: %+v", got)
 	}
 	if !slices.Equal(w.shop.asked, []string{"A000000001", "S1"}) {
@@ -132,7 +136,7 @@ func TestWaitingCounts(t *testing.T) {
 		`{"Folder":"auto/books/Rain","Title":"Rain","Series":[{"Name":"Weather","Part":"2"}]}`); err != nil {
 		t.Fatal(err)
 	}
-	if got := w.of(t, "Weather"); got.Have != 2 || len(got.Missing) != 0 {
+	if got := w.of(t, "Weather"); got.Rows[0].Have != 2 || len(got.Rows[0].Missing) != 0 {
 		t.Errorf("%+v", got)
 	}
 }
@@ -148,7 +152,7 @@ func TestAskFails(t *testing.T) {
 	if err := w.askEach(ctx, "books", []string{"weather"}, today); err != nil {
 		t.Fatal(err)
 	}
-	if got := w.of(t, "Weather"); got.Failed != w.shop.err.Error() || !got.Known || got.All != 2 {
+	if got := w.of(t, "Weather"); got.Failed != w.shop.err.Error() || !got.Known || got.Rows[0].All != 2 {
 		t.Errorf("%+v", got)
 	}
 }
@@ -179,25 +183,74 @@ func TestRenew(t *testing.T) {
 	}
 }
 
-// Of the series a book is in, ours is the one with our name, else with our numbers.
+// A series Audible does not know is an answer: it ends no run, however many
+// there are in a row.
+func TestUnknownSeriesEndNothing(t *testing.T) {
+	w := newWorld(t)
+	for _, name := range []string{"A1", "A2", "A3"} {
+		put(t, w.db, name, name, "1", "X00000000"+name[1:])
+	}
+	weather := w.shop.books
+	w.shop.of = func(asins []string) ([]model.ShopBook, error) {
+		if asins[0] == "A000000001" {
+			return weather, nil
+		}
+		return nil, nil
+	}
+	if err := w.AskAll("books"); err != nil {
+		t.Fatal(err)
+	}
+	w.serve(t)
+	if got := w.of(t, "Weather"); got.Asked.IsZero() {
+		t.Errorf("never asked: %+v", got)
+	}
+}
+
+// After a run an outage ended, the next begins with what was never asked.
+func TestNeverAskedFirst(t *testing.T) {
+	w := newWorld(t)
+	for _, name := range []string{"A1", "A2", "A3"} {
+		put(t, w.db, name, name, "1", "X00000000"+name[1:])
+	}
+	w.shop.err = errors.New("audible series: status 503")
+	for range 2 {
+		if err := w.AskAll("books"); err != nil {
+			t.Fatal(err)
+		}
+		w.serve(t)
+	}
+	if got := w.of(t, "Weather"); got.Asked.IsZero() {
+		t.Errorf("never asked: %+v", got)
+	}
+}
+
+// Of the series a book is in, ours is the one with our name, else with our
+// numbers; books elsewhere add theirs.
 func TestChoose(t *testing.T) {
 	ours := []model.BookEntry{{Folder: "a"}}
 	ours[0].ASIN = "A"
 	ours[0].Series = []model.BookSeries{{Name: "City Watch", Part: "1"}}
-	in := func(series ...model.ShopSeries) []model.ShopBook {
-		return []model.ShopBook{{ASIN: "A", Series: series}}
+	in := func(asin string, series ...model.ShopSeries) model.ShopBook {
+		return model.ShopBook{ASIN: asin, Series: series}
 	}
+	disc, watch := model.ShopSeries{ASIN: "1", Name: "Disc", Part: "8"}, model.ShopSeries{ASIN: "2", Name: "City-Watch", Part: "3"}
+	other := model.ShopSeries{ASIN: "3", Name: "Watch", Part: "1"}
 
 	for _, c := range []struct {
 		there []model.ShopBook
-		want  string
+		want  []string
 	}{
-		{in(model.ShopSeries{ASIN: "1", Name: "Disc", Part: "8"}, model.ShopSeries{ASIN: "2", Name: "City-Watch", Part: "3"}), "2"},
-		{in(model.ShopSeries{ASIN: "1", Name: "Disc", Part: "8"}, model.ShopSeries{ASIN: "2", Name: "Watch", Part: "1"}), "2"},
-		{in(), ""},
+		{[]model.ShopBook{in("A", disc, watch)}, []string{"2"}},
+		{[]model.ShopBook{in("A", disc, other)}, []string{"3"}},
+		{[]model.ShopBook{in("A", disc, watch), in("B", disc)}, []string{"2", "1"}},
+		{[]model.ShopBook{in("A")}, nil},
 	} {
-		if got := choose(ours, c.there); got != c.want {
-			t.Errorf("%+v: %q, want %q", c.there, got, c.want)
+		var got []string
+		for _, series := range choose(ours, c.there) {
+			got = append(got, series.ASIN)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%+v: %v, want %v", c.there, got, c.want)
 		}
 	}
 }

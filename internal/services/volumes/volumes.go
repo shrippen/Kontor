@@ -7,10 +7,13 @@
 package volumes
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"kontor/internal/checks"
@@ -70,12 +73,12 @@ func New(parts Parts) *Service { return &Service{parts: parts} }
 
 // State is what is known of a series of a library.
 type State struct {
-	model.SeriesState
-	Asked   time.Time // zero: never
-	Known   bool      // there is an answer
-	Waiting bool      // it is being asked
-	Failed  string    // why the last ask failed, or ""
-	NoASIN  bool      // no book has an ASIN: it cannot be asked
+	Rows    []model.SeriesState // one per series at Audible
+	Asked   time.Time           // zero: never
+	Known   bool                // there is an answer
+	Waiting bool                // it is being asked
+	Failed  string              // why the last ask failed, or ""
+	NoASIN  bool                // no book has an ASIN: it cannot be asked
 }
 
 // shelf is what a library has of its series.
@@ -84,7 +87,7 @@ type shelf struct {
 	asins  []checks.ShelfBook           // of every book, also of no series
 }
 
-// read reads the books of a library; waiting adds those of its inbox.
+// read reads the books on the shelves of a library.
 func (s *Service) read(library string) (shelf, Library, error) {
 	out := shelf{series: map[string][]model.BookEntry{}}
 	found, ok := s.parts.Libraries[library]
@@ -142,7 +145,7 @@ func (s *Service) Of(library string, names []string, now time.Time) (map[string]
 			state.Asked, state.Failed = last.At, last.Failed
 			if last.Answer != nil {
 				ours := slices.Concat(books.asins, shelved(of), waiting[key])
-				state.Known, state.SeriesState = true, checks.Volumes(*last.Answer, ours, now.Format(time.DateOnly))
+				state.Known, state.Rows = true, checks.Volumes(*last.Answer, ours, now.Format(time.DateOnly))
 			}
 		}
 		out[name] = state
@@ -233,9 +236,24 @@ func (s *Service) AskAll(library string) error {
 				keys = append(keys, key)
 			}
 		}
-		slices.Sort(keys)
+		if err := s.oldestFirst(library, keys); err != nil {
+			return err
+		}
 		return s.askEach(ctx, library, keys, time.Now())
 	}})
+}
+
+// oldestFirst orders series by when they were asked about, those never asked
+// first: a run an outage ends goes on where it has not been.
+func (s *Service) oldestFirst(library string, keys []string) error {
+	asked, err := s.asked(library)
+	if err != nil {
+		return err
+	}
+	slices.SortFunc(keys, func(a, b string) int {
+		return cmp.Or(asked[a].At.Compare(asked[b].At), strings.Compare(a, b))
+	})
+	return nil
 }
 
 // Renew asks again what was asked over a week ago, and forgets series that
@@ -280,7 +298,8 @@ func (s *Service) renew(ctx context.Context, library string, now time.Time) erro
 }
 
 // askEach asks about the series, one after the other. A failure keeps the old
-// answer and notes why; giveUp in a row end the run.
+// answer and notes why; giveUp outages in a row end the run. A series Audible
+// does not know is no outage.
 func (s *Service) askEach(ctx context.Context, library string, keys []string, now time.Time) error {
 	books, found, err := s.read(library)
 	if err != nil {
@@ -304,6 +323,8 @@ func (s *Service) askEach(ctx context.Context, library string, keys []string, no
 		if err != nil {
 			slog.Warn("ask about a series", "library", library, "err", err)
 			last.Answer, last.Failed = asked[key].Answer, err.Error()
+		}
+		if err != nil && !errors.Is(err, audible.ErrNoSeries) {
 			inRow++
 		} else {
 			inRow = 0
@@ -328,7 +349,7 @@ func asinsOf(books []model.BookEntry) []string {
 	return out
 }
 
-// find asks for the series our books are in, then for its volumes.
+// find asks for the series our books are in, then for their volumes.
 func (s *Service) find(ctx context.Context, books []model.BookEntry, shop string) (*model.SeriesAnswer, error) {
 	asins := asinsOf(books)
 	if len(asins) == 0 {
@@ -338,32 +359,52 @@ func (s *Service) find(ctx context.Context, books []model.BookEntry, shop string
 	if err != nil {
 		return nil, err
 	}
-	series := choose(books, there)
-	if series == "" {
-		return nil, errNoSeries
-	}
 
-	volumes, err := s.parts.Catalogue.Volumes(ctx, series, shop)
-	if err != nil {
-		return nil, err
-	}
-	out := &model.SeriesAnswer{Volumes: volumes}
-	for _, book := range there {
-		in := slices.ContainsFunc(book.Series, func(of model.ShopSeries) bool { return of.ASIN == series })
-		if in && book.Language != "" && !slices.Contains(out.Languages, book.Language) {
-			out.Languages = append(out.Languages, book.Language)
+	out := &model.SeriesAnswer{}
+	for _, series := range choose(books, there) {
+		volumes, err := s.parts.Catalogue.Volumes(ctx, series.ASIN, shop)
+		if errors.Is(err, audible.ErrNoSeries) {
+			continue
 		}
+		if err != nil {
+			return nil, err
+		}
+		out.Rows = append(out.Rows, model.ShopRow{Name: series.Name, Languages: languages(there, series.ASIN), Volumes: volumes})
+	}
+	if len(out.Rows) == 0 {
+		return nil, errNoSeries
 	}
 	return out, nil
 }
 
+// languages are those of our books in a series, as Audible names them.
+func languages(there []model.ShopBook, series string) []string {
+	var out []string
+	for _, book := range there {
+		if isIn(book, series) && book.Language != "" && !slices.Contains(out, book.Language) {
+			out = append(out, book.Language)
+		}
+	}
+	return out
+}
+
+func isIn(book model.ShopBook, series string) bool {
+	return slices.ContainsFunc(book.Series, func(of model.ShopSeries) bool { return of.ASIN == series })
+}
+
 // errNoSeries is said as Audible's own answer is, which web knows the words of.
-var errNoSeries = errors.New("audible series: " + audible.ErrNoSeries.Error())
+var errNoSeries = fmt.Errorf("audible series: %w", audible.ErrNoSeries)
+
+// How the name of a series at Audible goes with ours: "Water", "Water: Ebb".
+const (
+	nameHolds = iota + 1
+	nameIs
+)
 
 // candidate is a series at Audible some of our books are in.
 type candidate struct {
-	asin   string
-	named  int // 1: it has the name of ours
+	series model.ShopSeries
+	named  int // nameIs, nameHolds or neither
 	agrees int // books whose number is ours
 	books  int
 }
@@ -377,30 +418,55 @@ func (c candidate) beats(o candidate) bool {
 	case c.books != o.books:
 		return c.books > o.books
 	}
-	return c.asin < o.asin
+	return c.series.ASIN < o.series.ASIN
 }
 
-// choose picks the series at Audible that is ours: a book may be in several
-// ("Discworld" and "City Watch"), which number their books differently.
-func choose(ours []model.BookEntry, there []model.ShopBook) string {
+// choose picks the series at Audible our books are in, as few as hold them
+// all: the one most ours, then the best for the books left over.
+//
+//	"Water: Ebb" {5, 6}, "Water: Flood" {55}, "Fives" {5}  ─► Ebb, Flood
+func choose(ours []model.BookEntry, there []model.ShopBook) []model.ShopSeries {
 	part := map[string]string{}
 	for _, book := range ours {
 		part[book.ASIN] = book.Series[0].Part
 	}
 	name := wrkit.TitleKey(ours[0].Series[0].Name)
 
+	var out []model.ShopSeries
+	left := there
+	for {
+		best := pick(left, name, part)
+		if best == nil {
+			return out
+		}
+		out = append(out, best.series)
+		left = slices.DeleteFunc(slices.Clone(left), func(book model.ShopBook) bool { return isIn(book, best.series.ASIN) })
+	}
+}
+
+func naming(series, ours string) int {
+	switch key := wrkit.TitleKey(series); {
+	case key == ours:
+		return nameIs
+	case strings.Contains(key, ours):
+		return nameHolds
+	}
+	return 0
+}
+
+// pick returns the series that is most ours among those of these books, or
+// nil. name is ours as wrkit.TitleKey, part our numbers by ASIN.
+func pick(books []model.ShopBook, name string, part map[string]string) *candidate {
 	found := map[string]*candidate{}
-	for _, book := range there {
+	for _, book := range books {
 		for _, series := range book.Series {
 			c := found[series.ASIN]
 			if c == nil {
-				c = &candidate{asin: series.ASIN}
+				c = &candidate{series: series}
 				found[series.ASIN] = c
 			}
 			c.books++
-			if wrkit.TitleKey(series.Name) == name {
-				c.named = 1
-			}
+			c.named = max(c.named, naming(series.Name, name))
 			if series.Part != "" && series.Part == part[book.ASIN] {
 				c.agrees++
 			}
@@ -408,13 +474,10 @@ func choose(ours []model.BookEntry, there []model.ShopBook) string {
 	}
 
 	var best *candidate
-	for _, c := range found {
-		if c.asin != "" && (best == nil || c.beats(*best)) {
+	for asin, c := range found {
+		if asin != "" && (best == nil || c.beats(*best)) {
 			best = c
 		}
 	}
-	if best == nil {
-		return ""
-	}
-	return best.asin
+	return best
 }
