@@ -600,11 +600,50 @@ inbox.bywide: nur über die erweiterte Suche gefunden
 inbox.tied: "Mehrere Ausgaben passen gleich gut: Wähle eine."
 inbox.sure: sicher
 inbox.choose: wählen
+inbox.check.one: Prüfen
+inbox.unsure: prüfen
+inbox.percent: "%s %% Übereinstimmung: Kontor vergleicht Album, Künstler, Titelnamen, Label, Katalognummer, Barcode und Format aus deinen Dateien mit dieser Ausgabe."
+inbox.unlike.album: "Der Albumname ist anders."
+inbox.unlike.artist: "Der Künstler ist anders."
+inbox.unlike.tracks: "%s Titel heißen anders."
+inbox.unlike.tracks.one: "1 Titel heißt anders."
+inbox.unlike.trackartists: "Bei %s Titeln ist ein anderer Künstler genannt."
+inbox.unlike.trackartists.one: "Bei 1 Titel ist ein anderer Künstler genannt."
+inbox.left.gone: "liegt nicht mehr im Eingang"
+inbox.left.trashed: "in den Papierkorb gelegt"
+inbox.unlike.lacking: "Bei %s Titeln fehlt Name oder Künstler in den Dateien."
+inbox.unlike.lacking.one: "Bei 1 Titel fehlt Name oder Künstler in den Dateien."
+inbox.unlike.label: "Das Label ist anders."
+inbox.unlike.catalog: "Die Katalognummer ist anders."
+inbox.unlike.barcode: "Der Barcode ist anders."
+inbox.unlike.format: "Das Format (etwa CD oder digital) ist anders."
+inbox.unlike.missing: "%s Titel dieser Ausgabe fehlen."
+inbox.unlike.missing.one: "1 Titel dieser Ausgabe fehlt."
 inbox.problem: Problem
 inbox.shut: "Kontor darf in %s nicht hineinsehen. Gib ihm das Recht, den Ordner zu lesen und zu betreten; dann sucht es von selbst."
 inbox.odd: "%s ist keine gewöhnliche Datei (Pipe, Socket oder Gerät). Kontor liest diesen Ordner nicht; nimm das heraus."
 inbox.nothing: Nichts gefunden
-inbox.nothing.do: "Nenne die Ausgabe bei MusicBrainz oder trage das Album selbst ein."
+inbox.folder: Ordner
+inbox.more: "Weitere Möglichkeiten"
+inbox.more.entry: "Fehlt das Album bei MusicBrainz ganz, kannst du es dort eintragen."
+inbox.nothing.again: "Noch einmal suchen. Kontor sucht mit Album und Künstler aus den Dateien; sind die dort falsch, korrigiere sie, dann sucht es von selbst neu."
+inbox.nothing.again.do: Noch einmal suchen
+inbox.nothing.find: "Die Ausgabe bei der Musikdatenbank MusicBrainz suchen"
+inbox.nothing.paste: ", die richtige öffnen und ihre Adresse hier einfügen."
+inbox.nothing.own: "Nicht dabei? Dann nimm das Album mit den Angaben aus seinen Dateien auf: Es kommt ins Fach „Bootlegs“, dort „Vorschau erstellen“."
+inbox.nothing.own.do: Mit eigenen Angaben aufnehmen
+entry.sources.setup: "Weitere Quellen einrichten (Discogs, VGMdb)"
+arrival.held.self: "Du kannst es selbst einlagern: Titel und Autor prüfen, dann „Vorschau erstellen“."
+arrival.data.byasin: "Du hast die Audible-Nummer (ASIN)?"
+arrival.data.none.again: "Titel oder Autor unten ändern und noch einmal suchen."
+arrival.data.none.other: "Die andere Quelle fragen: Audible oder MusicBrainz."
+arrival.data.none.own: "Die Felder selbst ausfüllen und „Vorschau erstellen“; die Audible-Nummer braucht es dafür nicht."
+spoken.german: Deutsch
+spoken.english: Englisch
+spoken.french: Französisch
+spoken.spanish: Spanisch
+spoken.italian: Italienisch
+spoken.dutch: Niederländisch
 inbox.hung: "Noch nicht zu Ende. Arbeitet gerade kein Kontor-Befehl daran, behebe die Ursache und starte Kontor neu; beim Start wird es nachgeholt."
 inbox.blocked.held: "Nicht einzulagern, solange der Hinweis zur Bibliothek gilt."
 inbox.blocked.unchecked: "Noch nicht geprüft, ob Kontor die Bibliothek beschreiben kann; lade die Seite neu. Während Kontor einliest, geht das erst danach."
@@ -1312,7 +1351,7 @@ entry.disctitle: Titel der Disc
 entry.number: Nummer
 entry.save: Speichern und prüfen
 entry.sources: Andere Quellen
-entry.sources.hint: "Hol dir, was Discogs oder VGMdb zu diesem Album sagen, und wähle für jedes Feld."
+entry.sources.hint: "Wenn du magst, holst du Angaben aus anderen Musikdatenbanken und wählst für jedes Feld."
 entry.sources.tracks: "%s Titel, dein Album hat %s"
 entry.sources.drop: Entfernen
 entry.sources.mine: Deine Angaben
@@ -1357,10 +1396,10 @@ vgmdb.step3: Kontor öffnet sich mit dem Gelesenen; wähle dein Album und bestä
 "watch.kind.Audio drama": Hörspiel
 
 # Hörbücher im Eingang (G-01)
-arrival.rare: "Reihe, Teil, Sprache, ASIN"
+arrival.rare: "Reihe, Teil, Sprache, Audible-Nummer (ASIN)"
 arrival.empty: "(leer)"
 arrival.goal: So wird es eingelagert
-arrival.into.m4b: eine m4b
+arrival.into.m4b: eine Hörbuchdatei (m4b)
 arrival.into.cover: Cover
 arrival.into.about: Beschreibung
 arrival.audio: "%s Audiodateien"

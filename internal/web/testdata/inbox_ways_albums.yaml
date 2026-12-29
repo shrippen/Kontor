@@ -1,6 +1,6 @@
 mixed:
     - SAYS inbox.mixed
-    - SAYS inbox.nothing.do
+    - SAYS inbox.nothing.again
     - SAYS inbox.previewmany.hint
     - SAYS inbox.readonly
     - SAYS inbox.shelvehint

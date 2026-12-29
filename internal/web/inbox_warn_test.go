@@ -48,7 +48,7 @@ func TestInboxAtOnce(t *testing.T) {
 		ready("preview/all", func(r *inbox.Result) {
 			r.Damaged, r.Albums, r.There, r.Import = cut, two, &inbox.There{Folder: "Bo/x", Kind: inbox.ThereNames}, model.StateUndone
 		}),
-	}, nil, artAll)
+	}, nil, artAll, nil)
 
 	if want := []string{"1:preview/clean", "1:preview/other"}; !slices.Equal(list.Picks, want) {
 		t.Errorf("at once: %v, want %v", list.Picks, want)

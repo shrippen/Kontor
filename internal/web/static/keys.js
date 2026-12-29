@@ -4,14 +4,12 @@
 // opens its row and in an open one asks for its preview, Shift+Enter previews
 // the ticked ones. P pauses what plays and plays it again. help.js lists the
 // keys on "?". Nothing here stores or
-// deletes. Only Enter loads the page anew, as its button does; the others stay
-// on it: a draft or an upload would be lost. An album is an element with
+// deletes, and none but Shift+Enter loads the page anew: a draft or an upload
+// would be lost. An album is an element with
 // data-item, in the inbox with its folder in it.
 
 // What the keys do with a row of the inbox.
 window.kontorRow = (function () {
-  const LAST = "kontor-last-item"; // the album whose preview was asked for
-
   function choose(row, n) {
     const list = row.querySelector("select[name=release]");
     if (!list || n > list.options.length) return false;
@@ -35,10 +33,9 @@ window.kontorRow = (function () {
     return true;
   }
 
-  // The page loads anew after it. A release chosen by the owner asks in its form.
+  // A release chosen by the owner asks in its form.
   function preview(row) {
     const button = (row.querySelector("select[data-typed]")?.form || row).querySelector("[data-preview]");
-    if (button) sessionStorage.setItem(LAST, row.dataset.item);
     return press(button);
   }
 
@@ -60,11 +57,11 @@ window.kontorRow = (function () {
     return key === "enter" ? open(row) : false;
   }
 
-  return { LAST, press, previewTicked, onRow };
+  return { press, previewTicked, onRow };
 })();
 
 (function () {
-  const { LAST, press, previewTicked, onRow } = window.kontorRow;
+  const { press, previewTicked, onRow } = window.kontorRow;
   // Those in a closed fold take no focus: they are passed over.
   const items = () => [...document.querySelectorAll("[data-item]")].filter((item) => !item.closest("details:not([open])"));
 
@@ -107,10 +104,6 @@ window.kontorRow = (function () {
     const row = document.activeElement.closest("[data-item]");
     return row ? onRow(row, key, event.shiftKey) : false;
   }
-
-  const last = sessionStorage.getItem(LAST);
-  sessionStorage.removeItem(LAST);
-  if (last) show(items().find((item) => item.dataset.item === last));
 
   // A release chosen in the list counts as one chosen by digit.
   document.addEventListener("change", (event) => {

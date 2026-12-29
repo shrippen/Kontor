@@ -223,6 +223,17 @@ func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)
 }
 
+// Left says what took an inbox folder away by a change numbered from or above,
+// and for an import the library folder it went to.
+func (s *Service) Left(folder string, from int64) (model.Left, string, error) {
+	left, id, err := s.changes.Left(folder, from)
+	if err != nil || left != model.LeftStored {
+		return left, "", err
+	}
+	done, err := s.changes.Head(id)
+	return left, done.Folder, err
+}
+
 // TriedStates returns the state Tried gives for many folders at once; a
 // folder with a new album is missing.
 func (s *Service) TriedStates(folders []string) (map[string]model.ChangeState, error) {

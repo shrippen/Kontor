@@ -311,6 +311,7 @@ type Candidate struct {
 	Match         float64 // Kontor's, the folder's tags against the release, 0 to 100
 	Missing       int     // tracks of the release the folder lacks (E-09); 0 when complete
 	Unscored      string  // why there is no Match, e.g. "release has no audio tracks"; "" when scored
+	Unlike        Unlike  // what of the tags lowers Match; empty in searches stored before
 	ByFingerprint bool    // only the sound of the files led to it (E-16)
 	// Untold means ByFingerprint while the tags name no album or no artist:
 	// too little to import without asking, whatever Match says (E-05).
@@ -327,6 +328,23 @@ type Candidate struct {
 	Named bool
 	// Preferred means an equal one came after it by preference (E-07).
 	Preferred bool
+}
+
+// Left says what took a folder of the inbox away.
+type Left string
+
+const (
+	LeftStored  Left = "stored"  // an import took it into the library
+	LeftTrashed Left = "trashed" // it was put in the trash
+	LeftGone    Left = "gone"    // moved, removed outside Kontor, or not known
+)
+
+// Unlike names what a folder's tags say otherwise than a release.
+type Unlike struct {
+	Album, Artist, Label, Catalog, Barcode, Format bool
+	Tracks                                         int // whose title differs
+	TrackArtists                                   int // whose artist differs
+	Lacking                                        int // without a title or an artist in the files
 }
 
 // Edition is what tells a release apart from the others of its group.

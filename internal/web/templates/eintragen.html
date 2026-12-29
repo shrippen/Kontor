@@ -37,9 +37,10 @@
   {{if .Asking}}{{template "await" (list $l (t $l "entry.discogs.asking") (entryURL .Folder))}}
   {{else if .Discogs}}<form class="btn-row" method="post" action="/eingang/eintragen/discogs"><input type="hidden" name="folder" value="{{.Folder}}">
     <label class="field"><span class="field-label">{{t $l "entry.discogs.address"}}</span><input class="input" type="url" name="adresse" placeholder="https://www.discogs.com/release/…" required></label>
-    <button class="btn btn-outline btn-sm">{{t $l "entry.discogs.read"}}</button></form>
-  {{else}}<p class="sub">{{t $l "entry.discogs.off"}}</p>{{end}}
-  <p class="sub">{{t $l "entry.vgmdb.hint"}} <a href="/eingang/eintragen/vgmdb">{{t $l "entry.vgmdb.setup"}}</a></p></div></section>
+    <button class="btn btn-outline btn-sm">{{t $l "entry.discogs.read"}}</button></form>{{end}}
+  <details class="fold"><summary>{{t $l "entry.sources.setup"}}</summary><div class="stack">
+  {{if and (not .Asking) (not .Discogs)}}<p class="sub">{{t $l "entry.discogs.off"}}</p>{{end}}
+  <p class="sub">{{t $l "entry.vgmdb.hint"}} <a href="/eingang/eintragen/vgmdb">{{t $l "entry.vgmdb.setup"}}</a></p></div></details></div></section>
 
 <section id="abweichungen"><h2 class="h-label">{{t $l "entry.choices"}}</h2>
   <div class="stack">
