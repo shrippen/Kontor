@@ -89,6 +89,9 @@ type albumData struct {
 	Sources []sourceRow    // its fields by source
 }
 
+// Awaits says whether a change of the album waits or runs.
+func (d albumData) Awaits() bool { return historyData{Days: d.History}.Awaits() }
+
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	entry, err := s.library.Album(folderOf(r))
 	if err != nil {

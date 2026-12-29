@@ -113,6 +113,21 @@ func (r *Changes) Tried(folder string) (id int64, state model.ChangeState, err e
 	return id, state, nil
 }
 
+// LastImport returns the newest import that took files from an inbox folder
+// and stands, or 0. Tried no longer names one that cleared the folder.
+func (r *Changes) LastImport(folder string) (int64, error) {
+	events, err := r.events([]string{folder})
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range events[folder] {
+		if e.kind == model.ChangeImport && e.state == model.StateApplied && e.out {
+			return e.id, nil
+		}
+	}
+	return 0, nil
+}
+
 // TriedStates is the state Tried gives, for many folders in one query; a
 // folder with a new album is missing.
 func (r *Changes) TriedStates(folders []string) (map[string]model.ChangeState, error) {

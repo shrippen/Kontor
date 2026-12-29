@@ -57,6 +57,16 @@ func (r *Matches) Cover(folder string) (thumb []byte, err error) {
 	return thumb, err
 }
 
+// CoverOf is the colour and sum of the small picture of an inbox folder; "" if
+// it has none.
+func (r *Matches) CoverOf(folder string) (color, sum string, err error) {
+	err = r.db.QueryRow("SELECT color, sum FROM inbox_covers WHERE folder = ?", folder).Scan(&color, &sum)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	return color, sum, err
+}
+
 // DropCovers forgets the covers of folders that left the inbox.
 func (r *Matches) DropCovers(folders []string) error {
 	for _, folder := range folders {

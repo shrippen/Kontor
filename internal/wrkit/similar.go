@@ -16,13 +16,13 @@ import (
 // that differs. A field empty on either side counts for nothing; so does
 // a release without the service's answer.
 func Similarity(files []model.Tags, release model.Release) float64 {
-	score, _ := compare(files, release)
+	score, _, _ := compare(files, release)
 	return score
 }
 
 // Differs names what lowers Similarity: the fields both sides fill otherwise.
 func Differs(files []model.Tags, release model.Release) (out model.Unlike) {
-	_, diffs := compare(files, release)
+	_, diffs, tracks := compare(files, release)
 	for _, d := range diffs {
 		var had, offered strings.Builder
 		for _, part := range d.Before {
@@ -31,8 +31,7 @@ func Differs(files []model.Tags, release model.Release) (out model.Unlike) {
 		for _, part := range d.After {
 			offered.WriteString(part.Text)
 		}
-		a, b := bare(had.String()), bare(offered.String())
-		if a == "" || b == "" || a == b {
+		if !differs(had.String(), offered.String()) {
 			continue // counts for nothing in the score
 		}
 
@@ -49,11 +48,26 @@ func Differs(files []model.Tags, release model.Release) (out model.Unlike) {
 			out.Barcode = true
 		case "media format":
 			out.Format = true
-		default: // "track 3"
+		}
+	}
+
+	// wrtag compares a track as "artist – title": which of both differs is
+	// looked up here.
+	for i := range min(len(files), len(tracks)) {
+		if differs(Get(files[i], "TITLE"), tracks[i].Title) {
 			out.Tracks++
+		}
+		if differs(Get(files[i], "ARTIST"), musicbrainz.ArtistsString(tracks[i].Artists)) {
+			out.TrackArtists++
 		}
 	}
 	return out
+}
+
+// differs says whether both sides are filled and otherwise, as wrtag counts it.
+func differs(had, offered string) bool {
+	a, b := bare(had), bare(offered)
+	return a != "" && b != "" && a != b
 }
 
 // bare is what of a value wrtag compares: letters and numbers, without case.
@@ -67,10 +81,10 @@ func bare(value string) string {
 }
 
 // compare is wrtag's DiffRelease on what Similarity takes.
-func compare(files []model.Tags, release model.Release) (float64, []wrtag.Diff) {
+func compare(files []model.Tags, release model.Release) (float64, []wrtag.Diff, []musicbrainz.Track) {
 	var rel musicbrainz.Release
 	if len(files) == 0 || json.Unmarshal(release.Source, &rel) != nil || len(rel.Media) == 0 {
-		return 0, nil
+		return 0, nil, nil
 	}
 
 	var tracks []musicbrainz.Track
@@ -83,5 +97,6 @@ func compare(files []model.Tags, release model.Release) (float64, []wrtag.Diff) 
 	for i, tags := range files {
 		tagFiles[i] = tags
 	}
-	return wrtag.DiffRelease(nil, &rel, tracks, tagFiles)
+	score, diffs := wrtag.DiffRelease(nil, &rel, tracks, tagFiles)
+	return score, diffs, tracks
 }

@@ -74,6 +74,12 @@ func (r Result) Hit() bool {
 	return waits(r.Folder) && (r.Sure || r.Tied) && r.Askable && r.Import == "" && r.Problem == "" && !previewed
 }
 
+// Stored is the library folder an inbox folder was taken into, "" if it was not.
+func (s *Service) Stored(folder string) (string, error) {
+	done, err := s.changes.LastImport(folder)
+	return done.Folder, err
+}
+
 // Resting says whether nothing is taken in by itself, as a copy of the database
 // was put back; EndRest ends that, for the audiobooks too.
 func (s *Service) Resting() (bool, error) { return s.changes.Resting() }

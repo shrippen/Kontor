@@ -21,13 +21,13 @@ import (
 type inboxView struct {
 	Results    []inbox.Result
 	Art        inboxArt
-	Held       map[string]inboxBlock // rows that stay where they are, see heldKey
-	Libraries  []string              // of audiobooks; with several a row names its own
-	Shut       model.Shut            // whole lanes nobody may look into
-	Refused    string                // why nothing can be stored, or ""
-	Empty      bool                  // the library is empty and not adopted yet
-	Stalled    string                // why the inbox cannot be looked through, or ""
-	Unlisted   []string              // folders not listed, as their search fails
+	Held       map[string]heldRow // rows that stay where they are, see heldKey
+	Libraries  []string           // of audiobooks; with several a row names its own
+	Shut       model.Shut         // whole lanes nobody may look into
+	Refused    string             // why nothing can be stored, or ""
+	Empty      bool               // the library is empty and not adopted yet
+	Stalled    string             // why the inbox cannot be looked through, or ""
+	Unlisted   []string           // folders not listed, as their search fails
 	Books      []books.Arrival
 	Unready    []string // libraries of Books that take nothing in now, and why
 	ShutBooks  []shutLibrary
@@ -119,7 +119,9 @@ func (s *server) inboxView(r *http.Request) (view inboxView, err error) {
 	}
 	view = inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused(), Libraries: s.books.Names()}
 	view.Art = inboxArt(r.URL.Query().Get(artKey))
-	view.Held = heldRows(r.URL.Query())
+	if view.Held, err = s.heldOf(r.URL.Query(), results); err != nil {
+		return view, err
+	}
 	if view.Art == artBooks {
 		if view.ShutBooks, err = s.shutBooks(); err != nil {
 			return view, err
@@ -141,9 +143,7 @@ func (s *server) inboxView(r *http.Request) (view inboxView, err error) {
 		return view, err
 	}
 	view.Resting = resting
-	if why := r.URL.Query().Get(goneKey); why == goneAway || why == goneTyped || why == goneStored {
-		view.Gone = why
-	}
+	view.Gone = goneSaid(r.URL.Query())
 	view.Upload = uploadSaid(r)
 	view.Limit = uploadLimit
 	q := r.URL.Query()
@@ -154,6 +154,32 @@ func (s *server) inboxView(r *http.Request) (view inboxView, err error) {
 		view.Full = q.Get(fullKey) != ""
 	}
 	return view, nil
+}
+
+// goneSaid is why the book the query asked about left the list, or "".
+func goneSaid(q url.Values) string {
+	switch why := q.Get(goneKey); why {
+	case goneAway, goneTyped, goneStored:
+		return why
+	}
+	return ""
+}
+
+// heldOf are the held rows of the query, those gone with where they were stored.
+func (s *server) heldOf(q url.Values, results []inbox.Result) (map[string]heldRow, error) {
+	held := heldRows(q)
+	for folder, row := range held {
+		if slices.ContainsFunc(results, func(r inbox.Result) bool { return r.Folder == folder }) {
+			continue
+		}
+		into, err := s.inbox.Stored(folder)
+		if err != nil {
+			return nil, err
+		}
+		row.into = into
+		held[folder] = row
+	}
+	return held, nil
 }
 
 // replaceKey is the field of the form that asks for a preview that also

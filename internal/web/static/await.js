@@ -10,9 +10,19 @@
 
   const waits = (page) => [...page.querySelectorAll("#view [data-await]")].map((el) => el.dataset.await);
 
+  // Where to go once the page itself is no more: a book taken in or moved.
+  const away = view.querySelector("[data-await-gone]");
+  // A click the browser follows itself, with nothing playing, comes first.
+  let leaving = false;
+  addEventListener("beforeunload", () => { leaving = true; }, { signal: window.pageSignal });
+  const leave = () => {
+    if (!leaving && !view.hasAttribute("aria-busy") && !window.kontorLive.dirty(view)) away.click();
+  };
+
   window.kontorLive.poll({
     view,
     url: url.href,
+    gone: away && leave,
     read: (res) => res.text(),
     see: (html) => {
       const left = waits(new DOMParser().parseFromString(html, "text/html"));
@@ -23,39 +33,17 @@
         return left.length > 0; // ask on for the others
       }
       if (view.hasAttribute("aria-busy")) return true; // another page is on its way
-      renew(html, !left.length);
+      window.kontorRenew.renew(html, url);
       return false;
     },
   });
 
+  // The page's own button offers it, else the link of the note.
   function offer(over) {
     for (const el of view.querySelectorAll("[data-await]")) el.hidden = over.includes(el.dataset.await);
     const stale = view.querySelector("[data-await-stale]");
-    stale.querySelector("a").href = url.href;
+    const link = stale.querySelector("a");
+    if (link) link.href = url.href;
     stale.hidden = false;
-  }
-
-  async function renew(html, done) {
-    const { rowOf, foldKey, nature, refocus } = window.kontorFocus;
-    const y = scrollY;
-    const at = document.activeElement;
-    const focus = view.contains(at) && at !== view && { el: at, row: rowOf(at), nature: nature(at) };
-    const folds = new Map([...view.querySelectorAll("details")].map((f) => [foldKey(f), f.open]));
-
-    // Focus and place come with the new page: later, they would take what the
-    // reader has chosen meanwhile.
-    const place = (next) => {
-      scrollTo(0, y);
-      if (focus) refocus(next, focus);
-      if (!done) return;
-      const said = document.querySelector("[data-renewed]");
-      said.textContent = said.dataset.done;
-    };
-    // Before the page is put in: a fold opened later takes no focus at once.
-    const unfold = (page) => {
-      for (const fold of page.querySelectorAll("#view details")) fold.toggleAttribute("open", folds.get(foldKey(fold)) ?? fold.open);
-      return place;
-    };
-    if (!(await window.kontorShow(html, url, unfold))) location.reload();
   }
 })();

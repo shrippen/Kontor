@@ -11,23 +11,7 @@ import (
 // Similarity scores a folder's tags against a release as wrtag does:
 // 100 when they agree, less for each letter that differs.
 func TestSimilarity(t *testing.T) {
-	data, err := os.ReadFile("testdata/enhanced.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	release, err := ParseRelease(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// The folder as Kontor would tag it, e.g. "Ann – Harbour".
-	same := make([]model.Tags, len(release.Tracks))
-	for i, track := range release.Tracks {
-		same[i] = model.Tags{}
-		for k, v := range track.Tags {
-			same[i][k] = v
-		}
-	}
+	release, same := taggedAs(t)
 	if score := Similarity(same, release); score != 100 {
 		t.Errorf("same tags: %v", score)
 	}
@@ -65,4 +49,35 @@ func TestSimilarity(t *testing.T) {
 	if score := Similarity(same, model.Release{Tracks: release.Tracks}); score != 0 {
 		t.Errorf("no answer from the service: %v", score)
 	}
+}
+
+// Another artist at a track is not another title.
+func TestDiffersByArtist(t *testing.T) {
+	release, same := taggedAs(t)
+	artist := append([]model.Tags{}, same...)
+	artist[0] = model.Tags{"TITLE": same[0]["TITLE"], "ARTIST": {"Somebody else"}}
+	if got := Differs(artist, release); got.Tracks != 0 || got.TrackArtists != 1 {
+		t.Errorf("another artist at one title: %+v", got)
+	}
+}
+
+// taggedAs is a release and a folder as Kontor would tag it, e.g. "Ann – Harbour".
+func taggedAs(t *testing.T) (model.Release, []model.Tags) {
+	t.Helper()
+	data, err := os.ReadFile("testdata/enhanced.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := ParseRelease(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	same := make([]model.Tags, len(release.Tracks))
+	for i, track := range release.Tracks {
+		same[i] = model.Tags{}
+		for k, v := range track.Tags {
+			same[i][k] = v
+		}
+	}
+	return release, same
 }

@@ -333,7 +333,8 @@ type Candidate struct {
 // Unlike names what a folder's tags say otherwise than a release.
 type Unlike struct {
 	Album, Artist, Label, Catalog, Barcode, Format bool
-	Tracks                                         int // whose title or artist differs
+	Tracks                                         int // whose title differs
+	TrackArtists                                   int // whose artist differs
 }
 
 // Edition is what tells a release apart from the others of its group.
