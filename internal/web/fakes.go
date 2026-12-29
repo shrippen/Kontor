@@ -15,6 +15,9 @@ const (
 )
 
 func (s *server) hideFake(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	s.goOn(w, r, fakesList, s.library.HideFake(r.PostFormValue("folder")))
 }
 

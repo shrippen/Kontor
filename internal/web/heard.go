@@ -15,6 +15,9 @@ const (
 )
 
 func (s *server) hideHeard(w http.ResponseWriter, r *http.Request) {
+	if !readForm(w, r, formLimit) {
+		return
+	}
 	s.goOn(w, r, heardList, s.library.HideHeard(r.PostFormValue("folder")))
 }
 

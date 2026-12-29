@@ -137,7 +137,7 @@ func Handler(p Parts) http.Handler {
 	mux.HandleFunc("POST "+signInPath, s.signIn)
 	mux.HandleFunc("GET "+oidcPath, s.oidcStart)
 	mux.HandleFunc("GET "+oidcReturnPath, s.oidcReturn)
-	mux.HandleFunc("POST /abmelden", s.signOut)
+	mux.HandleFunc("POST "+signOutPath, s.signOut)
 	mux.HandleFunc("GET "+statePath, s.scanState)
 	mux.HandleFunc("GET "+activityPath, s.activityPage)
 	s.lyricsRoutes(mux)
@@ -261,7 +261,8 @@ type view struct {
 	// Activity is what Kontor does, for the sign in the header.
 	Activity load
 
-	Counted bool // Menu holds the numbers; they can be missing
+	Mark    string // the name of outCookie, for static/signedout.js
+	Counted bool   // Menu holds the numbers; they can be missing
 }
 
 // signInView is the page without a menu: nobody is signed in.
@@ -294,7 +295,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 		return
 	}
 	v.Shut = shut.Told()
-	v.Keys = pageKeys()
+	v.Keys, v.Mark = pageKeys(), outName(r)
 	s.count(&v)
 	if v.Page != signInView {
 		v.Activity = s.doing().load(v.Lang)
