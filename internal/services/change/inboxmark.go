@@ -3,6 +3,7 @@ package change
 import (
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"slices"
 
 	"kontor/internal/files/apply"
@@ -12,13 +13,15 @@ import (
 )
 
 // The mark tells the inbox from an empty mount point, as that of the library.
-// The inbox is that of all libraries; the service of the music keeps its mark.
+// The inbox is that of all libraries, so each service asks the same stored mark;
+// that of the music lays it.
 //
-//	stored   folder          upload, undo of an import
-//	none     none            lays a new one (the upload)
-//	none     x               takes x over
-//	x        x               goes on
-//	x        none or y       refused until "kontor adopt"
+//	stored   folder      a folder comes in   a change uses the inbox   adopt
+//	none     none        lays a new one      goes on                   lays a new one
+//	none     x           takes x over        goes on                   takes x over
+//	x        x           goes on             goes on                   keeps x
+//	x        none        refused             stays as it is            lays a new one, never x
+//	x        y           refused             stays as it is            takes y over
 
 // ErrInbox means the folder is not the inbox Kontor knows, e.g. the empty
 // mount point of a disk that is not there.
@@ -40,26 +43,58 @@ func (s *Service) PresentInbox() error {
 	return nil
 }
 
-// fillsInbox says whether a change brings files into the inbox.
-func fillsInbox(change model.Change) bool {
-	return slices.ContainsFunc(change.Steps, func(s model.Step) bool { return s.To.Root == model.RootInbox })
+// usesInbox says whether a change takes files from the inbox or brings some
+// there. Without its disk the files would seem lost, and those in the trash
+// would go back into the mount point.
+func usesInbox(change model.Change) bool {
+	return slices.ContainsFunc(change.Steps, func(s model.Step) bool {
+		return s.From.Root == model.RootInbox || s.To.Root == model.RootInbox
+	})
 }
 
-// MarkInbox gives an inbox its first mark once it has a file in it: an empty
-// one may be a mount point. While read-only nothing is written.
-func (s *Service) MarkInbox() error {
+// sameInbox makes sure the inbox of a change is there; else nothing is touched.
+func (s *Service) sameInbox(change model.Change) error {
+	if !usesInbox(change) {
+		return nil
+	}
+	if err := s.PresentInbox(); err != nil {
+		return fmt.Errorf("change %d: %w", change.ID, err)
+	}
+	return nil
+}
+
+// sameDisks is sameBackup and sameInbox, asked before an open change goes on.
+func (s *Service) sameDisks(change model.Change) error {
+	if err := s.sameBackup(change); err != nil {
+		return err
+	}
+	return s.sameInbox(change)
+}
+
+// MarkInbox gives an inbox its first mark once one of its lanes has a file: an
+// empty one may be a mount point. What else lies there, perhaps shut, does not
+// count. While read-only nothing is written.
+func (s *Service) MarkInbox(lanes ...string) error {
 	known, err := s.marks.Inbox().Get()
 	if err != nil || known != "" {
 		return err
 	}
-	filled, err := scan.Taken(s.folders, model.Place{Root: model.RootInbox, Rel: "."})
-	if err != nil || !filled {
-		return err
+	var errs []error
+	for _, lane := range lanes {
+		filled, err := scan.Taken(s.folders, model.Place{Root: model.RootInbox, Rel: lane})
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if !filled {
+			continue
+		}
+		if err := s.knowInbox(); !errors.Is(err, apply.ErrReadOnly) {
+			return err
+		}
+		return nil
 	}
-	if err := s.knowInbox(); !errors.Is(err, apply.ErrReadOnly) {
-		return err
-	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // knowInbox is PresentInbox before a write: the first one marks the inbox.
@@ -74,37 +109,56 @@ func (s *Service) knowInbox() error {
 	if known, err := marks.Get(); err != nil || known != "" {
 		return err
 	}
-	return s.keepInbox("")
+	return s.keepInbox()
 }
 
-// adoptInbox takes what the owner says is the inbox: the mark it has, else the
-// known one, which got lost, else a new one. An inbox that is not there and was
-// never marked has nothing to confirm.
-func (s *Service) adoptInbox() error {
+// InboxAdoption is what adopt did with the inbox.
+type InboxAdoption int
+
+const (
+	InboxKept   InboxAdoption = iota // it has the known mark
+	InboxMarked                      // it had none and got a new one
+	InboxTaken                       // its mark is the known one now
+	InboxAbsent                      // there is no such folder, and none was known
+)
+
+// adoptInbox takes what the owner says is the inbox: the mark it has, else a
+// new one. The known one is never written again: the empty mount point would
+// carry it, and pass for the disk from then on.
+func (s *Service) adoptInbox() (InboxAdoption, error) {
 	s.marking.Lock()
 	defer s.marking.Unlock()
 
 	known, err := s.marks.Inbox().Get()
 	if err != nil {
-		return err
+		return InboxKept, err
 	}
-	if err := s.keepInbox(known); known != "" || !errors.Is(err, apply.ErrFolder) {
-		return err
+	found, err := s.writer.InboxMark()
+	if err != nil {
+		return InboxKept, err
 	}
-	return nil
+	did := InboxTaken
+	switch found {
+	case "":
+		did = InboxMarked
+	case known:
+		return InboxKept, nil
+	}
+	err = s.keepInbox()
+	if known == "" && errors.Is(err, apply.ErrFolder) {
+		return InboxAbsent, nil
+	}
+	return did, err
 }
 
-// keepInbox stores the mark of the inbox. One without gets mark, "" for a new
-// one.
-func (s *Service) keepInbox(mark string) error {
+// keepInbox stores the mark of the inbox; one without gets a new one.
+func (s *Service) keepInbox() error {
 	found, err := s.writer.InboxMark()
 	if err != nil {
 		return err
 	}
 	if found == "" {
-		if found = mark; found == "" {
-			found = rand.Text()
-		}
+		found = rand.Text()
 		if err := s.writer.SetInboxMark(found); err != nil {
 			return err
 		}

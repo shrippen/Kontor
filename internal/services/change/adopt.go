@@ -39,7 +39,10 @@ type sight struct {
 // files. So is one with a change that is not over, which only the library it
 // began in can end. And while a library is not mounted, nobody gets its mark:
 // a folder that has it may be a copy.
-func (l Libraries) Adopt(name string) error {
+//
+// With the music the inbox of all libraries is adopted too; told gets what was
+// done with it.
+func (l Libraries) Adopt(name string, told ...func(InboxAdoption)) error {
 	s := l[name]
 	unlock, err := s.writer.Lock()
 	if err != nil {
@@ -75,7 +78,14 @@ func (l Libraries) Adopt(name string) error {
 	if err != nil || name != model.MusicLibrary {
 		return err
 	}
-	return s.adoptInbox()
+	did, err := s.adoptInbox()
+	if err != nil {
+		return fmt.Errorf("%s is adopted; only the mark of the inbox is missing: %w", called(name), err)
+	}
+	for _, tell := range told {
+		tell(did)
+	}
+	return nil
 }
 
 // look reads what the other libraries have and know. Their folders are only

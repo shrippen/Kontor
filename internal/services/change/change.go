@@ -290,7 +290,7 @@ func (s *Service) Undo(id int64) (model.Change, error) {
 		}
 	}
 	back := plan.Reverse(change)
-	if fillsInbox(back) {
+	if usesInbox(back) {
 		if err := s.PresentInbox(); err != nil {
 			return change, err
 		}
@@ -427,7 +427,7 @@ func (s *Service) repairLocked() error {
 		if err != nil {
 			return err
 		}
-		if err := s.sameBackup(change); err != nil {
+		if err := s.sameDisks(change); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -481,7 +481,7 @@ func (s *Service) applyLocked(id int64) error {
 	if err := s.freeAll(change); err != nil {
 		return err
 	}
-	if err := s.check(change); err != nil {
+	if err := s.checkThere(change); err != nil {
 		return err
 	}
 	if err := s.once(change); err != nil {
@@ -505,6 +505,15 @@ func (s *Service) applyLocked(id int64) error {
 		return err
 	}
 	return s.run(change)
+}
+
+// checkThere is check behind sameInbox: without its disk all of the inbox
+// would seem gone.
+func (s *Service) checkThere(change model.Change) error {
+	if err := s.sameInbox(change); err != nil {
+		return err
+	}
+	return s.check(change)
 }
 
 // allowed asks whether a planned change may still be carried out: the fields
@@ -542,10 +551,11 @@ func crossing(step model.Step) bool {
 }
 
 // run does what is left of a running change. The log is not trusted: the
-// files say which steps are done. Without its backup it stays open, as it is.
+// files say which steps are done. Without its backup or its inbox it stays
+// open, as it is.
 func (s *Service) run(change model.Change) error {
 	for seq := range change.Steps {
-		if err := s.sameBackup(change); err != nil {
+		if err := s.sameDisks(change); err != nil {
 			return err
 		}
 		step := &change.Steps[seq]
@@ -561,7 +571,7 @@ func (s *Service) run(change model.Change) error {
 		return s.giveUp(change, err)
 	}
 	// Backup may have gone during the last step.
-	if err := s.sameBackup(change); err != nil {
+	if err := s.sameDisks(change); err != nil {
 		return err
 	}
 	return s.ended(change)

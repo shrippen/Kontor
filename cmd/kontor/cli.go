@@ -57,8 +57,9 @@ const usage = `usage:
                                      music; once for an empty one, always once
                                      for one with a name, also after it got a
                                      new one, or if its file .kontor-library is
-                                     gone; without a name also the inbox, if
-                                     its file .kontor-inbox is gone
+                                     gone; without a name also the inbox: it takes
+                                     the file .kontor-inbox there, or writes a
+                                     new one
   kontor scan                        read what is new in the library and in
                                      those of "libraries"
   kontor rebuild                     read every album and book anew from the
@@ -139,7 +140,7 @@ func (a *app) do(ctx context.Context, out io.Writer, command string, args []stri
 		case "beets":
 			return a.beets(out, args[0])
 		case "adopt":
-			return a.adopt(args[0])
+			return a.adopt(out, args[0])
 		}
 		return a.onChange(out, command, args[0])
 	}
@@ -157,7 +158,7 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 	case "changes":
 		return a.list(out)
 	case "adopt":
-		return a.adopt(model.MusicLibrary)
+		return a.adopt(out, model.MusicLibrary)
 	case "password":
 		return a.password(out)
 	case "scan":
@@ -168,12 +169,30 @@ func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 	return errUsage
 }
 
-// adopt makes the folder of a library the one Kontor knows.
-func (a *app) adopt(name string) error {
+// adopt makes the folder of a library the one Kontor knows, and says what it did.
+func (a *app) adopt(out io.Writer, name string) error {
 	if a.libraries[name] == nil {
 		return fmt.Errorf("%s names no library %q", settings.FileName, name)
 	}
-	return a.libraries.Adopt(name)
+	inbox := a.set.Folders()[model.RootInbox]
+	tell := func(did change.InboxAdoption) { fmt.Fprintf(out, inboxAdopted[did]+"\n", inbox) }
+	if err := a.libraries.Adopt(name, tell); err != nil {
+		return err
+	}
+	if name == model.MusicLibrary {
+		fmt.Fprintln(out, "the music is adopted")
+		return nil
+	}
+	fmt.Fprintf(out, "the library %q is adopted\n", name)
+	return nil
+}
+
+// inboxAdopted says what adopt did with the inbox.
+var inboxAdopted = map[change.InboxAdoption]string{
+	change.InboxKept:   "the inbox %s is as known",
+	change.InboxMarked: "the inbox %s got a new mark",
+	change.InboxTaken:  "the mark of the inbox %s is the known one now",
+	change.InboxAbsent: "there is no inbox %s yet",
 }
 
 // onChange handles the commands that name a change by its number.

@@ -267,7 +267,7 @@ func (s *Service) Watch(ctx context.Context, mode Mode) {
 		}
 		// Once there is something in it, the inbox can be told from an empty
 		// mount point. That this fails holds up no search.
-		if err := s.changes.MarkInbox(); err != nil {
+		if err := s.changes.MarkInbox(listed...); err != nil {
 			slog.Warn("mark the inbox", "err", err)
 		}
 		if err := s.Pass(ctx, time.Now(), mode); err != nil && ctx.Err() == nil {

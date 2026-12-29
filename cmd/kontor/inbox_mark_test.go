@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -83,4 +85,33 @@ func TestInboxAway(t *testing.T) {
 	if err := uploaded(t, "Rain"); err != nil {
 		t.Error(err)
 	}
+}
+
+// adopt says what it did with the inbox, and where; if it may not write its
+// mark, it says that the library is adopted all the same.
+func TestAdoptSaysInbox(t *testing.T) {
+	testkit.AsUser(t, func(t *testing.T) {
+		folders := testkit.Folders(t)
+		config(t, folders, false)
+		inbox := folders[model.RootInbox]
+		for _, want := range []string{"the music is adopted", "is as known"} {
+			if out := kontor(t, "adopt"); !strings.Contains(out, want) {
+				t.Errorf("lacks %q: %q", want, out)
+			}
+		}
+		unmounted(t, inbox)
+		if out := kontor(t, "adopt"); !strings.Contains(out, "a new mark") || !strings.Contains(out, inbox) {
+			t.Errorf("new: %q", out)
+		}
+
+		unmounted(t, inbox)
+		if err := os.Chmod(inbox, 0o555); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(inbox, 0o755) })
+		err := run(context.Background(), []string{"adopt"}, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "the music is adopted; only the mark of the inbox is missing") {
+			t.Errorf("shut: %v", err)
+		}
+	})
 }

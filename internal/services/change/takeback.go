@@ -24,11 +24,11 @@ func (s *Service) giveUp(change model.Change, cause error) error {
 // takeBack reverses every step that was done, also if one of them cannot
 // be. What cannot be reversed stays, and the change is stuck until the owner
 // asks for a retry. An error of the disk leaves the change as it is: the
-// next repair tries again, as it does once its backup is there again.
+// next repair tries again, as it does once its backup or inbox is there again.
 func (s *Service) takeBack(change model.Change) error {
 	var blocked, broken []error
 	for seq := len(change.Steps) - 1; seq >= 0; seq-- {
-		if err := s.sameBackup(change); err != nil {
+		if err := s.sameDisks(change); err != nil {
 			return err
 		}
 		err := s.reverse(change, seq)
@@ -42,7 +42,7 @@ func (s *Service) takeBack(change model.Change) error {
 		return err
 	}
 	// Backup may have gone during the last step.
-	if err := s.sameBackup(change); err != nil {
+	if err := s.sameDisks(change); err != nil {
 		return err
 	}
 
