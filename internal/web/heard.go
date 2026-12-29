@@ -15,17 +15,9 @@ const (
 )
 
 func (s *server) hideHeard(w http.ResponseWriter, r *http.Request) {
-	if err := s.library.HideHeard(r.PostFormValue("folder")); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, heardList, http.StatusSeeOther)
+	s.goOn(w, r, heardList, s.library.HideHeard(r.PostFormValue("folder")))
 }
 
 func (s *server) showHeard(w http.ResponseWriter, r *http.Request) {
-	if err := s.library.ShowHeard(); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, heardList, http.StatusSeeOther)
+	s.goOn(w, r, heardList, s.library.ShowHeard())
 }

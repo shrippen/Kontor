@@ -92,9 +92,5 @@ func (s *server) listDoubles(w http.ResponseWriter, r *http.Request, move func(k
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := move(r.PostFormValue(keyField)); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, page, http.StatusSeeOther)
+	s.goOn(w, r, page, move(r.PostFormValue(keyField)))
 }
