@@ -27,6 +27,7 @@ const (
 	wholeField = "gross" // the whole picture, not the small copy
 
 	uploadAction = "hochladen"
+	savedField   = "gespeichert" // the change written, on the address a write leads to
 	coverPick    = "cover"
 	discPick     = "disc." // disc.2 is the picture of the second disc
 	sentField    = "fehler"
@@ -56,6 +57,23 @@ type pictureData struct {
 	Undo   int64  // the change that can be taken back, or 0
 	Deezer bool   // Deezer is offered: the archive did not answer
 	Place  string // where the picture of an artist goes, or ""
+	Saved  bool   // what was just written is in the files
+	Self   string // the address that keeps saying so
+}
+
+// Only is the one picture found, to be chosen already; "" if there are several,
+// or discs, which keep theirs.
+func (d pictureData) Only() string {
+	var found []string
+	for _, offer := range d.Fronts {
+		if offer.Source != model.SourceThere {
+			found = append(found, offer.Sum)
+		}
+	}
+	if len(found) != 1 || len(d.Discs) > 0 {
+		return ""
+	}
+	return found[0]
 }
 
 // pictureRoutes adds the pages of the pictures.
@@ -179,12 +197,24 @@ func (s *server) pictures(w http.ResponseWriter, r *http.Request, folder string,
 			data.Undo = lines[0].ID
 		}
 	}
+	data.sayWritten(params.Get(savedField))
 	data.Deezer = data.Album != nil && slices.Contains(data.Missed, model.SourceArchive) && !slices.Contains(data.Missed, model.DeezerEmpty) && !slices.Contains(data.Missed, model.DeezerBlind)
 	title := "pictures.cover"
 	if data.Artist != nil {
 		title = "pictures.artist"
 	}
 	s.render(w, r, "bilder", title, data)
+}
+
+// sayWritten says "saved" of the one write the address names: one that failed
+// leaves the change before it to be taken back.
+func (d *pictureData) sayWritten(change string) {
+	d.Self = d.Base
+	if change == "" {
+		return
+	}
+	d.Self += "?" + url.Values{savedField: {change}}.Encode()
+	d.Saved = !d.Writing && d.Undo != 0 && change == strconv.FormatInt(d.Undo, 10)
 }
 
 // back leads to the page after a request, or says why it was refused.
@@ -331,7 +361,7 @@ func (s *server) writeCover(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := folderOf(r)
 	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	s.back(w, r, coverPageURL(folder), s.library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
+	s.written(w, r, coverPageURL(folder), id, s.library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
 }
 
 func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
@@ -345,5 +375,13 @@ func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	change, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
-	s.back(w, r, portraitURL(id), s.library.AskPictureWrite(found.Owner(), found.Key(), change))
+	s.written(w, r, portraitURL(id), change, s.library.AskPictureWrite(found.Owner(), found.Key(), change))
+}
+
+// written is back after the write of a change: the page says when it is done.
+func (s *server) written(w http.ResponseWriter, r *http.Request, page string, change int64, err error) {
+	if err == nil {
+		page += "?" + savedField + "=" + strconv.FormatInt(change, 10)
+	}
+	s.back(w, r, page, err)
 }

@@ -2,6 +2,7 @@ package web
 
 import (
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,6 +42,36 @@ type historyDay struct {
 
 // said is a text that depends on the language, for a place inside another one.
 type said interface{ in(lang i18n.Lang) string }
+
+// Busy marks what of a line is at work, for the page to wait for: "r7", or ""
+// for nothing. An interrupted change is not.
+func (r historyRow) Busy() string {
+	atWork := r.Told() == model.StateRunning || r.Told() == model.StateReverting
+	if r.Run != nil {
+		atWork = r.Run.Busy > 0
+	}
+	if !atWork {
+		return ""
+	}
+	return "r" + strconv.FormatInt(r.ID, 10)
+}
+
+// Reset is the key of what is said where tags go back to what they were, ""
+// where they do not; asked is the question before.
+func (r historyRow) Reset(asked bool) string {
+	switch {
+	case r.Deed != change.DeedTags:
+		return ""
+	case asked:
+		return "history.reset"
+	case r.Kind == model.ChangeUndo && r.State == model.StateApplied, r.State == model.StateUndone:
+		return "history.reset.done"
+	}
+	return ""
+}
+
+// awaits says whether a line changes by itself.
+func (r historyRow) awaits() bool { return r.Run == nil && r.Waiting || r.Busy() != "" }
 
 // Row is the line itself, for a page that holds more than it.
 func (r historyRow) Row() historyRow { return r }
@@ -86,7 +117,8 @@ func (r historyRow) By() string {
 // headline says what a change did, as "Fog eingelagert". What is not over, or
 // did not come about, is told as the wish it was: "Fog einlagern".
 func (r historyRow) headline(lang i18n.Lang) string {
-	if r.State != model.StateApplied {
+	// What was taken back had come about: it is told as done, beside its pill.
+	if r.State != model.StateApplied && r.State != model.StateUndone {
 		return r.in(lang)
 	}
 	if r.Kind == model.ChangeUndo && r.Deed != change.DeedUndo {
@@ -233,6 +265,8 @@ func (s *server) rows(lines []history.Line) ([]historyRow, error) {
 		row, at := historyRow{Line: l}, homeOf(l.Entry)
 		if face := faces[l.Library][at]; at != "" && isOf(face, l.Entry) {
 			row.Face, row.Cover = face, coverAt(l.Library, at)
+		} else if err := s.inboxFace(&row); err != nil {
+			return nil, err
 		}
 		if l.Run != nil && !l.Run.Back && s.canBack(l.Library) {
 			row.Back = l.Run.Done
@@ -240,6 +274,41 @@ func (s *server) rows(lines []history.Line) ([]historyRow, error) {
 		out = append(out, row)
 	}
 	return out, s.firsts(out)
+}
+
+// inboxFace gives a row the cover of the inbox folder its files are back in,
+// as after an import was taken back.
+func (s *server) inboxFace(row *historyRow) error {
+	folder := backIn(row.Entry)
+	if folder == "" {
+		return nil
+	}
+	color, sum, err := s.inbox.CoverOf(folder)
+	if err != nil || color == "" {
+		return err
+	}
+	row.Face.Color, row.Cover = color, musicCoverAt(folder, sum)
+	return nil
+}
+
+// backIn is the inbox folder, "lane/folder", of an album of the music that
+// is not in the library after all; else "".
+func backIn(e history.Entry) string {
+	undone := e.State == model.StateUndone && e.Kind != model.ChangeUndo
+	undoes := e.State == model.StateApplied && e.Kind == model.ChangeUndo
+	if !undone && !undoes || e.Library != model.MusicLibrary || e.Deed != change.DeedStore {
+		return ""
+	}
+	for _, step := range e.Steps {
+		// An undo takes the files back to the inbox, so there they are To.
+		for _, place := range []model.Place{step.From, step.To} {
+			parts := strings.Split(place.Rel, "/")
+			if place.Root == model.RootInbox && len(parts) > 2 {
+				return parts[0] + "/" + parts[1]
+			}
+		}
+	}
+	return ""
 }
 
 // firsts gives the lines the rows of their causes, all read at once.
@@ -287,7 +356,7 @@ func homeOf(e history.Entry) string {
 		if gone {
 			return e.Folder
 		}
-	case change.DeedTags, change.DeedLyrics, change.DeedText, change.DeedJoin:
+	case change.DeedTags, change.DeedLyrics, change.DeedText, change.DeedJoin, change.DeedCover, change.DeedCoverNew:
 		return e.Folder
 	case change.DeedStore:
 		if stands {
