@@ -253,6 +253,8 @@ func (s *server) task(lang i18n.Lang, one work) task {
 		out.About = baseName(one.key)
 	case keyAlbum:
 		out.About, out.Link = s.albumName(one.key, out.Link)
+	case keyPicture:
+		out.About, out.Link = s.picturedName(one.key, out.Link)
 	case keyLibrary:
 		out.About, out.Link = one.key, carePath(one.key)
 	case keyChange:
@@ -292,6 +294,19 @@ func (s *server) albumName(folder, link string) (about, to string) {
 		return entry.Album.Title, lyricsURL(folder)
 	}
 	return entry.Album.Title, albumPath(folder)
+}
+
+// picturedName is the name of the artist or album pictures are about, and its
+// page; no name for an artist who is gone.
+func (s *server) picturedName(key, link string) (about, to string) {
+	artist, folder, err := s.library.Pictured(key)
+	if err != nil {
+		return "", link
+	}
+	if artist.ID != "" {
+		return artist.Name, portraitURL(artist.ID)
+	}
+	return s.albumName(folder, link)
 }
 
 // changeName is what a change of the history is called, and its page.

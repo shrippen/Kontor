@@ -56,10 +56,8 @@
     });
   }
 
-  addEventListener("kontor:stand", (event) => {
-    show(event.detail.activity);
-    // The strip asks no more once its scan is over.
-    if (!event.detail.running) follow();
-  }, { signal: window.pageSignal });
+  addEventListener("kontor:stand", (event) => show(event.detail.activity), { signal: window.pageSignal });
+  // The strip asks no more: its scan is over, or the server was not heard.
+  addEventListener("kontor:stopped", follow, { signal: window.pageSignal });
   if (!document.querySelector(".scan-strip[data-scan]")) follow();
 })();

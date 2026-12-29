@@ -16,6 +16,7 @@ const (
 	keyShelf                      // a library, "" the music
 	keyChange                     // a change of the history
 	keyDownload                   // a download
+	keyPicture                    // an album or an artist, as library.Pictured tells
 )
 
 // jobText is how the page says a kind of job: activity.job.<text>.
@@ -82,8 +83,8 @@ var jobTexts = map[jobs.Kind]jobText{
 
 	"library.edit":     {"edit", "/bibliothek", keyAlbum},
 	"library.ending":   {"ending", "/bibliothek", keyAlbum},
-	"library.pictures": {"pictures", "/bibliothek", keyAlbum},
-	"library.look":     {"looks", "/bibliothek", keyAlbum},
+	"library.pictures": {"pictures", "/bibliothek", keyPicture},
+	"library.look":     {"looks", "/bibliothek", keyPicture},
 	"library.compare":  {"compare", "/bibliothek", keyAlbum},
 	"library.wanted":   {"wanted", "/bibliothek", keyNone},
 	"example":          {"example", rulesPath, keyNone},
@@ -101,10 +102,4 @@ var jobTexts = map[jobs.Kind]jobText{
 	"watch.search":    {"watch.search", watchedPath, keyNone},
 	"watch.releases":  {"watch.releases", watchedPath, keyNone},
 	"discover.search": {"discover", discoverPath, keyNone},
-
-	// Of the pages of one book and of the volumes of a series, on their way.
-	"edit":        {"book.edit", "/", keyNone},
-	"edit.write":  {"book.write", "/", keyNone},
-	"volumes.one": {"volumes", "/", keyNone},
-	"volumes.all": {"volumes", "/", keyNone},
 }

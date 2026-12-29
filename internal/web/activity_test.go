@@ -3,13 +3,17 @@ package web_test
 import (
 	"context"
 	"database/sql"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,26 +29,8 @@ import (
 
 // Every kind of job has words and a place on the page of the activity.
 func TestActivityKinds(t *testing.T) {
-	declared := regexp.MustCompile(`jobs\.Kind += "([^"]+)"`)
-	var found []string
-	err := filepath.WalkDir("../services", func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		code, err := os.ReadFile(path)
-		for _, hit := range declared.FindAllStringSubmatch(string(code), -1) {
-			found = append(found, hit[1])
-		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(found) < 40 {
-		t.Fatalf("only %d kinds found", len(found))
-	}
-	for _, kind := range found {
-		text := web.JobText(jobs.Kind(kind))
+	for _, kind := range declaredKinds(t) {
+		text := web.JobText(kind)
 		if text == "" {
 			t.Errorf("no words for %q", kind)
 			continue
@@ -55,6 +41,156 @@ func TestActivityKinds(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Every row of words is of a kind of job there is: none waits for one.
+func TestActivityNoSpareKinds(t *testing.T) {
+	declared := declaredKinds(t)
+	for _, kind := range web.JobKinds() {
+		if !slices.Contains(declared, kind) {
+			t.Errorf("words for %q, a kind nobody declares", kind)
+		}
+	}
+}
+
+// declaredKinds are the kinds of jobs the services declare.
+func declaredKinds(t *testing.T) []jobs.Kind {
+	t.Helper()
+	declared := regexp.MustCompile(`jobs\.Kind += "([^"]+)"`)
+	var found []jobs.Kind
+	err := filepath.WalkDir("../services", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		code, err := os.ReadFile(path)
+		for _, hit := range declared.FindAllStringSubmatch(string(code), -1) {
+			found = append(found, jobs.Kind(hit[1]))
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) < 40 {
+		t.Fatalf("only %d kinds found", len(found))
+	}
+	return found
+}
+
+// A job of pictures names its album or artist and leads there, never by its
+// key.
+func TestActivityPictureJobs(t *testing.T) {
+	const folder = "Ann/[1994] Fog & Sea"
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	testkit.Audio(t, filepath.Join(folders[model.RootLibrary], folder, "01.flac"),
+		model.Tags{"ALBUM": {"Fog & Sea"}, "ALBUMARTIST": {"Ann"}, "MUSICBRAINZ_ALBUMARTISTID": {pictureArtist}, "TITLE": {"Harbour"}})
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	server, in := serveInbox(t, d, lib, folders, nil)
+	queue := queues[in]
+	defer serveQueue(t, queue)("library.look", library.AlbumOwner(folder))()
+
+	artist := library.Artist{ID: pictureArtist}
+	own, images := library.Artist{ID: pictureArtist, Folder: "Ann"}, library.Artist{ID: pictureArtist, Images: true}
+	for kind, keys := range map[jobs.Kind][]string{
+		"library.look":     {artist.Owner()},
+		"library.pictures": {folder, own.Key(), images.Key()},
+	} {
+		for _, key := range keys {
+			if err := queue.Add(jobs.Job{Kind: kind, Key: key, Run: func(context.Context) error { return nil }}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	_, body := get(t, server, "/laeuft", "de")
+	_, list, _ := strings.Cut(body, "data-activity-list")
+	// Each row links under "what" and names it under "about".
+	leads := func(to, name string) int {
+		row := `href="` + regexp.QuoteMeta(to) + `">[^<]*</a></td>\s*<td[^>]*>` + regexp.QuoteMeta(name) + `<`
+		return len(regexp.MustCompile(row).FindAllString(list, -1))
+	}
+	if n := leads("/album/Ann/%5B1994%5D%20Fog%20&amp;%20Sea", "Fog &amp; Sea"); n != 2 {
+		t.Errorf("%d of 2 jobs lead to the album:\n%s", n, list)
+	}
+	if n := leads(portraitAt, "Ann"); n != 3 {
+		t.Errorf("%d of 3 jobs lead to the artist:\n%s", n, list)
+	}
+	for _, key := range []string{"album:", "artist:", "artists:", ">" + pictureArtist} {
+		if strings.Contains(list, key) {
+			t.Errorf("shows the key %q", key)
+		}
+	}
+}
+
+// busyScan has the pages show a scan until end is called.
+func busyScan(t *testing.T, lib *library.Service) (end func()) {
+	t.Helper()
+	release, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		lib.ScanWithin(context.Background(), func(func() error) error {
+			<-release
+			return nil
+		})
+	}()
+	end = sync.OnceFunc(func() {
+		close(release)
+		<-done
+	})
+	t.Cleanup(end)
+	until(t, func() bool { return lib.Progress().Running })
+	return end
+}
+
+// The sign goes on asking when the strip of a scan lost the server.
+func TestActivityStripLost(t *testing.T) {
+	demand(t)
+	d, _, lib := oneAlbum(t)
+	end := busyScan(t, lib)
+	server := serve(t, d, lib)
+	var lost atomic.Bool
+	inner := server.Config.Handler
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/stand" && lost.CompareAndSwap(false, true) {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
+
+	b := signedIn(t, server, "/")
+	b.wait(`document.querySelector("[data-scan-reload]")?.hidden === false`)
+	end()
+	b.wait(`document.querySelector("[data-activity-sign] .pill").dataset.state === "off"`)
+}
+
+// The strip of a scan asks nothing in a hidden tab, and at once back in it.
+func TestActivityStripHidden(t *testing.T) {
+	demand(t)
+	d, _, lib := oneAlbum(t)
+	busyScan(t, lib)
+	server := serve(t, d, lib)
+	requests := counted(server)
+
+	b := signedIn(t, server, "/")
+	b.wait(`document.querySelector(".scan-strip[data-scan]") && document.readyState === "complete"`)
+	b.eval(`window.hid = true; Object.defineProperty(document, "hidden", {get: () => window.hid}); document.dispatchEvent(new Event("visibilitychange"))`)
+	time.Sleep(500 * time.Millisecond) // what was under way is in
+	before := requests.of("GET /stand")
+	time.Sleep(3 * time.Second)
+	if after := requests.of("GET /stand"); after != before {
+		t.Errorf("a hidden page asked %d times", after-before)
+	}
+
+	b.eval(`window.hid = false; document.dispatchEvent(new Event("visibilitychange"))`)
+	time.Sleep(time.Second) // less than the two seconds between asking
+	if requests.of("GET /stand") == before {
+		t.Error("back on the page, it did not ask at once")
+	}
+	b.noErrors()
 }
 
 // oneAlbum is a database, the folders and a catalogue with one album.
@@ -261,6 +397,15 @@ func TestActivitySignedOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
+	page, err := io.ReadAll(res.Body)
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("/anmelden: %d %v", res.StatusCode, err)
+	}
+	for _, not := range []string{"data-activity-sign", "activity.js"} {
+		if strings.Contains(string(page), not) {
+			t.Errorf("/anmelden: has %q", not)
+		}
+	}
 }
 
 // The sign and the list follow the work by themselves, until none is left.
