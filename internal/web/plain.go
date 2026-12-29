@@ -63,9 +63,9 @@ const (
 )
 
 // wordings are tried in turn: an error that wraps another comes before it,
-// but not before a cause of the system; the general ones come last. Those of the pages come before the
+// but not before a cause of the system. Those of the pages come before the
 // stored ones, as some say more of them ("path rule 2 …: unknown field x"
-// before "path rule").
+// before "path rule"); the general ones come last.
 var wordings = slices.Concat(composedWordings, causeWordings, pageWordings, storedWordings, restWordings)
 
 // composedWordings hold the sentence of their cause in their own.
