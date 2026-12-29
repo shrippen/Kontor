@@ -295,3 +295,27 @@ func TestEditBookBelowFinds(t *testing.T) {
 		t.Errorf("%v: failed %v, preview %+v", err, after.Failed, after.Planned)
 	}
 }
+
+// A book that lies loose in the library has all others below it: their files
+// are no change of it.
+func TestEditBookLoose(t *testing.T) {
+	w := newIntake(t)
+	testkit.Audio(t, w.annPath("../a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	testkit.Audio(t, w.annPath("Sea/b.m4b"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Ann"}})
+	w.readShelf(t)
+
+	now, err := w.Editing(novels, ".")
+	if err != nil || now.Why != "" {
+		t.Fatalf("why %q %v", now.Why, err)
+	}
+	want := Wanted{Seen: now.Seen, Fields: maps.Clone(books.Edits(now.Fields))}
+	want.Fields[books.FieldTitle] = "Mist"
+	if err := w.AskEdit(novels, ".", want); err != nil {
+		t.Fatal(err)
+	}
+	drained(t, w.in.Fixes)
+	after, err := w.Editing(novels, ".")
+	if err != nil || after.Failed != nil || after.Planned == nil {
+		t.Errorf("%v: failed %v, preview %+v", err, after.Failed, after.Planned)
+	}
+}

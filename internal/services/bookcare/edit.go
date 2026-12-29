@@ -535,10 +535,11 @@ func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]stri
 	if err != nil {
 		return nil, err
 	}
+	loose := book.Folder == "." // in the library itself: above all others
 	theirs := func(name string) bool {
 		rel := path.Join(book.Folder, name)
 		return slices.ContainsFunc(all, func(other model.BookEntry) bool {
-			return strings.HasPrefix(other.Folder, book.Folder+"/") && strings.HasPrefix(rel, other.Folder+"/")
+			return (loose || inside(book.Folder, other.Folder)) && inside(other.Folder, rel)
 		})
 	}
 	if err := l.asKnown(ctx, book, theirs); err != nil {
