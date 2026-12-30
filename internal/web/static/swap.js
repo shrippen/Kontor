@@ -13,7 +13,7 @@ const player = document.getElementById("player");
 const build = document.querySelector('meta[name="kontor-build"]').content;
 const SWAP = "X-Kontor-Swap";
 const MOVED = "X-Kontor-Moved";
-const KANTE = "/static/kante/shrippen.js";
+const KANTE = `/static/kante/shrippen.js?v=${build}`; // as the pages name it
 const MOVES = 5; // redirects followed
 const LINE_END = /\r\n|\r|\n/g;
 

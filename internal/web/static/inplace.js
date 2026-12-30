@@ -43,7 +43,8 @@
     if (has && !gets) has.remove();
     if (has || !gets) return;
     view.querySelector('[data-inbox-part="how"]').before(document.importNode(gets, true));
-    document.body.append(Object.assign(document.createElement("script"), { src: "/static/bar.js" }));
+    const build = document.querySelector('meta[name="kontor-build"]').content;
+    document.body.append(Object.assign(document.createElement("script"), { src: `/static/bar.js?v=${build}` }));
   }
 
   // keeping runs swap; open folds, fetched lists, scroll and focus stay.

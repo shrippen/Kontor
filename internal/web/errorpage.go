@@ -26,7 +26,7 @@ type errorView struct {
 // errorPageFrame stands alone, without menu or numbers: it must show even if
 // those are what failed.
 var errorPageFrame = sync.OnceValue(func() *template.Template {
-	return template.Must(template.New("fehler.html").Funcs(funcs).ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/fehler.html"))
+	return template.Must(template.New("fehler.html").Funcs(funcs).ParseFS(versionedFS{templateFiles}, "templates/layout.html", "templates/parts.html", "templates/fehler.html"))
 })
 
 // fail answers with the status of the error's kind; one without a kind is a

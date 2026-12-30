@@ -97,7 +97,7 @@ func TestUpload(t *testing.T) {
 	if _, page := get(t, server, "/eingang?hochgeladen=done", "de"); !strings.Contains(page, "Hochgeladen.") || !strings.Contains(page, "webkitdirectory") {
 		t.Error("the page says nothing of the upload, or lacks its form")
 	}
-	if _, page := get(t, server, "/eingang", "de"); strings.Count(page, `src="/static/upload.js"`) != 1 {
+	if _, page := get(t, server, "/eingang", "de"); strings.Count(page, `src="/static/upload.js?`) != 1 {
 		t.Error("the page does not load the script of the progress bar once")
 	}
 }
