@@ -300,23 +300,33 @@ func restCases() []saidAs {
 		"chapter 2 does not start after the one before":                                   "Kapitel",
 		"no files to join":                                                                "Fehler in Kontor",
 		"the m4b is wrong: 2 audio streams":                                               "nicht wie geplant",
-		"took too long":                                                                   "zu lange gebraucht",
-		"speaks another protocol version":                                                 "Aktualisier",
-		"the plugin left something that is no plain file: a":                              "keine normale Datei",
-		"ended without done":                                                              "Plugin",
+		"path outside the configured folders by a link: library:Test Duo/Night":           "Verknüpfung",
+		"chapter at 1h0m0s: the book ends at 30s":                                         "die der Dateien",
+		"acoustid: unreadable answer":                                                     "AcoustID",
+		"last.fm x: error 1":                                                              "Last.fm",
+		`cover "x": status 500`:                                                           "Bild ließ",
+		"answer too long":                                                                 "Dienst",
+	} {
+		cases = append(cases, saidAs{errors.New(words), want})
+	}
+	return cases
+}
+
+// pluginCases are what a plugin says, and what keeps one from its work.
+func pluginCases() []saidAs {
+	var cases []saidAs
+	for words, want := range map[string]string{
+		"took too long":                                      "zu lange gebraucht",
+		"speaks another protocol version":                    "Aktualisier",
+		"the plugin left something that is no plain file: a": "keine normale Datei",
+		"ended without done":                                 "Plugin",
 		"plugin x auth: the plugin reports: nicht angemeldet; stderr: INFO start\nINFO api":        "„nicht angemeldet“",
 		"plugin x search: the plugin reports: the request failed":                                  "„the request failed“",
 		"plugin x: plugin.yaml: no command":                                                        "eingerichtet",
 		"plugin x auth: exec: \"dl\": executable file not found in $PATH":                          "eingerichtet",
 		"plugin x auth: ended without done; stderr: run /p/venv/bin/dl: no such file or directory": "eingerichtet",
-		"path outside the configured folders by a link: library:Test Duo/Night":                    "Verknüpfung",
-		"chapter at 1h0m0s: the book ends at 30s":                                                  "die der Dateien",
 		"plugin x auth: the plugin reports: nicht angemeldet":                                      "„nicht angemeldet“",
 		"plugin x search: status 1: y":                                                             "Plugin",
-		"acoustid: unreadable answer":                                                              "AcoustID",
-		"last.fm x: error 1":                                                                       "Last.fm",
-		`cover "x": status 500`:                                                                    "Bild ließ",
-		"answer too long":                                                                          "Dienst",
 	} {
 		cases = append(cases, saidAs{errors.New(words), want})
 	}
@@ -325,7 +335,7 @@ func restCases() []saidAs {
 
 // Each error a page says is a sentence in the owner's language.
 func TestPlainPages(t *testing.T) {
-	cases := [][]saidAs{webCases(t), serviceCases(t), requestCases(t), entryCases(t), fetchCases(), libraryCases(t), ruleErrors(t), restCases()}
+	cases := [][]saidAs{webCases(t), serviceCases(t), requestCases(t), entryCases(t), fetchCases(), libraryCases(t), ruleErrors(t), restCases(), pluginCases()}
 	var all []saidAs
 	for _, some := range cases {
 		all = append(all, some...)
