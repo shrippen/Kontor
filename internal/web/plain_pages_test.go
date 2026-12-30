@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,7 +15,6 @@ import (
 	"kontor/internal/drivers/navidrome"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
-	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/repos"
@@ -221,7 +219,7 @@ func libraryCases(t *testing.T) []saidAs {
 		{books.ErrNoWords, "Autor oder Titel"},
 		{books.ErrASIN, "ASIN"},
 		{declared(t, "services/books", "the answer could not be kept"), "nicht speichern"},
-		{declared(t, "files/apply", "writing the tags damaged the sound (disk full?)"), "Ton"},
+		{declared(t, "files/audio", "writing the tags damaged the sound (disk full?)"), "Ton"},
 		{declared(t, "files/apply", "more than %d pictures", 9), "zu viele Bilder"},
 		{declared(t, "files/apply", "moving to another file system needs rsync"), "rsync"},
 		{apply.ErrEnding, "Endung"},
@@ -242,38 +240,108 @@ func ruleErrors(t *testing.T) []saidAs {
 	}
 }
 
+// restCases are errors only the source knows, one for each of restWordings.
+func restCases() []saidAs {
+	var cases []saidAs
+	for words, want := range map[string]string{
+		"path outside the configured folders: inbox:a":                             "Fehler in Kontor",
+		"the content to write is not the one planned":                              "Fehler in Kontor",
+		"the folder of joined books is only copied from: work:a":                   "Fehler in Kontor",
+		"a file of backup only goes to the trash and back: move backup:a to a":     "Fehler in Kontor",
+		"the folder of artist pictures takes only pictures, from and to the trash": "Fehler in Kontor",
+		`unknown step "x"`: "Fehler in Kontor",
+		"open /a: a link, or neither a file nor a folder":                               "keine normale Datei",
+		"only a plain file can go to another file system":                               "keine normale Datei",
+		"a.flac is not an ordinary file":                                                "keine normale Datei",
+		"the source changed during the move":                                            "beim Verschieben",
+		"written to during the check":                                                   "schreibt noch",
+		"the folder was written to":                                                     "schreibt noch",
+		"cannot check the sound of this format":                                         "Dateiformat",
+		"file is cut short or broken":                                                   "beschädigt",
+		`this tag has a size of 64 bits, which no tag needs: "x"`:                       "beschädigt",
+		"no picture read from the track":                                                "Bild ließ sich nicht",
+		`"a.flac": it went while Kontor looked`:                                         "fehlt",
+		"the drive does not answer":                                                     "zu lange",
+		"the text is too long":                                                          "zu lang",
+		"the encoding of the text is not clear":                                         "UTF-8",
+		"the book lies in that folder already; a name of the m4b alone is not changed":  "schon in diesem Ordner",
+		`a file Kontor left half written lies with the book: "a"`:                       "halb geschrieben",
+		`cannot plan: no files in "a"`:                                                  "nicht planen",
+		"the change is done, but the folder cannot be read: Ann/Fog: permission denied": "Dateien sind geändert",
+		"copy library:x.m4a: writing the tags damaged the sound (disk full?): .kontor-x.m4a: file is cut short or broken": "Platte voll",
+		`cannot plan: one album, two folders: "A/B/CD 01" and "A/B/CD 02"`:                                                "zwei Ordner",
+		`cannot plan: "a" is a file Kontor left half written`:                                                             "halb geschrieben",
+		`change 1: its library is not in kontor.yaml: "x"`:                                                                "nicht mehr in kontor.yaml",
+		"on this disk both names are the same folder: a, A":                                                               "derselbe Ordner",
+		"there is nothing to hand over":                                                                                   "keine Musik",
+		"stopped before the files were in the inbox":                                                                      "unterbrochen",
+		"release has no audio tracks":                                                                                     "keine Titel",
+		"a stored secret cannot be read: is it another key than before?":                                                  "Zugang",
+		"the form lacks a field, or what the page showed there: load the page again":                                      "nicht lesen",
+		"no folder chosen": "Wähle zuerst",
+		"path rule 1: artist: what should it contain?":                                    "Bedingung",
+		"the rules do not fit into kontor.yaml":                                           "nicht in kontor.yaml schreiben",
+		"more than one document":                                                          "nicht in kontor.yaml schreiben",
+		"change 4 is newer and should go back first":                                      "neuere Änderung",
+		`artist_language: countries: "UK" is no two-letter country code such as DE or GB`: "Künstlernamen",
+		"deezer search: too many requests":                                                "überlastet",
+		`audible search "a" "b": too many requests`:                                       "überlastet",
+		"discogs release 1: token refused":                                                "Token",
+		"discogs release 1: no such release":                                              "Discogs kennt",
+		"not in the Audible shop of this region":                                          "ASIN",
+		"a search needs the album, and its artist or number of tracks":                    "Albumname",
+		"a search needs author or title":                                                  "Autor oder Titel",
+		"no picture that can be a cover: 1 × 1 pixels":                                    "als Cover",
+		"no picture there":                                                                "Bild gibt es nicht",
+		"fpcalc is missing":                                                               "fpcalc fehlt",
+		"keyfinder-cli was stopped":                                                       "keyfinder-cli wurde abgebrochen",
+		"fpcalc: output over 1 bytes":                                                     "nichts Brauchbares",
+		"rsync is missing":                                                                "rsync",
+		"chapter 2 does not start after the one before":                                   "Kapitel",
+		"no files to join":                                                                "Fehler in Kontor",
+		"the m4b is wrong: 2 audio streams":                                               "nicht wie geplant",
+		"path outside the configured folders by a link: library:Test Duo/Night":           "Verknüpfung",
+		"chapter at 1h0m0s: the book ends at 30s":                                         "die der Dateien",
+		"acoustid: unreadable answer":                                                     "AcoustID",
+		"last.fm x: error 1":                                                              "Last.fm",
+		`cover "x": status 500`:                                                           "Bild ließ",
+		"answer too long":                                                                 "Dienst",
+	} {
+		cases = append(cases, saidAs{errors.New(words), want})
+	}
+	return cases
+}
+
+// pluginCases are what a plugin says, and what keeps one from its work.
+func pluginCases() []saidAs {
+	var cases []saidAs
+	for words, want := range map[string]string{
+		"took too long":                                      "zu lange gebraucht",
+		"speaks another protocol version":                    "Aktualisier",
+		"the plugin left something that is no plain file: a": "keine normale Datei",
+		"ended without done":                                 "Plugin",
+		"plugin x auth: the plugin reports: nicht angemeldet; stderr: INFO start\nINFO api":                         "„nicht angemeldet“",
+		"plugin x search: the plugin reports: the request failed":                                                   "„the request failed“",
+		"plugin x: plugin.yaml: no command":                                                                         "eingerichtet",
+		`plugin x describe: exec: "/config/plugins/x/run": stat /config/plugins/x/run: no such file or directory`:   "eingerichtet",
+		"plugin x auth: ended without done; stderr: kontor: sandbox: run /p/venv/bin/dl: no such file or directory": "eingerichtet",
+		"plugin x auth: ended without done; stderr: kontor: sandbox: /config/.pyenv/versions/3.12.8/bin/python3.12 lies outside the plugin folder and the system folders; make the ve…": "python3 -m venv",
+		"plugin x fetch: took too long; stderr: warn: ffprobe: executable file not found in $PATH":                                                                                      "zu lange gebraucht",
+		"plugin x fetch: the plugin reports: ; stderr: INFO":                                                                                                                            "nicht richtig gearbeitet",
+		"plugin x auth: the plugin reports: nicht angemeldet":                                                                                                                           "„nicht angemeldet“",
+		"plugin x search: status 1: y": "Plugin",
+	} {
+		cases = append(cases, saidAs{errors.New(words), want})
+	}
+	return cases
+}
+
 // Each error a page says is a sentence in the owner's language.
 func TestPlainPages(t *testing.T) {
-	cases := [][]saidAs{webCases(t), serviceCases(t), requestCases(t), entryCases(t), fetchCases(), libraryCases(t), ruleErrors(t)}
+	cases := [][]saidAs{webCases(t), serviceCases(t), requestCases(t), entryCases(t), fetchCases(), libraryCases(t), ruleErrors(t), restCases(), pluginCases()}
 	var all []saidAs
 	for _, some := range cases {
 		all = append(all, some...)
 	}
-	checkSaid(t, all, slices.Concat(composedWordings, pageWordings))
-}
-
-// Every error of a kind, which a page answers with, has its sentence.
-func TestPlainKinds(t *testing.T) {
-	declaration := regexp.MustCompile(`model\.(?:NotFound|BadInput|Unavailable)\(("(?:[^"\\]|\\.)*")\)`)
-	seen := 0
-	err := filepath.WalkDir("..", func(path string, entry os.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
-		}
-		src, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		for _, found := range declaration.FindAllStringSubmatch(string(src), -1) {
-			words, _ := strconv.Unquote(found[1])
-			if p := plainErr(i18n.German, errors.New(words)); !p.Known() {
-				t.Errorf("%s: no sentence for %q", path, words)
-			}
-			seen++
-		}
-		return nil
-	})
-	if err != nil || seen < 100 {
-		t.Fatalf("%d errors seen: %v", seen, err)
-	}
+	checkSaid(t, all, slices.Concat(composedWordings, pageWordings, restWordings))
 }

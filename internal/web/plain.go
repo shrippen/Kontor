@@ -65,13 +65,20 @@ const (
 // wordings are tried in turn: an error that wraps another comes before it,
 // but not before a cause of the system. Those of the pages come before the
 // stored ones, as some say more of them ("path rule 2 …: unknown field x"
-// before "path rule").
-var wordings = slices.Concat(composedWordings, causeWordings, pageWordings, storedWordings)
+// before "path rule"); the general ones come last.
+var wordings = slices.Concat(composedWordings, causeWordings, pageWordings, storedWordings, restWordings)
 
-// composedWordings hold the sentence of their cause in their own.
+// composedWordings say more than their cause, which comes with them.
 var composedWordings = []wording{
 	// The music holds up what the books do.
 	says("problem.music.away", `no book is stored or taken back while the music is not there: (?P<cause>.+)`),
+	says("problem.catalogue", `the change is done, but the folder cannot be read`),
+	// What a plugin says is its own, even if it sounds like an error of Kontor.
+	says("problem.plugin.says", `the plugin reports: (?P<cmd>[^;\s](?s:.*?))(?:; stderr: (?s:.*))?$`),
+	says("problem.plugin.setup", `plugin \S+: plugin\.yaml: `),
+	says("problem.plugin.setup", `plugin \S+ \S+: exec: "`),
+	says("problem.plugin.setup", `plugin \S+ \S+: (?s:.*?)kontor: sandbox: run \S+: no such file or directory`),
+	says("problem.plugin.venv", `plugin \S+ \S+: (?s:.*?)kontor: sandbox: \S+ lies outside the plugin`),
 }
 
 // causeWordings are what the system says, also in the log of a program. They
@@ -175,6 +182,79 @@ var storedWordings = []wording{
 	says("problem.gone", `no such file or directory`),
 }
 
+// restWordings come after all others, so that the general ones ("cannot plan")
+// take only what no closer one says.
+var restWordings = []wording{
+	says("problem.linkout", `path outside the configured folders by a link`),
+	says("problem.internal", `path outside the configured folders`),
+	says("problem.internal", `the content to write is not the one planned`),
+	says("problem.internal", `the folder of joined books is only copied from`),
+	says("problem.internal", `a file of backup only goes to the trash and back`),
+	says("problem.internal", `the folder of artist pictures takes only pictures`),
+	says("problem.internal", `unknown step `+quoted),
+
+	says("problem.special", `a link, or neither a file nor a folder`),
+	says("problem.special", `only a plain file can go to another file system`),
+	causes("problem.special", `[^\n]+ is not an ordinary file`),
+	says("problem.replaced", `the source changed during the move`),
+	says("problem.writing", `written to during the check`),
+	says("problem.writing", `the folder was written to`),
+	says("problem.format", `cannot check the sound of this format`),
+	says("problem.damaged", `file is cut short or broken`),
+	says("problem.damaged", `this tag has a size of 64 bits`),
+	says("problem.picture.unread", `no picture read from the track`),
+	says("problem.gone", `it went while Kontor looked`),
+	says("problem.timeout", `the drive does not answer`),
+	says("problem.text.long", `the text is too long`),
+	says("problem.text.encoding", `the encoding of the text is not clear`),
+
+	says("problem.book.there", `the book lies in that folder already`),
+	says("problem.book.half", `a file Kontor left half written lies with the book`),
+	says("problem.twofolders", `cannot plan: one album, two folders`),
+	says("problem.book.half", `cannot plan: `+quoted+` is a file Kontor left half written`),
+	says("problem.plan", `cannot plan`),
+	says("problem.nolibrary", `its library is not in kontor\.yaml`),
+	says("problem.onefolder", `on this disk both names are the same folder`),
+	says("problem.fetch.nomusic", `there is nothing to hand over`),
+	says("problem.fetch.cut", `stopped before the files were in the inbox`),
+	says("problem.release.notracks", `release has no audio tracks`),
+	says("problem.secret", `a stored secret cannot be read`),
+
+	says("problem.form.unreadable", `the form lacks a field`),
+	says("problem.nopick", `no folder chosen`),
+	says("problem.rules.section", `the rules do not fit into kontor\.yaml`),
+	says("problem.rules.section", `more than one document`),
+	says("problem.newer", `change \d+ is newer and should go back first`),
+	says("problem.rules.artists", `artist_language`),
+
+	// Outside services and programs. What the owner can act on comes first.
+	says("problem.service.busy", `too many requests|audible search [^\n]*?: too many requests`),
+	says("problem.discogs.refused", `discogs release \d+: token refused`),
+	says("problem.discogs.unknown", `discogs release \d+: no such release`),
+	says("problem.audnexus.unknown", `not in the Audible shop of this region`),
+	says("problem.mb.query", `a search needs the album, and its artist`),
+	says("problem.words", `a search needs author or title`),
+	says("problem.cover.bad", `no picture that can be a cover`),
+	says("problem.picture.gone", `no picture there`),
+	says("problem.tool.missing", `(?P<cmd>fpcalc|keyfinder-cli) is missing`),
+	says("problem.tool.stopped", `(?P<cmd>fpcalc|keyfinder-cli) was stopped`),
+	says("problem.tool.failed", `(?P<cmd>fpcalc): `),
+	says("problem.rsync", `rsync is missing`),
+	says("problem.chapters", `the first chapter must start at 0|chapter \d+ does not start after|chapter at \S+: the book ends at`),
+	says("problem.internal", `no files to join`),
+	says("problem.m4b.wrong", `the m4b is wrong`),
+	says("problem.plugin.slow", `(?:plugin [^\n]*?: )?took too long`),
+	says("problem.plugin.version", `(?:plugin [^\n]*?: )?speaks another protocol version`),
+	says("problem.plugin.odd", `the plugin left something that is no plain file`),
+	says("problem.plugin", `a line is too long|ended without done|too many releases|done without a session|plugin [^\n]+?: `),
+
+	// Any other answer, told by how its error begins.
+	says("problem.service", `(?P<service>acoustid|listenbrainz): `),
+	says("problem.service", `(?P<service>audible|audnexus|deezer|last\.fm|discogs|navidrome) [^\n]*?: `),
+	says("problem.service.cover", `(?:amazon cover "|cover "|cover of release |pictures of release(?:-group)? )[^\n]*?: `),
+	says("problem.service.answer", `answer too long|redirect refused`),
+}
+
 // wordingOf is the first wording text has and what fills its sentence, nil if
 // the words are not known.
 func wordingOf(text string) (*wording, []string) {
@@ -235,6 +315,12 @@ func told(lang i18n.Lang, err error) string {
 	return err.Error()
 }
 
+// serviceNames are the services by how their errors begin.
+var serviceNames = map[string]string{
+	"acoustid": "AcoustID", "audible": "Audible", "audnexus": "Audnexus", "deezer": "Deezer",
+	"last.fm": "Last.fm", "listenbrainz": "ListenBrainz", "discogs": "Discogs", "navidrome": "Navidrome",
+}
+
 // filling is one group of the words as the sentence shows it.
 func filling(lang i18n.Lang, group, value string) string {
 	if group == "cmd" {
@@ -253,6 +339,8 @@ func filling(lang i18n.Lang, group, value string) string {
 		}
 	case group == "cause":
 		return plainText(lang, value).Said
+	case group == "service":
+		return serviceNames[value]
 	case group == "tag":
 		return tagLabel(lang, value)
 	}

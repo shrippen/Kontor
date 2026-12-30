@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os/exec"
 	"strconv"
@@ -68,7 +69,7 @@ func (p *Player) Play(ctx context.Context, file string, from time.Duration, out 
 		"-f", "mp3", "pipe:1")
 	log, err := stream(ctx, cmd, out)
 	if err != nil && ctx.Err() == nil {
-		return errors.Join(err, errors.New(log))
+		return fmt.Errorf("ffmpeg failed: %w\n%s", err, log)
 	}
 	return ctx.Err()
 }

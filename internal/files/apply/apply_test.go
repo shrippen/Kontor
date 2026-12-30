@@ -83,7 +83,13 @@ func TestStaysInside(t *testing.T) {
 	for _, rel := range []string{"../out.flac", "/etc/out.flac", "link/out.flac", "link/new/out.flac"} {
 		step := copyStep()
 		step.To.Rel = rel
-		if err := w.Do(step); !errors.Is(err, files.ErrOutside) {
+		err := w.Do(step)
+		if !errors.Is(err, files.ErrOutside) {
+			t.Errorf("%s: %v", rel, err)
+			continue
+		}
+		// A link is the owner's, not an error of Kontor.
+		if link := strings.HasPrefix(rel, "link/"); strings.Contains(err.Error(), "by a link") != link {
 			t.Errorf("%s: %v", rel, err)
 		}
 	}
@@ -226,8 +232,11 @@ func writeWithLimit(t *testing.T, ext string) {
 	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: limit, Max: limit}); err != nil {
 		t.Fatal(err)
 	}
-	if err := apply.New(folders, apply.Writable).Do(step); err == nil {
+	err = apply.New(folders, apply.Writable).Do(step)
+	if err == nil {
 		t.Error("a file cut short counts as done")
+	} else if strings.Contains(err.Error(), "cut short") && !strings.Contains(err.Error(), "writing the tags damaged the sound") {
+		t.Errorf("the original seems broken, not the copy: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], "x"+ext)); err == nil {
 		t.Error("the file is in the library")

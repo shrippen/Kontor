@@ -16,6 +16,9 @@ import (
 // ErrOutside means a path leaves the folders Kontor may touch.
 var ErrOutside = errors.New("path outside the configured folders")
 
+// errLinkOut is the one the owner made: a folder that is a link to elsewhere.
+var errLinkOut = fmt.Errorf("%w by a link", ErrOutside)
+
 // Folders maps each root to its absolute path.
 type Folders map[model.Root]string
 
@@ -52,7 +55,7 @@ func inside(root, abs string) error {
 			continue
 		}
 		if resolved != realRoot && !strings.HasPrefix(resolved, realRoot+string(filepath.Separator)) {
-			return ErrOutside
+			return errLinkOut
 		}
 		return nil
 	}

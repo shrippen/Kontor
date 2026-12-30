@@ -24,6 +24,10 @@ var ErrFormat = errors.New("cannot check the sound of this format")
 
 var errBroken = errors.New("file is cut short or broken")
 
+// ErrSound means the copy that got the tags is broken, not the file it is of:
+// TagLib says nothing when the disk is full.
+var ErrSound = errors.New("writing the tags damaged the sound (disk full?)")
+
 // Sum returns the hash of the sound in a file.
 func Sum(path string) (string, error) {
 	file, err := open(path)

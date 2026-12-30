@@ -123,7 +123,7 @@ var pageWordings = []wording{
 	says("problem.original.changed", `changed while the check ran`),
 
 	// Books.
-	says("problem.utf8", `the name of a file is not UTF-8`),
+	says("problem.utf8", `the name of (?:a file|`+quoted+`) is not UTF-8`),
 	says("problem.edited", `the fields changed while the preview was made`),
 	says("problem.joiner", `ffmpeg is missing: the files cannot be joined`),
 	says("problem.chapters", `the chapters taken do not fit the files`),
@@ -147,6 +147,7 @@ var pageWordings = []wording{
 	says("problem.rsync", `moving to another file system needs rsync`),
 
 	// The rules of kontor.yaml.
+	says("problem.rule.empty", `[a-z_]+: what should it contain\?`),
 	says("problem.rule.name", `unknown (?:field|function) (?P<cmd>\S+)`),
 	says("problem.rule.open", `(?:\$?\{\S*|\{) is not closed`),
 	says("problem.rule.args", `(?P<cmd>%\S+) (?:takes \d+ to \d+ arguments|needs \{)`),
