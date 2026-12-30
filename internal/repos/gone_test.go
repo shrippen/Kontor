@@ -1,6 +1,7 @@
 package repos
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -23,5 +24,38 @@ func TestDropGoneByKey(t *testing.T) {
 		if all := strings.Join(plan, "; "); strings.Contains(all, "SCAN") {
 			t.Errorf("%s: %s", table, all)
 		}
+	}
+}
+
+// Who waits for the lock gets it between two batches, not only after the last: a whole
+// library that moved is many of them.
+func TestForgetGoneLetsIn(t *testing.T) {
+	d := testkit.Database(t)
+	const batches = 12
+	fill := fmt.Sprintf(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < %d)
+		INSERT INTO checked (folder, name, size, changed, damage) SELECT 'A/One', i, 1, 1, '' FROM n`, batches*goneBatch)
+	if _, err := d.Exec(fill); err != nil {
+		t.Fatal(err)
+	}
+	left := func() (n int) {
+		if err := d.QueryRow("SELECT count(*) FROM checked").Scan(&n); err != nil {
+			t.Error(err)
+		}
+		return n
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- forgetGone(d, "checked AS c", sameFile) }()
+	for left() == batches*goneBatch {
+	}
+
+	if _, err := d.Exec("DELETE FROM heard"); err != nil {
+		t.Error(err)
+	}
+	if left() == 0 {
+		t.Error("the other had to wait for the last batch")
+	}
+	if err := <-done; err != nil || left() != 0 {
+		t.Errorf("%v, %d rows left", err, left())
 	}
 }
