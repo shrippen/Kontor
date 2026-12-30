@@ -68,10 +68,11 @@ const (
 // before "path rule"); the general ones come last.
 var wordings = slices.Concat(composedWordings, causeWordings, pageWordings, storedWordings, restWordings)
 
-// composedWordings hold the sentence of their cause in their own.
+// composedWordings say more than their cause, which comes with them.
 var composedWordings = []wording{
 	// The music holds up what the books do.
 	says("problem.music.away", `no book is stored or taken back while the music is not there: (?P<cause>.+)`),
+	says("problem.catalogue", `the change is done, but the folder cannot be read`),
 }
 
 // causeWordings are what the system says, also in the log of a program. They
@@ -202,8 +203,9 @@ var restWordings = []wording{
 
 	says("problem.book.there", `the book lies in that folder already`),
 	says("problem.book.half", `a file Kontor left half written lies with the book`),
+	says("problem.twofolders", `cannot plan: one album, two folders`),
+	says("problem.book.half", `cannot plan: `+quoted+` is a file Kontor left half written`),
 	says("problem.plan", `cannot plan`),
-	says("problem.catalogue", `the change is done, but the folder cannot be read`),
 	says("problem.nolibrary", `its library is not in kontor\.yaml`),
 	says("problem.onefolder", `on this disk both names are the same folder`),
 	says("problem.fetch.nomusic", `there is nothing to hand over`),
@@ -234,6 +236,7 @@ var restWordings = []wording{
 	says("problem.chapters", `the first chapter must start at 0|chapter \d+ does not start after|chapter at \S+: the book ends at`),
 	says("problem.internal", `no files to join`),
 	says("problem.m4b.wrong", `the m4b is wrong`),
+	says("problem.plugin.says", `the plugin reports: (?P<cmd>(?s:.+))`),
 	says("problem.plugin.slow", `(?:plugin [^\n]*?: )?took too long`),
 	says("problem.plugin.version", `(?:plugin [^\n]*?: )?speaks another protocol version`),
 	says("problem.plugin.odd", `the plugin left something that is no plain file`),

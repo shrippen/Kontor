@@ -234,7 +234,7 @@ func LostRole(from, to string, tags model.Tags) (string, error) {
 	}
 	after, err := roles(to)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", ErrSound, err)
 	}
 	for _, role := range before {
 		tag, known := peopleTags[role]

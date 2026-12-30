@@ -226,8 +226,11 @@ func writeWithLimit(t *testing.T, ext string) {
 	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: limit, Max: limit}); err != nil {
 		t.Fatal(err)
 	}
-	if err := apply.New(folders, apply.Writable).Do(step); err == nil {
+	err = apply.New(folders, apply.Writable).Do(step)
+	if err == nil {
 		t.Error("a file cut short counts as done")
+	} else if strings.Contains(err.Error(), "cut short") && !strings.Contains(err.Error(), "writing the tags damaged the sound") {
+		t.Errorf("the original seems broken, not the copy: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(folders[model.RootLibrary], "x"+ext)); err == nil {
 		t.Error("the file is in the library")

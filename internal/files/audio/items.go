@@ -79,7 +79,7 @@ func OddItem(from, to string, tags model.Tags, dropped []string) (string, error)
 	}
 	after, err := items(to)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", ErrSound, err)
 	}
 
 	// TagLib turns the number of a genre into its name. Beside a genre as

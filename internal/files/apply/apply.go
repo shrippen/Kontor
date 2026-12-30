@@ -60,7 +60,6 @@ var (
 	ErrLink     = errors.New("a link cannot go to the trash; put the file itself there")
 	ErrVerify   = errors.New("tags read back differ from the tags written")
 	errImages   = fmt.Errorf("more than %d pictures", maxImages)
-	errSound    = errors.New("writing the tags damaged the sound (disk full?)")
 	errContent  = errors.New("the content to write is not the one planned")
 	ErrPeople   = errors.New("a role in the list of people would be lost")
 	// ErrOdd means TagLib would damage a tag it is not asked to change.
@@ -519,12 +518,16 @@ func prepare(from, half string, tags model.Tags, images model.ImageAction, other
 	}
 
 	// TagLib says nothing when the disk is full.
-	fits, err := sameSound(from, half)
+	was, err := audio.Sum(from)
 	if err != nil {
 		return err
 	}
-	if !fits {
-		return errSound
+	now, err := audio.Sum(half)
+	if err != nil {
+		return fmt.Errorf("%w: %w", audio.ErrSound, err)
+	}
+	if now != was {
+		return audio.ErrSound
 	}
 	return nil
 }
