@@ -108,6 +108,8 @@ Behoben: #412
 Schadensprüfung, Klangabdruck und Höhenmessung gehen je selbst Datei für Datei durch, mit eigenem Abbruch, Fehlerprotokoll und Zählen. Sie weichen schon ab: Zwei prüfen nach dem Messen, ob die Datei noch dieselbe ist, der Klangabdruck nicht. Die Folge ist klein, denn beim nächsten Einlesen wird ein solcher Abdruck verworfen. Teurer wird die nächste Messung. Vorschlag: ein gemeinsamer Durchgang, dem man nur das Messen und das Speichern gibt; er prüft immer, ob die Datei noch dieselbe ist. Aufwand klein bis mittel, Risiko gering (alle drei haben Tests). Beleg: `internal/services/library/sound.go:16-47`, `internal/services/library/doubles.go:27-62`, `internal/services/library/fakes.go:28-83`; Verwerfen `internal/repos/prints.go:14-22`.
 
 ### 15. Mehrere kleine Abläufe der Weboberfläche stehen doppelt da.
+Behoben: #415
+
 - **Was es kostet:** Jeder ist klein, wird aber zur Vorlage für die nächste Kopie.
 - **Vorschlag:** Je Punkt eine gemeinsame Funktion; bei den ersten beiden gibt es sie schon.
 - **Aufwand:** je klein. **Risiko:** gering.

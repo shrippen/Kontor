@@ -47,3 +47,16 @@ func refuseForm(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	refuse(w, r, http.StatusBadRequest, errors.New(text))
 }
+
+// refuseUpload answers an upload whose reading failed with err: one over its
+// limit goes to the page that says so, any other failure is refused.
+func refuseUpload(w http.ResponseWriter, r *http.Request, body io.Reader, to string, err error) {
+	if _, big := errors.AsType[*http.MaxBytesError](err); !big {
+		refuseForm(w, r, err)
+		return
+	}
+
+	// The browser reads no answer before it has sent everything.
+	_, _ = io.Copy(io.Discard, body)
+	http.Redirect(w, r, to, http.StatusSeeOther)
+}

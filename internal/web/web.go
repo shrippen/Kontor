@@ -288,7 +288,7 @@ func (s *server) shutIn(library string) (model.Shut, error) {
 
 // show writes a page; it fills in what all have in common.
 func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view) {
-	v.Lang, v.Books = i18n.Pick(r.Header.Get("Accept-Language")), s.books.Names()
+	v.Lang, v.Books = langOf(r), s.books.Names()
 	shut, err := s.shutIn(v.Shelf)
 	if err != nil {
 		s.fail(w, r, err)

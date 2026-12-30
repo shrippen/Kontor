@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -156,20 +155,18 @@ func (s *server) originalsState(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Query().Has(retireRun) {
 		now := s.care.Retiring()
-		answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: noteSaid(now.Err).in(i18n.Pick(r.Header.Get("Accept-Language")))})
+		answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: noteSaid(now.Err).in(langOf(r))})
 		return
 	}
 	out := scanState{Running: review.Reading || len(review.Moving) > 0}
 	if !out.Running {
-		out.Err = failedSaid(i18n.Pick(r.Header.Get("Accept-Language")), review)
+		out.Err = failedSaid(langOf(r), review)
 	}
 	if r.URL.Query().Has(checkRun) {
 		p := review.Checking
-		out = scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: noteSaid(p.Err).in(i18n.Pick(r.Header.Get("Accept-Language")))}
+		out = scanState{Running: p.Running, Read: p.Read, Total: p.Total, Err: noteSaid(p.Err).in(langOf(r))}
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(out)
+	answerState(w, out)
 }
 
 // failedSaid is why backup was not read or an original stayed, "" if neither.

@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"time"
 
-	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/library"
 )
@@ -63,7 +62,7 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	lang, sum := i18n.Pick(r.Header.Get("Accept-Language")), library.Stats(cards, time.Now())
+	lang, sum := langOf(r), library.Stats(cards, time.Now())
 	genres := rows(sum.Genres, sum.Albums, func(row *barRow) {})
 	shown := min(topGenres, len(genres))
 	data := statsData{Summary: sum, Health: health(cards), Growth: plot(sum.Months), Bars: []barChart{

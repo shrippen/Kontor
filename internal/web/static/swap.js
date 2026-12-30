@@ -216,11 +216,9 @@ function swap(next) {
   }
 }
 
-// renew puts in the page, its title and the numbers of the menu, and what asks
-// by itself: the sign and the strips of a scan, so that their scripts, run
-// again, start over. The open search, an open menu and the focus outside stay.
-function renew(next) {
-  document.title = next.title;
+// renumber puts the numbers of the menu of next, above and in the bar, into
+// this one. Only what a link says is swapped: an open "more" and the focus stay.
+function renumber(next) {
   for (const menu of ["body > .nav .nav-links a", "body > .bottom-nav a"]) {
     const fresh = [...next.querySelectorAll(menu)];
     for (const link of document.querySelectorAll(menu)) {
@@ -228,6 +226,15 @@ function renew(next) {
       if (now) link.replaceChildren(...document.importNode(now, true).childNodes);
     }
   }
+}
+window.kontorRenumber = renumber; // the list of the inbox takes them along (inbox.js)
+
+// renew puts in the page, its title and the numbers of the menu, and what asks
+// by itself: the sign and the strips of a scan, so that their scripts, run
+// again, start over. The open search, an open menu and the focus outside stay.
+function renew(next) {
+  document.title = next.title;
+  renumber(next);
   for (const script of next.querySelectorAll("#view script, .scan-strip script")) script.remove();
   // The focus on what is replaced goes to what takes its place.
   const replaced = () => [...document.querySelectorAll("[data-activity-sign], body > .scan-strip :is(a, button)")];

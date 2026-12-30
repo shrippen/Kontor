@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-
-	"kontor/internal/i18n"
 )
 
 // The list of the inbox renews itself (A-06): inbox.js asks for the stamp and
@@ -31,7 +29,7 @@ func (s *server) inboxStamped(r *http.Request) (inboxView, error) {
 	if err != nil {
 		return data, err
 	}
-	frame := view{Lang: i18n.Pick(r.Header.Get("Accept-Language")), Data: data, Scan: s.library.Progress(), Shut: shut.Told()}
+	frame := view{Lang: langOf(r), Data: data, Scan: s.library.Progress(), Shut: shut.Told()}
 
 	for name, into := range map[string]*template.HTML{"inbox-head": &data.Head, "inbox-list": &data.Body, "inbox-how": &data.How} {
 		var out strings.Builder

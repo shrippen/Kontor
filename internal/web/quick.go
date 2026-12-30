@@ -72,7 +72,7 @@ type quickData struct {
 
 func (s *server) quickPage(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
-	lang := i18n.Pick(r.Header.Get("Accept-Language"))
+	lang := langOf(r)
 	data := quickData{Query: strings.TrimSpace(params.Get(quickText)), Box: params.Has(quickPart)}
 	if err := s.quickFind(lang, &data); err != nil {
 		s.fail(w, r, err)

@@ -263,19 +263,11 @@ func (s *server) lookPortrait(w http.ResponseWriter, r *http.Request) {
 func (s *server) sentPicture(w http.ResponseWriter, r *http.Request, page string) ([]byte, bool) {
 	body := r.Body
 	r.Body = http.MaxBytesReader(w, body, pictureLimit)
-	refuse := func(err error) {
-		if _, big := errors.AsType[*http.MaxBytesError](err); !big {
-			refuseForm(w, r, err)
-			return
-		}
-		// The browser reads no answer before it has sent everything.
-		_, _ = io.Copy(io.Discard, body)
-		s.back(w, r, page, library.ErrPicture)
-	}
+	tooBig := page + "?" + sentField + "=" + refusedPicture
 
 	form, err := r.MultipartReader()
 	if err != nil {
-		refuse(err)
+		refuseUpload(w, r, body, tooBig, err)
 		return nil, false
 	}
 	for {
@@ -284,7 +276,7 @@ func (s *server) sentPicture(w http.ResponseWriter, r *http.Request, page string
 			return nil, true
 		}
 		if err != nil {
-			refuse(err)
+			refuseUpload(w, r, body, tooBig, err)
 			return nil, false
 		}
 		if part.FormName() != pictureSum {
@@ -292,7 +284,7 @@ func (s *server) sentPicture(w http.ResponseWriter, r *http.Request, page string
 		}
 		data, err := io.ReadAll(part)
 		if err != nil {
-			refuse(err)
+			refuseUpload(w, r, body, tooBig, err)
 			return nil, false
 		}
 		return data, true

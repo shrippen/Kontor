@@ -2,7 +2,6 @@ package web
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -11,7 +10,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"kontor/internal/i18n"
 	"kontor/internal/model"
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
@@ -320,7 +318,7 @@ func (s *server) lookState(w http.ResponseWriter, r *http.Request) {
 	running, err := s.care.Looking(r.PathValue("library"))
 	state := scanState{Running: running}
 	if err != nil {
-		state.Err = told(i18n.Pick(r.Header.Get("Accept-Language")), err)
+		state.Err = told(langOf(r), err)
 	}
 	answerState(w, state)
 }
@@ -332,11 +330,5 @@ func (s *server) fixState(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: noteSaid(now.Err).in(i18n.Pick(r.Header.Get("Accept-Language")))})
-}
-
-func answerState(w http.ResponseWriter, state scanState) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(state)
+	answerState(w, scanState{Running: now.Running, Read: now.Seen(), Total: now.Total, Err: noteSaid(now.Err).in(langOf(r))})
 }

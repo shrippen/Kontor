@@ -36,17 +36,9 @@ func (s *server) hideLossy(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.library.HideLossy(r.PostFormValue("folder")); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, lossyList, http.StatusSeeOther)
+	s.goOn(w, r, lossyList, s.library.HideLossy(r.PostFormValue("folder")))
 }
 
 func (s *server) showLossy(w http.ResponseWriter, r *http.Request) {
-	if err := s.library.ShowLossy(); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, lossyList, http.StatusSeeOther)
+	s.goOn(w, r, lossyList, s.library.ShowLossy())
 }
