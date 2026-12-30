@@ -53,6 +53,7 @@ All under `internal/` unless the path starts elsewhere.
 | `arch/` | The test that keeps the blocks apart. |
 | `testkit/` | Help for tests: sample albums, a new empty database, a writer that fails at step n. |
 | `demo/`, `scripts/qa*` | Tools of this repository, never delivered (`scripts/demo-guard.sh`): the program from source with invented data and fake outside services (`demo/start.sh`), and a session of it with a headless browser for test people (`scripts/qa-session.sh`). The program knows nothing of them. |
+| `docs/` | The landing page, served by GitHub Pages: hand-written, Kante from the web, screenshots of the demo (`demo/shots.json`). Not part of the program or the image. |
 | `plugins/` | The protocol plugins speak, as a description. Plugins are programs of their own; none is in this repository or the image (owner, 26.12.2026). |
 
 ## Layers

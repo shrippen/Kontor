@@ -2,7 +2,6 @@ services:
   kontor:
     # latest = newest release, edge = development state (main); to pin a
     # release line: 1.2.3 (exact), 1.2 (patches) or 1 (minor updates).
-    # Until the first release there is only edge.
     image: ghcr.io/shrippen/kontor:${KONTOR_TAG:-latest}
     restart: unless-stopped
     # Only for a proxy with HTTPS on this machine, see README.md.

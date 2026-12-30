@@ -1,8 +1,8 @@
 # Public mirror: Gitea pushes every branch and tag here on each commit.
 # This runs the checks and reports them back to the commit on Gitea as
 # the status "github / test", where the pull requests live. main and
-# tags also publish the image to ghcr.io. There are no pull requests on
-# GitHub, so everything runs on push. Tests need no network and no real
+# tags also publish the image to ghcr.io, a tag the release on GitHub too.
+# There are no pull requests on GitHub, so everything runs on push. Tests need no network and no real
 # music.
 #
 # Needs the secret GITEA_TOKEN: a Gitea token with write access to the
@@ -173,3 +173,28 @@ jobs:
       #   --certificate-oidc-issuer https://token.actions.githubusercontent.com
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
       - run: cosign sign --yes ghcr.io/${{ github.repository_owner }}/kontor@${{ steps.build.outputs.digest }}
+
+  # The section of CHANGELOG.md as a release on GitHub; the landing page links
+  # there. The one on Gitea is made by hand (RELEASE.md).
+  release:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v')
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: |
+          version="${GITHUB_REF_NAME#v}"
+          scripts/release-notes.sh "$version" > notes.md
+          pre=false
+          case "$version" in *-*) pre=true ;; esac
+          # A second run finds the release of the first.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file notes.md --prerelease="$pre"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Kontor $version" --notes-file notes.md --prerelease="$pre"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

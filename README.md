@@ -17,7 +17,7 @@ Lizenz GPL-3.0, Quellcode auch des Images: [github.com/shrippen/Kontor](https://
 
 ## Installation
 
-Das Image (amd64 und arm64) ist `ghcr.io/shrippen/kontor`: `latest` ist das neueste Release, `edge` der Entwicklungsstand (`main`). Bis zum ersten Release gibt es nur `edge`: `KONTOR_TAG=edge` in `.env`. Vorlage [docker-compose.example.yml](docker-compose.example.yml); mit `KONTOR_TAG=1.2` in `.env` bleibt man bei einer Version. Selbst bauen (BuildKit nötig): `docker build -t kontor .`
+Das Image (amd64 und arm64) ist `ghcr.io/shrippen/kontor`: `latest` ist das neueste Release, `edge` der Entwicklungsstand (`main`). Vorlage [docker-compose.example.yml](docker-compose.example.yml); mit `KONTOR_TAG=1.2` in `.env` bleibt man bei einer Version. Selbst bauen (BuildKit nötig): `docker build -t kontor .`
 
 Das Image ist signiert. Prüfen mit [cosign](https://docs.sigstore.dev/), `<digest>` steht in der Ausgabe von `docker pull`:
 
