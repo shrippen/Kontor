@@ -16,27 +16,21 @@ const samePrint = "f.folder = p.folder AND f.name = p.name AND f.size = p.size A
 // Unprinted returns the audio files without a print of them as they are now
 // (Z-06), by folder, and forgets the prints of files that are gone.
 func (r *Albums) Unprinted() ([]model.AlbumFile, error) {
-	var out []model.AlbumFile
-	err := db.Tx(r.db, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("DELETE FROM prints AS p WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + samePrint + ")"); err != nil {
-			return err
-		}
-		var err error
-		out, err = collect(tx, `SELECT f.folder, f.name, f.size, f.changed FROM tracks t
-			JOIN files f ON f.folder = t.folder AND f.name = t.name
-			WHERE NOT EXISTS (SELECT 1 FROM prints p WHERE `+samePrint+`) ORDER BY f.folder, f.name`,
-			nil, func(row scanner) (model.AlbumFile, error) {
-				var file model.AlbumFile
-				var changed int64
-				if err := row.Scan(&file.Folder, &file.Name, &file.Size, &changed); err != nil {
-					return file, err
-				}
-				file.Changed = time.Unix(0, changed)
-				return file, nil
-			})
-		return err
-	})
-	return out, err
+	if err := forgetGone(r.db, "prints AS p", samePrint); err != nil {
+		return nil, err
+	}
+	return collect(r.db, `SELECT f.folder, f.name, f.size, f.changed FROM tracks t
+		JOIN files f ON f.folder = t.folder AND f.name = t.name
+		WHERE NOT EXISTS (SELECT 1 FROM prints p WHERE `+samePrint+`) ORDER BY f.folder, f.name`,
+		nil, func(row scanner) (model.AlbumFile, error) {
+			var file model.AlbumFile
+			var changed int64
+			if err := row.Scan(&file.Folder, &file.Name, &file.Size, &changed); err != nil {
+				return file, err
+			}
+			file.Changed = time.Unix(0, changed)
+			return file, nil
+		})
 }
 
 // SetPrint keeps the print of a file.
