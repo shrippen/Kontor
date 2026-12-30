@@ -73,6 +73,10 @@ var composedWordings = []wording{
 	// The music holds up what the books do.
 	says("problem.music.away", `no book is stored or taken back while the music is not there: (?P<cause>.+)`),
 	says("problem.catalogue", `the change is done, but the folder cannot be read`),
+	// What a plugin says is its own, even if it sounds like an error of Kontor.
+	says("problem.plugin.says", `the plugin reports: (?P<cmd>(?s:.+?))(?:; stderr: (?s:.*))?$`),
+	says("problem.plugin.setup", `plugin \S+: plugin\.yaml: `),
+	says("problem.plugin.setup", `plugin \S+ \S+: (?s:.*?)(?:executable file not found in|make the venv in|run \S+: no such file or directory)`),
 }
 
 // causeWordings are what the system says, also in the log of a program. They
@@ -179,6 +183,7 @@ var storedWordings = []wording{
 // restWordings come after all others, so that the general ones ("cannot plan")
 // take only what no closer one says.
 var restWordings = []wording{
+	says("problem.linkout", `path outside the configured folders by a link`),
 	says("problem.internal", `path outside the configured folders`),
 	says("problem.internal", `the content to write is not the one planned`),
 	says("problem.internal", `the folder of joined books is only copied from`),
@@ -236,7 +241,6 @@ var restWordings = []wording{
 	says("problem.chapters", `the first chapter must start at 0|chapter \d+ does not start after|chapter at \S+: the book ends at`),
 	says("problem.internal", `no files to join`),
 	says("problem.m4b.wrong", `the m4b is wrong`),
-	says("problem.plugin.says", `the plugin reports: (?P<cmd>(?s:.+))`),
 	says("problem.plugin.slow", `(?:plugin [^\n]*?: )?took too long`),
 	says("problem.plugin.version", `(?:plugin [^\n]*?: )?speaks another protocol version`),
 	says("problem.plugin.odd", `the plugin left something that is no plain file`),

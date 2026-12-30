@@ -83,7 +83,13 @@ func TestStaysInside(t *testing.T) {
 	for _, rel := range []string{"../out.flac", "/etc/out.flac", "link/out.flac", "link/new/out.flac"} {
 		step := copyStep()
 		step.To.Rel = rel
-		if err := w.Do(step); !errors.Is(err, files.ErrOutside) {
+		err := w.Do(step)
+		if !errors.Is(err, files.ErrOutside) {
+			t.Errorf("%s: %v", rel, err)
+			continue
+		}
+		// A link is the owner's, not an error of Kontor.
+		if link := strings.HasPrefix(rel, "link/"); strings.Contains(err.Error(), "by a link") != link {
 			t.Errorf("%s: %v", rel, err)
 		}
 	}
