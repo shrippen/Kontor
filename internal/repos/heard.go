@@ -23,7 +23,7 @@ type Due struct{ Answered, Failed time.Time }
 // a failed file first, the longest waiting of them first. It forgets the answers of
 // files that are gone or changed (#290).
 func (r *Albums) DueSound(due Due, limit int) ([]string, error) {
-	if _, err := r.db.Exec("DELETE FROM heard AS h WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + sameHeard + ")"); err != nil {
+	if err := forgetGone(r.db, "heard AS h", sameHeard); err != nil {
 		return nil, err
 	}
 	return collect(r.db, `SELECT t.folder FROM tracks t LEFT JOIN heard h ON h.folder = t.folder AND h.name = t.name

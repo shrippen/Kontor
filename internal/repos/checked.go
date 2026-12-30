@@ -1,7 +1,6 @@
 package repos
 
 import (
-	"database/sql"
 	"time"
 
 	"kontor/internal/model"
@@ -9,20 +8,6 @@ import (
 
 // sameFile joins a check with the file it was made of.
 const sameFile = "f.folder = c.folder AND f.name = c.name AND f.size = c.size AND f.changed = c.changed"
-
-// forgetGone deletes the rows of table whose file is gone or another one now; same joins
-// it with files f. It looks first and writes only if there are some: the look takes seconds
-// in a large library, and the checks of the night begin together. In one transaction with
-// their lists they kept each other waiting until SQLite gave up.
-func forgetGone(d *sql.DB, table, same string) error {
-	old := " FROM " + table + " WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + same + ")"
-	var some bool
-	if err := d.QueryRow("SELECT EXISTS (SELECT 1" + old + ")").Scan(&some); err != nil || !some {
-		return err
-	}
-	_, err := d.Exec("DELETE" + old)
-	return err
-}
 
 // Unchecked returns the audio files that were not checked as they are now,
 // or could not be read then (Z-02), by folder, and forgets the checks of files that are gone.

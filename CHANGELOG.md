@@ -8,12 +8,12 @@ Text ihres Releases auf Gitea und GitHub.
 ### English
 
 #### Fixed
-- In a large library the nightly checks (damage, fingerprints, highs) no longer stop each other with "database is locked".
+- In a large library the nightly checks (damage, fingerprints, highs, tags against the sound) no longer stop each other with "database is locked".
 
 ### Deutsch
 
 #### Behoben
-- In einer großen Sammlung brechen sich die nächtlichen Prüfungen (Schäden, Fingerabdrücke, Höhen) nicht mehr gegenseitig mit „database is locked“ ab.
+- In einer großen Sammlung brechen sich die nächtlichen Prüfungen (Schäden, Fingerabdrücke, Höhen, Tags gegen den Klang) nicht mehr gegenseitig mit „database is locked“ ab.
 
 ## [0.1.0] — 2026-12-30
 
