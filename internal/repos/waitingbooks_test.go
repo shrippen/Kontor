@@ -1,6 +1,8 @@
 package repos_test
 
 import (
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -97,4 +99,59 @@ func TestWaitingBooksLook(t *testing.T) {
 		t.Fatal(err)
 	}
 	writes("a new one", before, false)
+}
+
+// firstDrafted are the fields of model.Book a draft has named since it is
+// stored. Any other may lack in an old draft, or not be read yet, and counts as
+// the files have it: it belongs in lateFields.
+var firstDrafted = []string{"ASIN", "Title", "Authors", "Narrators", "Series", "Date", "Language", "Genres", "ISBN",
+	"Description", "Cover", "CoverBy", "Length"}
+
+// A draft from before the files said what a later field holds follows them.
+func TestWaitingDraftLateFields(t *testing.T) {
+	waiting := repos.NewWaitingBooks(testkit.Database(t))
+	book := model.WaitingBook{BookEntry: model.BookEntry{Folder: "auto/Audiobooks/Fog"}, Library: "novels"}
+	put := func() {
+		t.Helper()
+		look, err := waiting.Look()
+		if err == nil {
+			_, err = waiting.Put(look, book, repos.KeepPreview)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	put()
+	err := waiting.Change(book.Folder, func(b *model.WaitingBook) error {
+		draft := b.Book.Clean()
+		b.Draft = &draft
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Read anew, the files now say something of each later field.
+	var late []reflect.StructField
+	for _, at := range reflect.VisibleFields(reflect.TypeFor[model.Book]()) {
+		if slices.Contains(firstDrafted, at.Name) {
+			continue
+		}
+		if at.Type.Kind() != reflect.String {
+			t.Fatalf("%s: a field of a new kind", at.Name)
+		}
+		late = append(late, at)
+		reflect.ValueOf(&book.Book).Elem().FieldByIndex(at.Index).SetString("new")
+	}
+	put()
+
+	got, err := waiting.Get(book.Folder)
+	if err != nil || got.Draft == nil {
+		t.Fatal(got.Draft, err)
+	}
+	for _, at := range late {
+		if reflect.ValueOf(*got.Draft).FieldByIndex(at.Index).String() != "new" {
+			t.Errorf("%s: the old draft does not follow the files", at.Name)
+		}
+	}
 }

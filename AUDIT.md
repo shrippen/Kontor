@@ -60,6 +60,8 @@ Behoben: #413
 Das Bearbeiten und das Umziehen eines Hörbuchs prüfen es fast wortgleich. Der gewollte Unterschied ist klein: Beim Bearbeiten dürfen andere Bücher im Ordner darunter liegen, beim Umziehen nicht. Teurer wird jede Änderung daran, was als fremde Audiodatei zählt. Vorschlag: eine gemeinsame Prüfung, der man sagt, welche Dateien zu anderen Büchern gehören. Aufwand klein, Risiko gering (beide Wege haben Tests). Beleg: `internal/services/bookcare/edit.go:538-577`, `internal/services/bookcare/move.go:243-271`.
 
 ### 7. Welche Felder ein Hörbuch hat, steht an mindestens acht Stellen von Hand.
+Behoben: #414
+
 Formular, Vergleich, Übernahme von Audible, Säubern, Schreiben und Entwurf führen je eine eigene Liste. Teurer wird jedes neue Feld: Untertitel und Verlag (PR #397) änderten 43 Dateien, Tests und Texte eingerechnet. Wird eine Stelle vergessen, meldet der Compiler nichts. Vorschlag: eine Tabelle der Felder in `books`, aus der Formular, Vergleich und Übernahme lesen, und eine zweite in `plan` für die Tag-Namen je Feld. Aufwand mittel (zwei PRs), Risiko gering (Tests für Formular, Schreiben und Entwurf vorhanden). Beleg: `internal/services/books/edits.go:18-77`, `internal/services/books/data.go:303-314`, `internal/services/books/data.go:361-363`, `internal/services/bookcare/edit.go:254-262`, `internal/plan/book.go:118-145`, `internal/plan/book.go:160-162`, `internal/plan/bookedit.go:174-205`, `internal/plan/readbook.go:26-27`, `internal/model/bookclean.go:39-40`, `internal/repos/waitingbooks.go:363-379`.
 
 ### 8. Läufe über Hörbücher werden beim Klick anders zusammengesetzt als nach einem Neustart.

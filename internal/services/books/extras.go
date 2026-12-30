@@ -243,7 +243,7 @@ func (s *Service) Take(folder string, edits Edits, picks Picks) (newer []BookFie
 		}
 		draft, offer, theirs := book.Wanted(), book.Offer.Book, sourceOf(book.Offer.Service)
 		stored := Texts(draft)
-		for _, f := range dataFields {
+		for _, f := range bookFields {
 			switch {
 			case picks.From[f.name] != theirs || edits.has(f.name) || f.text(offer) == "" || f.same(draft, offer):
 			case picks.newer(f.name, stored):
@@ -270,7 +270,7 @@ func lastTaken(book model.WaitingBook) *model.Book {
 	if book.Taken == nil {
 		return &out
 	}
-	for _, f := range dataFields {
+	for _, f := range bookFields {
 		if f.text(out) == "" {
 			f.take(&out, *book.Taken)
 		}

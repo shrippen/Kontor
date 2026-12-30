@@ -2,6 +2,7 @@ package books
 
 import (
 	"reflect"
+	"slices"
 
 	"kontor/internal/model"
 )
@@ -36,43 +37,18 @@ func (e Edits) On(b model.Book) model.Book {
 	}
 	for name, text := range e {
 		switch name {
-		case FieldTitle:
-			b.Title = text
-		case FieldSubtitle:
-			b.Subtitle = text
-		case FieldPublisher:
-			b.Publisher = text
-		case FieldAuthors:
-			b.Authors = []string{text}
-		case FieldNarrators:
-			b.Narrators = []string{text}
 		case FieldSeries:
 			series.Name = text
 		case FieldPart:
 			series.Part = text
-		case FieldYear:
-			b.Date = text
-		case FieldASIN:
-			b.ASIN = text
-		case FieldLanguage:
-			b.Language = text
-		case FieldAbout:
-			b.Description = text
+		default:
+			if at := slices.IndexFunc(bookFields, func(f field) bool { return f.name == name }); at >= 0 {
+				bookFields[at].put(&b, text)
+			}
 		}
 	}
 	b.Series = []model.BookSeries{series}
 	return b.Clean()
-}
-
-// Texts are the fields of a book as a form has them. Those of what the page
-// showed tell whether something else is stored by now.
-func Texts(b model.Book) map[BookField]string {
-	out := map[BookField]string{FieldTitle: b.Title, FieldSubtitle: b.Subtitle, FieldPublisher: b.Publisher, FieldAuthors: joined(b.Authors), FieldNarrators: joined(b.Narrators), FieldYear: b.Date,
-		FieldASIN: b.ASIN, FieldLanguage: b.Language, FieldAbout: b.Description, FieldSeries: "", FieldPart: ""}
-	if len(b.Series) > 0 {
-		out[FieldSeries], out[FieldPart] = b.Series[0].Name, b.Series[0].Part
-	}
-	return out
 }
 
 // has says whether a field to choose was changed by hand.

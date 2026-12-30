@@ -268,3 +268,54 @@ func TestEditBookFreesPicture(t *testing.T) {
 		t.Errorf("%d contents of the first preview", n)
 	}
 }
+
+// A new file of a book that lies in the folder of another is a change of it:
+// the book above claims none of its files.
+func TestEditBookBelowFinds(t *testing.T) {
+	const below = "Ann/Fog/Sea"
+	w := newIntake(t)
+	testkit.Audio(t, w.annPath("Fog/a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	testkit.Audio(t, w.annPath("Fog/Sea/b.m4b"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Ann"}})
+	w.readShelf(t)
+
+	now, err := w.Editing(novels, below)
+	if err != nil || now.Why != "" {
+		t.Fatalf("why %q %v", now.Why, err)
+	}
+	want := Wanted{Seen: now.Seen, Fields: maps.Clone(books.Edits(now.Fields))}
+	want.Fields[books.FieldTitle] = "Mist"
+	testkit.Audio(t, w.annPath("Fog/Sea/new.m4b"), model.Tags{"ALBUM": {"Sea"}})
+
+	if err := w.AskEdit(novels, below, want); err != nil {
+		t.Fatal(err)
+	}
+	drained(t, w.in.Fixes)
+	after, err := w.Editing(novels, below)
+	if err != nil || !errors.Is(after.Failed, books.ErrChanged) || after.Planned != nil {
+		t.Errorf("%v: failed %v, preview %+v", err, after.Failed, after.Planned)
+	}
+}
+
+// A book that lies loose in the library has all others below it: their files
+// are no change of it.
+func TestEditBookLoose(t *testing.T) {
+	w := newIntake(t)
+	testkit.Audio(t, w.annPath("../a.m4b"), model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}})
+	testkit.Audio(t, w.annPath("Sea/b.m4b"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Ann"}})
+	w.readShelf(t)
+
+	now, err := w.Editing(novels, ".")
+	if err != nil || now.Why != "" {
+		t.Fatalf("why %q %v", now.Why, err)
+	}
+	want := Wanted{Seen: now.Seen, Fields: maps.Clone(books.Edits(now.Fields))}
+	want.Fields[books.FieldTitle] = "Mist"
+	if err := w.AskEdit(novels, ".", want); err != nil {
+		t.Fatal(err)
+	}
+	drained(t, w.in.Fixes)
+	after, err := w.Editing(novels, ".")
+	if err != nil || after.Failed != nil || after.Planned == nil {
+		t.Errorf("%v: failed %v, preview %+v", err, after.Failed, after.Planned)
+	}
+}

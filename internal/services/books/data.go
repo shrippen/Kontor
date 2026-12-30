@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
@@ -293,26 +292,6 @@ func (s *Service) ask(folder string, edits Edits, service model.BookService, abo
 // BookField is a field the owner can take from a service.
 type BookField string
 
-// field is how one is read and copied. Values are compared as text.
-type field struct {
-	name BookField
-	text func(model.Book) string
-	take func(to *model.Book, from model.Book)
-}
-
-var dataFields = []field{
-	{FieldTitle, func(b model.Book) string { return b.Title }, func(to *model.Book, from model.Book) { to.Title = from.Title }},
-	{FieldSubtitle, func(b model.Book) string { return b.Subtitle }, func(to *model.Book, from model.Book) { to.Subtitle = from.Subtitle }},
-	{FieldAuthors, func(b model.Book) string { return joined(b.Authors) }, func(to *model.Book, from model.Book) { to.Authors = from.Authors }},
-	{FieldNarrators, func(b model.Book) string { return joined(b.Narrators) }, func(to *model.Book, from model.Book) { to.Narrators = from.Narrators }},
-	{FieldSeries, seriesOf, func(to *model.Book, from model.Book) { to.Series = from.Series }},
-	{FieldYear, func(b model.Book) string { return b.Date }, func(to *model.Book, from model.Book) { to.Date = from.Date }},
-	{FieldASIN, func(b model.Book) string { return b.ASIN }, func(to *model.Book, from model.Book) { to.ASIN = from.ASIN }},
-	{FieldPublisher, func(b model.Book) string { return b.Publisher }, func(to *model.Book, from model.Book) { to.Publisher = from.Publisher }},
-	{FieldLanguage, func(b model.Book) string { return b.Language }, func(to *model.Book, from model.Book) { to.Language = from.Language }},
-	{FieldAbout, func(b model.Book) string { return b.Description }, func(to *model.Book, from model.Book) { to.Description = from.Description }},
-}
-
 func joined(people []string) string { return strings.Join(people, model.PeopleSep) }
 
 // seriesOf writes the main series, "Weather · 2.5"; the only one a book keeps.
@@ -344,7 +323,7 @@ func (a Arrival) Choices() []Choice {
 	}
 	var out []Choice
 	mine, files := a.Wanted(), a.Book.Clean()
-	for _, f := range dataFields {
+	for _, f := range bookFields {
 		if f.text(a.Offer.Book) == "" || f.same(mine, a.Offer.Book) {
 			continue
 		}
@@ -354,22 +333,16 @@ func (a Arrival) Choices() []Choice {
 	return out
 }
 
-var paragraphs = regexp.MustCompile(`\n{3,}`)
-
 // cleanBook keeps of a foreign book what a waiting one has fields for, each in
 // the form and length these take.
 func cleanBook(b model.Book) model.Book {
-	out := model.Book{ASIN: line(b.ASIN), Title: line(b.Title), Subtitle: line(b.Subtitle), Authors: people(b.Authors),
-		Narrators: people(b.Narrators), Language: line(b.Language), Publisher: line(b.Publisher), Date: b.Date, Length: max(b.Length, 0)}
-	if len(b.Series) > 0 && line(b.Series[0].Name) != "" {
-		out.Series = []model.BookSeries{{Name: line(b.Series[0].Name), Part: line(b.Series[0].Part)}}
+	out := model.Book{Length: max(b.Length, 0)}
+	for _, f := range bookFields {
+		f.take(&out, b)
+		if f.clean != nil {
+			f.clean(&out)
+		}
 	}
-
-	var lines []string
-	for text := range strings.SplitSeq(model.Shorten(model.Visible(b.Description), maxText), "\n") {
-		lines = append(lines, strings.Join(strings.Fields(text), " "))
-	}
-	out.Description = paragraphs.ReplaceAllString(strings.Join(lines, "\n"), "\n\n")
 	if out = out.Clean(); !draftYear.MatchString(out.Date) {
 		out.Date = ""
 	}

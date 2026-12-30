@@ -241,7 +241,7 @@ func (l *tended) move(ctx context.Context, run int64, fix FolderFix) error {
 // catalogue knows of it must be as it was, and no other audio may lie there, as
 // that would be another book.
 func (l *tended) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
-	if err := l.unchanged(ctx, fix.book, nil); err != nil {
+	if err := l.asKnown(ctx, fix.book, nil); err != nil {
 		return nil, err
 	}
 
@@ -256,12 +256,12 @@ func (l *tended) held(ctx context.Context, fix FolderFix) ([]plan.Held, error) {
 	return change.Sums(ctx, l.Folders, folder, names)
 }
 
-// unchanged says whether the files of a book are as the catalogue has them, and
+// asKnown says whether the files of a book are as the catalogue has them, and
 // no other audio lies in its folder but what theirs says is of other books. nil
 // says none is.
 //
 //	Fog/a.m4b, Fog/new.mp3 ─► changed
-func (l *tended) unchanged(ctx context.Context, book model.BookEntry, theirs func(name string) bool) error {
+func (l *tended) asKnown(ctx context.Context, book model.BookEntry, theirs func(name string) bool) error {
 	list, _, err := scan.Tree(ctx, l.Folders, model.Place{Root: model.RootLibrary, Rel: book.Folder})
 	if err != nil {
 		return err

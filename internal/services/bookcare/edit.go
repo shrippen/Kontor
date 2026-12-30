@@ -252,13 +252,7 @@ func (l *tended) current(folder string) (model.BookEntry, error) {
 
 // seenOf stands for what a page shows of a book: its files and fields.
 func seenOf(book model.BookEntry) string {
-	texts := books.Texts(book.Book)
-	var fields []string
-	for _, name := range []books.BookField{books.FieldTitle, books.FieldSubtitle, books.FieldPublisher, books.FieldAuthors, books.FieldNarrators, books.FieldSeries,
-		books.FieldPart, books.FieldYear, books.FieldASIN, books.FieldLanguage, books.FieldAbout} {
-		fields = append(fields, texts[name])
-	}
-	return books.Shown(books.FilesOf(model.WaitingBook{BookEntry: book}), fields...)
+	return books.Shown(books.FilesOf(model.WaitingBook{BookEntry: book}), books.Values(book.Book)...)
 }
 
 // unfit says why nothing of a book may change, or "".
@@ -532,7 +526,8 @@ func (l *tended) editing(ctx context.Context, book model.BookEntry, want Wanted)
 }
 
 // own are the hashes of the files of a book, none other than the catalogue has.
-// Books may lie below its folder: what is theirs is left alone.
+// Books may lie below its folder: what is theirs is left alone. A book above
+// it claims nothing.
 //
 //	Fog/a.m4b, Fog/Sea/b.m4b ─► of Fog: a.m4b
 func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]string, error) {
@@ -540,13 +535,14 @@ func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]stri
 	if err != nil {
 		return nil, err
 	}
+	loose := book.Folder == "." // in the library itself: above all others
 	theirs := func(name string) bool {
 		rel := path.Join(book.Folder, name)
 		return slices.ContainsFunc(all, func(other model.BookEntry) bool {
-			return other.Folder != book.Folder && strings.HasPrefix(rel, other.Folder+"/")
+			return (loose || inside(book.Folder, other.Folder)) && inside(other.Folder, rel)
 		})
 	}
-	if err := l.unchanged(ctx, book, theirs); err != nil {
+	if err := l.asKnown(ctx, book, theirs); err != nil {
 		return nil, err
 	}
 
