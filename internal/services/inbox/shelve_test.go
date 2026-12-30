@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/change"
@@ -62,7 +63,7 @@ func shelver(t *testing.T, folders ...string) (*Service, *repos.Changes) {
 	}
 	folder := testkit.Folders(t)
 	log := repos.NewChanges(d)
-	s := newService(folder, nil, nil, change.New(log, repos.NewMark(d), nil, folder), matches, repos.NewAlbums(d), prepare.Rules{}, jobs.New())
+	s := newService(folder, nil, nil, change.New(log, repos.NewMark(d), apply.New(folder, apply.ReadOnly), folder), matches, repos.NewAlbums(d), prepare.Rules{}, jobs.New())
 	served(t, s)
 	return s, log
 }

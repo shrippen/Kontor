@@ -27,9 +27,17 @@ func (r Result) Shut() string {
 // seeing is holding with the folders of music in it nobody may look into. An album
 // that has one is not in current, so it is neither searched nor moved nor imported.
 func (s *Service) seeing(ctx context.Context) (current map[string]model.Found, shut model.Shut, err error) {
+	// The empty mount point of a disk that is not there: nothing is gone. Asked
+	// before and after the list, as the disk may come or go while it is made.
+	if err := s.inboxThere(); err != nil {
+		return nil, nil, err
+	}
 	albums, bare, err := scan.List(ctx, s.folders, model.RootInbox)
 	shut, err = scan.Open(err)
 	if err != nil {
+		return nil, nil, err
+	}
+	if err := s.inboxThere(); err != nil {
 		return nil, nil, err
 	}
 	shut = slices.DeleteFunc(shut, s.rules.ForBooks)
@@ -37,6 +45,16 @@ func (s *Service) seeing(ctx context.Context) (current map[string]model.Found, s
 	current = units(s.rules.Music(albums), s.rules.Music(bare))
 	maps.DeleteFunc(current, func(folder string, _ model.Found) bool { return set.Touches(folder) })
 	return current, shut, nil
+}
+
+// inboxThere makes sure the inbox is the known one; that it is not is said of the
+// inbox, of no album, whoever asked.
+func (s *Service) inboxThere() error {
+	err := s.changes.PresentInbox()
+	if err != nil {
+		s.stall(unreadable(err))
+	}
+	return err
 }
 
 // Shut are whole lanes nobody may look into, as the last pass found them: what lies

@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,7 +35,7 @@ func (w *waitWorld) waits(t *testing.T, folder, when string, previews int) {
 	if len(list) != previews {
 		t.Errorf("%s: %d changes, want %d", when, len(list), previews)
 	}
-	if why, _ := w.Refused(); why == "" {
+	if why, _ := w.Refused(); why == "" && w.Stalled() == "" {
 		t.Errorf("%s: nothing said", when)
 	}
 }
@@ -99,4 +100,33 @@ func TestSplitInboxAway(t *testing.T) {
 		t.Error("no error")
 	}
 	w.waits(t, "preview/Fog", "split", 0)
+}
+
+// Without its disk the inbox looks empty. That forgets no search and nothing the
+// owner assigned; the page says what is missing, until the disk is back.
+func TestPassAwayForgetsNothing(t *testing.T) {
+	w := fogWorld(t, "preview/Fog", true)
+	must(t, w.matches.SetPairing(model.Pairing{Folder: "preview/Fog", Release: foggy}))
+	inbox := w.folders[model.RootInbox]
+	disk := filepath.Join(t.TempDir(), "disk")
+	must(t, os.Rename(inbox, disk))
+	must(t, os.Mkdir(inbox, 0o755))
+
+	if err := w.Pass(context.Background(), quietNow(), OnlySearch); err == nil {
+		t.Error("no error")
+	}
+	if w.Stalled() == "" {
+		t.Error("nothing said")
+	}
+	pairs, err := w.matches.Pairings()
+	must(t, err)
+	if len(pairs) != 1 || w.row(t, "preview/Fog").Folder == "" {
+		t.Errorf("forgotten: %d assignments, row %+v", len(pairs), w.row(t, "preview/Fog"))
+	}
+
+	must(t, errors.Join(os.Remove(inbox), os.Rename(disk, inbox)))
+	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
+	if why := w.Stalled(); why != "" {
+		t.Errorf("still said: %s", why)
+	}
 }

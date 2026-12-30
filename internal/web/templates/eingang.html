@@ -85,7 +85,7 @@
 {{define "inbox-summary"}}{{$view := index . 0}}{{$l := $view.Lang}}{{with index . 1 -}}
 <p class="sub">{{if .All}}{{t $l "inbox.background"}} {{if .Turns.Ready}}{{many $l "inbox.ready" .Turns.Ready}} {{end -}}
   {{if .Turns.Working}}{{many $l "inbox.working" .Turns.Working}} {{end}}{{if .Theirs}}{{many $l "inbox.yours" .Theirs}}{{end -}}
-  {{else if not (or .Stored $view.Data.Shut $view.Data.Unlisted)}}{{t $l "inbox.none"}}{{end}}</p>{{end}}{{end}}
+  {{else if not (or .Stored $view.Data.Shut $view.Data.Unlisted $view.Data.Stalled)}}{{t $l "inbox.none"}}{{end}}</p>{{end}}{{end}}
 
 {{/* inbox-tabs filters by kind; books have a tab if there are any or a library of them: (view, list). */}}
 {{define "inbox-tabs"}}{{$view := index . 0}}{{$l := $view.Lang}}{{with index . 1 -}}

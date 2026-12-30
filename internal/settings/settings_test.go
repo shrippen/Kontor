@@ -127,6 +127,7 @@ func TestLoadLibraries(t *testing.T) {
 		"{ kind: audiobook, library: /b, trash: /bt }":                        "name",
 		"{ name: ' ', kind: audiobook, library: /b, trash: /bt }":             "name",
 		"{ name: books, kind: audiobook, library: /b, trash: /bt }":           "two are named",
+		"{ name: books/kids, kind: audiobook, library: /b, trash: /bt }":      "has no /",
 		"{ name: b, library: /b, trash: /bt }":                                "kind",
 		"{ name: b, kind: music, library: /b, trash: /bt }":                   "kind",
 		"{ name: b, kind: audiobook, trash: /bt }":                            "absolute",

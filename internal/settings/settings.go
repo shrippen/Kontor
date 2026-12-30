@@ -445,6 +445,9 @@ func (s Settings) checkLibraries() error {
 		if strings.TrimSpace(library.Name) == "" {
 			return errors.New("libraries: each needs a name")
 		}
+		if strings.Contains(library.Name, "/") {
+			return fmt.Errorf("libraries: %s: a name has no /", library.Name) // addresses and jobs set it before one
+		}
 		if names[library.Name] {
 			return fmt.Errorf("libraries: two are named %q", library.Name)
 		}

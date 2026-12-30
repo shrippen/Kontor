@@ -65,3 +65,24 @@ func TestPaceStopped(t *testing.T) {
 	cancel()
 	pace(ctx, nil, time.Hour, time.Hour, func() { t.Error("looked after the stop") })
 }
+
+// A folder written just before the start is not quiet at the first look, and
+// no write tells of it: pace looks again after the wait, not at the next beat.
+func TestPaceAfterStart(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	runs := make(chan time.Time, 10)
+	go pace(ctx, nil, 100*time.Millisecond, time.Hour, func() { runs <- time.Now() })
+
+	<-runs // at start
+	select {
+	case <-runs:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no second look once the folder is quiet")
+	}
+	select {
+	case <-runs:
+		t.Error("looked a third time")
+	case <-time.After(300 * time.Millisecond):
+	}
+}
