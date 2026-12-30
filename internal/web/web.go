@@ -4,10 +4,8 @@ package web
 
 import (
 	"compress/gzip"
-	"embed"
 	"html/template"
 	"io"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/netip"
@@ -36,15 +34,6 @@ import (
 
 // HealthPath answers while the server runs.
 const HealthPath = "/healthz"
-
-//go:embed templates/*.html
-var templateFiles embed.FS
-
-//go:embed static
-var static embed.FS
-
-// staticAge lets browsers keep styles, scripts and fonts for a day.
-const staticAge = "public, max-age=86400"
 
 // coverAge lets browsers keep a small cover for an hour; a new scan may
 // change it.
@@ -104,12 +93,7 @@ func Handler(p Parts) http.Handler {
 		io.WriteString(w, "ok\n")
 	})
 
-	files, _ := fs.Sub(static, "static")
-	assets := http.FileServerFS(files)
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", staticAge)
-		assets.ServeHTTP(w, r)
-	})))
+	mux.Handle("GET /static/", assets())
 
 	mux.Handle(apiPrefix, s.api())
 	mux.HandleFunc("GET "+tokensPath, s.tokensPage)
@@ -241,7 +225,7 @@ var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
 	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung"} {
 		t := template.New("layout.html").Funcs(funcs)
-		out[page] = template.Must(t.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
+		out[page] = template.Must(t.ParseFS(versionedFS{templateFiles}, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}
 	return out
 })

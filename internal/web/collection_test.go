@@ -72,7 +72,7 @@ func holds(t *testing.T, server *httptest.Server, path string, wants ...string) 
 const (
 	ownSort   = `<noscript><button class="btn btn-outline btn-sm">Zeigen</button></noscript>`
 	sortForm  = `<form class="btn-row" data-now`
-	nowScript = `src="/static/sofort.js"`
+	nowScript = `src="/static/sofort.js?`
 )
 
 // A choice in a form works at once; the button is for browsers without scripts.
