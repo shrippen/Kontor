@@ -418,3 +418,17 @@ func (s turnSides) idle() {
 	}
 	<-looked
 }
+
+// Nor does the page then call an inbox empty that shows nothing.
+func TestInboxAwayNotEmpty(t *testing.T) {
+	s := turnCase(t)
+	if err := repos.NewMark(s.d).Inbox().Set("another disk"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.in.Pass(context.Background(), time.Now(), inbox.OnlySearch); err == nil {
+		t.Fatal("no error")
+	}
+	if _, body := get(t, s.server, "/eingang", "de"); strings.Contains(body, "noch kein Ordner") || !strings.Contains(body, "nicht der Eingang, den Kontor kennt") {
+		t.Errorf("called empty:\n%s", body)
+	}
+}
