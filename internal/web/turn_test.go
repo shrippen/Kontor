@@ -381,12 +381,40 @@ func TestInboxStillStalled(t *testing.T) {
 
 	const note = "database or disk is full"
 	get(t, s.server, "/eingang", "de") // asks for another look
-	looked := make(chan struct{})
-	if err := queues[s.in].Add(jobs.Job{Kind: "test", Run: func(context.Context) error { close(looked); return nil }}); err != nil {
-		t.Fatal(err)
-	}
-	<-looked
+	s.idle()
 	if _, body := get(t, s.server, "/eingang", "de"); !strings.Contains(body, note) {
 		t.Errorf("the note is gone:\n%s", body)
 	}
+}
+
+// An inbox without its disk is said on the page, once, not shown as empty.
+func TestInboxAwaySaid(t *testing.T) {
+	s := turnCase(t)
+	testkit.Album(t, s.folders, "preview/x", ".flac", 1)
+	s.change("preview/x", model.StatePlanned)
+	if err := repos.NewMatches(s.d).Set(model.Found{Folder: "preview/x", Tries: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.NewMark(s.d).Inbox().Set("another disk"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.in.Pass(context.Background(), time.Now().Add(2*neverQuiet), inbox.OnlySearch); err == nil {
+		t.Fatal("no error")
+	}
+
+	get(t, s.server, "/eingang", "de") // asks for another look
+	s.idle()
+	if _, body := get(t, s.server, "/eingang", "de"); strings.Count(body, "nicht der Eingang, den Kontor kennt") != 1 || !strings.Contains(body, "preview/x") {
+		t.Errorf("not said once, or the album is gone:\n%s", body)
+	}
+}
+
+// idle waits until the queue has done what was asked before.
+func (s turnSides) idle() {
+	s.t.Helper()
+	looked := make(chan struct{})
+	if err := queues[s.in].Add(jobs.Job{Kind: "test", Run: func(context.Context) error { close(looked); return nil }}); err != nil {
+		s.t.Fatal(err)
+	}
+	<-looked
 }

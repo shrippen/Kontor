@@ -32,6 +32,12 @@ func (s *Service) seeing(ctx context.Context) (current map[string]model.Found, s
 	if err != nil {
 		return nil, nil, err
 	}
+	// The empty mount point of a disk that is not there: nothing is gone. Asked
+	// after the list, as the disk may go while it is made.
+	if err := s.changes.PresentInbox(); err != nil {
+		s.stall(unreadable(err)) // of no album, whoever asked
+		return nil, nil, err
+	}
 	shut = slices.DeleteFunc(shut, s.rules.ForBooks)
 	set := shut.Set()
 	current = units(s.rules.Music(albums), s.rules.Music(bare))

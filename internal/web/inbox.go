@@ -136,7 +136,9 @@ func (s *server) inboxView(r *http.Request) (view inboxView, err error) {
 	}
 	view.Pick = s.Inbox.Writes()
 	view.Refused, view.Empty = s.Inbox.Refused()
-	view.Stalled = s.Inbox.Stalled()
+	if view.Stalled = s.Inbox.Stalled(); view.Stalled == view.Refused {
+		view.Refused = "" // said once is enough
+	}
 	view.Unlisted, err = s.Inbox.Unlisted(results)
 	resting, unknown := s.Inbox.Resting()
 	if err := errors.Join(err, unknown); err != nil {
