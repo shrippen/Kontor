@@ -3,17 +3,25 @@
 Die Release-Notes von Kontor, das Neueste zuerst. Der Abschnitt einer Version ist zugleich der
 Text ihres Releases auf Gitea und GitHub.
 
-## [Unreleased]
+## [0.1.1] — 2026-12-30
 
 ### English
 
+A fix for large libraries: the checks of the night no longer get in each other's way.
+
 #### Fixed
-- In a large library the nightly checks (damage, fingerprints, highs, tags against the sound) no longer stop each other with "database is locked".
+- In a large library the nightly checks (damage, fingerprints, highs, tags against the sound) stopped each other with "database is locked", and what stopped was left out for that night. Now they wait for each other instead.
+
+[All changes since 0.1.0](https://github.com/shrippen/Kontor/compare/v0.1.0...v0.1.1)
 
 ### Deutsch
 
+Eine Korrektur für große Sammlungen: Die nächtlichen Prüfungen kommen sich nicht mehr in die Quere.
+
 #### Behoben
-- In einer großen Sammlung brechen sich die nächtlichen Prüfungen (Schäden, Fingerabdrücke, Höhen, Tags gegen den Klang) nicht mehr gegenseitig mit „database is locked“ ab.
+- In einer großen Sammlung brachen sich die nächtlichen Prüfungen (Schäden, Fingerabdrücke, Höhen, Tags gegen den Klang) gegenseitig mit „database is locked“ ab und fielen für die Nacht aus. Jetzt warten sie stattdessen aufeinander.
+
+[Alle Änderungen seit 0.1.0](https://github.com/shrippen/Kontor/compare/v0.1.0...v0.1.1)
 
 ## [0.1.0] — 2026-12-30
 
