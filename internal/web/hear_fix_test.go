@@ -97,6 +97,9 @@ func TestTypedAfterPreviewInBrowser(t *testing.T) {
 	for name, leave := range map[string]string{"loaded anew": unload + `location.reload()`, "back": unload + `history.back()`} {
 		t.Run(name, func(t *testing.T) {
 			b := open(t)
+			// Sent by a script before the page is loaded, the preview would take
+			// its place in the history, and "back" lead out of Kontor.
+			b.wait(`document.readyState === "complete"`)
 			b.eval(unload + press)
 			b.wait(loaded + ` && document.querySelector("form[data-unsaved]")`)
 			b.write("[00:00.00]second")
