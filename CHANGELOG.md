@@ -1,7 +1,7 @@
 # Changelog
 
 Die Release-Notes von Kontor, das Neueste zuerst. Der Abschnitt einer Version ist zugleich der
-Text ihres Releases auf Gitea.
+Text ihres Releases auf Gitea und GitHub.
 
 ## [0.1.0] — 2026-12-30
 
@@ -31,7 +31,7 @@ The first version. Kontor takes in new music and audiobooks, tags and files them
 - `read_only: true` is the default: Kontor changes no music file until you turn it off. Until then the inbox only lists and searches; previews and uploads need it off.
 - Nothing empties the trash but you. What you delete there can no longer be taken back.
 - Kontor lays a small hidden file into library and inbox (`.kontor-library`, `.kontor-inbox`), to tell them from a disk that is not mounted. Leave it there.
-- Kontor asks outside services about your music: by default among others MusicBrainz, the Cover Art Archive, Deezer, ListenBrainz and sources of lyrics, with names and IDs, never with files. `discover: false` turns the suggestions off.
+- Kontor asks outside services about your music: by default among others MusicBrainz, the Cover Art Archive, Deezer, ListenBrainz and sources of lyrics, with names, IDs, track counts and lengths, never with files. `discover: false` turns the suggestions off.
 - Have a backup of your music. Navidrome may lose ratings and playlists when folders are renamed.
 
 ### Deutsch
@@ -60,5 +60,5 @@ Die erste Version. Kontor nimmt neue Musik und Hörbücher an, taggt und sortier
 - Voreingestellt ist `read_only: true`: Kontor ändert keine Musikdatei, bis du es ausschaltest. Solange listet und sucht der Eingang nur; Vorschau und Hochladen gibt es erst danach.
 - Den Papierkorb leerst nur du. Was du dort löschst, lässt sich nicht mehr zurücknehmen.
 - Kontor legt eine kleine versteckte Datei in Bibliothek und Eingang (`.kontor-library`, `.kontor-inbox`), um sie von einer nicht eingehängten Platte zu unterscheiden. Lass sie liegen.
-- Kontor fragt fremde Dienste nach deiner Musik: voreingestellt unter anderem MusicBrainz, Cover Art Archive, Deezer, ListenBrainz und Quellen für Liedtexte, mit Namen und IDs, nie mit Dateien. `discover: false` schaltet die Vorschläge ab.
+- Kontor fragt fremde Dienste nach deiner Musik: voreingestellt unter anderem MusicBrainz, Cover Art Archive, Deezer, ListenBrainz und Quellen für Liedtexte, mit Namen, IDs, Titelzahl und Längen, nie mit Dateien. `discover: false` schaltet die Vorschläge ab.
 - Halte eine Sicherung deiner Musik bereit. Navidrome kann Wertungen und Playlisten verlieren, wenn Ordner anders heißen.

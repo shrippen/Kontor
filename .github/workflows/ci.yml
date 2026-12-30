@@ -1,8 +1,8 @@
 # Public mirror: Gitea pushes every branch and tag here on each commit.
 # This runs the checks and reports them back to the commit on Gitea as
 # the status "github / test", where the pull requests live. main and
-# tags also publish the image to ghcr.io. There are no pull requests on
-# GitHub, so everything runs on push. Tests need no network and no real
+# tags also publish the image to ghcr.io, a tag the release on GitHub too.
+# There are no pull requests on GitHub, so everything runs on push. Tests need no network and no real
 # music.
 #
 # Needs the secret GITEA_TOKEN: a Gitea token with write access to the
