@@ -139,6 +139,8 @@ Behoben: #417
 - **Beleg:** `internal/web/static/renew.js:12`, `internal/web/static/places.js:9` und `:32`, `internal/web/static/swap.js:26` und `:222`; `internal/web/web.go:53-101`.
 
 ## Sicherheit
+Behoben: #403
+
 Sicherheitsaudit am 29.12.2026, Stand eb23b8c9. Geprüft wurden alle Eingänge und ihre Berechtigung, Anmeldung mit Passwort und OpenID Connect, HTTP-API und Tokens, Schutz vor fremden Webseiten, Ausgabe fremder Texte, die Skripte der Seiten, Hochladen samt ZIP, Bildern und Hörbüchern, Anhören, Zurückspielen der Datenbank, die Unterschiede der beiden Forks zum Original, Dockerfile und Workflow sowie bekannte Lücken in den Go-Modulen und den Paketen des Basis-Images. Geprüft wurde am Code und an einer lokalen Instanz mit erfundenen Daten. Nicht geprüft wurden ein Image von diesem Stand, die Skripte in einem echten Browser, ein echter Anmeldeanbieter, echte fremde Dienste, die Python-Pakete der Plugins und Überlast.
 
 ## Seit dem letzten Audit
