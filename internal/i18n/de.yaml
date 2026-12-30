@@ -2739,6 +2739,7 @@ problem.m4b.wrong: "Das zusammengefügte Hörbuch ist nicht wie geplant, Kontor 
 problem.plugin: "Ein Plugin hat nicht richtig gearbeitet. Versuch es später noch einmal; bleibt es dabei, aktualisier das Plugin."
 problem.plugin.says: "„%s“"
 problem.plugin.setup: "Ein Plugin ist nicht richtig eingerichtet. Was fehlt, steht unter „Meldung im Original“."
+problem.plugin.venv: "Das Python dieses Plugins liegt außerhalb seines Ordners. Leg die venv im Ordner des Plugins neu an, mit dem Python des Systems: python3 -m venv venv"
 problem.plugin.slow: "Das Plugin hat zu lange gebraucht. Versuch es später noch einmal."
 problem.plugin.version: "Das Plugin passt nicht zu dieser Version von Kontor. Aktualisier es."
 problem.plugin.odd: "Das Plugin hat etwas hinterlassen, das keine normale Datei ist. Kontor übernimmt es nicht."

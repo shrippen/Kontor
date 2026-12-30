@@ -74,9 +74,11 @@ var composedWordings = []wording{
 	says("problem.music.away", `no book is stored or taken back while the music is not there: (?P<cause>.+)`),
 	says("problem.catalogue", `the change is done, but the folder cannot be read`),
 	// What a plugin says is its own, even if it sounds like an error of Kontor.
-	says("problem.plugin.says", `the plugin reports: (?P<cmd>(?s:.+?))(?:; stderr: (?s:.*))?$`),
+	says("problem.plugin.says", `the plugin reports: (?P<cmd>[^;\s](?s:.*?))(?:; stderr: (?s:.*))?$`),
 	says("problem.plugin.setup", `plugin \S+: plugin\.yaml: `),
-	says("problem.plugin.setup", `plugin \S+ \S+: (?s:.*?)(?:executable file not found in|make the venv in|run \S+: no such file or directory)`),
+	says("problem.plugin.setup", `plugin \S+ \S+: exec: "`),
+	says("problem.plugin.setup", `plugin \S+ \S+: (?s:.*?)kontor: sandbox: run \S+: no such file or directory`),
+	says("problem.plugin.venv", `plugin \S+ \S+: (?s:.*?)kontor: sandbox: \S+ lies outside the plugin`),
 }
 
 // causeWordings are what the system says, also in the log of a program. They

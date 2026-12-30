@@ -320,13 +320,16 @@ func pluginCases() []saidAs {
 		"speaks another protocol version":                    "Aktualisier",
 		"the plugin left something that is no plain file: a": "keine normale Datei",
 		"ended without done":                                 "Plugin",
-		"plugin x auth: the plugin reports: nicht angemeldet; stderr: INFO start\nINFO api":        "„nicht angemeldet“",
-		"plugin x search: the plugin reports: the request failed":                                  "„the request failed“",
-		"plugin x: plugin.yaml: no command":                                                        "eingerichtet",
-		"plugin x auth: exec: \"dl\": executable file not found in $PATH":                          "eingerichtet",
-		"plugin x auth: ended without done; stderr: run /p/venv/bin/dl: no such file or directory": "eingerichtet",
-		"plugin x auth: the plugin reports: nicht angemeldet":                                      "„nicht angemeldet“",
-		"plugin x search: status 1: y":                                                             "Plugin",
+		"plugin x auth: the plugin reports: nicht angemeldet; stderr: INFO start\nINFO api":                         "„nicht angemeldet“",
+		"plugin x search: the plugin reports: the request failed":                                                   "„the request failed“",
+		"plugin x: plugin.yaml: no command":                                                                         "eingerichtet",
+		`plugin x describe: exec: "/config/plugins/x/run": stat /config/plugins/x/run: no such file or directory`:   "eingerichtet",
+		"plugin x auth: ended without done; stderr: kontor: sandbox: run /p/venv/bin/dl: no such file or directory": "eingerichtet",
+		"plugin x auth: ended without done; stderr: kontor: sandbox: /config/.pyenv/versions/3.12.8/bin/python3.12 lies outside the plugin folder and the system folders; make the ve…": "python3 -m venv",
+		"plugin x fetch: took too long; stderr: warn: ffprobe: executable file not found in $PATH":                                                                                      "zu lange gebraucht",
+		"plugin x fetch: the plugin reports: ; stderr: INFO":                                                                                                                            "nicht richtig gearbeitet",
+		"plugin x auth: the plugin reports: nicht angemeldet":                                                                                                                           "„nicht angemeldet“",
+		"plugin x search: status 1: y": "Plugin",
 	} {
 		cases = append(cases, saidAs{errors.New(words), want})
 	}

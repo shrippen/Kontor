@@ -2739,6 +2739,7 @@ problem.m4b.wrong: "The joined audiobook is not as planned, Kontor does not take
 problem.plugin: "A plugin did not work right. Try again later; if it stays so, update the plugin."
 problem.plugin.says: "“%s”"
 problem.plugin.setup: "A plugin is not set up right. What is missing is under “Original message”."
+problem.plugin.venv: "The Python of this plugin lies outside its folder. Make the venv anew in the folder of the plugin, with the Python of the system: python3 -m venv venv"
 problem.plugin.slow: "The plugin took too long. Try again later."
 problem.plugin.version: "The plugin does not fit this version of Kontor. Update it."
 problem.plugin.odd: "The plugin left something that is no plain file. Kontor does not take it."
