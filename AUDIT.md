@@ -148,6 +148,9 @@ Sicherheitsaudit am 29.12.2026, Stand eb23b8c9. Geprüft wurden alle Eingänge u
 ## Nachschau vor 0.1.0
 30.12.2026, Stand 4f1761ee: geprüft wurden alle Änderungen seit eb23b8c9 (#399, #402 bis #419), Wartbarkeit und Sicherheit. Kein Fund hielt das Release auf, keine Sicherheitslücke. Behoben: #421 (Zuordnungen gingen verloren, wenn der Eingang nicht eingehängt war; `/` im Namen einer Bibliothek; Zeitgrenze von `make test`). Der Rest steht in #422. Danach kamen nur #420 (zweiter Blick in den Eingang nach dem Start) und #421 dazu; beide sind klein und einzeln in ihren Reviews geprüft, ohne offenen Fund.
 
+## Nachschau vor 0.1.1
+30.12.2026, Stand 9be2d412: Seit 0.1.0 kamen nur #424 (drei Zeilen in einem Test) und #429 (nächtliche Prüfungen sperrten sich gegenseitig aus der Datenbank). Kein eigener Durchgang: beide sind klein, #429 wurde in drei Runden geprüft, ohne offenes **Wichtig**. Keine neue Eingabe, Berechtigung oder Verbindung nach außen. Offen und in #428 notiert: das Aufräumen lässt sich beim Beenden nicht abbrechen.
+
 ## Seit dem letzten Audit
 Nummern des Berichts vom 28.12.2026. Abgelehnt wurde keiner der Funde.
 
