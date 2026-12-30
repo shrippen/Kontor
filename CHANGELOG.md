@@ -3,7 +3,7 @@
 Die Release-Notes von Kontor, das Neueste zuerst. Der Abschnitt einer Version ist zugleich der
 Text ihres Releases auf Gitea.
 
-## [Unreleased]
+## [0.1.0] — 2026-12-30
 
 ### English
 
