@@ -8,7 +8,8 @@
            ├─ inbox-bulk                                        ├─ inbox-book
            └─ inbox-how                                         └─ inbox-album ── inbox-do
 
-     inbox-do ─── problems, match, state, files, inbox-there, inbox-plan, acts
+     inbox-do ─── problems, match, state, files, inbox-there, inbox-plan, then
+                  do-acts or inbox-nothing (nothing found), both with inbox-preview
 */ -}}
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div data-inbox="{{.Stamp}}"{{/*

@@ -123,7 +123,7 @@ Behoben: #415
 - **Zahlen im Menü erneuern:** einmal nach Reihenfolge, einmal nach Adresse, `internal/web/static/inbox.js:19-23`, `internal/web/static/swap.js:222-230`.
 
 ### 16. Die Seitenvorlagen packen ganze Blöcke in eine Zeile.
-Behoben: #419
+Behoben für den Eingang: #419. Die übrigen folgen, wenn sie ohnehin geändert werden.
 
 - **Was ist:** 18 Zeilen sind länger als 600 Zeichen, die längste hat 1.304. Die Vorlage des Eingangs wuchs seit dem letzten Audit von 22 auf 34 KB und wurde in 39 Commits geändert.
 - **Was es kostet:** Zwei Änderungen am selben Block stoßen fast immer zusammen, und im Vergleich ist kaum zu sehen, was sich geändert hat.
