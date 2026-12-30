@@ -3,6 +3,18 @@
 Die Release-Notes von Kontor, das Neueste zuerst. Der Abschnitt einer Version ist zugleich der
 Text ihres Releases auf Gitea und GitHub.
 
+## [Unreleased]
+
+### English
+
+#### Fixed
+- In a large library the nightly checks (damage, fingerprints, highs) no longer stop each other with "database is locked".
+
+### Deutsch
+
+#### Behoben
+- In einer großen Sammlung brechen sich die nächtlichen Prüfungen (Schäden, Fingerabdrücke, Höhen) nicht mehr gegenseitig mit „database is locked“ ab.
+
 ## [0.1.0] — 2026-12-30
 
 ### English

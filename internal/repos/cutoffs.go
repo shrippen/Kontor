@@ -1,13 +1,11 @@
 package repos
 
 import (
-	"database/sql"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
 
-	"kontor/internal/db"
 	"kontor/internal/model"
 )
 
@@ -18,26 +16,20 @@ const sameCut = "f.folder = c.folder AND f.name = c.name AND f.size = c.size AND
 // they are now (Z-10), by folder, with codec and rate and the length, and
 // forgets the measures of files that are gone.
 func (r *Albums) Uncut() ([]model.SongFile, error) {
-	var out []model.SongFile
-	err := db.Tx(r.db, func(tx *sql.Tx) error {
-		if _, err := tx.Exec("DELETE FROM cutoffs AS c WHERE NOT EXISTS (SELECT 1 FROM files f WHERE " + sameCut + ")"); err != nil {
-			return err
+	if err := forgetGone(r.db, "cutoffs AS c", sameCut); err != nil {
+		return nil, err
+	}
+	return collect(r.db, `SELECT f.folder, f.name, f.size, f.changed, t.codec, t.sample_rate, t.length_ms FROM tracks t
+		JOIN files f ON f.folder = t.folder AND f.name = t.name
+		WHERE NOT EXISTS (SELECT 1 FROM cutoffs c WHERE `+sameCut+`) ORDER BY f.folder, f.name`, nil, func(row scanner) (model.SongFile, error) {
+		var s model.SongFile
+		var changed, ms int64
+		if err := row.Scan(&s.Folder, &s.Name, &s.Size, &changed, &s.Codec, &s.SampleRate, &ms); err != nil {
+			return s, err
 		}
-		var err error
-		out, err = collect(tx, `SELECT f.folder, f.name, f.size, f.changed, t.codec, t.sample_rate, t.length_ms FROM tracks t
-			JOIN files f ON f.folder = t.folder AND f.name = t.name
-			WHERE NOT EXISTS (SELECT 1 FROM cutoffs c WHERE `+sameCut+`) ORDER BY f.folder, f.name`, nil, func(row scanner) (model.SongFile, error) {
-			var s model.SongFile
-			var changed, ms int64
-			if err := row.Scan(&s.Folder, &s.Name, &s.Size, &changed, &s.Codec, &s.SampleRate, &ms); err != nil {
-				return s, err
-			}
-			s.Length, s.Changed = time.Duration(ms)*time.Millisecond, time.Unix(0, changed)
-			return s, nil
-		})
-		return err
+		s.Length, s.Changed = time.Duration(ms)*time.Millisecond, time.Unix(0, changed)
+		return s, nil
 	})
-	return out, err
 }
 
 // SetCutoff keeps the measure of a file.
