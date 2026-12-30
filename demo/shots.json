@@ -23,7 +23,7 @@
         {"sleep": 15000},
         {"goto": "/eingang"},
         {"click": "li[data-item='preview/Noor Abendroth - Slow Light'] > details.actions > summary"},
-        {"click": "li[data-item='preview/Noor Abendroth - Slow Light'] summary:text-matches('^\\s*(Preview|Vorschau):', 'i')"},
+        {"click": "li[data-item='preview/Noor Abendroth - Slow Light'] summary:text-matches('[0-9]+ (tracks|Titel)')"},
         {"eval": "document.querySelector(\"li[data-item='preview/Noor Abendroth - Slow Light']\").scrollIntoView()"}
       ],
       "settle": 1500
