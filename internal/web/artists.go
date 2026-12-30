@@ -114,7 +114,7 @@ func (d watchedData) Asking() bool {
 }
 
 func (s *server) watchedPage(w http.ResponseWriter, r *http.Request) {
-	found, err := s.artists.Overview()
+	found, err := s.Artists.Overview()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -123,7 +123,7 @@ func (s *server) watchedPage(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	data := watchedData{Query: params.Get(queryField), All: len(found.Suggestions), Favourites: found.Favourites, Unread: found.Unread}
 	data.What, data.Whats = watchKind(params.Get(whatField)), whatChoices
-	data.Search = s.artists.Searched(data.What, data.Query)
+	data.Search = s.Artists.Searched(data.What, data.Query)
 	texts := newProfileTexts(langOf(r))
 	for _, profile := range found.Watched {
 		data.Watched = append(data.Watched, texts.row(profile))
@@ -150,7 +150,7 @@ type discographyData struct {
 }
 
 func (s *server) artistPage(w http.ResponseWriter, r *http.Request) {
-	found, err := s.artists.Discography(r.PathValue(idField))
+	found, err := s.Artists.Discography(r.PathValue(idField))
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -161,7 +161,7 @@ func (s *server) artistPage(w http.ResponseWriter, r *http.Request) {
 		data.Sections = missing(found.Sections)
 	}
 	if found.Kind == model.WatchArtist {
-		data.Portrait, err = s.library.Portrayable(found.ID)
+		data.Portrait, err = s.Library.Portrayable(found.ID)
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -190,7 +190,7 @@ func (s *server) watchArtists(w http.ResponseWriter, r *http.Request) {
 	for _, id := range r.PostForm[idField] {
 		picked = append(picked, model.Artist{ID: id, Name: r.PostForm.Get(namePrefix + id)})
 	}
-	s.goOn(w, r, watchedPath, s.artists.Watch(watchKind(r.PostForm.Get(whatField)), picked))
+	s.goOn(w, r, watchedPath, s.Artists.Watch(watchKind(r.PostForm.Get(whatField)), picked))
 }
 
 func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
@@ -200,7 +200,7 @@ func (s *server) searchArtist(w http.ResponseWriter, r *http.Request) {
 	query := strings.TrimSpace(r.PostFormValue(queryField))
 	what := watchKind(r.PostFormValue(whatField))
 	back := watchedPath + "?" + url.Values{queryField: {query}, whatField: {string(what)}}.Encode() + "#" + queryField
-	s.goOn(w, r, back, s.artists.AskSearch(what, query))
+	s.goOn(w, r, back, s.Artists.AskSearch(what, query))
 }
 
 func (s *server) hideRelease(w http.ResponseWriter, r *http.Request) {
@@ -217,7 +217,7 @@ func (s *server) hideRelease(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err == nil {
-		err = s.artists.Hide(id)
+		err = s.Artists.Hide(id)
 	}
 	s.goOn(w, r, back, err)
 }
@@ -225,7 +225,7 @@ func (s *server) hideRelease(w http.ResponseWriter, r *http.Request) {
 // besides is the address a view of the news goes on at once a release is
 // gone from it.
 func (s *server) besides(view, id string) (string, error) {
-	found, err := s.artists.Overview()
+	found, err := s.Artists.Overview()
 	if err != nil {
 		return "", err
 	}
@@ -244,7 +244,7 @@ func (s *server) besides(view, id string) (string, error) {
 // besidesWork is the same for the page of an artist, where only the releases
 // without a date can be hidden: it goes on among them.
 func (s *server) besidesWork(artist, look, id string) (string, error) {
-	found, err := s.artists.Discography(artist)
+	found, err := s.Artists.Discography(artist)
 	if err != nil {
 		return "", err
 	}
@@ -285,7 +285,7 @@ func (s *server) setProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kinds := slices.DeleteFunc(slices.Clone(kindChoices), func(kind string) bool { return !slices.Contains(r.PostForm[kindField], kind) })
-	s.goOn(w, r, watchedPath, s.artists.SetProfile(model.Watched{
+	s.goOn(w, r, watchedPath, s.Artists.SetProfile(model.Watched{
 		ID: r.PathValue(idField), Kinds: kinds, Since: r.PostForm.Get(sinceField),
 		Mode: model.WatchMode(r.PostForm.Get(modeField)), Quality: model.Quality(r.PostForm.Get(wantField)),
 	}))
@@ -305,17 +305,17 @@ func (s *server) fetchRelease(w http.ResponseWriter, r *http.Request) {
 	if view := r.PostFormValue(listField); view != "" {
 		back = newsView(view)
 	}
-	s.goOn(w, r, back+"#"+url.PathEscape(group), s.artists.Fetch(id, group))
+	s.goOn(w, r, back+"#"+url.PathEscape(group), s.Artists.Fetch(id, group))
 }
 
 // askReleases goes back to the artist's page, which shows how it went.
 func (s *server) askReleases(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue(idField)
-	s.goOn(w, r, artistsPath+"/"+url.PathEscape(id), s.artists.AskReleases(id))
+	s.goOn(w, r, artistsPath+"/"+url.PathEscape(id), s.Artists.AskReleases(id))
 }
 
 func (s *server) unwatch(w http.ResponseWriter, r *http.Request) {
-	s.goOn(w, r, watchedPath, s.artists.Unwatch(r.PathValue(idField)))
+	s.goOn(w, r, watchedPath, s.Artists.Unwatch(r.PathValue(idField)))
 }
 
 // goOn leads to a page after a form.

@@ -130,6 +130,8 @@ Behoben: #415
 - **Beleg:** `internal/web/templates/eingang.html:137`, `:202` und `:236`, `internal/web/templates/album.html:8` und `:17`, `internal/web/templates/parts.html:114`.
 
 ### 17. Einige Namen führen in die Irre.
+Behoben: #417
+
 - **Was ist:** In den Skripten heißen drei verschiedene Abläufe „renew“: die ganze Seite zeigen, eine Zeile ersetzen, Seite samt Menü einsetzen. „places“ steht einmal für Zeilen des Eingangs und einmal für Scrollpositionen. In der Weboberfläche tragen dieselben Dienste zwei Namen, etwa „Originals“ und „backup“; die Liste der Dienste steht dort zweimal, dazu eine Zeile zum Umkopieren.
 - **Was es kostet:** Wer sucht, landet leicht an der falschen Stelle. Ein neuer Dienst braucht drei Einträge.
 - **Vorschlag:** Die Abläufe nach dem benennen, was sie ersetzen, und die Weboberfläche das übergebene Bündel direkt benutzen lassen.

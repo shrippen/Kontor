@@ -54,12 +54,12 @@ func compareURL(folder string) string { return comparePath + escapePath(folder) 
 
 func (s *server) comparePage(w http.ResponseWriter, r *http.Request) {
 	folder := folderOf(r)
-	entry, err := s.library.Album(folder)
+	entry, err := s.Library.Album(folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	found, err := s.library.Comparison(folder)
+	found, err := s.Library.Comparison(folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -96,7 +96,7 @@ func (s *server) fetchCompared(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
-	if err := s.library.AskCompare(folder, r.PostFormValue(otherField)); err != nil {
+	if err := s.Library.AskCompare(folder, r.PostFormValue(otherField)); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -119,7 +119,7 @@ func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
 	if tag == "" {
 		tag, guard = r.PostFormValue(freeName), library.FreeField
 	}
-	if err := s.library.SetKept(folder, tag, guard); err != nil {
+	if err := s.Library.SetKept(folder, tag, guard); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -138,7 +138,7 @@ func (s *server) boxes(folder string, form url.Values) (cleared, ticked []string
 	if !form.Has(stampField) {
 		return nil, nil, nil // the form had no table
 	}
-	found, err := s.library.Comparison(folder)
+	found, err := s.Library.Comparison(folder)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -170,7 +170,7 @@ func (s *server) take(w http.ResponseWriter, r *http.Request) {
 			picked = append(picked, one)
 		}
 	}
-	err := s.library.AskTake(folder, r.PostForm.Get(stampField), picked)
+	err := s.Library.AskTake(folder, r.PostForm.Get(stampField), picked)
 	if errors.Is(err, library.ErrSame) {
 		http.Redirect(w, r, compareURL(folder)+"?"+sameKey, http.StatusSeeOther)
 		return

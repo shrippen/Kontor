@@ -90,7 +90,7 @@ func (s *server) askTwice(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.albumCare.AskTwice(); err != nil {
+	if err := s.AlbumCare.AskTwice(); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -127,11 +127,11 @@ func (s *server) removeTwice(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.ParseInt(r.PostFormValue(changeIDField), 10, 64)
 	picks, fields := pickedPairs(r.PostForm)
 	if r.PostFormValue("confirm") == confirmed {
-		s.toMany(w, r, s.albumCare.AskRemove(id, picks))
+		s.toMany(w, r, s.AlbumCare.AskRemove(id, picks))
 		return
 	}
 
-	removals, left, err := s.albumCare.Chosen(id, picks)
+	removals, left, err := s.AlbumCare.Chosen(id, picks)
 	if err == nil && len(removals) == 0 {
 		err = albumcare.ErrNonePicked
 	}

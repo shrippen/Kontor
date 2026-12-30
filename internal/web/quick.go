@@ -98,11 +98,11 @@ func (s *server) quickFind(lang i18n.Lang, data *quickData) error {
 	if data.Query == "" {
 		return nil
 	}
-	music, err := s.library.Quick(data.Query, quickCount)
+	music, err := s.Library.Quick(data.Query, quickCount)
 	if err != nil {
 		return err
 	}
-	shelved, err := s.books.Quick(data.Query, quickCount)
+	shelved, err := s.Books.Quick(data.Query, quickCount)
 	if err != nil {
 		return err
 	}
@@ -177,7 +177,7 @@ func bookGroup(shelved books.Found, text string) quickGroup {
 // quickPagesNow adds the shelf and the maintenance of each library of
 // audiobooks, if there are any, behind the general pages.
 func (s *server) quickPagesNow() []quickLink {
-	names := s.books.Names()
+	names := s.Books.Names()
 	if len(names) == 0 {
 		return quickPages
 	}

@@ -15,7 +15,7 @@ func (s *server) diagnosisRoutes(mux *http.ServeMux) {
 }
 
 func (s *server) diagnosisPage(w http.ResponseWriter, r *http.Request) {
-	text, err := s.health.Diagnose()
+	text, err := s.Health.Diagnose()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -24,7 +24,7 @@ func (s *server) diagnosisPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) diagnosisDownload(w http.ResponseWriter, r *http.Request) {
-	text, err := s.health.Diagnose()
+	text, err := s.Health.Diagnose()
 	if err != nil {
 		s.fail(w, r, err)
 		return

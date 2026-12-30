@@ -45,12 +45,12 @@ func rankOf(kind model.HintKind) int {
 func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("library")
 	// Asked first: a scan that ends meanwhile must not vouch for older findings.
-	gaps, err := s.care.Gaps(name)
+	gaps, err := s.Care.Gaps(name)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	read, err := s.care.Read(name)
+	read, err := s.Care.Read(name)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -61,9 +61,9 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 	for i := range hints {
 		byKind[hints[i].Kind] = append(byKind[hints[i].Kind], i)
 	}
-	data := careData{Library: name, Backup: s.backup.HasOriginals(), Gaps: gaps, Hints: len(hints), Findings: findings(model.BookHintKinds, byKind)}
+	data := careData{Library: name, Backup: s.Originals.HasOriginals(), Gaps: gaps, Hints: len(hints), Findings: findings(model.BookHintKinds, byKind)}
 	if len(hints) == 0 {
-		cards, err := s.books.Cards(name)
+		cards, err := s.Books.Cards(name)
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -71,7 +71,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		data.Empty = len(cards) == 0
 	}
 
-	if data.Blocks, err = s.books.Blocks(name); err != nil {
+	if data.Blocks, err = s.Books.Blocks(name); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -80,7 +80,7 @@ func (s *server) carePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	if data.Troubles, err = s.health.Troubles(); err != nil {
+	if data.Troubles, err = s.Health.Troubles(); err != nil {
 		s.fail(w, r, err)
 		return
 	}

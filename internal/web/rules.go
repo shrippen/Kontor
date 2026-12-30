@@ -43,13 +43,13 @@ func (d rulesData) FitsNow() int { return d.Albums - d.OffNow }
 func (d rulesData) Open() bool { return d.Done || d.Stale || d.Wrong != "" }
 
 func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
-	data, ok := s.startRules(w, r, s.library.RulesText)
+	data, ok := s.startRules(w, r, s.Library.RulesText)
 	if !ok {
 		return
 	}
 	// Rules that do not work have no examples; trying them says why.
 	var err error
-	data.Shown, err = s.library.Shown(data.Text)
+	data.Shown, err = s.Library.Shown(data.Text)
 	data.Counting = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Counting && !errors.Is(err, library.ErrRules) {
 		s.fail(w, r, err)
@@ -117,7 +117,7 @@ func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave
 func (s *server) saveRules(w http.ResponseWriter, r *http.Request) {
 	s.saveTried(w, r, ruleSave{
 		path:  rulesPath,
-		save:  s.library.SaveRules,
+		save:  s.Library.SaveRules,
 		tried: func(data rulesData) { s.showTried(w, r, data) },
 		show:  func(data rulesData) { s.render(w, r, "regeln", "rules.title", data) },
 	})
@@ -152,7 +152,7 @@ func (s *server) tried(w http.ResponseWriter, r *http.Request, data *rulesData, 
 
 // showTried shows what the rules of the form would do.
 func (s *server) showTried(w http.ResponseWriter, r *http.Request, data rulesData) {
-	found, err := s.library.Try(data.Text)
+	found, err := s.Library.Try(data.Text)
 	if !s.tried(w, r, &data, err) {
 		return
 	}

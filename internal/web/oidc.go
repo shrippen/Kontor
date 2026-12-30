@@ -56,12 +56,12 @@ func (s *server) oidcStart(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, http.StatusForbidden, errors.New(http.StatusText(http.StatusForbidden)))
 		return
 	}
-	if !s.auth.MayBegin(s.sender(r)) {
+	if !s.Auth.MayBegin(s.sender(r)) {
 		s.oidcProblem(w, r, auth.ErrThrottled)
 		return
 	}
 
-	address, value, err := s.auth.BeginOIDC(r.Context())
+	address, value, err := s.Auth.BeginOIDC(r.Context())
 	if err != nil {
 		s.oidcProblem(w, r, err)
 		return
@@ -82,15 +82,15 @@ func (s *server) oidcReturn(w http.ResponseWriter, r *http.Request) {
 
 	q := r.URL.Query()
 	if q.Has("error") {
-		s.oidcProblem(w, r, s.auth.DenyOIDC(value, q.Get("state"), q.Get("error")))
+		s.oidcProblem(w, r, s.Auth.DenyOIDC(value, q.Get("state"), q.Get("error")))
 		return
 	}
-	token, err := s.auth.FinishOIDC(r.Context(), value, q.Get("state"), q.Get("code"))
+	token, err := s.Auth.FinishOIDC(r.Context(), value, q.Get("state"), q.Get("code"))
 	if err != nil {
 		s.oidcProblem(w, r, err)
 		return
 	}
-	s.auth.Arrived(s.sender(r))
+	s.Auth.Arrived(s.sender(r))
 	enter(w, r, token)
 }
 
@@ -116,7 +116,7 @@ func (s *server) oidcProblem(w http.ResponseWriter, r *http.Request, err error) 
 		return
 	}
 
-	has, err := s.auth.HasPassword()
+	has, err := s.Auth.HasPassword()
 	if err != nil {
 		s.fail(w, r, err)
 		return

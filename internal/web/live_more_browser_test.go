@@ -58,7 +58,7 @@ func TestRunRenewsInBrowser(t *testing.T) {
 	// A run that is over, as the pages of the runs have it.
 	strip := func(typed string) {
 		b.eval(`document.getElementById("view").insertAdjacentHTML("beforeend", '<section id="run" data-scan="/stand" data-done="Fertig." data-lost="" data-of=""><div class="progress-bar"><i></i></div><span data-scan-text></span> <a href="/entdecken" data-scan-reload hidden>neu</a><form><button>stop</button></form></section>` + typed + `');
-			for (const src of ["live", "focus", "renew", "kontor"]) {
+			for (const src of ["live", "focus", "replacepage", "kontor"]) {
 				const s = document.createElement("script"); s.src = "/static/" + src + ".js"; s.async = false; document.body.append(s)
 			}`)
 	}

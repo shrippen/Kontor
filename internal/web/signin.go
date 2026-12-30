@@ -72,7 +72,7 @@ type signInData struct {
 
 // showSignIn renders the sign-in page with what it offers of a provider.
 func (s *server) showSignIn(w http.ResponseWriter, r *http.Request, status int, data signInData) {
-	name, door := s.auth.Provider()
+	name, door := s.Auth.Provider()
 	data.Provider, data.Nobody = name, door == auth.DoorNobody
 	s.renderAs(w, r, status, signInView, "signin.title", data)
 }
@@ -88,7 +88,7 @@ func (s *server) session(r *http.Request) (string, error) {
 	// Any of that name counts: a neighbour can put one of its own first,
 	// e.g. a subdomain over HTTP, which must not lock the owner out.
 	for _, cookie := range r.CookiesNamed(sessionName(r)) {
-		ok, err := s.auth.SignedIn(cookie.Value)
+		ok, err := s.Auth.SignedIn(cookie.Value)
 		if err != nil {
 			return "", err
 		}
@@ -113,7 +113,7 @@ func (s *server) signInPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	has, err := s.auth.HasPassword()
+	has, err := s.Auth.HasPassword()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -125,7 +125,7 @@ func (s *server) signIn(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	token, err := s.auth.SignIn(s.sender(r), r.PostFormValue("passwort"))
+	token, err := s.Auth.SignIn(s.sender(r), r.PostFormValue("passwort"))
 	if errors.Is(err, auth.ErrThrottled) {
 		s.showSignIn(w, r, http.StatusTooManyRequests, signInData{Throttled: true})
 		return
@@ -183,7 +183,7 @@ func unmark(w http.ResponseWriter, r *http.Request) {
 // endSession ends the sign-in of every cookie with this name and removes it.
 func (s *server) endSession(w http.ResponseWriter, r *http.Request, name string) error {
 	for _, cookie := range r.CookiesNamed(name) {
-		if err := s.auth.SignOut(cookie.Value); err != nil {
+		if err := s.Auth.SignOut(cookie.Value); err != nil {
 			return err
 		}
 	}

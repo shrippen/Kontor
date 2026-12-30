@@ -22,12 +22,12 @@ type lossyData struct {
 }
 
 func (s *server) lossyPage(w http.ResponseWriter, r *http.Request) {
-	rows, hidden, err := s.library.Lossy()
+	rows, hidden, err := s.Library.Lossy()
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	data := lossyData{All: len(rows), Hidden: hidden, Ready: s.fetch.Ready(), ReadOnly: s.fetch.ReadOnly()}
+	data := lossyData{All: len(rows), Hidden: hidden, Ready: s.Fetch.Ready(), ReadOnly: s.Fetch.ReadOnly()}
 	data.Rows, data.Listed = upkeepPage(r, lossyPath, "", rows)
 	s.render(w, r, "qualitaet", "lossy.title", data)
 }
@@ -36,9 +36,9 @@ func (s *server) hideLossy(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	s.goOn(w, r, lossyList, s.library.HideLossy(r.PostFormValue("folder")))
+	s.goOn(w, r, lossyList, s.Library.HideLossy(r.PostFormValue("folder")))
 }
 
 func (s *server) showLossy(w http.ResponseWriter, r *http.Request) {
-	s.goOn(w, r, lossyList, s.library.ShowLossy())
+	s.goOn(w, r, lossyList, s.Library.ShowLossy())
 }

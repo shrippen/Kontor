@@ -35,12 +35,12 @@ type revisedRow struct {
 
 func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 	// Asked first: a scan that ends meanwhile must not vouch for older rows.
-	gaps, err := s.library.Gaps()
+	gaps, err := s.Library.Gaps()
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	all, err := s.library.Revised()
+	all, err := s.Library.Revised()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -50,11 +50,11 @@ func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 		at := min(len(album.Changes), changesShown)
 		data.Rows = append(data.Rows, revisedRow{Revised: album, Shown: album.Changes[:at], Folded: album.Changes[at:]})
 	}
-	if data.Asked, data.Known, err = s.library.AskedRevised(); err != nil {
+	if data.Asked, data.Known, err = s.Library.AskedRevised(); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	if data.Hidden, err = s.library.HiddenRevised(); err != nil {
+	if data.Hidden, err = s.Library.HiddenRevised(); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -66,7 +66,7 @@ func (s *server) hideRevised(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.library.HideRevised(r.PostFormValue(folderField)); err != nil {
+	if err := s.Library.HideRevised(r.PostFormValue(folderField)); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -74,7 +74,7 @@ func (s *server) hideRevised(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) showRevised(w http.ResponseWriter, r *http.Request) {
-	if err := s.library.ShowRevised(); err != nil {
+	if err := s.Library.ShowRevised(); err != nil {
 		s.fail(w, r, err)
 		return
 	}

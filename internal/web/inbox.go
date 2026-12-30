@@ -58,7 +58,7 @@ func musicCoverAt(folder, sum string) string {
 }
 
 func (s *server) musicCover(w http.ResponseWriter, r *http.Request) {
-	thumb, err := s.inbox.Cover(r.URL.Query().Get(folderField))
+	thumb, err := s.Inbox.Cover(r.URL.Query().Get(folderField))
 	s.picture(w, r, thumb, err)
 }
 
@@ -80,7 +80,7 @@ func (s *server) planCover(w http.ResponseWriter, r *http.Request) {
 		notFound(w, r)
 		return
 	}
-	data, err := s.inbox.PlannedCover(id)
+	data, err := s.Inbox.PlannedCover(id)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -102,22 +102,22 @@ func (s *server) inboxPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.inbox.AskRecheck() // for the next look: the cause may be gone
-	s.books.AskRecheck()
+	s.Inbox.AskRecheck() // for the next look: the cause may be gone
+	s.Books.AskRecheck()
 	s.render(w, r, "eingang", "nav.inbox", view)
 }
 
 // inboxView is what the query asks to see, from the database and memory.
 func (s *server) inboxView(r *http.Request) (view inboxView, err error) {
-	results, err := s.inbox.Results()
+	results, err := s.Inbox.Results()
 	if err != nil {
 		return inboxView{}, err
 	}
-	novels, err := s.books.Arrivals()
+	novels, err := s.Books.Arrivals()
 	if err != nil {
 		return view, err
 	}
-	view = inboxView{Results: results, Shut: s.inbox.Shut(), Books: novels, Unready: s.books.Refused(), Libraries: s.books.Names()}
+	view = inboxView{Results: results, Shut: s.Inbox.Shut(), Books: novels, Unready: s.Books.Refused(), Libraries: s.Books.Names()}
 	view.Art = inboxArt(r.URL.Query().Get(artKey))
 	if view.Held, err = s.heldOf(r.URL.Query(), results); err != nil {
 		return view, err
@@ -128,17 +128,17 @@ func (s *server) inboxView(r *http.Request) (view inboxView, err error) {
 		}
 	}
 	view.QueueLimit = jobs.Limit
-	view.LeftOut = stillLeftOut(results, s.inbox.LeftOut())
+	view.LeftOut = stillLeftOut(results, s.Inbox.LeftOut())
 	for _, r := range results {
 		if r.Hit() {
 			view.Hits = append(view.Hits, r.Folder)
 		}
 	}
-	view.Pick = s.inbox.Writes()
-	view.Refused, view.Empty = s.inbox.Refused()
-	view.Stalled = s.inbox.Stalled()
-	view.Unlisted, err = s.inbox.Unlisted(results)
-	resting, unknown := s.inbox.Resting()
+	view.Pick = s.Inbox.Writes()
+	view.Refused, view.Empty = s.Inbox.Refused()
+	view.Stalled = s.Inbox.Stalled()
+	view.Unlisted, err = s.Inbox.Unlisted(results)
+	resting, unknown := s.Inbox.Resting()
 	if err := errors.Join(err, unknown); err != nil {
 		return view, err
 	}
@@ -173,7 +173,7 @@ func (s *server) heldOf(q url.Values, results []inbox.Result) (map[string]heldRo
 			continue
 		}
 		var err error
-		if row.left, row.into, err = s.inbox.Left(folder, row.change); err != nil {
+		if row.left, row.into, err = s.Inbox.Left(folder, row.change); err != nil {
 			return nil, err
 		}
 		held[folder] = row
@@ -208,7 +208,7 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	if join := r.PostFormValue(joinKey); join != "" {
 		mode, old = prepare.PreviewJoin, join
 	}
-	if err := s.inbox.AskPreview(r.PostFormValue("folder"), release, mode, old); err != nil {
+	if err := s.Inbox.AskPreview(r.PostFormValue("folder"), release, mode, old); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -226,7 +226,7 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.inbox.AskStore(r.PostFormValue("folder"), id); err != nil {
+	if err := s.Inbox.AskStore(r.PostFormValue("folder"), id); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -241,8 +241,8 @@ type shutLibrary struct {
 
 // shutBooks are the libraries of audiobooks that cannot be read in full.
 func (s *server) shutBooks() (out []shutLibrary, err error) {
-	for _, name := range s.books.Names() {
-		shut, err := s.books.Shut(name)
+	for _, name := range s.Books.Names() {
+		shut, err := s.Books.Shut(name)
 		if err != nil {
 			return nil, err
 		}
@@ -279,17 +279,17 @@ const manyLimit = 1 << 20
 // previewAll queues the preview of the chosen folders as their best
 // releases (E-11) and shows the page with how many were taken.
 func (s *server) previewAll(w http.ResponseWriter, r *http.Request) {
-	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskPreviews(foldersOf(plans)) })
+	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.Inbox.AskPreviews(foldersOf(plans)) })
 }
 
 // searchAll queues a new search of the chosen folders (W-01).
 func (s *server) searchAll(w http.ResponseWriter, r *http.Request) {
-	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.inbox.AskSearches(foldersOf(plans)) })
+	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) { return s.Inbox.AskSearches(foldersOf(plans)) })
 }
 
 // endRest lets sure albums and books be taken in by themselves again.
 func (s *server) endRest(w http.ResponseWriter, r *http.Request) {
-	if err := s.inbox.EndRest(); err != nil {
+	if err := s.Inbox.EndRest(); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -302,7 +302,7 @@ func (s *server) source(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.inbox.SetSource(r.PostFormValue("folder"), r.PostFormValue("source")); err != nil {
+	if err := s.Inbox.SetSource(r.PostFormValue("folder"), r.PostFormValue("source")); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -320,15 +320,15 @@ func (s *server) moveAll(w http.ResponseWriter, r *http.Request) {
 	s.shelveAll(w, r, shelveForm{
 		kind: shelveMove,
 		show: func(folders []string) ([]inbox.Shelving, error) {
-			return s.inbox.ShowMoves(folders, r.PostFormValue("lane"))
+			return s.Inbox.ShowMoves(folders, r.PostFormValue("lane"))
 		},
-		ask: func(folders []string) (int, int, error) { return s.inbox.AskMoves(folders, r.PostFormValue("lane")) },
+		ask: func(folders []string) (int, int, error) { return s.Inbox.AskMoves(folders, r.PostFormValue("lane")) },
 	})
 }
 
 // trashAll is moveAll for the trash.
 func (s *server) trashAll(w http.ResponseWriter, r *http.Request) {
-	s.shelveAll(w, r, shelveForm{kind: shelveTrash, show: s.inbox.ShowTrash, ask: s.inbox.AskTrash})
+	s.shelveAll(w, r, shelveForm{kind: shelveTrash, show: s.Inbox.ShowTrash, ask: s.Inbox.AskTrash})
 }
 
 // shelveKind says where chosen folders go.
@@ -354,7 +354,7 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := r.PostFormValue("folder")
 	if r.PostFormValue("confirm") != confirmed {
-		shown, err := s.inbox.ShowSplit(folder)
+		shown, err := s.Inbox.ShowSplit(folder)
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -362,7 +362,7 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{question: askSplit(shown), Stays: shown.Stays})
 		return
 	}
-	if err := s.inbox.AskSplit(folder, r.PostFormValue("seen")); err != nil {
+	if err := s.Inbox.AskSplit(folder, r.PostFormValue("seen")); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -391,7 +391,7 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 		return
 	}
 
-	fulls := s.inbox.Fulls()
+	fulls := s.Inbox.Fulls()
 	taken, skipped, err := form.ask(folders)
 	if err != nil {
 		s.fail(w, r, err)
@@ -414,9 +414,9 @@ func (s *server) storeAll(w http.ResponseWriter, r *http.Request) {
 	s.askAll(w, r, func(plans []inbox.Plan) (int, int, error) {
 		// The form is read by now: the one button for all names itself.
 		if r.PostForm.Get(onlyField) == onlyClean {
-			return s.inbox.AskCleanStores(plans)
+			return s.Inbox.AskCleanStores(plans)
 		}
-		return s.inbox.AskStores(plans)
+		return s.Inbox.AskStores(plans)
 	})
 }
 
@@ -425,7 +425,7 @@ func (s *server) askAll(w http.ResponseWriter, r *http.Request, ask func([]inbox
 	if !ok {
 		return
 	}
-	fulls := s.inbox.Fulls()
+	fulls := s.Inbox.Fulls()
 	taken, skipped, err := ask(plans)
 	if err != nil {
 		s.fail(w, r, err)
@@ -453,7 +453,7 @@ func chosen(w http.ResponseWriter, r *http.Request) (picks []string, plans []inb
 // and whether the queue's limit left some out, as Fulls grew since before.
 func (s *server) showTaken(w http.ResponseWriter, r *http.Request, taken, skipped int, before int64) {
 	query := url.Values{takenKey: {strconv.Itoa(taken)}, skippedKey: {strconv.Itoa(skipped)}}
-	if s.inbox.Fulls() != before {
+	if s.Inbox.Fulls() != before {
 		query.Set(fullKey, "1")
 	}
 	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)

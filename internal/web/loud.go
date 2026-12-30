@@ -51,13 +51,13 @@ func (s *server) soundRoutes(mux *http.ServeMux) {
 }
 
 func (s *server) loudPage(w http.ResponseWriter, r *http.Request) {
-	run := s.albumCare.LoudStatus()
-	data := loudData{Run: run, Can: s.albumCare.CanLoud(),
+	run := s.AlbumCare.LoudStatus()
+	data := loudData{Run: run, Can: s.AlbumCare.CanLoud(),
 		Ready: run.Count(albumcare.LoudReady), Same: run.Count(albumcare.LoudSame), Written: run.Count(albumcare.LoudWritten),
 		Unmeasured: run.Count(albumcare.LoudUnmeasured)}
 
-	data.Waits = s.albumCare.LoudSampleWaits()
-	if s.albumCare.CanLoudSample() {
+	data.Waits = s.AlbumCare.LoudSampleWaits()
+	if s.AlbumCare.CanLoudSample() {
 		data.Sample = albumcare.SampleSize
 	}
 
@@ -72,23 +72,23 @@ func (s *server) askLoudness(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostForm.Has(allAlbums) {
-		s.toLoud(w, r, s.albumCare.AskAllLoudness())
+		s.toLoud(w, r, s.AlbumCare.AskAllLoudness())
 		return
 	}
 	if r.PostForm.Has(restAlbums) {
-		s.toLoud(w, r, s.albumCare.AskLoudRest())
+		s.toLoud(w, r, s.AlbumCare.AskLoudRest())
 		return
 	}
 	folders := r.PostForm[folderField]
 	if r.PostForm.Has(pickedAlbums) {
-		picked, err := s.library.Picked()
+		picked, err := s.Library.Picked()
 		if err != nil {
 			s.fail(w, r, err)
 			return
 		}
 		folders = picked
 	}
-	s.toLoud(w, r, s.albumCare.AskLoudness(folders))
+	s.toLoud(w, r, s.AlbumCare.AskLoudness(folders))
 }
 
 func (s *server) writeLoudness(w http.ResponseWriter, r *http.Request) {
@@ -96,12 +96,12 @@ func (s *server) writeLoudness(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !r.PostForm.Has(sampleField) {
-		s.toLoud(w, r, s.albumCare.AskLoudWrite())
+		s.toLoud(w, r, s.AlbumCare.AskLoudWrite())
 		return
 	}
 
 	// A sample is looked at on the page of the run, as is what it left.
-	err := s.albumCare.AskLoudSample()
+	err := s.AlbumCare.AskLoudSample()
 	if errors.Is(err, library.ErrNoEdit) || errors.Is(err, albumcare.ErrNoLoud) || errors.Is(err, albumcare.ErrLoudBusy) {
 		err = nil // sent by a first click, or outdated
 	}
@@ -109,7 +109,7 @@ func (s *server) writeLoudness(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) stopLoudness(w http.ResponseWriter, r *http.Request) {
-	s.albumCare.StopLoudness()
+	s.AlbumCare.StopLoudness()
 	s.toLoud(w, r, nil)
 }
 
@@ -125,7 +125,7 @@ func (s *server) toLoud(w http.ResponseWriter, r *http.Request, err error) {
 
 // loudState is how far the run is, for the progress bar.
 func (s *server) loudState(w http.ResponseWriter, r *http.Request) {
-	run := s.albumCare.LoudStatus()
+	run := s.AlbumCare.LoudStatus()
 	out := scanState{Running: run.Measuring || run.Writing, Read: run.Done, Total: run.Total}
 	out.Err = told(langOf(r), run.Err)
 	answerState(w, out)

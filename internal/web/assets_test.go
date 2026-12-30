@@ -1,6 +1,7 @@
 package web
 
 import (
+	"html/template"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -15,19 +16,37 @@ import (
 // ones do not fit together. So every address names the version.
 func TestAssetsNameVersion(t *testing.T) {
 	address := regexp.MustCompile(`["'(]/static/[^"')]*`)
-	for name, page := range parse() {
-		var out strings.Builder
-		_ = page.Execute(&out, view{Page: name, Lang: i18n.German}) // what comes before the data is enough
-		found := address.FindAllString(out.String(), -1)
-		if len(found) == 0 {
-			t.Errorf("%s: no address", name)
-		}
-		for _, one := range found {
+	check := func(name, text string) {
+		for _, one := range address.FindAllString(text, -1) {
 			if !strings.HasSuffix(one, "?v="+build()) {
 				t.Errorf("%s: %s names no version", name, one)
 			}
 		}
 	}
+
+	// The text, as a page without data leaves out most of itself.
+	files, _ := fs.Glob(templateFiles, "templates/*.html")
+	for _, name := range files {
+		text, err := fs.ReadFile(versionedFS{templateFiles}, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(name, string(text))
+	}
+
+	// And that the pages are made of that text.
+	rendered := func(name string, page *template.Template, data any) {
+		var out strings.Builder
+		_ = page.Execute(&out, data) // what comes before the data is enough
+		if !strings.Contains(out.String(), "/static/") {
+			t.Errorf("%s: no address", name)
+		}
+		check(name, out.String())
+	}
+	for name, page := range parse() {
+		rendered(name, page, view{Page: name, Lang: i18n.German})
+	}
+	rendered("fehler", errorPageFrame(), errorView{Lang: i18n.German, Status: http.StatusNotFound})
 
 	// A script that fetches another one names it too.
 	scripts, _ := fs.Glob(static, "static/*.js")

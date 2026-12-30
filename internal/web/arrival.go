@@ -100,7 +100,7 @@ func (s *server) arrivalPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) arrivalOf(folder string) (arrivalData, error) {
-	found, err := s.books.Arrival(folder)
+	found, err := s.Books.Arrival(folder)
 	if err != nil {
 		return arrivalData{}, err
 	}
@@ -109,7 +109,7 @@ func (s *server) arrivalOf(folder string) (arrivalData, error) {
 		data.Fields[string(field)] = text // a template asks a map for strings only
 	}
 	data.Apart = books.Apart(data.Parts) && (data.Mix == nil || !data.Mix.Beside)
-	if data.State, err = s.books.Joining(folder); err != nil {
+	if data.State, err = s.Books.Joining(folder); err != nil {
 		return data, err
 	}
 	if found.Change != nil {
@@ -121,17 +121,17 @@ func (s *server) arrivalOf(folder string) (arrivalData, error) {
 func (s *server) arrivalCover(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get(folderField)
 	if sum := r.URL.Query().Get(pictureField); sum != "" {
-		thumb, err := s.books.OfferedCover(folder, sum)
+		thumb, err := s.Books.OfferedCover(folder, sum)
 		s.picture(w, r, thumb, err)
 		return
 	}
-	found, err := s.books.Arrival(folder)
+	found, err := s.Books.Arrival(folder)
 	s.picture(w, r, found.Thumb, err)
 }
 
 // arrivalState answers as /stand does, how far the preview is in percent.
 func (s *server) arrivalState(w http.ResponseWriter, r *http.Request) {
-	now, err := s.books.Joining(r.URL.Query().Get(folderField))
+	now, err := s.Books.Joining(r.URL.Query().Get(folderField))
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -142,7 +142,7 @@ func (s *server) arrivalState(w http.ResponseWriter, r *http.Request) {
 // previewBook keeps what the owner entered and queues the preview.
 func (s *server) previewBook(w http.ResponseWriter, r *http.Request) {
 	if folder, edits, ok := s.bookForm(w, r); ok {
-		s.toArrival(w, r, folder, s.books.AskPreview(folder, edits))
+		s.toArrival(w, r, folder, s.Books.AskPreview(folder, edits))
 	}
 }
 
@@ -156,7 +156,7 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 	folder := r.PostFormValue(folderField)
 	// A form without the fields asks for no more than the preview it names.
 	if edits, err := editsOf(r.PostForm); err == nil && len(edits) > 0 {
-		if err := s.books.Save(folder, edits); err != nil {
+		if err := s.Books.Save(folder, edits); err != nil {
 			s.refuseBook(w, r, folder, err)
 			return
 		}
@@ -169,9 +169,9 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostFormValue("confirm") == confirmed {
-		err = s.books.StoreMixed(folder, id, r.PostFormValue("seen"))
+		err = s.Books.StoreMixed(folder, id, r.PostFormValue("seen"))
 	} else {
-		err = s.books.AskStore(folder, id)
+		err = s.Books.AskStore(folder, id)
 	}
 	if errors.Is(err, books.ErrMixed) {
 		s.askMixed(w, r, folder)
@@ -187,7 +187,7 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 // askMixed shows what the files of a book name, and asks whether they are one.
 // Asked again after a yes, they name something else by now.
 func (s *server) askMixed(w http.ResponseWriter, r *http.Request, folder string) {
-	found, err := s.books.Arrival(folder)
+	found, err := s.Books.Arrival(folder)
 	if err != nil || found.Mix == nil || found.Change == nil {
 		s.toArrival(w, r, folder, err) // it changed just now
 		return
@@ -207,7 +207,7 @@ func (s *server) moveBook(w http.ResponseWriter, r *http.Request) {
 	}
 	folder, lane := r.PostFormValue(folderField), r.PostFormValue("lane")
 	if r.PostFormValue("confirm") != confirmed {
-		to, err := s.books.ShowLane(folder, lane)
+		to, err := s.Books.ShowLane(folder, lane)
 		if err != nil {
 			s.refuseBook(w, r, folder, err)
 			return
@@ -215,7 +215,7 @@ func (s *server) moveBook(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{question: askLane(folder, to)})
 		return
 	}
-	if err := s.books.AskLane(folder, lane); err != nil {
+	if err := s.Books.AskLane(folder, lane); err != nil {
 		s.refuseBook(w, r, folder, err)
 		return
 	}
@@ -228,13 +228,13 @@ func (s *server) stopBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue(folderField)
-	s.books.StopPreview(folder)
+	s.Books.StopPreview(folder)
 	edits, err := editsOf(r.PostForm)
 	if err != nil {
 		s.toArrival(w, r, folder, nil)
 		return
 	}
-	s.toArrival(w, r, folder, s.books.Save(folder, edits))
+	s.toArrival(w, r, folder, s.Books.Save(folder, edits))
 }
 
 func (s *server) toArrival(w http.ResponseWriter, r *http.Request, folder string, err error) {

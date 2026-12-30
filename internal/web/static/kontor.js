@@ -67,7 +67,7 @@ document.querySelectorAll("[data-scan]").forEach(function (strip) {
       bar.style.setProperty("--p", "100%");
       end(strip.dataset.done);
       // The result comes by itself; over what was typed, the button offers it.
-      if (result) await window.kontorRenew.renewFrom(result, strip.closest("#view"));
+      if (result) await window.kontorPage.replacePageFrom(result, strip.closest("#view"));
       return false;
     }
     track.classList.toggle("is-indeterminate", !state.total);

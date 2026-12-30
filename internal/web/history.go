@@ -62,9 +62,9 @@ func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 	run, _ := strconv.ParseInt(query.Get(ofRunField), 10, 64)
 	of := model.Batch{Library: query.Get(ofLibraryField), Run: run, Back: query.Has(ofBackField)}
 
-	list := s.history.Page
+	list := s.History.Page
 	if run > 0 {
-		list = func(page int) ([]history.Line, bool, error) { return s.history.PageOf(of, page) }
+		list = func(page int) ([]history.Line, bool, error) { return s.History.PageOf(of, page) }
 	}
 	lines, more, err := list(page)
 	if err != nil {
@@ -77,7 +77,7 @@ func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := historyData{Days: days(rows), ReadOnly: !s.history.Writes()}
+	data := historyData{Days: days(rows), ReadOnly: !s.History.Writes()}
 	if run > 0 && len(rows) > 0 {
 		data.Of = &rows[0]
 	}
@@ -103,7 +103,7 @@ func runLink(run history.Run) string {
 
 // daysOf lists the changes of an album.
 func (s *server) daysOf(folder string) ([]historyDay, error) {
-	lines, err := s.history.Of(folder)
+	lines, err := s.History.Of(folder)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func (s *server) changePage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data := changeData{historyRow: *row, Digest: digestOf(row.Change, row.View), ReadOnly: !s.history.Writes()}
+	data := changeData{historyRow: *row, Digest: digestOf(row.Change, row.View), ReadOnly: !s.History.Writes()}
 	if data.Run, err = s.runOf(row.Library, row.Change.Run); err != nil {
 		s.fail(w, r, err)
 		return
@@ -148,7 +148,7 @@ func (s *server) rowOf(id int64) (*historyRow, error) {
 	if id == 0 {
 		return nil, nil
 	}
-	entry, err := s.history.Entry(id)
+	entry, err := s.History.Entry(id)
 	if err != nil {
 		return nil, err
 	}
@@ -189,7 +189,7 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 		ask.Warn = append(ask.Warn, say{Key: "confirm.lane.auto"})
 	}
 	if action == history.ActionUndo {
-		newer, err := s.history.Newer(row.Entry)
+		newer, err := s.History.Newer(row.Entry)
 		if err == nil {
 			ask.Newer, err = s.rowOf(newer)
 		}
@@ -223,12 +223,12 @@ func noted(c model.Change) []said {
 func changePath(id int64) string { return historyPath + "/" + strconv.FormatInt(id, 10) }
 
 func (s *server) undo(w http.ResponseWriter, r *http.Request) {
-	s.askChange(w, r, history.ActionUndo, s.history.AskUndo)
+	s.askChange(w, r, history.ActionUndo, s.History.AskUndo)
 }
 
 // retry goes on taking back a stuck change.
 func (s *server) retry(w http.ResponseWriter, r *http.Request) {
-	s.askChange(w, r, history.ActionRetry, s.history.AskRetry)
+	s.askChange(w, r, history.ActionRetry, s.History.AskRetry)
 }
 
 // askChange shows the page that asks about the action; only its form, sent

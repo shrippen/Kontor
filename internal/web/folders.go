@@ -49,17 +49,17 @@ type foldersData struct {
 
 func (s *server) foldersPage(w http.ResponseWriter, r *http.Request) {
 	// Asked first: a scan that ends meanwhile must not vouch for older lists.
-	gaps, err := s.library.Gaps()
+	gaps, err := s.Library.Gaps()
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	tree, err := s.library.Tree(r.PathValue("folder"))
+	tree, err := s.Library.Tree(r.PathValue("folder"))
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	foreign, empty, err := s.library.Odd()
+	foreign, empty, err := s.Library.Odd()
 	if err != nil {
 		s.fail(w, r, err)
 		return

@@ -63,7 +63,7 @@ func selected(p model.Pairing) []int {
 }
 
 func (s *server) pairPage(w http.ResponseWriter, r *http.Request) {
-	view, err := s.inbox.Pairing(r.URL.Query().Get(folderField))
+	view, err := s.Inbox.Pairing(r.URL.Query().Get(folderField))
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -86,7 +86,7 @@ func (s *server) askPairing(w http.ResponseWriter, r *http.Request) {
 		release = r.PostFormValue(releaseKey)
 	}
 	folder := r.PostFormValue(folderField)
-	if err := s.inbox.AskPairing(folder, release); err != nil {
+	if err := s.Inbox.AskPairing(folder, release); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -122,7 +122,7 @@ func (s *server) pair(w http.ResponseWriter, r *http.Request) {
 	}
 
 	folder := r.PostFormValue(folderField)
-	err := s.inbox.Pair(folder, r.PostFormValue(releaseKey), chosen)
+	err := s.Inbox.Pair(folder, r.PostFormValue(releaseKey), chosen)
 	if err == nil {
 		http.Redirect(w, r, "/eingang", http.StatusSeeOther)
 		return
@@ -132,7 +132,7 @@ func (s *server) pair(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	view, err := s.inbox.Pairing(folder)
+	view, err := s.Inbox.Pairing(folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -145,7 +145,7 @@ func (s *server) unpair(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.inbox.Unpair(r.PostFormValue(folderField)); err != nil {
+	if err := s.Inbox.Unpair(r.PostFormValue(folderField)); err != nil {
 		s.fail(w, r, err)
 		return
 	}

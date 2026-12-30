@@ -74,7 +74,7 @@ func viewed(cards []model.Card, params url.Values, picked map[string]bool) []mod
 }
 
 func (s *server) pickedSet() (map[string]bool, error) {
-	folders, err := s.library.Picked()
+	folders, err := s.Library.Picked()
 	if err != nil {
 		return nil, err
 	}
@@ -166,12 +166,12 @@ func (s *server) pickAlbums(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) keepPick(form, params url.Values) error {
 	if form.Has(noneField) {
-		return s.library.DropPicked()
+		return s.Library.DropPicked()
 	}
 
 	folders, how := form["album"], form.Get(howField)
 	if form.Has(allField) {
-		cards, err := s.library.Cards()
+		cards, err := s.Library.Cards()
 		if err != nil {
 			return err
 		}
@@ -189,5 +189,5 @@ func (s *server) keepPick(form, params url.Values) error {
 	if how == markDrop {
 		mark = library.DropAlbums
 	}
-	return s.library.Pick(folders, mark)
+	return s.Library.Pick(folders, mark)
 }

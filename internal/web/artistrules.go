@@ -27,13 +27,13 @@ func (d *artistRulesData) listed(effects []library.ArtistEffect) {
 }
 
 func (s *server) artistRulesPage(w http.ResponseWriter, r *http.Request) {
-	form, ok := s.startRules(w, r, s.library.ArtistRulesText)
+	form, ok := s.startRules(w, r, s.Library.ArtistRulesText)
 	if !ok {
 		return
 	}
 	data := artistRulesData{rulesData: form}
 	// Rules that do not work have no table; trying them says why.
-	effects, err := s.library.TryArtists(data.Text)
+	effects, err := s.Library.TryArtists(data.Text)
 	if err != nil && !errors.Is(err, library.ErrRules) {
 		s.fail(w, r, err)
 		return
@@ -53,7 +53,7 @@ func (s *server) tryArtistRules(w http.ResponseWriter, r *http.Request) {
 func (s *server) saveArtistRules(w http.ResponseWriter, r *http.Request) {
 	s.saveTried(w, r, ruleSave{
 		path:  artistRulesPath,
-		save:  s.library.SaveArtistRules,
+		save:  s.Library.SaveArtistRules,
 		tried: func(data rulesData) { s.showArtistRules(w, r, artistRulesData{rulesData: data}) },
 		show: func(data rulesData) {
 			s.render(w, r, "namen", "artists.title", artistRulesData{rulesData: data})
@@ -63,7 +63,7 @@ func (s *server) saveArtistRules(w http.ResponseWriter, r *http.Request) {
 
 // showArtistRules shows which artists the rules of the form would meet.
 func (s *server) showArtistRules(w http.ResponseWriter, r *http.Request, data artistRulesData) {
-	effects, err := s.library.TryArtists(data.Text)
+	effects, err := s.Library.TryArtists(data.Text)
 	if !s.tried(w, r, &data.rulesData, err) {
 		return
 	}

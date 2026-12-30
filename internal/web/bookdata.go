@@ -58,7 +58,7 @@ func (s *server) bookForm(w http.ResponseWriter, r *http.Request) (folder string
 
 func (s *server) saveBook(w http.ResponseWriter, r *http.Request) {
 	if folder, edits, ok := s.bookForm(w, r); ok {
-		s.toArrival(w, r, folder, s.books.Save(folder, edits))
+		s.toArrival(w, r, folder, s.Books.Save(folder, edits))
 	}
 }
 
@@ -67,9 +67,9 @@ func (s *server) searchBook(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	search := s.books.AskSearch
+	search := s.Books.AskSearch
 	if model.BookService(r.PostForm.Get(searchAt)) == model.FromMusicBrainz {
-		search = s.books.AskReleaseSearch
+		search = s.Books.AskReleaseSearch
 	}
 	s.toData(w, r, folder, search(folder, edits))
 }
@@ -81,10 +81,10 @@ func (s *server) fetchBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if release := r.PostForm.Get(releaseField); release != "" {
-		s.toData(w, r, folder, s.books.AskRelease(folder, edits, release))
+		s.toData(w, r, folder, s.Books.AskRelease(folder, edits, release))
 		return
 	}
-	s.toData(w, r, folder, s.books.AskBook(folder, edits, r.PostForm.Get(hitField)))
+	s.toData(w, r, folder, s.Books.AskBook(folder, edits, r.PostForm.Get(hitField)))
 }
 
 func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
@@ -98,7 +98,7 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 			picks.From[books.BookField(field)] = books.Source(r.PostForm.Get(name))
 		}
 	}
-	newer, err := s.books.Take(folder, edits, picks)
+	newer, err := s.Books.Take(folder, edits, picks)
 	if err != nil || len(newer) == 0 {
 		s.toArrival(w, r, folder, err)
 		return
@@ -113,7 +113,7 @@ func (s *server) takeBook(w http.ResponseWriter, r *http.Request) {
 // ownBook gives the cover or the chapters of the files back.
 func (s *server) ownBook(w http.ResponseWriter, r *http.Request) {
 	if folder, edits, ok := s.bookForm(w, r); ok {
-		s.toArrival(w, r, folder, s.books.TakeOwn(folder, edits, r.PostForm.Get(seenField), books.BookField(r.PostForm.Get("was"))))
+		s.toArrival(w, r, folder, s.Books.TakeOwn(folder, edits, r.PostForm.Get(seenField), books.BookField(r.PostForm.Get("was"))))
 	}
 }
 

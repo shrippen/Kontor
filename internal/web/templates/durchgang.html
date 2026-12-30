@@ -17,7 +17,7 @@
   <noscript><p><a href="{{.Here}}">{{t $l "edit.reload"}}</a></p></noscript>
   {{if eq .Stage "running"}}<form method="post" action="/durchgang/stopp"><button class="btn btn-outline btn-sm">{{t $l "many.stop"}}</button></form>{{end}}
 </section>
-{{template "renew-js"}}<script src="/static/kontor.js" defer></script>
+{{template "replacepage-js"}}<script src="/static/kontor.js" defer></script>
 {{else if and (eq .Stage "planned") (eq .Purpose "twice")}}
 {{template "twice-preview" (list $l .)}}
 {{else if and (eq .Stage "planned") (eq .Purpose "move")}}

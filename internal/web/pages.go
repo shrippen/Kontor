@@ -77,7 +77,7 @@ type recent struct {
 func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 	// Asked first, as on the maintenance page: a scan that ends meanwhile must
 	// not vouch for older numbers.
-	music, err := s.library.Gaps()
+	music, err := s.Library.Gaps()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -88,7 +88,7 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cards, err := s.library.Cards()
+	cards, err := s.Library.Cards()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -98,13 +98,13 @@ func (s *server) shelf(w http.ResponseWriter, r *http.Request) {
 	if _, ok := tints[tint]; !ok {
 		tint = "cover"
 	}
-	latest, novels, err := s.books.Latest(recentCount)
+	latest, novels, err := s.Books.Latest(recentCount)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	// Only the news tile hangs on it: the page opens without what it says.
-	doubt, err := s.artists.Doubt()
+	doubt, err := s.Artists.Doubt()
 	if err != nil {
 		slog.Error("start page without the doubts about the news", "err", err)
 		doubt = watch.Doubt{Unread: true}
@@ -222,7 +222,7 @@ type wallData struct {
 }
 
 func (s *server) wall(w http.ResponseWriter, r *http.Request) {
-	cards, err := s.library.Cards()
+	cards, err := s.Library.Cards()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -239,7 +239,7 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 	list := found(cards, params, picked)
 	shown, part := cutList(list, pageSize, pageAddress(params, pageField, ""))
 	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(list), Cards: marked(shown, picked), Pick: wallPickOf(params, picked), Back: part.Back, More: part.More}
-	data.Pick.Loud = s.albumCare.CanLoud()
+	data.Pick.Loud = s.AlbumCare.CanLoud()
 	data.Pick.Unseen = len(picked) - pickedAmong(data.Cards)
 	data.Decades, data.Qualities, data.Words = facets(cards, params, picked)
 	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != "", data.Pick.Only} {

@@ -283,7 +283,7 @@ func (s *server) inboxFace(row *historyRow) error {
 	if folder == "" {
 		return nil
 	}
-	color, sum, err := s.inbox.CoverOf(folder)
+	color, sum, err := s.Inbox.CoverOf(folder)
 	if err != nil || color == "" {
 		return err
 	}
@@ -337,9 +337,9 @@ func (s *server) firsts(rows []historyRow) error {
 // canBack says whether a run of a library can be taken back now.
 func (s *server) canBack(library string) bool {
 	if library == model.MusicLibrary {
-		return s.albumCare.CanBack()
+		return s.AlbumCare.CanBack()
 	}
-	return s.care.CanBack(library)
+	return s.Care.CanBack(library)
 }
 
 // homeOf is the folder of the library the album or book of a change is in, as
@@ -384,9 +384,9 @@ func isOf(face model.Face, e history.Entry) bool {
 
 func (s *server) faces(library string, folders []string) (map[string]model.Face, error) {
 	if library == model.MusicLibrary {
-		return s.library.Faces(folders)
+		return s.Library.Faces(folders)
 	}
-	return s.books.Faces(library, folders)
+	return s.Books.Faces(library, folders)
 }
 
 // coverAt is the address of the small cover of an album, or of a book of library.

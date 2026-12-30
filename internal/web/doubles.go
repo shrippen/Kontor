@@ -37,19 +37,19 @@ func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	// The service cuts the list; behind its end it is asked again for the last page.
 	at := rowAddress(r.URL.Query(), base, "")
-	found, err := s.library.Doubles(list, at.value(), doublesShown)
+	found, err := s.Library.Doubles(list, at.value(), doublesShown)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	part := window(found.Total, doublesShown, at)
 	if found.Total > 0 && at.value() >= found.Total {
-		if found, err = s.library.Doubles(list, part.From-1, doublesShown); err != nil {
+		if found, err = s.Library.Doubles(list, part.From-1, doublesShown); err != nil {
 			s.fail(w, r, err)
 			return
 		}
 	}
-	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.albumCare.CanBack(), ReadOnly: !s.history.Writes(), Back: part.Back, More: part.More}
+	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.AlbumCare.CanBack(), ReadOnly: !s.History.Writes(), Back: part.Back, More: part.More}
 	for _, group := range found.Groups {
 		data.Heard = append(data.Heard, versionsOf(group))
 	}
@@ -79,11 +79,11 @@ func copyName(file model.DoubleTrack) string {
 }
 
 func (s *server) hideDoubles(w http.ResponseWriter, r *http.Request) {
-	s.listDoubles(w, r, s.library.HideDoubles, doublesPath)
+	s.listDoubles(w, r, s.Library.HideDoubles, doublesPath)
 }
 
 func (s *server) showDoubles(w http.ResponseWriter, r *http.Request) {
-	s.listDoubles(w, r, s.library.ShowDoubles, doublesPath+"?"+hiddenQuery+"=1")
+	s.listDoubles(w, r, s.Library.ShowDoubles, doublesPath+"?"+hiddenQuery+"=1")
 }
 
 // listDoubles moves the group the form names to the other list, and shows the

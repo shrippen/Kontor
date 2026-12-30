@@ -99,13 +99,13 @@ func (s *server) api() http.Handler {
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		secret, _ := strings.CutPrefix(r.Header.Get("Authorization"), bearer)
-		may, err := s.auth.TokenMay(secret)
+		may, err := s.Auth.TokenMay(secret)
 		if err != nil {
 			apiFail(w, err)
 			return
 		}
 		serve, ok := routes[may]
-		if !ok && secret != "" && !s.auth.MayMiss(s.sender(r)) {
+		if !ok && secret != "" && !s.Auth.MayMiss(s.sender(r)) {
 			apiError(w, http.StatusTooManyRequests, "too many wrong tokens; try again later")
 			return
 		}

@@ -43,18 +43,18 @@ type spellingsData struct {
 func (s *server) spellingsPage(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	kind := kindOf(params.Get(kindParam))
-	data := spellingsData{Kind: kind, Can: s.albumCare.CanBack(), Same: params.Has(sameKey)}
+	data := spellingsData{Kind: kind, Can: s.AlbumCare.CanBack(), Same: params.Has(sameKey)}
 	for _, one := range []model.NameKind{model.NameArtist, model.NameGenre} {
 		data.Kinds = append(data.Kinds, look{Text: "spell." + string(one), Link: spellingsPath + "?" + kindParam + "=" + string(one), On: one == kind})
 	}
 
 	data.Hidden = params.Has(hiddenKey)
 	var err error
-	if data.Apart, err = s.albumCare.Apart(kind); err != nil {
+	if data.Apart, err = s.AlbumCare.Apart(kind); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	found, err := s.albumCare.Spellings()
+	found, err := s.AlbumCare.Spellings()
 	data.Reading = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Reading {
 		s.fail(w, r, err)
@@ -83,7 +83,7 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 	kind, names := kindOf(r.PostForm.Get(kindParam)), r.PostForm[spelledField]
 	back := spellingsPath + "?" + kindParam + "=" + string(kind)
 	if r.PostForm.Has(rejoinField) {
-		if err := s.albumCare.Rejoin(kind, names); err != nil {
+		if err := s.AlbumCare.Rejoin(kind, names); err != nil {
 			s.fail(w, r, err)
 			return
 		}
@@ -91,7 +91,7 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostForm.Has(apartField) {
-		if err := s.albumCare.KeepApart(kind, names); err != nil {
+		if err := s.AlbumCare.KeepApart(kind, names); err != nil {
 			s.fail(w, r, err)
 			return
 		}
@@ -103,7 +103,7 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 	if to == "" {
 		to = r.PostForm.Get(validField)
 	}
-	err := s.albumCare.AskMerge(kind, names, to)
+	err := s.AlbumCare.AskMerge(kind, names, to)
 	if errors.Is(err, library.ErrSame) {
 		http.Redirect(w, r, back+"&"+sameKey, http.StatusSeeOther)
 		return

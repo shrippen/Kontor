@@ -83,7 +83,7 @@ func apiPlacesOf(places []healthsrv.Place) []apiPlace {
 }
 
 func (s *server) apiHealth(w http.ResponseWriter, _ *http.Request) {
-	r, err := s.health.Report()
+	r, err := s.Health.Report()
 	if err != nil {
 		apiFail(w, err)
 		return

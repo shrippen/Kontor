@@ -115,7 +115,7 @@ func tracksOf(d model.Draft) int {
 
 func (s *server) entryPage(w http.ResponseWriter, r *http.Request) {
 	folder := r.URL.Query().Get(folderField)
-	page, err := s.waiting.Page(folder)
+	page, err := s.Waiting.Page(folder)
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -150,7 +150,7 @@ func (s *server) openEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue(folderField)
-	s.toEntry(w, r, folder, s.waiting.Open(folder))
+	s.toEntry(w, r, folder, s.Waiting.Open(folder))
 }
 
 func (s *server) readEntry(w http.ResponseWriter, r *http.Request) {
@@ -158,7 +158,7 @@ func (s *server) readEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue(folderField)
-	s.toEntry(w, r, folder, s.waiting.AskRead(folder))
+	s.toEntry(w, r, folder, s.Waiting.AskRead(folder))
 }
 
 // keepEntry says that the draft fits the changed files of its folder.
@@ -167,7 +167,7 @@ func (s *server) keepEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue(folderField)
-	s.toEntry(w, r, folder, s.waiting.Keep(folder))
+	s.toEntry(w, r, folder, s.Waiting.Keep(folder))
 }
 
 func (s *server) toEntry(w http.ResponseWriter, r *http.Request, folder string, err error) {
@@ -183,7 +183,7 @@ func (s *server) saveEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostForm.Get(folderField)
-	s.toEntry(w, r, folder, s.waiting.Save(folder, draftOf(r.PostForm)))
+	s.toEntry(w, r, folder, s.Waiting.Save(folder, draftOf(r.PostForm)))
 }
 
 // draftOf reads the form: "0.titel" is the title of the first disc,
@@ -210,7 +210,7 @@ func (s *server) askDiscogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue(folderField)
-	s.toEntry(w, r, folder, s.waiting.AskDiscogs(folder, r.PostFormValue("adresse")))
+	s.toEntry(w, r, folder, s.Waiting.AskDiscogs(folder, r.PostFormValue("adresse")))
 }
 
 func (s *server) takeSources(w http.ResponseWriter, r *http.Request) {
@@ -224,7 +224,7 @@ func (s *server) takeSources(w http.ResponseWriter, r *http.Request) {
 			from[waiting.Field(field)] = r.PostForm.Get(name)
 		}
 	}
-	s.toEntry(w, r, folder, s.waiting.Take(folder, from))
+	s.toEntry(w, r, folder, s.Waiting.Take(folder, from))
 }
 
 func (s *server) forgetSource(w http.ResponseWriter, r *http.Request) {
@@ -232,7 +232,7 @@ func (s *server) forgetSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue(folderField)
-	s.toEntry(w, r, folder, s.waiting.Forget(folder, r.PostFormValue("ort")))
+	s.toEntry(w, r, folder, s.Waiting.Forget(folder, r.PostFormValue("ort")))
 }
 
 // bookmarklet is a function that reads VGMdb's page and opens Kontor's.
@@ -248,7 +248,7 @@ type vgmdbData struct {
 // vgmdbPage offers the bookmarklet, and takes what it brings: that stands
 // behind the "#" of the address, so only the owner's click sends it on.
 func (s *server) vgmdbPage(w http.ResponseWriter, r *http.Request) {
-	folders, err := s.waiting.Drafts()
+	folders, err := s.Waiting.Drafts()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -262,5 +262,5 @@ func (s *server) addVGMdb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue(folderField)
-	s.toEntry(w, r, folder, s.waiting.AddVGMdb(folder, r.PostFormValue("daten")))
+	s.toEntry(w, r, folder, s.Waiting.AddVGMdb(folder, r.PostFormValue("daten")))
 }

@@ -93,7 +93,7 @@ type albumData struct {
 func (d albumData) Awaits() bool { return historyData{Days: d.History}.Awaits() }
 
 func (s *server) album(w http.ResponseWriter, r *http.Request) {
-	entry, err := s.library.Album(folderOf(r))
+	entry, err := s.Library.Album(folderOf(r))
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -104,8 +104,8 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	if !slices.Contains(tabs, data.Tab) {
 		data.Tab = tabs[0]
 	}
-	data.Better = s.fetch.CanImprove(entry)
-	data.Loud = s.albumCare.CanLoud()
+	data.Better = s.Fetch.CanImprove(entry)
+	data.Loud = s.AlbumCare.CanLoud()
 	track, _ := strconv.Atoi(params.Get("titel"))
 	if track < 0 || track >= len(entry.Tracks) {
 		track = 0
@@ -114,7 +114,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	data.Queue = soundsOf(entry)
 
 	if len(entry.Tracks) > 0 && data.Tab == lyricsTab {
-		draft, err := s.lyrics.Draft(entry.Album.Folder, entry.Tracks[track].Name)
+		draft, err := s.Lyrics.Draft(entry.Album.Folder, entry.Tracks[track].Name)
 		if err != nil {
 			s.fail(w, r, err)
 			return
@@ -127,7 +127,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	data.Mixed = mixed(entry)
 	data.Tags, data.Own = tagsOf(entry.Tracks)
 	data.Art = art{Folder: entry.Album.Folder}
-	if thumb, err := s.library.Thumb(entry.Album.Folder); err == nil && len(thumb) > 0 {
+	if thumb, err := s.Library.Thumb(entry.Album.Folder); err == nil && len(thumb) > 0 {
 		data.Art.Color = shownCover
 	}
 	for _, t := range entry.Tracks {
@@ -149,24 +149,24 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 
 // twiceHere says whether the album is offered to be compared with its double.
 func (s *server) twiceHere(folder string) (bool, error) {
-	if !s.albumCare.CanBack() {
+	if !s.AlbumCare.CanBack() {
 		return false, nil
 	}
-	hints, err := s.library.Hints()
+	hints, err := s.Library.Hints()
 	return slices.ContainsFunc(hints, func(h model.Hint) bool { return h.Kind == model.HintTwin && h.Card.Folder == folder }), err
 }
 
 // pastOf reads what the history tells of the album.
 func (s *server) pastOf(data *albumData) (err error) {
 	folder := data.Entry.Album.Folder
-	if data.Origin, err = s.history.OriginOf(folder); err != nil {
+	if data.Origin, err = s.History.OriginOf(folder); err != nil {
 		return err
 	}
 	data.Sources = bySource(data.Origin.Report)
 	if data.Tab != historyTab {
 		return nil
 	}
-	data.ReadOnly = !s.history.Writes()
+	data.ReadOnly = !s.History.Writes()
 	data.History, err = s.daysOf(folder)
 	return err
 }

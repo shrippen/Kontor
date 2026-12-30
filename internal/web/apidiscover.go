@@ -49,7 +49,7 @@ const (
 )
 
 func (s *server) apiDiscover(w http.ResponseWriter, _ *http.Request) {
-	found, err := s.finds.Overview()
+	found, err := s.Finds.Overview()
 	if err != nil {
 		apiFail(w, err)
 		return
@@ -64,7 +64,7 @@ func (s *server) apiDiscover(w http.ResponseWriter, _ *http.Request) {
 
 // apiSimilar lists the artists the collection lacks, the best first.
 func (s *server) apiSimilar(w http.ResponseWriter, r *http.Request) {
-	found, err := s.finds.Overview()
+	found, err := s.Finds.Overview()
 	if err != nil {
 		apiFail(w, err)
 		return
@@ -82,7 +82,7 @@ func (s *server) apiSimilar(w http.ResponseWriter, r *http.Request) {
 
 // apiMissing lists the studio albums lacking of the collection's artists.
 func (s *server) apiMissing(w http.ResponseWriter, r *http.Request) {
-	found, err := s.finds.Overview()
+	found, err := s.Finds.Overview()
 	if err != nil {
 		apiFail(w, err)
 		return

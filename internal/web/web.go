@@ -40,26 +40,8 @@ const HealthPath = "/healthz"
 const coverAge = "private, max-age=3600"
 
 type server struct {
-	library   *library.Service
-	albumCare *albumcare.Service
-	books     *books.Service
-	care      *bookcare.Care // of the shelves of books
-	backup    *originals.Service
-	inbox     *inbox.Service
-	history   *history.Service
-	artists   *watch.Service
-	fetch     *fetch.Service
-	waiting   *waiting.Service
-	lyrics    *lyrics.Service
-	auth      *auth.Service
-	counts    *menu.Service
-	health    *healthsrv.Service
-	finds     *discover.Service // nothing the library lacks is looked for by others
-	volumes   *volumes.Service
-	runs      Runs
-	chores    func() []model.Chore // at work now
-	trusted   []netip.Prefix       // proxies whose X-Forwarded-For counts
-	pages     map[string]*template.Template
+	Parts
+	pages map[string]*template.Template
 }
 
 // Parts are what the pages are made of.
@@ -67,7 +49,7 @@ type Parts struct {
 	Library   *library.Service
 	AlbumCare *albumcare.Service
 	Books     *books.Service
-	Care      *bookcare.Care
+	Care      *bookcare.Care // of the shelves of books
 	Originals *originals.Service
 	Inbox     *inbox.Service
 	History   *history.Service
@@ -78,16 +60,16 @@ type Parts struct {
 	Auth      *auth.Service
 	Counts    *menu.Service
 	Health    *healthsrv.Service
-	Finds     *discover.Service
-	Volumes   *volumes.Service // of series of audiobooks
-	Trusted   []netip.Prefix   // proxies that may name the sender of a request
+	Finds     *discover.Service // nothing the library lacks is looked for by others
+	Volumes   *volumes.Service  // of series of audiobooks
+	Trusted   []netip.Prefix    // proxies that may name the sender of a request
 	Runs      Runs
 	Chores    func() []model.Chore // the runs of Kontor itself that are at work
 }
 
 // Handler returns all routes.
 func Handler(p Parts) http.Handler {
-	s := &server{library: p.Library, albumCare: p.AlbumCare, books: p.Books, care: p.Care, backup: p.Originals, inbox: p.Inbox, history: p.History, artists: p.Artists, fetch: p.Fetch, waiting: p.Waiting, lyrics: p.Lyrics, auth: p.Auth, counts: p.Counts, health: p.Health, finds: p.Finds, volumes: p.Volumes, trusted: p.Trusted, runs: p.Runs, chores: p.Chores, pages: parse()}
+	s := &server{Parts: p, pages: parse()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -259,20 +241,20 @@ func (s *server) render(w http.ResponseWriter, r *http.Request, page, title stri
 // renderAs is render with another status; the status goes out after the
 // headers, else the browser gets gzip without being told.
 func (s *server) renderAs(w http.ResponseWriter, r *http.Request, status int, page, title string, data any) {
-	s.show(w, r, status, view{Page: page, Title: title, Data: data, Scan: s.library.Progress()})
+	s.show(w, r, status, view{Page: page, Title: title, Data: data, Scan: s.Library.Progress()})
 }
 
 // shutIn are the folders nobody may look into, of the music for "".
 func (s *server) shutIn(library string) (model.Shut, error) {
 	if library == "" {
-		return s.library.Shut()
+		return s.Library.Shut()
 	}
-	return s.books.Shut(library)
+	return s.Books.Shut(library)
 }
 
 // show writes a page; it fills in what all have in common.
 func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view) {
-	v.Lang, v.Books = langOf(r), s.books.Names()
+	v.Lang, v.Books = langOf(r), s.Books.Names()
 	shut, err := s.shutIn(v.Shelf)
 	if err != nil {
 		s.fail(w, r, err)
@@ -317,7 +299,7 @@ func (s *server) count(v *view) {
 	case menuInbox, menuNews, menuUpkeep:
 		need = menu.Exactly
 	}
-	counts, err := s.counts.Counts(need)
+	counts, err := s.Counts.Counts(need)
 	if err != nil {
 		slog.Error("menu without numbers", "err", err)
 		return
@@ -333,7 +315,7 @@ var statusOf = map[model.Kind]int{
 }
 
 func (s *server) cover(w http.ResponseWriter, r *http.Request) {
-	thumb, err := s.library.Thumb(folderOf(r))
+	thumb, err := s.Library.Thumb(folderOf(r))
 	s.picture(w, r, thumb, err)
 }
 

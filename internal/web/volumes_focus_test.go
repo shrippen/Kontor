@@ -42,11 +42,11 @@ func TestVolumesFocusInBrowser(t *testing.T) {
 	const apart = `[...document.querySelectorAll("#view .volumes summary")].find((s) => s.textContent.trim() === "Sammelbände und ohne Nummer")`
 	b.wait(apart + ` && window.kontorShow && document.readyState === "complete"`)
 	b.eval(`(async () => {
-		for (const src of ["/static/live.js", "/static/focus.js", "/static/renew.js"]) {
+		for (const src of ["/static/live.js", "/static/focus.js", "/static/replacepage.js"]) {
 			await new Promise((done) => { const s = document.createElement("script"); s.src = src; s.onload = done; document.body.append(s); });
 		}
 		` + apart + `.focus();
-		await window.kontorRenew.renew(await (await fetch(location.href)).text(), new URL(location.href));
+		await window.kontorPage.replacePage(await (await fetch(location.href)).text(), new URL(location.href));
 	})()`)
 	time.Sleep(time.Second) // the scripts of the new page are in
 	b.wait(`document.activeElement === ` + apart)

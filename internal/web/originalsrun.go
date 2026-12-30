@@ -61,7 +61,7 @@ func (s *server) retireAll(w http.ResponseWriter, r *http.Request) {
 	}
 	picks := pickedOriginals(r.PostForm[pickField])
 	if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
-		if !s.backup.Writes() {
+		if !s.Originals.Writes() {
 			s.toRun(w, r, books.ErrReadOnly) // told on the list
 			return
 		}
@@ -73,13 +73,13 @@ func (s *server) retireAll(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, "buchfrage", "nav.upkeep", ask)
 		return
 	}
-	s.toRun(w, r, s.care.AskRetireAll(picks))
+	s.toRun(w, r, s.Care.AskRetireAll(picks))
 }
 
 // askOriginals is the question before a run: it names all that goes, and its
 // form holds no more than that.
 func (s *server) askOriginals(picks []originals.OriginalPick) (question, error) {
-	can, left, err := s.backup.Retirables(picks)
+	can, left, err := s.Originals.Retirables(picks)
 	if err != nil {
 		return question{}, err
 	}
@@ -118,16 +118,16 @@ func (s *server) toRun(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func (s *server) stopRetiring(w http.ResponseWriter, r *http.Request) {
-	s.care.StopRetiring()
+	s.Care.StopRetiring()
 	http.Redirect(w, r, originalsPath, http.StatusSeeOther)
 }
 
 // retireBack brings back a run over originals. The history leads here too.
 func (s *server) retireBack(w http.ResponseWriter, r *http.Request) {
 	s.takeRun(w, r, runBack{
-		queue: s.care.AskRetireBack,
+		queue: s.Care.AskRetireBack,
 		ask: func(run int64) (question, error) {
-			stand, err := s.care.RetiredIn(run)
+			stand, err := s.Care.RetiredIn(run)
 			if err == nil && len(stand) == 0 {
 				err = bookcare.ErrNoneBack
 			}

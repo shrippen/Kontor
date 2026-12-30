@@ -61,12 +61,12 @@ const reasonsAt = "#grund"
 // albums of the kind picked with ?art=.
 func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	// Asked first: a scan that ends meanwhile must not vouch for older findings.
-	music, err := s.library.Gaps()
+	music, err := s.Library.Gaps()
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	hints, err := s.library.Hints()
+	hints, err := s.Library.Hints()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -77,8 +77,8 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	for i := range hints {
 		byKind[hints[i].Kind] = append(byKind[hints[i].Kind], &hints[i])
 	}
-	data := upkeepData{Music: music, CanLoud: s.albumCare.CanLoud(), CanTwice: s.albumCare.CanBack()}
-	if data.Checked, data.Files, err = s.library.Checked(); err != nil {
+	data := upkeepData{Music: music, CanLoud: s.AlbumCare.CanLoud(), CanTwice: s.AlbumCare.CanBack()}
+	if data.Checked, data.Files, err = s.Library.Checked(); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -91,8 +91,8 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data.Halts, data.Lanes = haltsOf(data.Held, ""), s.inbox.Shut()
-	if data.Unfinished, err = s.albumCare.Unfinished(); err != nil {
+	data.Halts, data.Lanes = haltsOf(data.Held, ""), s.Inbox.Shut()
+	if data.Unfinished, err = s.AlbumCare.Unfinished(); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -101,13 +101,13 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	// Told at their finding; with all of them hidden there is none, and the
 	// way back must stay.
 	if kind == model.HintFake || len(byKind[model.HintFake]) == 0 {
-		if data.Hidden, err = s.library.HiddenFakes(); err != nil {
+		if data.Hidden, err = s.Library.HiddenFakes(); err != nil {
 			s.fail(w, r, err)
 			return
 		}
 	}
 	if kind == model.HintSound || len(byKind[model.HintSound]) == 0 {
-		if data.Unheard, err = s.library.HiddenHeard(); err != nil {
+		if data.Unheard, err = s.Library.HiddenHeard(); err != nil {
 			s.fail(w, r, err)
 			return
 		}
@@ -140,7 +140,7 @@ func reasonsOf(library string) string {
 // holdups lead to what keeps Kontor from going on by itself, the music first.
 // The maintenance of each side tells of all.
 func (s *server) holdups() (out []reason, err error) {
-	held, err := s.health.Holdups()
+	held, err := s.Health.Holdups()
 	for _, one := range held {
 		out = append(out, reason{Link: reasonsOf(one.Library), Name: one.Library, halts: one.Halts})
 	}
@@ -149,7 +149,7 @@ func (s *server) holdups() (out []reason, err error) {
 
 // verdict asks the service on health. Gaps are those of the music: they were asked first.
 func (s *server) verdict(music model.Gaps) (verdict, error) {
-	found, err := s.health.Verdict(music)
+	found, err := s.Health.Verdict(music)
 	out := verdict{Verdict: found}
 	switch {
 	case !found.Unread:

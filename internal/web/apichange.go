@@ -73,7 +73,7 @@ var errHeld = model.Unavailable("the library cannot be written just now; the pag
 
 // waitingFor finds the folder of the inbox whose newest preview this is.
 func (s *server) waitingFor(id int64) (inbox.Result, error) {
-	results, err := s.inbox.Results()
+	results, err := s.Inbox.Results()
 	if err != nil {
 		return inbox.Result{}, err
 	}
@@ -129,7 +129,7 @@ func (s *server) apiConfirm(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) confirm(id int64) error {
 	// The inbox names no preview then, which would read as a wrong number.
-	if !s.inbox.Writes() {
+	if !s.Inbox.Writes() {
 		return inbox.ErrReadOnly
 	}
 	found, err := s.waitingFor(id)
@@ -139,7 +139,7 @@ func (s *server) confirm(id int64) error {
 	if err := confirmable(found); err != nil {
 		return err
 	}
-	return s.inbox.AskStore(found.Folder, id)
+	return s.Inbox.AskStore(found.Folder, id)
 }
 
 // confirmable says why the page would offer no button for the preview.
@@ -164,7 +164,7 @@ func (s *server) apiUndo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) undoAlone(id int64) error {
-	entry, err := s.history.Entry(id)
+	entry, err := s.History.Entry(id)
 	if err != nil {
 		return err
 	}
@@ -174,14 +174,14 @@ func (s *server) undoAlone(id int64) error {
 	if leftAuto(entry.Change) {
 		return errToAuto
 	}
-	newer, err := s.history.Newer(entry)
+	newer, err := s.History.Newer(entry)
 	if err != nil {
 		return err
 	}
 	if newer != 0 {
 		return model.Unavailable(fmt.Sprintf("change %d is newer and should go back first", newer))
 	}
-	return s.history.AskUndo(id)
+	return s.History.AskUndo(id)
 }
 
 // apiQueued answers a request that a queue took, or why it did not.

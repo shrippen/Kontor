@@ -39,23 +39,23 @@ func (s *server) askMove(w http.ResponseWriter, r *http.Request) {
 		return
 	// Not following a special rule may be on purpose: each is ticked by hand.
 	case kind != "" && kind != model.HintRule:
-		err = s.albumCare.AskMoveKind(kind)
+		err = s.AlbumCare.AskMoveKind(kind)
 	case r.PostForm.Has(movePicked):
-		err = s.albumCare.AskMovePicked()
+		err = s.AlbumCare.AskMovePicked()
 	case r.PostForm.Has(moveAll):
-		err = s.albumCare.AskMoveAll()
+		err = s.AlbumCare.AskMoveAll()
 	default:
-		err = s.albumCare.AskMove(r.PostForm[moveAlbum])
+		err = s.AlbumCare.AskMove(r.PostForm[moveAlbum])
 	}
 	s.toMany(w, r, err)
 }
 
 func (s *server) continueMove(w http.ResponseWriter, r *http.Request) {
-	s.toMany(w, r, s.albumCare.AskContinue())
+	s.toMany(w, r, s.AlbumCare.AskContinue())
 }
 
 func (s *server) dropMove(w http.ResponseWriter, r *http.Request) {
-	s.toMany(w, r, s.albumCare.DropUnfinished())
+	s.toMany(w, r, s.AlbumCare.DropUnfinished())
 }
 
 func (s *server) moveRoutes(mux *http.ServeMux) {

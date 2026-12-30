@@ -126,10 +126,10 @@
 {{/* await is something the page waits for; it is shown anew once that is over (await.js): (language, what is said of it, address of the page or ""). */}}
 {{define "await"}}{{$l := index . 0}}<p class="callout" data-await="{{index . 1}}" data-url="{{index . 2}}" aria-live="polite">{{index . 1}} <noscript><a href="{{index . 2}}">{{t $l "edit.reload"}}</a></noscript></p>{{template "await-js" $l}}{{end}}
 {{/* await-js is what every page needs that has a data-await: language. */}}
-{{define "await-js"}}<div class="toast-stack"><div class="toast" role="status" data-await-stale hidden>{{t . "await.stale"}} <a href="">{{t . "await.show"}}</a></div>{{template "live-notes" .}}</div>{{template "renew-js"}}<script src="/static/await.js" defer></script>{{end}}
+{{define "await-js"}}<div class="toast-stack"><div class="toast" role="status" data-await-stale hidden>{{t . "await.stale"}} <a href="">{{t . "await.show"}}</a></div>{{template "live-notes" .}}</div>{{template "replacepage-js"}}<script src="/static/await.js" defer></script>{{end}}
 
-{{/* renew-js shows a page anew by itself (renew.js): what a data-scan needs, too. */}}
-{{define "renew-js"}}<script src="/static/live.js" defer></script><script src="/static/focus.js" defer></script><script src="/static/renew.js" defer></script>{{end}}
+{{/* replacepage-js shows a page anew by itself (replacepage.js): what a data-scan needs, too. */}}
+{{define "replacepage-js"}}<script src="/static/live.js" defer></script><script src="/static/focus.js" defer></script><script src="/static/replacepage.js" defer></script>{{end}}
 
 {{/* live-notes is what a page that asks the server says of it, in a toast-stack (live.js): language. */}}
 {{define "live-notes"}}<div class="toast" data-kind="warn" role="status" data-live-lost hidden>{{t . "scan.lost"}} <a href="">{{t . "scan.reload"}}</a></div>

@@ -37,7 +37,7 @@ func (s *server) fetchRoutes(mux *http.ServeMux) {
 }
 
 func (s *server) fetchPage(w http.ResponseWriter, r *http.Request) {
-	view, err := s.fetch.View()
+	view, err := s.Fetch.View()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -47,7 +47,7 @@ func (s *server) fetchPage(w http.ResponseWriter, r *http.Request) {
 
 // fetchState is what the page asks while something runs.
 func (s *server) fetchState(w http.ResponseWriter, r *http.Request) {
-	stamp, running, err := s.fetch.Running()
+	stamp, running, err := s.Fetch.Running()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -69,9 +69,9 @@ func (s *server) fetchSearch(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	search := s.fetch.Search
+	search := s.Fetch.Search
 	if r.PostFormValue(betterKey) != "" {
-		search = s.fetch.Better
+		search = s.Fetch.Better
 	}
 	s.goOn(w, r, getPath+"#holen", search(r.PostFormValue("artist"), r.PostFormValue("title")))
 }
@@ -80,7 +80,7 @@ func (s *server) fetchQueue(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	_, err := s.fetch.Queue(r.PostFormValue("artist"), r.PostFormValue("title"), "")
+	_, err := s.Fetch.Queue(r.PostFormValue("artist"), r.PostFormValue("title"), "")
 	s.toFetch(w, r, err)
 }
 
@@ -88,7 +88,7 @@ func (s *server) fetchAddress(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	s.toFetch(w, r, s.fetch.Address(r.PostFormValue("url")))
+	s.toFetch(w, r, s.Fetch.Address(r.PostFormValue("url")))
 }
 
 func (s *server) fetchTake(w http.ResponseWriter, r *http.Request) {
@@ -100,14 +100,14 @@ func (s *server) fetchTake(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		index = -1
 	}
-	s.toFetch(w, r, s.fetch.Take(search, index))
+	s.toFetch(w, r, s.Fetch.Take(search, index))
 }
 
 // fetchEntry does what a button of a download asks for.
 func (s *server) fetchEntry(w http.ResponseWriter, r *http.Request) {
 	do, ok := map[string]func(int64) error{
-		"anhalten": s.fetch.Pause, "fortsetzen": s.fetch.Resume, "wiederholen": s.fetch.Retry,
-		"trotzdem": s.fetch.Anyway, "uebergeben": s.fetch.Hand, "loeschen": s.fetch.Delete,
+		"anhalten": s.Fetch.Pause, "fortsetzen": s.Fetch.Resume, "wiederholen": s.Fetch.Retry,
+		"trotzdem": s.Fetch.Anyway, "uebergeben": s.Fetch.Hand, "loeschen": s.Fetch.Delete,
 	}[r.PathValue("was")]
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if !ok || err != nil {
@@ -118,7 +118,7 @@ func (s *server) fetchEntry(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) fetchReload(w http.ResponseWriter, r *http.Request) {
-	s.fetch.Reload()
+	s.Fetch.Reload()
 	s.toFetch(w, r, nil)
 }
 
@@ -127,17 +127,17 @@ func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	switch r.PathValue("was") {
 	case "hoch":
-		s.toFetch(w, r, s.fetch.Move(name, fetch.Up))
+		s.toFetch(w, r, s.Fetch.Move(name, fetch.Up))
 	case "runter":
-		s.toFetch(w, r, s.fetch.Move(name, fetch.Down))
+		s.toFetch(w, r, s.Fetch.Move(name, fetch.Down))
 	case "an":
-		s.toFetch(w, r, s.fetch.Enable(name, fetch.On))
+		s.toFetch(w, r, s.Fetch.Enable(name, fetch.On))
 	case "aus":
-		s.toFetch(w, r, s.fetch.Enable(name, fetch.Off))
+		s.toFetch(w, r, s.Fetch.Enable(name, fetch.Off))
 	case "anmelden":
-		s.toFetch(w, r, s.fetch.SignIn(name))
+		s.toFetch(w, r, s.Fetch.SignIn(name))
 	case "vergessen":
-		s.toFetch(w, r, s.fetch.Forget(name))
+		s.toFetch(w, r, s.Fetch.Forget(name))
 	case "speichern":
 		s.saveSettings(w, r, name)
 	default:
@@ -155,7 +155,7 @@ func (s *server) saveSettings(w http.ResponseWriter, r *http.Request, name strin
 			values[field] = r.PostForm.Get(key)
 		}
 	}
-	s.toFetch(w, r, s.fetch.Save(name, values))
+	s.toFetch(w, r, s.Fetch.Save(name, values))
 }
 
 // fetchReason says why a source or its download did not do.
