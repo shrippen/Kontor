@@ -114,8 +114,7 @@ func (s *server) arrivalChapters(w http.ResponseWriter, r *http.Request) {
 		s.failTone(w, r, err)
 		return
 	}
-	cover := arrivalPath + "/cover?" + url.Values{folderField: {folder}}.Encode()
-	list := playing{Key: arrivalTonePath + "?" + folder, Link: inboxPath, Cover: cover}
+	list := playing{Key: arrivalTonePath + "?" + folder, Link: inboxPath, Cover: arrivalAt("/cover", folder)}
 	s.fragment(w, r, chaptersOf(sound, list, arrivalTonePath, url.Values{folderParam: {folder}}))
 }
 

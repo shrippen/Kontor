@@ -296,7 +296,7 @@ function describe() {
   if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: name, artist: by, album: queue.album,
-    artwork: queue.cover ? [{ src: new URL(queue.cover, location.href).href }] : [],
+    artwork: art ? [{ src: new URL(art, location.href).href }] : [],
   });
 }
 
@@ -308,13 +308,23 @@ function face(address) {
   else picture.removeAttribute("src");
 }
 
-// The loudness: muted it keeps the level it had.
-let loudness = JSON.parse(localStorage.getItem(LOUDNESS)) ?? { level: FULL, muted: false };
+// The loudness: muted it keeps the level it had. A phone sets it itself and
+// shows no control: what was kept on a wider page does not count there.
+const phone = matchMedia("(max-width: 640px)");
+const HEARD = 10; // the level at least that a sound turned down to nothing comes back to
+let loudness = keptLoudness();
 
-function tune() {
-  const { level, muted } = loudness;
-  audio.volume = level / FULL;
-  audio.muted = muted;
+function keptLoudness() {
+  try {
+    const { level, muted } = JSON.parse(localStorage.getItem(LOUDNESS));
+    if (level >= 1 && level <= FULL) return { level, muted: muted === true };
+  } catch {} // none kept, not readable, or no storage
+  return { level: FULL, muted: false };
+}
+
+function tune({ level, muted } = loudness) {
+  audio.volume = phone.matches ? 1 : level / FULL;
+  audio.muted = muted && !phone.matches;
   knob.value = muted ? 0 : level;
   button("mute").setAttribute("aria-pressed", muted);
   button("mute").querySelector("[data-icon=volume]").hidden = muted;
@@ -323,8 +333,8 @@ function tune() {
 
 function keepLoudness(level, muted) {
   loudness = { level, muted };
-  localStorage.setItem(LOUDNESS, JSON.stringify(loudness));
   tune();
+  try { localStorage.setItem(LOUDNESS, JSON.stringify(loudness)); } catch {} // it holds until the page goes
 }
 
 function open(list, n, run, from = 0) {
@@ -408,16 +418,16 @@ audio.addEventListener("ended", () => {
 
 picture.addEventListener("load", () => { cover.hidden = false; });
 picture.addEventListener("error", () => { cover.hidden = true; });
-// Heard while it is dragged, kept once let go: the way down to nothing would
-// else leave a level of 1 behind.
+// Heard while it is dragged, kept once let go.
 knob.addEventListener("input", () => {
-  audio.volume = Number(knob.value) / FULL;
-  audio.muted = Number(knob.value) === 0;
+  const level = Number(knob.value);
+  tune({ level, muted: level === 0 });
 });
 knob.addEventListener("change", () => {
   const level = Number(knob.value);
-  keepLoudness(level || loudness.level, level === 0);
+  keepLoudness(level || Math.max(loudness.level, HEARD), level === 0);
 });
+phone.addEventListener("change", () => tune());
 button("mute").addEventListener("click", () => keepLoudness(loudness.level, !loudness.muted));
 tune();
 slider.addEventListener("input", () => { sliding = true; paint(); });

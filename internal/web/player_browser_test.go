@@ -3,6 +3,7 @@ package web_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image"
 	"image/jpeg"
 	"os"
@@ -104,9 +105,32 @@ func TestPlayerBarInBrowser(t *testing.T) {
 	b.press("[data-queue]")
 	b.heardAt("false", "0.7", "70")
 
-	// A phone sets the loudness itself.
+	// Step by step down to nothing leaves no level too low to be heard, and one
+	// dragged up from muted says so before it is let go.
+	b.turn("1")
+	b.turn("0")
+	b.press(mute)
+	b.heardAt("false", "0.1", "10")
+	b.press(mute)
+	b.eval(volume + `.value = 30; ` + volume + `.dispatchEvent(new Event("input"))`)
+	b.heardAt("false", "0.3", "30")
+	b.turn("30")
+
+	// A phone sets the loudness itself: what was muted on the wide page is heard.
+	b.press(mute)
 	b.window(390, 844)
 	b.wait(volume + `.getBoundingClientRect().width === 0`)
 	b.wait(`document.querySelector("` + mute + `").getBoundingClientRect().width === 0`)
+	b.wait(`!heard.muted && heard.volume === 1`)
+	b.window(1280, 800)
+	b.wait(`heard.muted`)
+
+	// What another version may have kept does not stop the player.
+	for _, kept := range []string{"x", "5", "{}", `{"level":500,"muted":false}`} {
+		b.eval(fmt.Sprintf(`localStorage.setItem("kontor-volume", %q)`, kept))
+		b.call("Page.reload", nil)
+		b.wait(`window.heard && document.querySelector("[data-queue]")?.offsetWidth > 0`)
+		b.heardAt("false", "1", "100")
+	}
 	b.noErrors()
 }
