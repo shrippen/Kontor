@@ -3,9 +3,12 @@ package web_test
 import (
 	"database/sql"
 	"fmt"
+	"maps"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +18,7 @@ import (
 const (
 	coverButtons = `[...document.querySelectorAll(".cover-wall button.cover")]`
 	coversOn     = coverButtons + `.filter((c) => c.getAttribute("aria-pressed") === "true").length`
+	barSays      = `(document.querySelector(".bulk-bar .n")?.textContent ?? "")`
 )
 
 func isPick(r *http.Request) bool { return r.Method == http.MethodPost && r.URL.Path == "/auswahl" }
@@ -96,6 +100,63 @@ func TestPickLateAnswer(t *testing.T) {
 	keptCount(t, d, 1)
 	time.Sleep(settle)
 	b.wait(foundNow + ` === "6 Alben" && ` + coverButtons + `.length === 6`)
+	b.wait(coversOn + ` === 1 && ` + barSays + `.startsWith("1 A")`)
+	b.noErrors()
+}
+
+// Answers that overtake each other: shown is what is kept.
+func TestPickOvertaken(t *testing.T) {
+	demand(t)
+	server, d := wallSite(t, 12)
+	inner := server.Config.Handler
+	var picked, held atomic.Bool
+	gate, waits := make(chan struct{}), make(chan struct{})
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isPick(r) {
+			picked.Store(true)
+		}
+		if isPick(r) || !picked.Load() || r.URL.Path != "/bibliothek" || !held.CompareAndSwap(false, true) {
+			inner.ServeHTTP(w, r)
+			return
+		}
+		// The wall after the first click, told after that of the second.
+		late := httptest.NewRecorder()
+		inner.ServeHTTP(late, r)
+		close(waits)
+		<-gate
+		maps.Copy(w.Header(), late.Header())
+		w.WriteHeader(late.Code)
+		w.Write(late.Body.Bytes())
+	})
+	b := signedIn(t, server, "/bibliothek?auswahl=1")
+	b.focusSearch()
+	b.eval(coverButtons + `[0].click()`)
+	awaited(t, waits)
+	b.eval(coverButtons + `[1].click()`)
+	keptCount(t, d, 2)
+	time.Sleep(settle)
+	close(gate)
+	time.Sleep(settle)
+	b.wait(coversOn + ` === 2 && ` + barSays + `.startsWith("2 A")`)
+	b.noErrors()
+}
+
+// On and off again at once: the second is sent once the first is answered.
+func TestPickOnAndOff(t *testing.T) {
+	demand(t)
+	server, d := wallSite(t, 12)
+	asked, release := holdFirst(t, server, isPick)
+	b := signedIn(t, server, "/bibliothek?auswahl=1")
+	b.focusSearch()
+	b.eval(coverButtons + `[0].click()`)
+	awaited(t, asked)
+	b.eval(coverButtons + `[0].click()`)
+	time.Sleep(settle)
+	release()
+	b.wait(`document.querySelector(".bulk-bar") === null || ` + barSays + `.startsWith("0")`)
+	time.Sleep(settle)
+	keptCount(t, d, 0)
+	b.wait(coversOn + ` === 0`)
 	b.noErrors()
 }
 
