@@ -188,4 +188,10 @@
   form.addEventListener("submit", stop);
   addEventListener("popstate", stop, { signal: window.pageSignal });
   window.pageSignal?.addEventListener("abort", stop);
+
+  // Typed before this script had come, as into a page just swapped in.
+  if (box.value !== listed) {
+    window.kontorTyped.lock(view, true);
+    search();
+  }
 })();
