@@ -16,8 +16,8 @@ func TestKindOf(t *testing.T) {
 	for want, tags := range map[model.ExampleKind]model.Tags{
 		model.ExampleAlbum:      {},
 		model.ExampleSingle:     {model.TagReleaseType: {"EP; live"}},
-		model.ExampleSoundtrack: {model.TagReleaseType: {"album/Soundtrack"}, model.TagAlbumArtist: {variousArtists}},
-		model.ExampleSampler:    {model.TagAlbumArtist: {variousArtists}, model.TagDiscTotal: {"2"}},
+		model.ExampleSoundtrack: {model.TagReleaseType: {"album/Soundtrack"}, model.TagAlbumArtist: {model.VariousArtists}},
+		model.ExampleSampler:    {model.TagAlbumArtist: {model.VariousArtists}, model.TagDiscTotal: {"2"}},
 	} {
 		if got := KindOf(tags); got != want {
 			t.Errorf("%v: %s, want %s", tags, got, want)

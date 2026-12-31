@@ -244,13 +244,13 @@ func TestQuickThousands(t *testing.T) {
 	}
 }
 
-// An artist whose ID names no page, or one of several, leads to the wall.
+// An artist whose ID names no page, or one of several, is found by the name.
 func TestQuickArtistLink(t *testing.T) {
 	server := crowded(t)
 
-	for text, want := range map[string]string{"odd": `href="/bibliothek?q=Odd&#43;Id"`, "namesake": `href="/bibliothek?q=Namesake"`} {
+	for text, want := range map[string]string{"odd": `href="/kuenstler?name=Odd&#43;Id"`, "namesake": `href="/kuenstler?name=Namesake"`} {
 		_, hits := get(t, server, "/suche?teil=1&q="+text, "de")
-		if !strings.Contains(hits, want) || strings.Contains(hits, `href="/kuenstler/`) {
+		if !strings.Contains(hits, want) {
 			t.Errorf("%s: %s", text, hits)
 		}
 	}

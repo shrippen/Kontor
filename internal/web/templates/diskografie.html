@@ -2,7 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{.Name}}</h1>
 <p class="sub"><a href="{{mbURL (print .Kind) .ID}}" rel="noreferrer">MusicBrainz</a>{{if not .Asked.IsZero}} · {{t $l "watch.asked" (when $l .Asked)}}{{end}}{{with .Since}} · {{t $l "watch.from" .}}{{end}}</p></div>
 <div class="btn-row">{{if not .Watched}}<form method="post" action="/kuenstler/beobachten"><input type="hidden" name="was" value="{{.Kind}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name.{{.ID}}" value="{{.Name}}"><button class="btn btn-accent btn-sm">{{t $l "watch.start"}}</button></form>{{end}}
-{{if .Portrait}}<a class="btn btn-outline btn-sm" href="{{portraitURL .ID}}">{{t $l "pictures.artist"}}</a>{{end}}<form method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-sm {{if and .Watched .Asked.IsZero}}btn-accent{{else}}btn-outline{{end}}">{{if .Asked.IsZero}}{{t $l "watch.load"}}{{else}}{{t $l "watch.ask"}}{{end}}</button></form></div></div>
+<form method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-sm {{if and .Watched .Asked.IsZero}}btn-accent{{else}}btn-outline{{end}}">{{if .Asked.IsZero}}{{t $l "watch.load"}}{{else}}{{t $l "watch.ask"}}{{end}}</button></form></div></div>
 {{template "news-tabs" $}}
 <div class="stack">
 {{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
@@ -17,18 +17,3 @@
 {{else if and .All .Sure}}<p class="sub">{{t $l "watch.missing.none"}}</p>{{end}}
 </div>
 {{end}}{{end}}
-
-{{/* work is a release of the artist, in colour if it is there, else pale with a word and a button: (language, work, page). */}}
-{{define "work"}}{{$l := index . 0}}{{$page := index . 2}}{{with index . 1}}<div class="cover-cell" id="{{.Group.ID}}">
-{{if .Folder}}<a class="cover" href="{{albumURL .Folder}}">{{template "titled" (list .Color (coverURL .Folder) .Group.Title)}}<b>{{.Group.Title}}</b>{{template "work-by" (list $l .Group)}}<span class="sr-only">{{t $l "watch.here"}}</span></a>
-{{else}}<a class="cover is-missing" href="{{mbURL "release-group" .Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<em>{{if .Coming}}{{t $l "watch.coming"}}{{else}}{{t $l "watch.lacks"}}{{end}}</em><b>{{.Group.Title}}</b>{{template "work-by" (list $l .Group)}}</a>
-{{if .Got}}{{template "got" (list $l .Got)}}{{end}}{{$fetch := and $page.CanFetch (not .Coming) (or (not .Got) (eq .Got "failed"))}}{{if or $fetch .Dateless}}<div class="btn-row work-acts">{{$view := list}}{{if $page.Missing}}{{$view = list "ansicht" "fehlt"}}{{end -}}
-  {{if $fetch -}}
-    {{template "release-act" (list $l "btn-outline" "watch.fetch" .Group.Title (print "/kuenstler/" $page.ID "/holen") (list "werk" .Group.ID) $view) -}}
-  {{end -}}
-  {{if .Dateless -}}
-    {{template "release-act" (list $l "btn-quiet" "watch.hide" .Group.Title "/kuenstler/ausblenden" (list "id" .Group.ID) (list "von" $page.ID) $view) -}}
-  {{end -}}
-  </div>{{end}}{{end}}</div>{{end}}{{end}}
-
-{{define "work-by"}}{{$l := index . 0}}{{with index . 1}}{{with .Artist}}<small>{{.}}</small>{{end}}<small>{{if .FirstDate}}{{day $l .FirstDate}}{{else}}–{{end}}</small>{{end}}{{end}}

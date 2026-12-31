@@ -67,7 +67,7 @@ func TestNewsTabs(t *testing.T) {
 	holds(t, server, "/neues", "Open &lt;Sea&gt;", "!Far Shore", "!Old Fog", `<span class="cover-title" aria-hidden="true">Open &lt;Sea&gt;</span>`)
 	holds(t, server, "/neues/angekuendigt", "Far Shore", "!Open &lt;Sea&gt;")
 	holds(t, server, "/neues/beobachtet", "Nicht mehr beobachten", "!Far Shore")
-	holds(t, server, "/kuenstler/"+annID, `<a href="/neues/beobachtet" aria-current="page">Beobachtet</a>`)
+	holds(t, server, "/kuenstler/"+annID, `<a href="/neues/beobachtet">beobachtet</a>`)
 
 	// The search stands above who is watched already.
 	body := holds(t, server, "/neues/beobachtet")
@@ -148,15 +148,16 @@ func TestNewsUnsure(t *testing.T) {
 	holds(t, server, "/", "!"+noNews, "Noch nicht alle gefragt.")
 }
 
-// What is there and what is missing differ in words, not in colour alone; a
-// link leaves only the missing.
+// The page of an artist lists the albums that are there, below them what is
+// missing.
 func TestDiscographyWall(t *testing.T) {
 	server, watched := newsWorld(t)
 	page := "/kuenstler/" + annID
-	holds(t, server, page, `href="/album/Ann/One"`, `src="/cover/Ann/One"`, `<span class="sr-only">vorhanden</span>`,
-		`<a class="cover is-missing" href="https://musicbrainz.org/release-group/`+groupID(2)+`"`, "<em>fehlt</em>", "<em>angekündigt</em>",
-		`aria-current="true">Alles</a>`, `<a href="?ansicht=fehlt">Nur Fehlendes</a>`, "1 von 4 vorhanden")
-	holds(t, server, page+"?ansicht=fehlt", "!/album/Ann/One", "Old Fog", `aria-current="true">Nur Fehlendes</a>`, "1 von 4 vorhanden", "!Nichts fehlt")
+	body := holds(t, server, page, `src="/cover/Ann/One"`,
+		`<a class="cover is-missing" href="https://musicbrainz.org/release-group/`+groupID(2)+`"`, "<em>fehlt</em>", "<em>angekündigt</em>", "1 von 4 vorhanden", "!Nichts fehlt")
+	if own, lacks := strings.Index(body, `href="/album/Ann/One"`), strings.Index(body, `id="fehlt"`); own < 0 || own > lacks || strings.Count(body, `href="/album/Ann/One"`) != 1 {
+		t.Errorf("the album that is there is at %d, what is missing at %d", own, lacks)
+	}
 
 	one := []model.ReleaseGroup{{ID: groupID(1), Title: "One", Type: "Album", FirstDate: "2020-02"}}
 	for list, want := range map[model.ListState]string{model.ListWhole: "Nichts fehlt.", model.ListCut: "!Nichts fehlt."} {
@@ -342,7 +343,7 @@ func TestNewsUnsureDay(t *testing.T) {
 // releases without a date have a way to them.
 func TestNewsKnowsLess(t *testing.T) {
 	server, watched := newsWorld(t)
-	const undated, way = "Alben ohne Datum", `href="/kuenstler/` + annID + `?ansicht=fehlt"`
+	const undated, way = "Alben ohne Datum", `href="/kuenstler/` + annID + `?ansicht=fehlt#fehlt"`
 	holds(t, server, "/neues", "!"+undated)
 
 	releases(t, watched, model.ListCut, "2000")
@@ -425,7 +426,7 @@ func TestHideUndated(t *testing.T) {
 		return `name="id" value="` + groupID(id) + `"`
 	}
 	holds(t, server, page+"?ansicht=fehlt", hides(2), hides(3), hides(4), "!"+hides(1), "!"+hides(5),
-		`<input type="hidden" name="von" value="`+annID+`"><input type="hidden" name="ansicht" value="fehlt">`)
+		`<input type="hidden" name="von" value="`+annID+`">`)
 
 	hide := func(id int, look, want string) {
 		t.Helper()

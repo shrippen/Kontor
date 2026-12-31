@@ -48,7 +48,7 @@
 {{define "news-maybe"}}{{$l := index . 0}}{{with (index . 1).Maybe}}<p class="callout">{{t $l "watch.maybe" (num $l .)}} <a href="/neues/angekuendigt">{{t $l "watch.announced"}}</a></p>{{end}}{{end}}
 
 {{/* news-undated leads to releases that lack but have no date: (language, newsData). */}}
-{{define "news-undated"}}{{$l := index . 0}}{{with (index . 1).Undated}}{{if .Albums}}<p class="callout">{{t $l "watch.undated" (num $l .Albums)}}{{range .By}} <a href="/kuenstler/{{.ID}}?ansicht=fehlt">{{.Name}}</a>{{end}}{{with .More}} <a href="/neues/beobachtet">{{t $l "watch.more" (num $l .)}}</a>{{end}}</p>{{end}}{{end}}{{end}}
+{{define "news-undated"}}{{$l := index . 0}}{{with (index . 1).Undated}}{{if .Albums}}<p class="callout">{{t $l "watch.undated" (num $l .Albums)}}{{range .By}} <a href="/kuenstler/{{.ID}}?ansicht=fehlt#fehlt">{{.Name}}</a>{{end}}{{with .More}} <a href="/neues/beobachtet">{{t $l "watch.more" (num $l .)}}</a>{{end}}</p>{{end}}{{end}}{{end}}
 
 {{/* got is how the download of a release stands: (language, state). */}}
 {{define "got"}}{{$l := index . 0}}{{$state := index . 1}}<p><a class="pill" data-state="{{if eq $state "failed"}}failed{{else if eq $state "done"}}ok{{else}}run{{end}}" href="/neues/holen">{{if eq $state "failed"}}{{t $l "watch.got.failed"}}{{else}}{{t $l (print "fetch.state." $state)}}{{end}}</a></p>{{end}}
@@ -143,3 +143,30 @@
 
 {{/* album-cell names an album of a list, with its small cover: (card, address it leads to). */}}
 {{define "album-cell"}}{{$at := index . 1}}{{with index . 0}}<span class="with-cover">{{template "row-cover" (list .Color (coverURL .Folder))}}<a href="{{$at}}">{{or .Title .Folder}}</a></span>{{end}}{{end}}
+
+{{define "wall-cover"}}{{$l := index . 0}}{{with index . 1}}<a data-item class="cover" href="{{albumURL .Folder}}">{{template "wall-face" (list $l . "")}}</a>{{end}}{{end}}
+
+{{/* wall-face is the inside of a cover of the wall: (language, card, "pick" for the box that tells whether it is picked). */}}
+{{define "wall-face"}}{{$l := index . 0}}{{$pick := index . 2}}{{with index . 1}}{{template "titled" (list .Color (coverURL .Folder) .Title)}}{{if $pick}}<span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span>{{end}}{{if and .Expected (lt .Tracks .Expected)}}<em>{{t $l "wall.incomplete"}}</em>{{end}}<b>{{.Title}}</b><small>{{.Artist}}{{if .Year}} · {{.Year}}{{end}}</small>{{end}}{{end}}
+
+{{/* work is a release of the artist, in colour if it is there, else pale with a word and a button: (language, work, page). */}}
+{{define "work"}}{{$l := index . 0}}{{$page := index . 2}}{{with index . 1}}<div class="cover-cell" id="{{.Group.ID}}">
+{{if .Folder}}<a class="cover" href="{{albumURL .Folder}}">{{template "titled" (list .Color (coverURL .Folder) .Group.Title)}}<b>{{.Group.Title}}</b>{{template "work-by" (list $l .Group)}}<span class="sr-only">{{t $l "watch.here"}}</span></a>
+{{else}}<a class="cover is-missing" href="{{mbURL "release-group" .Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<em>{{if .Coming}}{{t $l "watch.coming"}}{{else}}{{t $l "watch.lacks"}}{{end}}</em><b>{{.Group.Title}}</b>{{template "work-by" (list $l .Group)}}</a>
+{{if .Got}}{{template "got" (list $l .Got)}}{{end}}{{$fetch := and $page.CanFetch (not .Coming) (or (not .Got) (eq .Got "failed"))}}{{if or $fetch .Dateless}}<div class="btn-row work-acts">{{$view := list}}{{if $page.Missing}}{{$view = list "ansicht" "fehlt"}}{{end -}}
+  {{if $fetch -}}
+    {{template "release-act" (list $l "btn-outline" "watch.fetch" .Group.Title (print "/kuenstler/" $page.ID "/holen") (list "werk" .Group.ID) $view) -}}
+  {{end -}}
+  {{if .Dateless -}}
+    {{template "release-act" (list $l "btn-quiet" "watch.hide" .Group.Title "/kuenstler/ausblenden" (list "id" .Group.ID) (list "von" $page.ID) $view) -}}
+  {{end -}}
+  </div>{{end}}{{end}}</div>{{end}}{{end}}
+
+{{define "work-by"}}{{$l := index . 0}}{{with index . 1}}{{with .Artist}}<small>{{.}}</small>{{end}}<small>{{if .FirstDate}}{{day $l .FirstDate}}{{else}}–{{end}}</small>{{end}}{{end}}
+
+{{/* concert-day, concert-place and concert-links are the cells of a concert: (language, row). */}}
+{{define "concert-day"}}{{$l := index . 0}}{{with index . 1}}<td data-label="{{t $l "concerts.date"}}">{{day $l .Date}}{{with .Time}} {{.}}{{end}}{{with .Status}} <span class="pill" data-state="{{if eq . "cancelled"}}bad{{else}}warn{{end}}">{{t $l (print "concerts.status." .)}}</span>{{end}}</td>{{end}}{{end}}
+{{define "concert-place"}}{{$l := index . 0}}{{with index . 1}}<td data-label="{{t $l "concerts.venue"}}">{{or .Venue.Name "–"}}</td>
+    <td data-label="{{t $l "concerts.city"}}">{{or .Venue.City "–"}}</td>
+    <td data-label="{{t $l "concerts.distance"}}">{{t $l "concerts.km" (num $l .Km)}}</td>{{end}}{{end}}
+{{define "concert-links"}}{{$l := index . 0}}{{with index . 1}}{{$c := .}}<td data-label="{{t $l "concerts.source"}}">{{range $i, $link := .Links}}{{if $i}} · {{end}}<a href="{{$link.URL}}" rel="noreferrer">{{t $l (print "health.service." $link.Source)}}<span class="sr-only"> {{$c.Name}} {{day $l $c.Date}}</span></a>{{end}}</td>{{end}}{{end}}
