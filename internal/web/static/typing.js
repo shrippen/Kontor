@@ -118,11 +118,12 @@
 })();
 
 (function () {
-  const PAUSE = 300, RETRY = 2000, RETRY_MAX = 30000;
+  const PAUSE = 300;
   const form = document.querySelector("form[data-typing]");
   const box = form?.querySelector("input[type=search]");
   if (!box) return;
   const view = document.getElementById("view");
+  const { backoff } = window.kontorLive;
 
   let listed = box.defaultValue; // the text of what is shown
   let here = location.href; // the address of this page
@@ -153,7 +154,7 @@
     if (signal.aborted || !form.isConnected || location.href !== here) return true;
     if (wrong) {
       window.kontorTyped.told(view, wrong);
-      timer = setTimeout(search, Math.min(RETRY * 2 ** failed++, RETRY_MAX));
+      timer = setTimeout(search, backoff(++failed));
       return false;
     }
 
@@ -183,7 +184,7 @@
   // What leaves before the answer takes the text along.
   window.kontorTyped.takeAlong(view, form, box, () => listed, () => {
     stop();
-    timer = setTimeout(search, RETRY);
+    timer = setTimeout(search, backoff(1));
   });
 
   form.addEventListener("submit", stop);

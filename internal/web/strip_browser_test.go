@@ -3,6 +3,7 @@ package web_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -136,5 +137,20 @@ func TestTypingAfterLive(t *testing.T) {
 	live, typing := strings.Index(body, "/static/live.js"), strings.Index(body, "/static/typing.js")
 	if live < 0 || typing < live {
 		t.Errorf("live.js at %d, typing.js at %d", live, typing)
+	}
+}
+
+// The search from anywhere and the player ask by live.js too, and take input as
+// soon as they run: it has to run before them.
+func TestLiveLoadsFirst(t *testing.T) {
+	d, _, lib := oneAlbum(t)
+	server := serve(t, d, lib)
+
+	_, body := get(t, server, "/", "de")
+	live := regexp.MustCompile(`<script src="/static/live\.js[^"]*" defer>`).FindStringIndex(body)
+	for _, later := range []string{"/static/player.js", "/static/quick.js"} {
+		if at := strings.Index(body, later); live == nil || at < live[0] {
+			t.Errorf("live.js at %v, %s at %d", live, later, at)
+		}
 	}
 }
