@@ -226,7 +226,7 @@ func (l *tended) bringBack(id int64) error {
 	case err == nil || change.Unwritable(err):
 		return err
 	case books.DiskFull(err):
-		return books.EndsRun{Err: err}
+		return change.EndsRun{Err: err}
 	case errors.Is(err, change.ErrNoOriginal):
 		return FixSkip{Why: FixWhy(refusedTrash)}
 	case errors.Is(err, change.ErrOccupied), errors.Is(err, change.ErrBlocked):
