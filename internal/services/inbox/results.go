@@ -31,6 +31,7 @@ type Result struct {
 	// was not asked; ArchiveSum names the picture it gave.
 	Archive     model.ArchiveAnswer
 	ArchiveSum  string
+	NoGenres    string          // why the preview has no genres as asking failed, or ""
 	Album       string          // which album the preview is for
 	PlanRelease string          // the release of the preview, "" for none or from own tags
 	Replaces    string          // the library folder the preview puts in the trash (E-10), or ""
@@ -281,7 +282,7 @@ func (s *Service) reportSaid(r *Result, planned model.Change) {
 	if report.Chosen != nil {
 		r.PlanRelease = report.Chosen.ID
 	}
-	r.Archive = report.Archive
+	r.Archive, r.NoGenres = report.Archive, report.NoGenres
 	for _, step := range planned.Steps {
 		if step.Kind == model.StepWrite && model.IsCover(step.To.Rel) {
 			r.ArchiveSum = step.FromSum

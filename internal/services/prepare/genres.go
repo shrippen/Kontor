@@ -28,8 +28,8 @@ var manyArtists = []string{"various artists", "various", soundtrack}
 
 // classify adds genres to the wishes of the tracks without one, as the
 // owner's rules allow: one question for the album, the same answer for all.
-// A failure other than a cancel is only logged: genres are not worth holding
-// an album up.
+// A failure other than a cancel is a *genresError: genres are not worth
+// holding an album up, the preview only says that they are missing.
 func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshness) error {
 	if p.genres == nil {
 		return nil
@@ -60,7 +60,7 @@ func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshn
 	}
 	if err != nil {
 		slog.Warn("importing without genres", "artist", artist, "album", album, "err", err)
-		return nil
+		return &genresError{err}
 	}
 	// Before one is picked for a format that takes only one.
 	genres = p.rules.Tags.Genres(genres)
@@ -76,6 +76,13 @@ func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshn
 	}
 	return nil
 }
+
+// genresError is a failed question for genres.
+type genresError struct{ err error }
+
+func (e *genresError) Error() string { return e.err.Error() }
+
+func (e *genresError) Unwrap() error { return e.err }
 
 // mayFill says whether the owner's rules let a genre into the file.
 func (p *Planner) mayFill(wish plan.Wish) bool {

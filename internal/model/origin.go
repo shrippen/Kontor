@@ -101,4 +101,5 @@ type ImportReport struct {
 	Candidates []ReportRelease `json:"candidates,omitempty"`
 	Fields     []FieldOrigin   `json:"fields,omitempty"`
 	Archive    ArchiveAnswer   `json:"archive,omitempty"`
+	NoGenres   string          `json:"no_genres,omitempty"` // why asking for genres failed
 }

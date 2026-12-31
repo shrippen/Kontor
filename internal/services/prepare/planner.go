@@ -158,7 +158,7 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 		return Preview{}, err
 	}
 	by := terms{folder, releaseID, old, tidy, fresh, kept}
-	wishes, err := p.wishesOf(ctx, found.Tracks, release.Tracks, by)
+	wishes, noGenres, err := p.wishesOf(ctx, found.Tracks, release.Tracks, by)
 	album, wishes, err := p.joining(mode, old, releaseID, whole, wishes, err)
 	if err != nil {
 		return Preview{}, err
@@ -193,7 +193,7 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 	planned = plan.Clear(planned, filepath.ToSlash(folder), time.Now())
 	planned.Proposed, planned.Spared = kept.applies, kept.tags
 	planned.Report = p.reportOf(decided{searched: searched, release: releaseIDOf(releaseID), origin: origin, proposed: proposed,
-		wishes: wishes, terms: by, sides: sides, made: made, album: album})
+		wishes: wishes, terms: by, sides: sides, made: made, album: album, noGenres: noGenres})
 	left = append(left, got.excluded...)
 	return p.keep(planned, origin, wishes, append(left, album.staying(folder)...))
 }
@@ -268,14 +268,19 @@ type terms struct {
 
 // wishesOf is what each track should become, with its path in the library
 // and the hash of its file; release holds the tags proposed for each. The
-// genres come first: a path rule may name them.
-func (p *Planner) wishesOf(ctx context.Context, tracks []model.Track, release []model.ReleaseTrack, by terms) ([]plan.Wish, error) {
-	wishes := make([]plan.Wish, 0, len(tracks))
+// genres come first: a path rule may name them. noGenres is why asking for
+// them failed, or "".
+func (p *Planner) wishesOf(ctx context.Context, tracks []model.Track, release []model.ReleaseTrack, by terms) (wishes []plan.Wish, noGenres string, err error) {
+	wishes = make([]plan.Wish, 0, len(tracks))
 	for i, track := range tracks {
 		wishes = append(wishes, plan.Wish{Track: track, Tags: p.wanted(track, release[i].Tags, by)})
 	}
-	if err := p.classify(ctx, wishes, by.fresh); err != nil {
-		return nil, err
+	err = p.classify(ctx, wishes, by.fresh)
+	if failed, ok := errors.AsType[*genresError](err); ok {
+		noGenres, err = failed.Error(), nil
+	}
+	if err != nil {
+		return nil, "", err
 	}
 
 	var among *paths.Catalogue
@@ -285,20 +290,20 @@ func (p *Planner) wishesOf(ctx context.Context, tracks []model.Track, release []
 		if among == nil {
 			var err error
 			if among, err = p.namesakes(tags, ext, by.old); err != nil {
-				return nil, fmt.Errorf("%s: %w", track.Place, err)
+				return nil, "", fmt.Errorf("%s: %w", track.Place, err)
 			}
 		}
 		path, err := p.rules.Paths.TrackAmong(tags, ext, among, "")
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", track.Place, err)
+			return nil, "", fmt.Errorf("%s: %w", track.Place, err)
 		}
 		sum, err := scan.SumAt(p.folders, track.Place)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		wishes[i].Path, wishes[i].Sum = path, sum
 	}
-	return wishes, nil
+	return wishes, noGenres, nil
 }
 
 // keep stores the plan as a preview and names the album of the library

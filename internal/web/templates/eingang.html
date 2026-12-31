@@ -456,6 +456,7 @@
       {{with $row.Target}}<p class="sub">{{t $l "inbox.goes"}} <code>{{.}}</code></p>{{end}}
       {{if eq .Archive "found"}}{{template "plan-cover" (list $l .)}}
       {{else if .Archive}}<p class="callout callout-warn">{{t $l (print "inbox.cover." .Archive)}}</p>{{end}}
+      {{with .NoGenres}}{{template "problem" (list $l (led "inbox.nogenres" (plainText $l .)))}}{{end}}
       {{if .Joins}}<p class="callout">{{t $l "inbox.joins" .Joins}}</p>{{end}}
       {{with .Replaces}}<p class="callout callout-warn">{{t $l "inbox.replaces" .}}</p>{{end}}
       {{if .Doubts}}{{template "plan-doubts" (list $l .)}}{{end}}

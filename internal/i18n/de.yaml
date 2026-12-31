@@ -723,6 +723,7 @@ inbox.pick: "Auswählen: %s"
 inbox.asked: "%s Aufträge angenommen, %s übersprungen."
 inbox.stale: Die Vorschau ist veraltet; neue Vorschau nötig.
 inbox.for: "Vorschau für: %s"
+inbox.nogenres: "Ohne Genres von Last.fm:"
 inbox.cover.found: "Cover: Cover Art Archive"
 inbox.cover.none: "Kein Cover: Das Cover Art Archive hat für diese Ausgabe keines. Nach dem Einlagern kannst du am Album eines suchen oder hochladen."
 inbox.cover.failed: "Kein Cover: Das Cover Art Archive hat nicht brauchbar geantwortet. Nach dem Einlagern kannst du am Album eines suchen oder hochladen."

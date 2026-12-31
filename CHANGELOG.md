@@ -21,6 +21,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
 - The inbox says when storing from `auto` did not work and Kontor tries it again.
 - The API names when a failed preview is tried again (`next_preview`).
+- The preview of an album says when its genres are missing as Last.fm did not answer, and why.
 
 ### Deutsch
 
@@ -38,6 +39,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
 - Der Eingang sagt, wenn das Einlagern aus `auto` nicht geklappt hat und Kontor es wieder versucht.
 - Die API nennt, wann eine gescheiterte Vorschau wieder versucht wird (`next_preview`).
+- Die Vorschau eines Albums sagt, wenn Genres fehlen, weil Last.fm nicht geantwortet hat, und warum.
 
 ## [0.1.2] — 2026-12-31
 
