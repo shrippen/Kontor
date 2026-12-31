@@ -308,27 +308,21 @@ func (s *Service) StopRun() {
 	}
 }
 
-// runAll does one album after the other. What fails for one does not hold up
-// the others, unless nothing can be written at all.
+// runAll does one album after the other (change.RunAll).
 func (s *Service) runAll(ctx context.Context, tasks []task) {
 	m := s.many
 	defer m.end()
 	defer s.lib.RunBegins()() // ends before the run is told as done
+	pieces := make([]change.Piece, 0, len(tasks))
 	for _, one := range tasks {
-		if ctx.Err() != nil {
-			return
-		}
-		// Before the change is stored: it would stay planned for ever.
-		if err := s.edits.changes.Writable(); err != nil {
-			m.fail(err)
-			return
-		}
-		err := one.do()
-		if unwritable(err) {
-			m.fail(err)
-			return
-		}
-		m.count(one.folder, err)
+		pieces = append(pieces, change.Piece{
+			Library: s.edits.changes,
+			Do:      func(context.Context) error { return one.do() },
+			Count:   func(err error) { m.count(one.folder, err) },
+		})
+	}
+	if err := change.RunAll(ctx, pieces); err != nil {
+		m.fail(err)
 	}
 }
 
@@ -370,9 +364,6 @@ func (m *many) count(folder string, err error) {
 	skip := skipOf(folder, err)
 	m.now.Skipped = append(m.now.Skipped, skip)
 }
-
-// unwritable says whether nothing can be written now, to any album.
-func unwritable(err error) bool { return change.Unwritable(err) }
 
 // skipOf says why an album was left out.
 func skipOf(folder string, err error) Skip {

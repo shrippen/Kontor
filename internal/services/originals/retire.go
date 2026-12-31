@@ -182,7 +182,7 @@ func mayGoAs(match Match, there bool, pick OriginalPick) error {
 func (s *Service) RetireShown(ctx context.Context, pick OriginalPick, run int64) (*Refusal, error) {
 	for {
 		if _, err := s.awaitRead(ctx); err != nil {
-			return nil, cmp.Or(ctx.Err(), error(books.EndsRun{Err: err}))
+			return nil, cmp.Or(ctx.Err(), error(change.EndsRun{Err: err}))
 		}
 		// Stop waits for this one: it is not left half read.
 		err := s.mayGoNow(pick)
@@ -213,15 +213,15 @@ func (s *Service) mayGoNow(pick OriginalPick) error {
 // judged tells what ends the run from what is of one original alone: a disk
 // that is gone or full fails for all.
 func (s *Service) judged(pick OriginalPick, err error) (*Refusal, error) {
-	if _, ends := errors.AsType[books.EndsRun](err); err == nil || ends || change.Unwritable(err) {
+	if _, ends := errors.AsType[change.EndsRun](err); err == nil || ends || change.Unwritable(err) {
 		return nil, err
 	}
 	gone := cmp.Or(mounted(s.backup.folders, model.RootBackup), mounted(s.books.Library(pick.Book.Library).Folders, model.RootLibrary))
 	if gone != nil {
-		return nil, books.EndsRun{Err: gone}
+		return nil, change.EndsRun{Err: gone}
 	}
 	if books.DiskFull(err) {
-		return nil, books.EndsRun{Err: err}
+		return nil, change.EndsRun{Err: err}
 	}
 	return refusalOf(pick.Name, err), nil
 }
@@ -312,7 +312,7 @@ func (s *Service) retire(ctx context.Context, name string, shown BookAt, run int
 		return err
 	}
 	if err := s.backup.apart(); err != nil {
-		return books.EndsRun{Err: err}
+		return change.EndsRun{Err: err}
 	}
 
 	held, err := s.heldOf(ctx, found.originals[i])

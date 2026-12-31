@@ -10,6 +10,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/change"
 	"kontor/internal/services/library"
 )
 
@@ -75,7 +76,7 @@ func (s *Service) moveTasks(items []model.Relocating) []task {
 
 // noted stores how an album ended. Where nothing can be written, it waits.
 func (s *Service) noted(item model.Relocating, err error) error {
-	if unwritable(err) {
+	if change.Unwritable(err) {
 		return err
 	}
 	state, why := model.MoveDone, ""

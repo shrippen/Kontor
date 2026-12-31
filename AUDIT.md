@@ -66,6 +66,8 @@ Behoben: #452. Mit eigener Schleife bleiben der Abgleich mit MusicBrainz (`libra
 - **Beleg:** Erkennen `internal/services/inbox/auto.go:263-270`, `internal/services/inbox/odd.go:25-31`, `internal/services/inbox/shut.go:19-25`, `internal/services/inbox/unfit.go:15-53`, `internal/services/inbox/waiting.go:80`, `internal/services/inbox/watch.go:305`; Speichern `internal/services/inbox/auto.go:298-314`.
 
 ### 7. Der Lauf über viele Alben und der über viele Hörbücher sind zwei Fassungen desselben Ablaufs.
+Behoben: #455. Geteilt ist die Schleife. Das Überspringen nach einem Neustart bleibt getrennt: Ein Album kann mehrere Stücke eines Laufs haben, deshalb lesen beide zu verschiedenen Zeiten nach.
+
 - **Was ist:** Beide prüfen vor jedem Stück, ob geschrieben werden darf, zählen Erledigtes und Ausgelassenes und überspringen nach einem Neustart, was der Lauf schon getan hat. Sogar der Kommentar zur Schreibprüfung ist derselbe. Die Hörbücher lesen dafür bei jedem Buch die Änderungen des Laufs neu, die Alben nur einmal.
 - **Was es kostet:** Eine neue Sicherung im Ablauf muss an beiden Stellen bedacht werden. Wird eine vergessen, verhalten sich Musik und Hörbücher verschieden.
 - **Vorschlag:** Nur Schleife und Überspringen teilen. Anzeige und Gründe fürs Auslassen bleiben getrennt, sie unterscheiden sich zu Recht.
