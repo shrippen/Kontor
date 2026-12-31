@@ -33,7 +33,7 @@ func Tags(abs string) (model.Tags, error) {
 		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
 	}
 	defer done()
-	tags, err := taglib.ReadTags(named)
+	tags, err := readTags(named)
 	if err != nil {
 		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
 	}
@@ -410,7 +410,7 @@ func readTrack(abs string) (model.Track, error) {
 		return model.Track{}, fmt.Errorf("read tags: %w", err)
 	}
 	defer done()
-	tags, err := taglib.ReadTags(named)
+	tags, err := readTags(named)
 	if err != nil {
 		return model.Track{}, fmt.Errorf("read tags: %w", err)
 	}

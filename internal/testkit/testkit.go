@@ -298,3 +298,33 @@ func Popularimeter(t *testing.T, path string, rating byte) {
 	}
 	check(t, os.WriteFile(path, slices.Concat(data[:head], frame, data[head:]), 0o644))
 }
+
+// OldSubtitle gives an MP4 file the subtitle as other programs write it: the item
+// "©st3". TagLib neither reads nor writes that one, so it is made of the item
+// of the tag spare, which goes.
+func OldSubtitle(t *testing.T, path, spare, text string) {
+	t.Helper()
+	const meta = 4 + 4 // size and name of a box
+	data, err := os.ReadFile(path)
+	check(t, err)
+	at := bytes.Index(data, []byte("name\x00\x00\x00\x00"+spare))
+	if at < 0 {
+		t.Fatalf("%s has no item %s", path, spare)
+	}
+	item := bytes.LastIndex(data[:at], []byte("----")) - 4
+	size := int(binary.BigEndian.Uint32(data[item:]))
+
+	// The item keeps its size: what is left of it is a box without content.
+	value := binary.BigEndian.AppendUint32(nil, uint32(meta+8+len(text)))
+	value = append(append(value, "data\x00\x00\x00\x01\x00\x00\x00\x00"...), text...)
+	made := binary.BigEndian.AppendUint32(nil, uint32(meta+len(value)))
+	made = append(append(made, "\xa9st3"...), value...)
+	rest := size - len(made)
+	if rest < meta {
+		t.Fatalf("%q is too long for the item of %s", text, spare)
+	}
+	made = append(binary.BigEndian.AppendUint32(made, uint32(rest)), "free"...)
+	made = append(made, make([]byte, rest-meta)...)
+	copy(data[item:], made)
+	check(t, os.WriteFile(path, data, 0o644))
+}
