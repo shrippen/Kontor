@@ -67,10 +67,10 @@ func (s *server) inboxTracks(w http.ResponseWriter, r *http.Request) {
 		s.failTone(w, r, err)
 		return
 	}
-	list := playing{Key: inboxTonePath + "?" + folder, Title: folder, Link: inboxPath}
+	list := playing{Key: inboxTonePath + "?" + folder, Title: folder, Link: inboxPath, Cover: s.inboxCover(folder)}
 	var out hearing
 	for _, track := range tracks {
-		row := model.TrackRow{Track: track.Track, Name: track.Name, Title: titleOf(track.Track)}
+		row := model.TrackRow{Track: track.Track, Name: track.Name, Title: tagOf(track.Track, model.TagTitle), Artist: tagOf(track.Track, model.TagArtist)}
 		out.Tracks = append(out.Tracks, heardRow{At: len(list.Tracks), Title: track.Name, Length: track.Length})
 		list.Tracks = append(list.Tracks, soundOf(inboxTonePath, url.Values{folderParam: {folder}}, row))
 	}
@@ -78,8 +78,19 @@ func (s *server) inboxTracks(w http.ResponseWriter, r *http.Request) {
 	s.fragment(w, r, out)
 }
 
-func titleOf(track model.Track) string {
-	if values := track.Tags[model.TagTitle]; len(values) > 0 {
+// inboxCover is the address of the picture of a folder of the inbox, "" for
+// none.
+func (s *server) inboxCover(folder string) string {
+	color, sum, err := s.Inbox.CoverOf(folder)
+	if err != nil || color == "" {
+		return ""
+	}
+	return musicCoverAt(folder, sum)
+}
+
+// tagOf is the first value of a tag, "" without one.
+func tagOf(track model.Track, tag string) string {
+	if values := track.Tags[tag]; len(values) > 0 {
 		return values[0]
 	}
 	return ""
@@ -103,7 +114,8 @@ func (s *server) arrivalChapters(w http.ResponseWriter, r *http.Request) {
 		s.failTone(w, r, err)
 		return
 	}
-	list := playing{Key: arrivalTonePath + "?" + folder, Link: inboxPath}
+	cover := arrivalPath + "/cover?" + url.Values{folderField: {folder}}.Encode()
+	list := playing{Key: arrivalTonePath + "?" + folder, Link: inboxPath, Cover: cover}
 	s.fragment(w, r, chaptersOf(sound, list, arrivalTonePath, url.Values{folderParam: {folder}}))
 }
 

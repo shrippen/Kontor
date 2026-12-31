@@ -2,8 +2,8 @@
 // previous album. In the inbox they go over every row, books too; 1 to 9
 // choose a release for the album that has the focus, X or Space tick it, Enter
 // opens its row and in an open one asks for its preview, Shift+Enter previews
-// the ticked ones. P pauses what plays and plays it again. help.js lists the
-// keys on "?". Nothing here stores or
+// the ticked ones. P pauses what plays and plays it again, M mutes it. help.js
+// lists the keys on "?". Nothing here stores or
 // deletes, and none but Shift+Enter loads the page anew: a draft or an upload
 // would be lost. An album is an element with
 // data-item, in the inbox with its folder in it.
@@ -99,6 +99,7 @@ window.kontorRow = (function () {
     if (key === "j") return go(1);
     if (key === "k") return go(-1);
     if (key === "p") return press(document.querySelector("#player:not([hidden]) [data-do=toggle]"));
+    if (key === "m") return press(document.querySelector("#player:not([hidden]) [data-do=mute]"));
     if (key === "enter" && event.shiftKey && previewTicked(document.activeElement)) return true;
 
     const row = document.activeElement.closest("[data-item]");
