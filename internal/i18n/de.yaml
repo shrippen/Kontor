@@ -2696,7 +2696,7 @@ problem.backup.unmarked: "In backup fehlt die Datei, an der Kontor es erkennt. I
 problem.decoder: "ffmpeg fehlt: Originale lassen sich nicht prüfen."
 problem.unchecked: "Prüfen geht erst, wenn alles gelesen ist."
 problem.original.raw: "Eine Datei lässt sich nicht lesen."
-problem.tags.large: "Die Tags einer Datei sind viel zu groß. Entferne die Datei oder ihre Tags."
+problem.tags.large: "Die Tags oder Bilder einer Datei sind viel zu groß. Verkleinere sie oder entferne die Datei."
 problem.utf8: "Der Name einer Datei ist kein UTF-8. Benenn sie um."
 problem.edited: "Die Felder haben sich während der Vorschau geändert. Mach sie neu; die zusammengefügte Datei bleibt."
 problem.joiner: "ffmpeg fehlt: Die Dateien lassen sich nicht zusammenfügen."

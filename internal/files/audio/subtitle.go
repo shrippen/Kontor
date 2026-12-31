@@ -19,8 +19,8 @@ var ErrTags = errors.New("the tags are too large")
 const subtitleItem = "\xa9st3"
 
 // Subtitle is the subtitle of an M4A file in "©st3", or nil. A file whose
-// items cannot be walked has none: what TagLib reads of it still counts. One
-// over MaxTags is ErrTags.
+// items cannot be walked has none: what TagLib reads of it still counts. More
+// than MaxTags is ErrTags.
 func Subtitle(path string) ([]string, error) {
 	if !HasItems(path) {
 		return nil, nil
@@ -36,12 +36,12 @@ func Subtitle(path string) ([]string, error) {
 	}
 
 	// Only this item is read: the pictures beside it may be large.
-	src, out := source{file: file, size: info.Size()}, map[string][]string{}
+	src, out, total := source{file: file, size: info.Size()}, map[string][]string{}, int64(0)
 	err = src.items(0, src.size, itemPath, func(kind string, start, end int64) error {
 		if kind != subtitleItem {
 			return nil
 		}
-		if end-start > MaxTags {
+		if total += end - start; total > MaxTags {
 			return ErrTags
 		}
 		return src.item(kind, start, end, out)
