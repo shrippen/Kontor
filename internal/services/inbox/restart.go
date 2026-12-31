@@ -91,26 +91,19 @@ func (s *Service) runOf(a ask) func(context.Context) error {
 
 // resumes tells the queue how the asks come back after a restart.
 func (s *Service) resumes() {
-	for _, kind := range append(slices.Clone(keptAsks), askStoreAll) {
-		s.queue.Resume(kind, s.maker(kind))
+	for _, kind := range keptAsks {
+		s.queue.Resume(kind, func(folder string, data []byte) (func(context.Context) error, error) {
+			var w wish
+			if err := json.Unmarshal(data, &w); err != nil {
+				return nil, err
+			}
+			if w.Try > 0 {
+				s.setQueued(true)
+			}
+			return s.runOf(ask{kind: kind, folder: folder, wish: w}), nil
+		})
 	}
-}
-
-// maker makes a kept job of a kind anew.
-func (s *Service) maker(kind jobs.Kind) jobs.Maker {
-	if kind == askStoreAll {
-		return s.resumeStores
-	}
-	return func(folder string, data []byte) (func(context.Context) error, error) {
-		var w wish
-		if err := json.Unmarshal(data, &w); err != nil {
-			return nil, err
-		}
-		if w.Try > 0 {
-			s.setQueued(true)
-		}
-		return s.runOf(ask{kind: kind, folder: folder, wish: w}), nil
-	}
+	s.queue.Resume(askStoreAll, s.resumeStores)
 }
 
 // clicked is the stamp of the ask's folder as searched, for guardedAsks. It
@@ -155,28 +148,20 @@ func plansData(plans []Plan) ([]byte, error) {
 	return json.Marshal(out)
 }
 
-// orderKey begins the key of an order that waits for the inbox.
-const orderKey = "all:"
-
 // storeAllRun stores the plans of an order, given now or before a restart.
 func (s *Service) storeAllRun(plans []Plan) func(context.Context) error {
 	return func(ctx context.Context) error {
 		err := s.storeAll(ctx, plans)
-		if !errors.Is(err, change.ErrInbox) {
-			return err
-		}
-		// What it stored already is skipped when it comes back.
-		data, failed := plansData(plans)
-		if failed == nil {
-			// No folder's key: a click for one does not end the order.
-			s.park(askStoreAll, orderKey+plans[0].Folder, data)
+		if errors.Is(err, change.ErrInbox) {
+			// What it stored already is skipped when it comes back.
+			s.parkOrder(plans)
 		}
 		return err
 	}
 }
 
-// resumeStores is an order that comes back: its albums wait again.
-func (s *Service) resumeStores(_ string, data []byte) (func(context.Context) error, error) {
+// plansFrom reads what plansData wrote.
+func plansFrom(data []byte) ([]Plan, error) {
 	var stored []keptPlan
 	if err := json.Unmarshal(data, &stored); err != nil {
 		return nil, err
@@ -184,6 +169,15 @@ func (s *Service) resumeStores(_ string, data []byte) (func(context.Context) err
 	plans := make([]Plan, len(stored))
 	for i, p := range stored {
 		plans[i] = Plan{Folder: string(p.Folder), ID: p.ID}
+	}
+	return plans, nil
+}
+
+// resumeStores is an order that comes back: its albums wait again.
+func (s *Service) resumeStores(_ string, data []byte) (func(context.Context) error, error) {
+	plans, err := plansFrom(data)
+	if err != nil {
+		return nil, err
 	}
 	s.orders.begin(plans, nil)
 	return s.storeAllRun(plans), nil

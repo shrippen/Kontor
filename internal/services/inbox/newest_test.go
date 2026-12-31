@@ -1,0 +1,205 @@
+package inbox
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"kontor/internal/model"
+	"kontor/internal/repos"
+	"kontor/internal/services/jobs"
+	"kontor/internal/services/prepare"
+	"kontor/internal/testkit"
+)
+
+const parkedFog = "preview/Fog"
+
+// held keeps the queue busy until release is called.
+func (w *waitWorld) held(t *testing.T) (release func()) {
+	t.Helper()
+	busy, free := make(chan struct{}), make(chan struct{})
+	must(t, w.queue.Add(jobs.Job{Kind: "test.hold", Run: func(context.Context) error { close(busy); <-free; return nil }}))
+	<-busy
+	return func() { close(free) }
+}
+
+// ordered is a parkWorld whose album has a preview an order can store.
+func ordered(t *testing.T) (w *waitWorld, order func() error) {
+	t.Helper()
+	w = parkWorld(t)
+	must(t, w.AskPreview(parkedFog, foggy, prepare.PreviewAdd, ""))
+	w.idle(t, parkedFog)
+	planned, err := w.changes.Planned(parkedFog)
+	must(t, err)
+	return w, func() error {
+		taken, _, err := w.AskCleanStores([]Plan{{Folder: parkedFog, ID: planned.ID}})
+		if err == nil && taken != 1 {
+			err = errors.New("the order did not take the album")
+		}
+		return err
+	}
+}
+
+func (w *waitWorld) trash() error {
+	taken, _, err := w.AskTrash([]string{parkedFog})
+	if err == nil && taken != 1 {
+		err = errors.New("the trash did not take the album")
+	}
+	return err
+}
+
+// Of an order for all and an ask for one folder the newest wins, whether the
+// older one waits for the inbox already or still in the queue.
+func TestNewestBeatsOrder(t *testing.T) {
+	for name, c := range map[string]struct {
+		queued     bool // both are asked before the first has its turn
+		orderFirst bool
+	}{
+		"parked order, then trash": {orderFirst: true},
+		"parked trash, then order": {},
+		"queued order, then trash": {queued: true, orderFirst: true},
+		"queued trash, then order": {queued: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, order := ordered(t)
+			asks, stored := []func() error{w.trash, order}, 1
+			if c.orderFirst {
+				asks, stored = []func() error{order, w.trash}, 0
+			}
+
+			release := func() {}
+			if c.queued {
+				release = w.held(t)
+			}
+			back := w.loseMark(t)
+			for _, ask := range asks {
+				must(t, ask())
+				if !c.queued {
+					w.idle(t, parkedFog)
+				}
+			}
+			release()
+			w.idle(t, parkedFog)
+
+			back()
+			must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
+			w.idle(t, parkedFog)
+			_, err := os.Stat(filepath.Join(w.folders[model.RootInbox], parkedFog, "01.flac"))
+			if w.audioIn(t) != stored || err == nil {
+				t.Errorf("%d in the library, want %d; folder still there: %v", w.audioIn(t), stored, err == nil)
+			}
+		})
+	}
+}
+
+// A folder that changed after the click is not what was asked for, also when
+// the ask waits for the inbox meanwhile.
+func TestParkedKeepsClickStamp(t *testing.T) {
+	w := parkWorld(t)
+	release := w.held(t)
+	must(t, w.trash())
+	more := filepath.Join(w.folders[model.RootInbox], parkedFog, "02.flac")
+	testkit.Audio(t, more, model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}, "TITLE": {"Two"}})
+	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
+	back := w.loseMark(t)
+	release()
+	w.idle(t, parkedFog)
+
+	back()
+	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
+	w.idle(t, parkedFog)
+	if _, err := os.Stat(more); err != nil {
+		t.Errorf("thrown away: %v", err)
+	}
+}
+
+// broken is a journal that keeps nothing new.
+type broken struct{ jobs.Journal }
+
+func (broken) Add(string, string, string, []byte) (int64, error) { return 0, errors.New("disk full") }
+
+func (w *waitWorld) waiting(t *testing.T) int {
+	t.Helper()
+	rows, err := repos.NewJobs(w.db).List(awayQueue)
+	must(t, err)
+	return len(rows)
+}
+
+// A row the queue does not take stays, and nothing counts as asked.
+func TestUnqueuedRowStays(t *testing.T) {
+	w := fogSearched(t, parkedFog, true)
+	must(t, w.KeepRetries(repos.NewJobs(w.db)))
+	w.queue.Keep("inbox", broken{repos.NewJobs(w.db)})
+	serve(t, w)
+	retry, err := json.Marshal(wish{Try: 1})
+	must(t, err)
+	order, err := plansData([]Plan{{Folder: "preview/Gale", ID: 1}})
+	must(t, err)
+	w.park(askPreview, parkedFog, retry)
+	w.park(askStoreAll, "preview/Gale", order)
+
+	w.resumeParked()
+	if n := w.waiting(t); n != 2 {
+		t.Errorf("%d rows left", n)
+	}
+	if w.orders.holds("preview/Gale") {
+		t.Error("counts as ordered")
+	}
+	w.retries.mu.Lock()
+	defer w.retries.mu.Unlock()
+	if w.retries.queued {
+		t.Error("a retry counts as queued")
+	}
+}
+
+// The job that just failed may still be listed: its row stays.
+func TestListedJobKeepsRow(t *testing.T) {
+	w := parkWorld(t)
+	release := w.held(t)
+	defer release()
+	must(t, w.queue.Add(jobs.Job{Kind: askMove, Key: parkedFog, Run: func(context.Context) error { return nil }}))
+	w.park(askMove, parkedFog, []byte(`{"lane":"bootleg"}`))
+
+	w.resumeParked()
+	if n := w.waiting(t); n != 1 {
+		t.Errorf("%d rows left", n)
+	}
+}
+
+// A sure album in auto with an ask under way is left to that ask.
+func TestAskHoldsImport(t *testing.T) {
+	w := fogSearched(t, "auto/Fog", true)
+	serve(t, w)
+	release := w.held(t)
+	defer release()
+	_, _, err := w.AskTrash([]string{"auto/Fog"})
+	must(t, err)
+
+	must(t, w.Pass(context.Background(), quietNow(), AlsoImport))
+	if w.audioIn(t) != 0 {
+		t.Error("imported though it is to be thrown away")
+	}
+}
+
+// The rows of orders come back as one order.
+func TestOrderRowsComeBackAsOne(t *testing.T) {
+	w := parkWorld(t)
+	release := w.held(t)
+	defer release()
+	for i, folder := range []string{"preview/Gale", "preview/Hail"} {
+		data, err := plansData([]Plan{{Folder: folder, ID: int64(i + 1)}})
+		must(t, err)
+		w.park(askStoreAll, folder, data)
+	}
+
+	w.resumeParked()
+	if list := w.queue.List(); w.waiting(t) != 0 || len(list) != 2 || list[1].Kind != askStoreAll {
+		t.Errorf("%d rows left, queue %+v", w.waiting(t), list)
+	}
+	if !w.orders.holds("preview/Gale") || !w.orders.holds("preview/Hail") {
+		t.Error("an album is not ordered")
+	}
+}

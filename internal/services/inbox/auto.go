@@ -102,7 +102,8 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	if err != nil {
 		return err
 	}
-	if id != 0 {
+	// What the owner asked for the folder goes first, e.g. to the trash.
+	if id != 0 || s.asksFor(f.Folder) > 0 || s.isParked(f.Folder) {
 		return nil
 	}
 

@@ -310,6 +310,12 @@ func (s *Service) retryNow(folder string) (done bool) {
 	return true
 }
 
+func (s *Service) isQueued() bool {
+	s.retries.mu.Lock()
+	defer s.retries.mu.Unlock()
+	return s.retries.queued
+}
+
 func (s *Service) setQueued(queued bool) {
 	s.retries.mu.Lock()
 	defer s.retries.mu.Unlock()
