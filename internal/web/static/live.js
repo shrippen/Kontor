@@ -41,10 +41,13 @@
     return failed >= TOLD_AFTER ? "lost" : "";
   }
 
+  // backoff is how long to wait after failures in a row: 2, 4, 8 ... 30 s.
+  const backoff = (failed) => Math.min(WAIT_MS * 2 ** (failed - 1), RETRY_MAX_MS);
+
   // pause is how long to wait for the next asking: after failures ever longer,
   // none where one was asked for meanwhile.
   function pause(failed, again, every) {
-    if (failed) return Math.min(WAIT_MS * 2 ** (failed - 1), RETRY_MAX_MS);
+    if (failed) return backoff(failed);
     return again ? 0 : every();
   }
 
@@ -89,6 +92,7 @@
   }
 
   window.kontorLive.poll = poll;
+  window.kontorLive.backoff = backoff; // for the search while typing (typing.js)
 })();
 
 // Whether something below root was typed, chosen or ticked.
