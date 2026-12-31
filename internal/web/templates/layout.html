@@ -58,7 +58,11 @@ No comment in the script: html/template would drop it and break its hash.
 */}}{{define "theme"}}<script>(() => {
 const KEY = "kontor.theme", light = matchMedia("(prefers-color-scheme: light)");
 let chosen = "";
-const read = () => { try { chosen = localStorage.getItem(KEY) ?? ""; } catch {} };
+const read = () => {
+  let kept = "";
+  try { kept = localStorage.getItem(KEY); } catch { return; }
+  chosen = ["light", "dark"].includes(kept) ? kept : "";
+};
 const paint = () => {
   document.documentElement.dataset.theme = chosen || (light.matches ? "light" : "dark");
   for (const button of document.querySelectorAll("[data-look]")) button.setAttribute("aria-pressed", button.dataset.look === chosen);

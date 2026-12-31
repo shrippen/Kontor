@@ -80,6 +80,11 @@ func TestLookInBrowser(t *testing.T) {
 	b.looks("light", "")
 	b.deviceLooks("dark")
 	b.looks("dark", "")
+
+	// What another version may have kept counts as nothing.
+	b.eval(`localStorage.setItem("kontor.theme", "blue")`)
+	b.reloads(server, "/ueber")
+	b.looks("dark", "")
 	b.noErrors()
 }
 
