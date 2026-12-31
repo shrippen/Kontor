@@ -27,6 +27,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/rounds"
 	"kontor/internal/wrkit"
 )
 
@@ -40,8 +41,6 @@ const (
 	// failed ask is tried again.
 	renewAfter = 28 * 24 * time.Hour
 	retryAfter = time.Hour
-	// giveUp failures in a row take a source for gone until the next run.
-	giveUp = 3
 	// keptFound is how many similar artists are kept, more than are shown, as
 	// some are watched or put aside later.
 	keptFound = 300
@@ -197,65 +196,43 @@ func (s *Service) seeds(credits []model.Credit) ([]model.Seed, error) {
 	return out, nil
 }
 
-// due picks whom to ask about now: never asked first, then the longest ago,
-// each by weight.
+// due picks whom to ask about now, of those never asked the heaviest first.
 func due(seeds []model.Seed, tried map[string]repos.Tried, now time.Time) []model.Seed {
-	var out []model.Seed
-	for _, seed := range seeds {
-		last, ever := tried[seed.ID]
-		wait := renewAfter
-		if !last.OK {
-			wait = retryAfter
-		}
-		if !ever || now.Sub(last.At) >= wait {
-			out = append(out, seed)
-		}
-	}
-	slices.SortStableFunc(out, func(a, b model.Seed) int { return tried[a.ID].At.Compare(tried[b.ID].At) })
+	waits := rounds.Waits{Answered: renewAfter, Failed: retryAfter}
+	out := rounds.Due(seeds, func(seed model.Seed) string { return seed.ID }, tried, waits, now)
 	return out[:min(len(out), perRun)]
 }
 
 // asking asks a service about one artist; keep stores what it answered.
 type asking func(seed model.Seed) (keep func() error, err error)
 
-// askEach asks service about the picked, one after the other. A refused key or
-// giveUp failures in a row end it for this run.
+// askEach asks service about the picked, one after the other, and keeps what
+// trouble it made. A refused key ends it for this run.
 func (s *Service) askEach(ctx context.Context, service model.OutsideService, picked []model.Seed, now time.Time, ask asking) error {
-	answered, inRow, trouble := false, 0, model.TroubleNone
-	for _, seed := range picked {
+	trouble := model.TroubleAnswer
+	disturbed, err := rounds.Each(picked, func(seed model.Seed) (rounds.Reply, error) {
 		keep, err := ask(seed)
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return rounds.Failed, ctx.Err()
 		}
 		if errors.Is(err, model.ErrKeyRefused) {
 			slog.Warn("the key of a source is refused", "source", service, "err", err)
-			why := model.TroubleKey
+			trouble = model.TroubleKey
 			if errors.Is(err, model.ErrProRequired) {
-				why = model.TroublePro
+				trouble = model.TroublePro
 			}
-			return s.parts.Store.SetTrouble(service, why)
+			return rounds.Halt, nil
 		}
 		if err != nil {
 			slog.Warn("ask about an artist", "source", service, "artist", seed.Name, "err", err)
-			if err := s.parts.Store.SetTried(service, seed.ID, repos.Tried{At: now}); err != nil {
-				return err
-			}
-			trouble = model.TroubleAnswer
-			if inRow++; inRow == giveUp {
-				break
-			}
-			continue
+			return rounds.Failed, s.parts.Store.SetTried(service, seed.ID, repos.Tried{At: now})
 		}
-		if err := keep(); err != nil {
-			return err
-		}
-		answered, inRow = true, 0
+		return rounds.Answered, keep()
+	})
+	if err != nil || len(picked) == 0 {
+		return err // with nobody to ask, what was last heard of it still counts
 	}
-
-	if len(picked) == 0 {
-		return nil // what was last heard of it still counts
-	}
-	if answered && inRow < giveUp {
+	if !disturbed {
 		trouble = model.TroubleNone
 	}
 	return s.parts.Store.SetTrouble(service, trouble)

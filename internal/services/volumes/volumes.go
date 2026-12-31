@@ -21,6 +21,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/rounds"
 	"kontor/internal/wrkit"
 )
 
@@ -31,8 +32,6 @@ const (
 	// renewAfter is how long an answer is kept before it is asked again by
 	// itself.
 	renewAfter = 7 * 24 * time.Hour
-	// giveUp failures in a row take Audible for gone until the next run.
-	giveUp = 3
 )
 
 // ErrNoLibrary means kontor.yaml names no such library of audiobooks.
@@ -297,8 +296,8 @@ func (s *Service) renew(ctx context.Context, library string, now time.Time) erro
 }
 
 // askEach asks about the series, one after the other. A failure keeps the old
-// answer and notes why; giveUp outages in a row end the run. A series Audible
-// does not know is no outage.
+// answer and notes why; outages in a row end the run. A series Audible does
+// not know is no outage.
 func (s *Service) askEach(ctx context.Context, library string, keys []string, now time.Time) error {
 	books, found, err := s.read(library)
 	if err != nil {
@@ -309,33 +308,25 @@ func (s *Service) askEach(ctx context.Context, library string, keys []string, no
 		return err
 	}
 
-	inRow := 0
-	for _, key := range keys {
+	_, err = rounds.Each(keys, func(key string) (rounds.Reply, error) {
 		answer, err := s.find(ctx, books.series[key], found.Shop)
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return rounds.Failed, ctx.Err()
 		}
 		if errors.Is(err, errNoBooks) {
-			continue
+			return rounds.Skipped, nil
 		}
-		last := repos.AskedSeries{Library: library, Series: key, At: now, Answer: answer}
+		reply, last := rounds.Answered, repos.AskedSeries{Library: library, Series: key, At: now, Answer: answer}
 		if err != nil {
 			slog.Warn("ask about a series", "library", library, "err", err)
 			last.Answer, last.Failed = asked[key].Answer, err.Error()
 		}
 		if err != nil && !errors.Is(err, audible.ErrNoSeries) {
-			inRow++
-		} else {
-			inRow = 0
+			reply = rounds.Failed
 		}
-		if err := s.parts.Store.Put(last); err != nil {
-			return err
-		}
-		if inRow == giveUp {
-			break
-		}
-	}
-	return nil
+		return reply, s.parts.Store.Put(last)
+	})
+	return err
 }
 
 func asinsOf(books []model.BookEntry) []string {
