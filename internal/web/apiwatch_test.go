@@ -96,3 +96,34 @@ func TestAPIWatchRefused(t *testing.T) {
 		t.Errorf("written: %v %v %v %v", watched, hidden, err, more)
 	}
 }
+
+// A browser sends a control character back changed, and "show again" would
+// miss the row: such names are refused, space around one is cut.
+func TestAPIWatchNames(t *testing.T) {
+	w, d := suggestions(t)
+	writer := writerOf(t, w)
+
+	for _, name := range []string{`c\nd`, `c\r\nd`, `c\u0000d`, `c\td`, `c\u007fd`} {
+		posts(t, w, watchedAPI, writer, http.StatusBadRequest, `{"id": "`+boID+`", "name": "`+name+`"}`)
+		posts(t, w, hiddenAPI, writer, http.StatusBadRequest, `{"kind": "artist", "id": "", "name": "`+name+`"}`)
+	}
+	posts(t, w, hiddenAPI, writer, http.StatusBadRequest, `{"kind": "album", "id": "`+groupID(2)+`"}`,
+		`{"kind": "artist", "id": "`+boID+`", "name": "  "}`)
+
+	posts(t, w, watchedAPI, writer, http.StatusOK, `{"id": "`+boID+`", "name": " "}`, `{"id": "`+annID+`", "name": " Ann \n"}`)
+	posts(t, w, hiddenAPI, writer, http.StatusOK, `{"kind": "artist", "id": "", "name": "\t Nameless "}`)
+
+	watched, err := repos.NewWatched(d).All()
+	names := map[string]string{}
+	for _, one := range watched {
+		names[one.ID] = one.Name
+	}
+	// Without a name the ID stands in, as for the button.
+	if want := map[string]string{boID: boID, annID: "Ann"}; err != nil || !reflect.DeepEqual(names, want) {
+		t.Errorf("watched: %v %v", names, err)
+	}
+	hidden, err := repos.NewDiscover(d).Hidden()
+	if want := []model.Hidden{{Kind: model.HiddenArtist, Name: "Nameless"}}; err != nil || !reflect.DeepEqual(hidden, want) {
+		t.Errorf("hidden: %q %v", hidden, err)
+	}
+}

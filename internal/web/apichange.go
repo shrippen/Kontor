@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
+	"unicode"
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -211,6 +213,18 @@ func readBody(w http.ResponseWriter, r *http.Request, into any) bool {
 	return err == io.EOF
 }
 
+// apiName is a name as it is stored, without space around it; it answers a
+// wrong one itself. A browser sends a control character back changed ("c\nd"
+// as "c\r\nd"), so "show again" would miss the row.
+func apiName(w http.ResponseWriter, name string) (string, bool) {
+	name = strings.TrimSpace(name)
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		apiError(w, http.StatusBadRequest, "name: no control characters")
+		return "", false
+	}
+	return name, true
+}
+
 // apiWatch is the button "watch" of a suggested artist:
 // {"id": "<MusicBrainz ID>", "name": "Bo"}. One watched already stays as it is.
 func (s *server) apiWatch(w http.ResponseWriter, r *http.Request) {
@@ -222,7 +236,11 @@ func (s *server) apiWatch(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, `need a body such as {"id": "<MusicBrainz ID>", "name": "Bo"}`)
 		return
 	}
-	if err := s.Artists.Watch(model.WatchArtist, []model.Artist{{ID: asked.ID, Name: asked.Name}}); err != nil {
+	name, ok := apiName(w, asked.Name)
+	if !ok {
+		return
+	}
+	if err := s.Artists.Watch(model.WatchArtist, []model.Artist{{ID: asked.ID, Name: name}}); err != nil {
 		apiFail(w, err)
 		return
 	}
@@ -230,7 +248,8 @@ func (s *server) apiWatch(w http.ResponseWriter, r *http.Request) {
 }
 
 // apiHide is the button "hide" of a suggestion:
-// {"kind": "album", "id": "<release group ID>", "name": "Old Fog"}.
+// {"kind": "album", "id": "<release group ID>", "name": "Ann – Old Fog"}.
+// The name is what the page lists under "hidden".
 func (s *server) apiHide(w http.ResponseWriter, r *http.Request) {
 	var asked struct {
 		Kind model.HiddenKind `json:"kind"`
@@ -241,7 +260,15 @@ func (s *server) apiHide(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, `need a body such as {"kind": "artist", "id": "<MusicBrainz ID>", "name": "Bo"}`)
 		return
 	}
-	if err := s.Finds.Hide(model.Hidden{Kind: asked.Kind, ID: asked.ID, Name: asked.Name}); err != nil {
+	name, ok := apiName(w, asked.Name)
+	if !ok {
+		return
+	}
+	if name == "" {
+		apiError(w, http.StatusBadRequest, "name: needed")
+		return
+	}
+	if err := s.Finds.Hide(model.Hidden{Kind: asked.Kind, ID: asked.ID, Name: name}); err != nil {
 		apiFail(w, err)
 		return
 	}

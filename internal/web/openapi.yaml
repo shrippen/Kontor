@@ -240,7 +240,7 @@ paths:
               additionalProperties: false
               properties:
                 id: { type: string, description: 'artist_id of /discover/artists' }
-                name: { type: string }
+                name: { type: string, description: 'No control characters' }
       responses:
         "200":
           description: OK
@@ -260,12 +260,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [kind]
+              required: [kind, name]
               additionalProperties: false
               properties:
                 kind: { type: string, enum: [artist, album] }
                 id: { type: string, description: 'artist_id or release_group_id; "" for an artist without one' }
-                name: { type: string, description: 'name or title; needed for an artist without an ID' }
+                name: { type: string, description: 'As the page lists it: the name of an artist, "artist – title" of an album. No control characters' }
       responses:
         "200":
           description: OK
