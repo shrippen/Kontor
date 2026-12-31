@@ -42,6 +42,7 @@ const (
 	codeKey         = 4
 	codeUserKey     = 6
 	codeLength      = 8 // the length is none
+	codeTooMany     = 14
 	codeNoUserKey   = 21
 )
 
@@ -140,6 +141,8 @@ func read(data []byte, status int) (answer, error) {
 	switch code := got.Error.Code; {
 	case code == codeKey, code == codeUserKey, code == codeNoUserKey:
 		return answer{}, fmt.Errorf("%w: error %d", model.ErrKeyRefused, code)
+	case code == codeTooMany, status == http.StatusTooManyRequests:
+		return answer{}, model.ErrTooMany
 	case code == codeFingerprint, code == codeLength: // about this file, now and later
 		return answer{}, nil
 	case code != 0:

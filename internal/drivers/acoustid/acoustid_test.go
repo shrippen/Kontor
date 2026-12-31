@@ -93,7 +93,7 @@ func TestLookupFail(t *testing.T) {
 	}{
 		{"key", `{"status":"error","error":{"code":4,"message":"invalid API key ` + secret + userSecret + `"}}`, "error 4", 400},
 		{"no user", `{"status":"error","error":{"code":21,"message":"user_key_required"}}`, "error 21", 400},
-		{"busy", `{"status":"error","error":{"code":14,"message":"slow down"}}`, "error 14", 429},
+		{"busy", `{"status":"error","error":{"code":14,"message":"slow down"}}`, "too many requests", 429},
 		{"gone", secret, "status 503", 503},
 		{"garbage", secret, "unreadable answer", 200},
 		{"no status", `{}`, "no success", 200},
@@ -123,6 +123,22 @@ func TestLookupCodes(t *testing.T) {
 		})
 		if _, err := lookup(c); !errors.Is(err, want) {
 			t.Errorf("error %d: %v, want %v", code, err, want)
+		}
+	}
+}
+
+// Too many requests are told by the status or by AcoustID's number.
+func TestLookupBusy(t *testing.T) {
+	for _, tt := range []struct {
+		status int
+		body   string
+	}{{http.StatusTooManyRequests, ""}, {http.StatusTooManyRequests, `{"status":"error","error":{"code":14}}`}, {http.StatusBadRequest, `{"status":"error","error":{"code":14}}`}} {
+		c, _ := server(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(tt.status)
+			w.Write([]byte(tt.body))
+		})
+		if _, err := lookup(c); !errors.Is(err, model.ErrTooMany) {
+			t.Errorf("%d %s: %v", tt.status, tt.body, err)
 		}
 	}
 }
