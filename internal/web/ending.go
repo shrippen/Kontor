@@ -81,7 +81,7 @@ func (s *server) writeEnding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue("album")
-	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	err := s.Library.AskRenameWrite(folder, id)
 	if errors.Is(err, library.ErrNoEdit) {
 		err = nil // done by a first click, or outdated: the page shows where it stands

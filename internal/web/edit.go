@@ -106,7 +106,7 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
-	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	err := s.Library.AskWrite(folder, id)
 	if errors.Is(err, library.ErrNoEdit) {
 		err = nil // written by a first click, or outdated: the page shows where it stands

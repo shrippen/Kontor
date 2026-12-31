@@ -65,17 +65,16 @@ func (s *server) musicCover(w http.ResponseWriter, r *http.Request) {
 // planCoverPath serves the cover a preview would write.
 const (
 	planCoverPath = "/eingang/vorschau-cover"
-	planKey       = "change"
 )
 
 // planCoverAt is its address; sum tells a browser that it is another picture.
 func planCoverAt(id int64, sum string) string {
-	return planCoverPath + "?" + url.Values{planKey: {strconv.FormatInt(id, 10)}, "v": {sum}}.Encode()
+	return planCoverPath + "?" + url.Values{changeField: {strconv.FormatInt(id, 10)}, "v": {sum}}.Encode()
 }
 
 // planCover answers from the stored preview: nothing is loaded from elsewhere.
 func (s *server) planCover(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.URL.Query().Get(planKey), 10, 64)
+	id, err := strconv.ParseInt(r.URL.Query().Get(changeField), 10, 64)
 	if err != nil {
 		notFound(w, r)
 		return
@@ -223,7 +222,7 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, err := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	if err != nil {
 		refuse(w, r, http.StatusBadRequest, err)
 		return

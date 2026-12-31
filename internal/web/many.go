@@ -185,7 +185,7 @@ func (s *server) writeMany(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	write := s.AlbumCare.AskRun
 	if r.PostForm.Has(sampleField) {
 		write = s.AlbumCare.AskSample
@@ -202,7 +202,7 @@ func (s *server) writeRest(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	err := s.AlbumCare.AskRest(id)
 	if errors.Is(err, library.ErrNoEdit) || errors.Is(err, albumcare.ErrLoudBusy) {
 		err = nil // as above

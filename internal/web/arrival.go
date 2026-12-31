@@ -166,7 +166,7 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, arrivalAt("", folder)+"&"+whyField+"="+editedWhy, http.StatusSeeOther)
 		return
 	}
-	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, err := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	if err != nil {
 		refuse(w, r, http.StatusBadRequest, err)
 		return

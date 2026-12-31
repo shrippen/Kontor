@@ -17,6 +17,10 @@ const (
 	formMultipart  = "a multipart form is not taken here"
 )
 
+// changeField names the number of a change, in a form or in the address of
+// what its preview shows.
+const changeField = "change"
+
 // readForm reads the URL-encoded form of a request, at most limit bytes. Else
 // it answers itself and returns false: PostFormValue would read the fields of
 // such a form as empty, also those of a multipart one.

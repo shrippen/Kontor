@@ -72,5 +72,5 @@ func askMix(found books.Arrival) question {
 	return question{Title: say{Key: "confirm.mixed"}, Text: say{Key: "arrival.for", Args: []any{found.Library}},
 		Names:  []named{{Name: found.Change.Title, From: inboxPlace(found.Folder), To: libraryPlace(found.Change.Folder)}},
 		Action: "/eingang/hoerbuch/einlagern", Yes: "confirm.yesmixed", Leave: arrivalAt("", found.Folder), Safe: "confirm.undo",
-		Fields: []formValue{{"folder", found.Folder}, {"change", strconv.FormatInt(found.Change.ID, 10)}, {"seen", found.Mix.Seen()}}}
+		Fields: []formValue{{"folder", found.Folder}, {changeField, strconv.FormatInt(found.Change.ID, 10)}, {"seen", found.Mix.Seen()}}}
 }
