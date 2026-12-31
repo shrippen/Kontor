@@ -28,8 +28,9 @@ const thumbSide = 240
 const thumbQuality = 75
 
 // Cover reads the picture at place, a picture file or a track, and makes
-// the small copy. A picture that cannot be decoded gives an empty Cover; an
-// error means the file could not be read and is worth another try.
+// the small copy. A picture that cannot be decoded or needs too much memory
+// gives an empty Cover; an error means the file could not be read and is worth
+// another try.
 func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	abs, err := folders.Abs(place)
 	if err != nil {
@@ -48,6 +49,9 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 		}
 	} else {
 		data, err = files.ReadFile(abs)
+	}
+	if errors.Is(err, taglib.ErrMemory) {
+		return model.Cover{}, nil
 	}
 	if err != nil {
 		return model.Cover{}, fmt.Errorf("read cover: %w", err)
@@ -80,7 +84,7 @@ func AlbumCover(folders files.Folders, album model.Entry) (*model.Cover, error) 
 
 // SmallCover is Cover for a picture nobody has looked at yet, as in the
 // inbox. Of a track it takes the front cover, as an import does (Front).
-// What is no ordinary file or is over 20 MB gives an empty Cover; an error
+// What is no ordinary file, is over 20 MB or needs too much memory gives an empty Cover; an error
 // means it could not be read and is worth another try.
 func SmallCover(folders files.Folders, place model.Place) (model.Cover, error) {
 	abs, err := folders.Abs(place)
@@ -97,6 +101,9 @@ func SmallCover(folders files.Folders, place model.Place) (model.Cover, error) {
 	}
 
 	data, err := pictureAt(folders, place, abs)
+	if errors.Is(err, taglib.ErrMemory) {
+		return model.Cover{}, nil
+	}
 	if err != nil || len(data) > maxPicture {
 		return model.Cover{}, err
 	}

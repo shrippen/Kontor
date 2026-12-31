@@ -1,8 +1,8 @@
 // Package concerts knows the announced concerts of the artists the owner cares
 // about (#378): the watched ones and the most heard. It changes no music.
 //
-//	Ask ─► queue ─► Run ─┬─► Ticketmaster: artist ─► ID ─► concerts ──┐
-//	                     └─► MusicBrainz: events of artists ─► places ┴─► kontor.db
+//	Ask ─► queue ─► Run ─► ReadPlays ─┬─► Ticketmaster: artist ─► ID ─► concerts ──┐
+//	                                  └─► MusicBrainz: events of artists ─► places ┴─► kontor.db
 //	Overview ◄── kontor.db ─► checks.Concerts: merged, within the circle
 //
 // The sources learn the names and IDs of the artists asked for. The place of
@@ -49,11 +49,13 @@ type Events interface {
 }
 
 // Parts are what the service works with. Without Where it is switched off;
-// without Tickets, for lack of a key, MusicBrainz alone is asked.
+// without Tickets, for lack of a key, MusicBrainz alone is asked. ReadPlays
+// renews the plays the most heard are told by.
 type Parts struct {
 	Store       *repos.Concerts
 	Watched     *repos.Watched
 	Plays       *repos.Discover
+	ReadPlays   func(ctx context.Context, now time.Time) error
 	Albums      *repos.Albums
 	MusicBrainz Events
 	Tickets     Tickets
@@ -87,6 +89,9 @@ func (s *Service) Run(ctx context.Context, now time.Time) error {
 		return nil
 	}
 	if err := s.Expire(now); err != nil {
+		return err
+	}
+	if err := s.parts.ReadPlays(ctx, now); err != nil {
 		return err
 	}
 	artists, err := s.artists()

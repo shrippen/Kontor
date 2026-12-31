@@ -134,6 +134,8 @@ func (s *Service) troubles() (ran bool, out []Trouble, err error) {
 			out = append(out, Trouble{Source: source, Why: why})
 		}
 	}
+	// The search for concerts asks Navidrome too (ReadPlays).
+	delete(found, model.ServiceNavidrome)
 	return len(found) > 0, out, nil
 }
 

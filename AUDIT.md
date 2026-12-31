@@ -16,6 +16,8 @@ Gezählt wie im letzten Audit. Zwei Prüfer haben je einen Bereich gelesen, manc
 ## Funde
 Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 ### 1. Konzerte der meistgehörten Künstler hängen unbemerkt an „Entdecken“.
+Behoben: #446
+
 - **Was ist:** Die Seite „Konzerte“ sucht für beobachtete und für die 50 meistgehörten Künstler. Die Hörzahlen aus Navidrome liest aber nur der Lauf für „Entdecken“. Steht `discover: false`, läuft er nie. Dann fehlen die meistgehörten Künstler ganz, oder es gelten für immer die alten Zahlen. Die Seite für Konzerte läuft trotzdem weiter. Die Beispielkonfiguration deutet den Zusammenhang nur in einer Klammer an.
 - **Was es kostet:** Wer „Entdecken“ ausschaltet, bekommt weniger oder veraltete Konzerte, ohne Hinweis. Wer „Entdecken“ ändert, ändert ungewollt auch die Konzerte.
 - **Vorschlag:** Das Lesen der Hörzahlen wird ein eigener kleiner Schritt, den beide Läufe benutzen. Er läuft, sobald Navidrome eingerichtet ist und einer der beiden an ist.
@@ -32,6 +34,8 @@ Behoben: #447
 - **Beleg:** `internal/web/revised.go:49`, `internal/web/news.go:19` und `:63-66`, `internal/web/folders.go:75-79`; Baustein `internal/web/paging.go:57`, Regel `ARCHITECTURE.md:171`; Probeläufe `internal/web/rules.go:168`, `internal/web/artistrules.go:25`.
 
 ### 3. Schnellsuche und Player fragen den Server noch auf eigene Weise.
+Behoben: #449
+
 - **Was ist:** Rest des alten Funds 1. Der gemeinsame Abruf bricht nach 20 Sekunden ab und erkennt eine Abmeldung. Die Schnellsuche und zwei Stellen im Player rufen selbst ab, ohne Zeitgrenze. Ist man abgemeldet, sagt die Schnellsuche „Die Suche antwortet nicht“. Antwortet der Server nicht, bleibt der Knopf zum Laden einer Titelliste gesperrt, bis der Browser selbst aufgibt. Die Suche beim Tippen nutzt den gemeinsamen Abruf, hat aber eigene Wartezeiten.
 - **Was es kostet:** Eine neue Regel für Störungen muss an mehreren Stellen eingebaut werden.
 - **Vorschlag:** Schnellsuche und Titelliste auf den gemeinsamen Abruf stellen. Die Nachfrage, warum ein Titel nicht spielt, braucht nur die Zeitgrenze.

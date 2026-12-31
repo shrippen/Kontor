@@ -96,7 +96,7 @@ func collection(t *testing.T, n, heard int) world {
 
 	lat, lon := 10.0, 10.0
 	w := world{store: repos.NewConcerts(d), watched: repos.NewWatched(d), mb: &events{}, tm: &tickets{}}
-	w.Service = New(Parts{Store: w.store, Watched: w.watched, Plays: plays, Albums: albums, MusicBrainz: w.mb, Tickets: w.tm,
+	w.Service = New(Parts{Store: w.store, Watched: w.watched, Plays: plays, ReadPlays: func(context.Context, time.Time) error { return nil }, Albums: albums, MusicBrainz: w.mb, Tickets: w.tm,
 		Where: &settings.Concerts{Latitude: &lat, Longitude: &lon}, Queue: jobs.New()})
 	return w
 }
