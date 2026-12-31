@@ -349,7 +349,7 @@ func TestTypingThenPick(t *testing.T) {
 	awaited(t, asked)
 	b.eval(`window.old = true; document.querySelector("button[name=wie]").click()`)
 	b.wait(`!window.old && ` + searchBox + `?.value === "alpha" && ` + foundNow + ` === "4 Alben"`)
-	b.wait(`document.querySelectorAll("[aria-pressed=true]").length === 1`)
+	b.wait(`document.querySelectorAll("form [aria-pressed=true]").length === 1`)
 	b.noErrors()
 }
 
