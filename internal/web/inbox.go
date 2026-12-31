@@ -184,6 +184,11 @@ func (s *server) heldOf(q url.Values, results []inbox.Result) (map[string]heldRo
 		if row.left, row.into, err = s.Inbox.Left(folder, row.change); err != nil {
 			return nil, err
 		}
+		faces, err := s.Library.Faces([]string{row.into})
+		if err != nil {
+			return nil, err
+		}
+		row.face = faces[row.into]
 		held[folder] = row
 	}
 	return held, nil

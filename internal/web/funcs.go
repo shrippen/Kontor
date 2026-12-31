@@ -105,6 +105,7 @@ var funcs = template.FuncMap{
 	"rest":        func(items []string) []string { return items[1:] },
 	"decade":      decade,
 	"typeName":    typeName,
+	"plainURL":    func(folder string) string { return plainPath + "?album=" + url.QueryEscape(folder) },
 	"parts":       func(path string) []string { return strings.Split(path, "/") },
 	"percent":     percent,
 	"pill":        pill,

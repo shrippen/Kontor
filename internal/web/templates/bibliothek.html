@@ -1,7 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.library"}}</h1>
 <p class="sub" data-part="found" aria-live="polite">{{t $l "wall.found" (num $l .Found)}}</p></div>
-<div class="btn-row" data-part="head">{{if not .Pick.Only}}<a class="btn btn-outline btn-sm" href="{{.Pick.Start}}">{{if .Pick.Picking}}{{t $l "pick.done"}}{{else}}{{t $l "pick.start"}}{{end}}</a>{{end}}<a class="btn btn-outline btn-sm" href="/auswertung">{{t $l "stats.title"}}</a></div></div>
+<div class="btn-row wall-head" data-part="head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "wall.filter"}}{{if .Set}} ({{num $l .Set}}){{end}}</button>{{if not .Pick.Only}}<a class="btn btn-outline btn-sm" href="{{.Pick.Start}}">{{if .Pick.Picking}}{{t $l "pick.done"}}{{else}}{{t $l "pick.start"}}{{end}}</a>{{end}}<a class="btn btn-outline btn-sm" href="/auswertung">{{t $l "stats.title"}}</a></div></div>
 
 <div class="filter-layout">
   <aside class="filter-side facets" id="filter">
@@ -12,7 +12,6 @@
   </aside>
 
   <div class="filter-main">
-  <div class="filter-head"><button type="button" class="btn btn-outline btn-sm filter-toggle" aria-controls="filter" aria-expanded="false">{{t $l "wall.filter"}}{{if .Set}} ({{num $l .Set}}){{end}}</button></div>
   <div class="stack">
     <form class="btn-row" data-now data-typing method="get" action="/bibliothek">
       {{if .Query.Decade}}<input type="hidden" name="jahrzehnt" value="{{.Query.Decade}}">{{end}}

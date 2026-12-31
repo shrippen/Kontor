@@ -136,3 +136,10 @@
 
 {{/* disc-head is the row above the tracks of a disc: (language, disc, columns). */}}
 {{define "disc-head"}}{{$l := index . 0}}{{$columns := index . 2}}{{with index . 1}}{{if .Number}}<tr class="group-row"><td colspan="{{$columns}}">{{t $l "pictures.disc" (str .Number)}}{{with .Name}} · {{.}}{{end}}</td></tr>{{end}}{{end}}{{end}}
+
+{{/* row-cover is the picture at the start of a row, empty if there is none: (colour, address). */}}
+{{define "row-cover"}}{{$c := index . 0}}<span class="cover-art is-row"{{if $c}} style="--c:{{css $c}}"{{end}}>{{/*
+*/}}{{if $c}}<img src="{{index . 1}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
+
+{{/* album-cell names an album of a list, with its small cover: (card, address it leads to). */}}
+{{define "album-cell"}}{{$at := index . 1}}{{with index . 0}}<span class="with-cover">{{template "row-cover" (list .Color (coverURL .Folder))}}<a href="{{$at}}">{{or .Title .Folder}}</a></span>{{end}}{{end}}

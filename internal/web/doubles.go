@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"net/http"
 	"net/url"
+	"path"
+	"slices"
 
 	"kontor/internal/model"
 	"kontor/internal/services/library"
@@ -23,10 +25,10 @@ const hiddenQuery = "ausgeblendet"
 
 type doublesData struct {
 	library.Doubles
-	Heard      []string // per group its queue, for data-queue
-	OfHidden   bool     // the page lists the hidden groups
-	CanRemove  bool     // albums that are there twice can be looked for
-	ReadOnly   bool     // nothing can be removed now
+	Sets       []doubleSet
+	OfHidden   bool // the page lists the hidden groups
+	CanRemove  bool // albums that are there twice can be looked for
+	ReadOnly   bool // nothing can be removed now
 	Back, More string
 }
 
@@ -50,23 +52,115 @@ func (s *server) doublesPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	data := doublesData{Doubles: found, OfHidden: list == model.HiddenDoubles, CanRemove: s.AlbumCare.CanBack(), ReadOnly: !s.History.Writes(), Back: part.Back, More: part.More}
-	for _, group := range found.Groups {
-		data.Heard = append(data.Heard, versionsOf(group))
+	if data.Sets, err = s.doubleSets(found.Groups); err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	s.render(w, r, "doppelte", "doubles.title", data)
 }
 
-// versionsOf has the files of a group as versions of one title, so that
-// switching among them keeps the place.
-func versionsOf(group model.DoubleGroup) string {
-	list := playing{Key: doublesPath + "#" + group.Key, Link: doublesPath}
-	for _, file := range group.Tracks {
-		row := model.TrackRow{Track: model.Track{Audio: model.Audio{Codec: file.Codec}, Length: file.Length}, Name: file.Name, Title: file.Title}
-		track := soundOf(musicTonePath, url.Values{folderParam: {file.Folder}}, row)
-		track.Group, track.Version = group.Key, copyName(file)
-		list.Tracks = append(list.Tracks, track)
+// doubleSet are the groups whose files lie in the same albums: mostly one album
+// that is there twice. A column stands for an album, a row for a group.
+type doubleSet struct {
+	Albums  []doubleAlbum
+	Rows    []doubleRow
+	Queue   string // for data-queue
+	Sampler bool   // one of the albums is a compilation
+}
+
+type doubleAlbum struct {
+	Card   model.Card
+	By     string
+	Column string // tells it from the others: its title, else its folder
+}
+
+type doubleRow struct {
+	Key, Title, Artist string
+	Copies             [][]doubleCopy // per album
+}
+
+type doubleCopy struct {
+	model.DoubleTrack
+	At    int    // its place in the queue
+	Heard string // what the player calls it
+}
+
+// doubleSets puts the groups of the same albums, which stand together, into one
+// set each.
+func (s *server) doubleSets(groups []model.DoubleGroup) ([]doubleSet, error) {
+	var folders []string
+	for _, group := range groups {
+		folders = append(folders, albumsWith(group)...)
 	}
-	return list.json()
+	faces, err := s.Library.Faces(folders)
+	if err != nil {
+		return nil, err
+	}
+
+	var out []doubleSet
+	for start := 0; start < len(groups); {
+		in, end := albumsWith(groups[start]), start+1
+		for end < len(groups) && slices.Equal(in, albumsWith(groups[end])) {
+			end++
+		}
+		out = append(out, setOf(in, groups[start:end], faces))
+		start = end
+	}
+	return out, nil
+}
+
+// albumsWith are the albums the files of a group lie in, each once and in order.
+func albumsWith(group model.DoubleGroup) []string {
+	var out []string
+	for _, file := range group.Tracks {
+		out = append(out, file.Folder)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+func setOf(folders []string, groups []model.DoubleGroup, faces map[string]model.Face) doubleSet {
+	set := doubleSet{Albums: make([]doubleAlbum, len(folders))}
+	list := playing{Key: doublesPath + "#" + groups[0].Key, Link: doublesPath}
+	for _, group := range groups {
+		row := doubleRow{Key: group.Key, Title: cmp.Or(group.Tracks[0].Title, group.Tracks[0].Name), Artist: group.Tracks[0].Artist, Copies: make([][]doubleCopy, len(folders))}
+		for _, file := range group.Tracks {
+			at := slices.Index(folders, file.Folder)
+			set.Albums[at] = doubleAlbum{By: file.AlbumArtist,
+				Card: model.Card{Folder: file.Folder, Title: cmp.Or(file.Album, copyName(file)), Color: faces[file.Folder].Color}}
+			track := versionOf(group.Key, file)
+			row.Copies[at] = append(row.Copies[at], doubleCopy{DoubleTrack: file, At: len(list.Tracks), Heard: cmp.Or(file.Title, file.Name) + " (" + copyName(file) + ")"})
+			list.Tracks = append(list.Tracks, track)
+		}
+		set.Rows, set.Sampler = append(set.Rows, row), set.Sampler || group.Sampler
+	}
+	set.Queue = list.json()
+	nameColumns(set.Albums)
+	return set
+}
+
+// nameColumns heads each column with the title of its album, those with the same
+// title with their folder.
+func nameColumns(albums []doubleAlbum) {
+	seen := map[string]int{}
+	for _, a := range albums {
+		seen[a.Card.Title]++
+	}
+	for i, a := range albums {
+		albums[i].Column = a.Card.Title
+		if seen[a.Card.Title] > 1 {
+			albums[i].Column = path.Base(a.Card.Folder)
+		}
+	}
+}
+
+// versionOf has a file of a group as one version of its title, so that switching
+// among them keeps the place.
+func versionOf(key string, file model.DoubleTrack) queued {
+	row := model.TrackRow{Track: model.Track{Audio: model.Audio{Codec: file.Codec}, Length: file.Length}, Name: file.Name, Title: file.Title}
+	track := soundOf(musicTonePath, url.Values{folderParam: {file.Folder}}, row)
+	track.Group, track.Version = key, copyName(file)
+	return track
 }
 
 // copyName tells the copies of a title apart: by the folder, or by the album for

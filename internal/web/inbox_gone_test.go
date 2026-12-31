@@ -80,6 +80,26 @@ func offList(t *testing.T, server *httptest.Server) {
 	}
 }
 
+// The held row of a stored album names it and shows its cover, no longer the
+// bare folder.
+func TestInboxHeldNamesAlbum(t *testing.T) {
+	server, _, _ := goneInbox(t)
+	if got := post(t, server, previewPath, url.Values{"folder": {"bootleg/Live"}}, "same-origin"); got != http.StatusSeeOther {
+		t.Fatalf("preview: %d", got)
+	}
+	id := regexp.MustCompile(`name="change" value="(\d+)"`).FindStringSubmatch(pageHas(t, server, storeForm))[1]
+	if got := post(t, server, storePath, url.Values{"folder": {"bootleg/Live"}, "change": {id}}, "same-origin"); got != http.StatusSeeOther {
+		t.Fatalf("store: %d", got)
+	}
+	offList(t, server)
+
+	_, page := get(t, server, "/eingang?halten="+url.QueryEscape("deins@1@"+id+":bootleg/Live"), "de")
+	row := regexp.MustCompile(`(?s)data-row="bootleg/Live".*?</span></div>`).FindString(page)
+	if !regexp.MustCompile(`class="meta">[^<]+ – [^<]+ · `).MatchString(row) {
+		t.Errorf("album not named: %s", row)
+	}
+}
+
 // newAlbum brings another album in as bootleg/Live.
 func newAlbum(t *testing.T, dir string) {
 	t.Helper()

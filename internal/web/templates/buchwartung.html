@@ -1,7 +1,7 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$lib := .Library}}
 {{template "care-head" (list $ .Held .Troubles)}}
 {{if or .Blocks $.Shut .Halts}}<section id="grund">{{template "shut" $}}
-{{range .Halts}}<div class="callout callout-warn" role="status"><p>{{t $l "care.halted"}} {{t $l (print "arrival.held." .Why)}}:{{template "flaw-code" (list $l .Flaw)}}</p>{{template "flaw-said" (list $l .Flaw)}}</div>{{end}}
+{{range .Halts}}<div class="callout callout-warn" role="status"><p>{{t $l "care.halted"}}{{if ne (print .Why) "retry"}} {{t $l (print "arrival.held." .Why)}}:{{end}}{{template "flaw-code" (list $l .Flaw)}}</p>{{template "flaw-said" (list $l .Flaw)}}</div>{{end}}
 {{with .Blocks}}<div class="callout callout-warn"><p>{{t $l "care.blocks"}}</p><ul class="reasons">{{range .}}<li>{{if .Files}}{{template "some" (list $l .Files "")}}{{else}}{{template "some" (list $l .Folders $lib)}}{{end}}. {{t $l (print "arrival.held." .Why ".why")}}</li>{{end}}</ul></div>{{end}}</section>{{end}}
 {{if .Gaps.Partial}}<p class="callout callout-warn" role="status">{{t $l "care.partial"}}</p>{{end}}
 {{template "unread" (list $l "care.unread" .Gaps.Unread .Library (list "unread.why"))}}
@@ -73,11 +73,11 @@
   {{if .Long}}<div class="btn-row"><button class="btn btn-accent" name="confirm" value="1" data-count="{{t $l "care.folder.count" "%s"}}">{{t $l "care.folder.save"}}</button></div>{{end}}</form>{{template "beside-pages" (list $l .Picks)}}
   {{template "know" (list $l (t $l "care.move.know") (t $l (print "hint." .Kind ".text")) (t $l "care.folder.hint") (t $l "care.folder.slow") (t $l "care.folder.access") (t $l "care.folder.safe"))}}
   {{else}}{{if and (or (eq .Kind "book.desc") (eq .Kind "book.folder")) (not .Can)}}<p class="sub">{{t $l "care.refused.aus"}}</p>{{end}}
-  <div class="table-wrap"><table class="table cards-sm">
-    <thead><tr><th>{{t $l "care.book"}}</th><th>{{t $l "books.sort.author"}}</th><th>{{t $l "upkeep.is"}}</th>{{if $folder}}<th>{{t $l "upkeep.want"}}</th>{{end}}{{if $files}}<th>{{t $l "upkeep.format"}}</th><th>{{t $l "care.audio"}}</th>{{end}}</tr></thead>
-    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "care.book"}}"><a href="{{bookURL $lib .Book.Folder}}">{{or .Book.Title .Book.Folder}}</a></td><td data-label="{{t $l "books.sort.author"}}">{{people .Book.Authors}}</td>
-      <td data-label="{{t $l "upkeep.is"}}">{{template "path" .Book.Folder}}</td>
-      {{if $folder}}<td data-label="{{t $l "upkeep.want"}}">{{template "path" .Want}}{{if .Taken}} <span class="pill" data-state="warn">{{t $l "care.taken"}}</span>{{end}}</td>{{end}}
+  <div class="table-wrap"><table class="table cards-sm album-list">
+    <thead><tr><th>{{t $l "care.book"}}</th><th>{{t $l "books.sort.author"}}</th><th>{{t $l "upkeep.is"}}{{if $folder}} → {{t $l "upkeep.want"}}{{end}}</th>{{if $files}}<th>{{t $l "upkeep.format"}}</th><th>{{t $l "care.audio"}}</th>{{end}}</tr></thead>
+    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "care.book"}}"><span class="with-cover">{{template "row-cover" (list .Book.Color (thumbURL $lib .Book.Folder))}}<a href="{{bookURL $lib .Book.Folder}}">{{or .Book.Title .Book.Folder}}</a></span></td><td data-label="{{t $l "books.sort.author"}}">{{people .Book.Authors}}</td>
+      {{if $folder}}<td>{{template "move" (list $l (shelved .Book.Folder) (shelved .Want))}}{{if .Taken}} <span class="pill" data-state="warn">{{t $l "care.taken"}}</span>{{end}}</td>
+      {{else}}<td data-label="{{t $l "upkeep.is"}}">{{template "path" .Book.Folder}}</td>{{end}}
       {{if $files}}<td data-label="{{t $l "upkeep.format"}}">{{format $l .Book.Format}}</td><td data-label="{{t $l "care.audio"}}">{{num $l .Book.Audio}}</td>{{end}}</tr>{{end}}</tbody>
   </table></div>
   {{template "more-rows" (list $l .Listed)}}{{end}}

@@ -15,8 +15,8 @@
   <thead><tr><th>{{t $l "watch.what.artist"}}</th><th>{{t $l "discover.why"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
   <tbody>{{range .Artists}}<tr>
     <td data-label="{{t $l "watch.what.artist"}}">{{if .Artist.ID}}<a href="/kuenstler/{{.Artist.ID}}">{{.Artist.Name}}</a>{{else}}{{.Artist.Name}}{{end}}</td>
-    <td data-label="{{t $l "discover.why"}}">{{t $l "discover.like" (series $l .Because)}}</td>
-    <td data-label="{{t $l "inbox.action"}}"><div class="btn-row">
+    <td>{{t $l "discover.like" (series $l .Because)}}</td>
+    <td><div class="btn-row">
       {{if .Artist.ID}}<form method="post" action="/kuenstler/beobachten"><input type="hidden" name="was" value="artist"><input type="hidden" name="id" value="{{.Artist.ID}}"><input type="hidden" name="name.{{.Artist.ID}}" value="{{.Artist.Name}}"><button class="btn btn-outline btn-sm">{{t $l "watch.start"}}<span class="sr-only"> {{.Artist.Name}}</span></button></form>
       {{else}}<form method="post" action="/kuenstler/suchen"><input type="hidden" name="was" value="artist"><input type="hidden" name="suche" value="{{.Artist.Name}}"><button class="btn btn-outline btn-sm">{{t $l "watch.find"}}<span class="sr-only"> {{.Artist.Name}}</span></button></form>{{end}}
       <form method="post" action="/entdecken/ausblenden"><input type="hidden" name="art" value="artist"><input type="hidden" name="id" value="{{.Artist.ID}}"><input type="hidden" name="name" value="{{.Artist.Name}}"><button class="btn btn-quiet btn-sm">{{t $l "watch.hide"}}<span class="sr-only"> {{.Artist.Name}}</span></button></form>

@@ -111,7 +111,7 @@ func groupsOf(list model.DoubleList) string {
 	if list == model.HiddenDoubles {
 		hidden = "IN"
 	}
-	return `SELECT d.grp FROM doubles d JOIN tracks t ON t.folder = d.folder AND t.name = d.name
+	return `SELECT d.grp, min(d.folder) AS first, max(d.folder) AS last FROM doubles d JOIN tracks t ON t.folder = d.folder AND t.name = d.name
 	WHERE d.key ` + hidden + ` (SELECT key FROM doubles_hidden) GROUP BY d.grp HAVING COUNT(*) > 1`
 }
 
@@ -122,7 +122,8 @@ func (r *Albums) CountDoubles(list model.DoubleList) (int, error) {
 	return total, err
 }
 
-// Doubles returns a page of the groups of a list and how many there are.
+// Doubles returns a page of the groups of a list and how many there are. Those
+// of the same two albums stand together.
 func (r *Albums) Doubles(list model.DoubleList, offset, limit int) ([]model.DoubleGroup, int, error) {
 	total, err := r.CountDoubles(list)
 	if err != nil {
@@ -130,9 +131,10 @@ func (r *Albums) Doubles(list model.DoubleList, offset, limit int) ([]model.Doub
 	}
 	var out []model.DoubleGroup
 	last := -1
-	err = eachRow(r.db, `SELECT d.grp, d.key, d.folder, d.name, t.artist, t.title, a.title, a.artist, a.type, t.codec, t.bitrate, t.length_ms
-		FROM doubles d JOIN tracks t ON t.folder = d.folder AND t.name = d.name JOIN albums a ON a.folder = d.folder
-		WHERE d.grp IN (`+groupsOf(list)+` ORDER BY d.grp LIMIT ? OFFSET ?) ORDER BY d.grp, d.folder, d.name`,
+	err = eachRow(r.db, `WITH shown AS (`+groupsOf(list)+` ORDER BY first, last, d.grp LIMIT ? OFFSET ?)
+		SELECT d.grp, d.key, d.folder, d.name, t.artist, t.title, a.title, a.artist, a.type, t.codec, t.bitrate, t.length_ms
+		FROM shown s JOIN doubles d ON d.grp = s.grp JOIN tracks t ON t.folder = d.folder AND t.name = d.name JOIN albums a ON a.folder = d.folder
+		ORDER BY s.first, s.last, d.grp, d.folder, d.name`,
 		[]any{limit, offset}, func(row scanner) error {
 			var grp int
 			var key string
