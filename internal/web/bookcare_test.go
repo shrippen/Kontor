@@ -75,7 +75,7 @@ func TestBookCare(t *testing.T) {
 		care + "?art=book.holds":          {"<span>Right</span>"},
 		care + "?art=book.occupied":       {"<span>Half</span>", "Teile eines Buchs"},
 		care + "?art=book.name":           {">Bytes</a>"},
-		care + "?art=book.folder":         {"<span>01.01 - Fog</span>", "<span>Fog</span>", ">belegt<"},
+		care + "?art=book.folder":         {"01.01 - Fog → ", "<ins>Fog</ins>", ">belegt<"},
 		care + "?art=book.nopath":         {"<span>Lone</span>"},
 		care + "?art=book.cover":          {"<span>Bare</span>"},
 		care + "?art=book.desc":           {"<span>Old</span>"},

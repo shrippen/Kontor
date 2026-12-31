@@ -65,6 +65,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `news-unsure` | Statt „nichts Neues“, solange nicht alle Auskünfte da sind | `.callout` |
 | `news-tabs`, `discover-tabs`, `shelf-tabs` | Reiter über „Neues“, „Entdecken“ und über mehreren Hörbuch-Bibliotheken | `.tabs` |
 | `ask`, `ask-yes` | Jede Rückfrage: was passiert und wie viele, Warnungen offen, die ersten fünf mit Namen (Rest eingeklappt mit Zahl), wie man es zurücknimmt, zwei Knöpfe | `.callout`, `.fold`, `.btn` |
+| `album-cell` | Album in einer Liste, mit kleinem Cover | `.cover-art.is-row` |
 | `changes` (in `parts.html`) | Änderungen nach Tagen mit Cover; ein Durchgang ist eine Zeile zum Aufklappen, ein Etikett nur für Abweichendes | `.cover-art.is-row`, `.fold`, `.pill` |
 
 ## Ansichten

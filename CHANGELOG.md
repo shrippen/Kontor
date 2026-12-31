@@ -15,6 +15,11 @@ Text ihres Releases auf Gitea und GitHub.
 #### Fixed
 - Albums of several discs list their tracks under a head for each disc, with its name if it has one, instead of numbers like “2.1”.
 - Tidier pages: heads of number columns match the others, numbers no longer take a third of a table, rows with a play button are level, headings keep clear of the text above, and each section has one yellow button.
+- Lists in “Maintenance” show the cover beside each album and book.
+- Books in the wrong folder show the old and the new folder in one line, with the new part marked.
+- “Duplicate tracks” lists the tracks of the same two albums in one table, a column for each album.
+- The inbox names an album once it is stored and shows its cover, instead of the folder alone.
+- On the phone the music and “Discover” need less room above the covers and per suggestion.
 - “Statistics” shows no empty chart when no album has a date added.
 - Pages open faster on the first visit: style sheets and scripts go out packed, about a quarter of their size.
 - The folders of the library are shown 200 at a time; with thousands of artists the page was endless.
@@ -59,6 +64,11 @@ Text ihres Releases auf Gitea und GitHub.
 #### Behoben
 - Alben mit mehreren CDs zeigen ihre Titel unter einer Überschrift je CD, mit deren Namen, wenn sie einen hat, statt mit Nummern wie „2.1“.
 - Aufgeräumtere Seiten: Köpfe von Zahlenspalten passen zu den anderen, Nummern nehmen nicht mehr ein Drittel der Tabelle ein, Zeilen mit Abspielknopf stehen gerade, Überschriften halten Abstand, und jeder Abschnitt hat einen gelben Knopf.
+- Die Listen der „Wartung“ zeigen neben jedem Album und Hörbuch das Cover.
+- Hörbücher im falschen Ordner zeigen den alten und den neuen Ordner in einer Zeile, der neue Teil ist markiert.
+- „Doppelte Titel“ zeigt die Titel derselben zwei Alben in einer Tabelle, eine Spalte je Album.
+- Der Eingang nennt ein Album nach dem Einlagern beim Namen und zeigt sein Cover, statt nur den Ordner.
+- Am Handy brauchen „Musik“ über den Covern und „Entdecken“ je Vorschlag weniger Platz.
 - „Auswertung“ zeigt kein leeres Diagramm mehr, wenn kein Album ein Aufnahmedatum hat.
 - Beim ersten Besuch öffnen sich Seiten schneller: Gestaltung und Skripte gehen gepackt raus, gut ein Viertel so groß.
 - Die Ordner der Bibliothek erscheinen in Seiten zu 200; bei Tausenden Künstlern war die Seite endlos.

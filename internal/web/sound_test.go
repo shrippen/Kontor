@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"testing"
@@ -252,6 +253,58 @@ func TestDoublesTopFolder(t *testing.T) {
 	for _, part := range []string{`"version":"Sea"`, `data-title="Gull (Sea)"`, `"version":"Ann/Fog"`} {
 		if !strings.Contains(body, part) {
 			t.Errorf("no %s", part)
+		}
+	}
+}
+
+// The titles two albums share stand in one table with a column for each, also
+// if other groups were found between them; albums of the same title are told by
+// their folders.
+func TestDoublesByAlbum(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
+	var entries []model.Entry
+	for _, folder := range []string{"Ann/Fog", "Ann/Fog (MP3)", "Ann/Sea", "Bob/Hits"} {
+		title, _, _ := strings.Cut(path.Base(folder), " (")
+		entry := model.Entry{Album: model.Album{Folder: folder, Artist: "Ann", Title: title, Tracks: 2, Codec: "flac"}, Loudless: true}
+		for _, name := range []string{"1.flac", "2.flac"} {
+			entry.Tracks = append(entry.Tracks, model.TrackRow{Name: name, Title: "Gull " + name, Track: model.Track{Length: time.Minute, Audio: model.Audio{Codec: "flac"}, Tags: model.Tags{}}})
+		}
+		entries = append(entries, entry)
+	}
+	pair := func(key, name, one, other string) model.DoubleGroup {
+		return model.DoubleGroup{Key: key, Tracks: []model.DoubleTrack{{Folder: one, Name: name}, {Folder: other, Name: name}}}
+	}
+	groups := []model.DoubleGroup{
+		pair("a", "1.flac", "Ann/Fog", "Ann/Fog (MP3)"),
+		pair("b", "1.flac", "Ann/Fog", "Ann/Sea"),
+		pair("c", "2.flac", "Ann/Fog", "Ann/Fog (MP3)"),
+		// Three albums, found between two with the same first and last one.
+		{Key: "e", Tracks: []model.DoubleTrack{{Folder: "Ann/Fog", Name: "2.flac"}, {Folder: "Ann/Sea", Name: "2.flac"}, {Folder: "Ann/Fog (MP3)", Name: "2.flac"}}},
+		pair("d", "1.flac", "Ann/Fog", "Ann/Sea"),
+		// Two files of one album, and of different titles.
+		{Key: "f", Tracks: []model.DoubleTrack{{Folder: "Bob/Hits", Name: "1.flac"}, {Folder: "Bob/Hits", Name: "2.flac"}}},
+	}
+	if err := errors.Join(albums.Put(entries), albums.SetDoubles(groups)); err != nil {
+		t.Fatal(err)
+	}
+
+	_, body := get(t, server, "/wartung/doppelte", "de")
+	sets := strings.Split(html.UnescapeString(body), `class="double-set"`)[1:]
+	if len(sets) != 4 {
+		t.Fatalf("%d tables, want 4", len(sets))
+	}
+	for i, parts := range [][]string{
+		{"<th>Fog</th><th>Fog (MP3)</th>", "Gull 1.flac", "Gull 2.flac", `value="a"`, `value="c"`, `data-play="3"`},
+		{"<th>Fog</th><th>Fog (MP3)</th><th>Sea</th>", `value="e"`},
+		{"<th>Fog</th><th>Sea</th>", `value="b"`, `value="d"`},
+		{"<th>Hits</th>", ">Gull 1.flac<", ">1.flac</small>", ">Gull 2.flac · 2.flac</small>"},
+	} {
+		for _, part := range parts {
+			if !strings.Contains(sets[i], part) {
+				t.Errorf("table %d lacks %s", i+1, part)
+			}
 		}
 	}
 }

@@ -171,3 +171,22 @@ func TestBrowserKeyOnSlider(t *testing.T) {
 		t.Error("still playing")
 	}
 }
+
+// On a phone the button beside the title opens the filters of the music, and
+// they stay open while the search is typed.
+func TestPhoneFilter(t *testing.T) {
+	demand(t)
+	server, _, _ := soundSite(t)
+	b := openChrome(t)
+	b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": true})
+	b.call("Network.setCookie", map[string]any{"name": "kontor_session", "value": tokens[server], "url": server.URL})
+	b.call("Page.navigate", map[string]any{"url": server.URL + "/bibliothek"})
+
+	const shown = `document.getElementById("filter").offsetHeight > 0`
+	b.wait(`document.readyState === "complete" && document.querySelector(".cover-wall") && !(` + shown + `)`)
+	b.eval(`document.querySelector(".filter-toggle").click()`)
+	b.wait(shown)
+
+	b.eval(`const q = document.querySelector("main [name=q]"); q.value = "zzz"; q.dispatchEvent(new Event("input", {bubbles: true}))`)
+	b.wait(`!document.querySelector(".cover-wall") && document.querySelector(".filter-toggle").getAttribute("aria-expanded") === "true" && ` + shown)
+}

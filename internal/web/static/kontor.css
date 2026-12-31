@@ -12,7 +12,12 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 .next-tiles+.empty{margin-top:1.8rem}
 .next-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin-top:1.2rem}
 /* The head with the button is empty beside the filters and takes no room. */
-@media(min-width:641px){.filter-head{display:none}}
+@media(min-width:641px){.filter-head,.wall-head>.filter-toggle{display:none}}
+@media(max-width:640px){
+  .wall-head,.wall-head>.btn-row{gap:.4rem}.wall-head .btn{padding-inline:.7rem}
+  /* Kante opens the filters by a button beside them only. */
+  main:has(.wall-head>[aria-expanded="true"]) .filter-side{display:flex}
+}
 /* Up to 940 px the list does not fit beside the filters: they stand above it. */
 @media(min-width:641px) and (max-width:940px){
   .filter-layout{grid-template-columns:minmax(0,1fr)}
@@ -65,7 +70,14 @@ tr[data-item]:focus,li[data-item]:focus{outline:2px solid var(--focus);outline-o
   .edit-tracks td[data-label]::before{content:attr(data-label);display:block;font-size:.85rem;color:var(--fg3)}
   .edit-tracks .edit-file{grid-column:1/-1;order:-1;white-space:normal;overflow-wrap:anywhere}
 }
-.album-list td{vertical-align:middle}
+.album-list td,.double-set td{vertical-align:middle}
+.double-albums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:.8rem 1.4rem;margin-bottom:.8rem;overflow-wrap:anywhere}
+.double-albums small{display:block;margin-top:.3rem;color:var(--fg3)}
+.double-copy{display:flex;align-items:center;gap:.5rem}.double-copy>.btn[data-play]{margin:0}
+@media(max-width:640px){.table.cards-sm .double-copy{min-height:2.4rem}.double-set .table.cards-sm td[data-label]::before{white-space:normal;overflow-wrap:anywhere}}
+.with-cover{display:flex;align-items:center;gap:.8rem;min-width:0}.with-cover>.cover-art{flex:none}
+/* Rows without a box keep in line with those that have one. */
+.no-pick{flex:none;width:20px}
 .strip-covers .cover b{white-space:normal;overflow-wrap:anywhere}
 /* What came new stays clear of the header and the bars below. */
 [data-news]{scroll-margin-block:5rem}

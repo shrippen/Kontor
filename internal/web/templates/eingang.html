@@ -218,11 +218,11 @@
 {{else if .Music}}{{template "inbox-album" (list $v . .Music)}}{{else}}{{template "inbox-book" (list $v . .Book)}}{{end}}{{end}}{{end}}
 
 {{/* inbox-left is a held row whose folder is gone from the inbox: (view, row). */}}
-{{define "inbox-left"}}{{$v := index . 0}}{{$l := $v.Lang}}{{with index . 1 -}}
+{{define "inbox-left"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with $row -}}
 <li class="hint-card is-row" data-item="{{.Music.Folder}}" data-row="{{.Music.Folder}}"{{/*
 */}} data-doing="{{.Doing}}" data-since="{{.Since.UnixNano}}" tabindex="-1">
-  {{template "row-cover" (list "" "")}}
-  <div class="row-main"><span class="title">{{.Title}}</span><span class="meta">{{t $l "inbox.folder"}} <code>{{.Music.Folder}}</code></span></div>
+  {{if $v.Data.Pick}}<span class="check no-pick"></span>{{end}}{{template "row-cover" (list .Face.Color (coverURL .Into))}}
+  <div class="row-main"><span class="title">{{.Title}}</span><span class="meta">{{with .Face.Title}}{{.}}{{with $row.Face.By}} – {{.}}{{end}} · {{end}}{{t $l "inbox.folder"}} <code>{{.Music.Folder}}</code></span></div>
   {{if .Into}}<span class="pill" data-state="ok">{{t $l "inbox.import.applied"}}</span>
   <div class="actions"><a class="btn btn-outline btn-sm" href="{{albumURL .Into}}">{{t $l "folders.album"}}</a></div>
   {{else}}<span class="pill" data-state="warn">{{t $l (print "inbox.left." .Left)}}</span>{{end}}
@@ -231,7 +231,7 @@
 {{/* inbox-book is a book that waits; its page has all there is to do: (view, row, arrival). */}}
 {{define "inbox-book"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2 -}}
 <li class="hint-card is-row" data-book data-item="{{.Folder}}" data-row="{{.Folder}}" data-doing="{{$row.Doing}}" tabindex="-1">
-  {{template "row-cover" (list .Color (arrivalURL "/cover" .Folder))}}
+  {{if and $v.Data.Pick (ne $v.Data.Art "hoerbuecher")}}<span class="check no-pick"></span>{{end}}{{template "row-cover" (list .Color (arrivalURL "/cover" .Folder))}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
     <span class="meta">{{template "book-meta" (list $v $row .)}}</span></div>
   {{template "book-pill" (list $l .)}}
@@ -261,10 +261,6 @@
   <span class="pill"{{if eq .Stage "working"}} data-state="run"{{end}}>{{t $l (print "arrival.held." .Held)}}</span>
   {{else if .Change}}<span class="pill"{{if eq .Stage "ready"}} data-state="ok"{{end}}>{{t $l "arrival.ready"}}</span>
   {{else}}<span class="pill">{{t $l "arrival.new"}}</span>{{end}}{{end}}{{end}}
-
-{{/* row-cover is the picture at the start of a row, empty if there is none: (colour, address). */}}
-{{define "row-cover"}}{{$c := index . 0}}<span class="cover-art is-row"{{if $c}} style="--c:{{css $c}}"{{end}}>{{/*
-*/}}{{if $c}}<img src="{{index . 1}}" alt="" loading="lazy" decoding="async">{{end}}</span>{{end}}
 
 {{/* inbox-album is a folder of the music: one row, and behind its button all there is to do: (view, row, result).
      It and the parts below name what a search found in full (.Found.Folder, .Candidate.Title): a short name is

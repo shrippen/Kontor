@@ -6,18 +6,16 @@
 {{if lt .Printed .Files}}<div><p>{{t $l "doubles.printed" (num $l .Printed) (num $l .Files)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Printed .Files}}%"></i></div></div>{{end}}
 {{if and .ReadOnly (not .OfHidden) .Total}}<p class="callout" role="status">{{t $l "edit.off"}}</p>{{end}}
 {{if and .CanRemove (not .OfHidden) .Total}}<form class="btn-row" method="post" action="/wartung/doppelte/alben"><button class="btn btn-outline btn-sm">{{t $l "twice.look"}}</button></form>{{end}}
-{{range $n, $group := .Groups}}<section data-sounds>
-  <span data-queue="{{index $.Data.Heard $n}}" hidden></span>
+{{range .Sets}}{{$set := .}}<section class="double-set" data-sounds>
+  <span data-queue="{{.Queue}}" hidden></span>
+  <div class="double-albums">{{range .Albums}}<div>{{template "album-cell" (list .Card (albumURL .Card.Folder))}}<small>{{with .By}}{{.}} · {{end}}<code>{{.Card.Folder}}</code></small></div>{{end}}</div>
   {{if .Sampler}}<p><span class="pill" data-state="off">{{t $l "doubles.sampler"}}</span></p>{{end}}
   <div class="table-wrap"><table class="table cards-sm">
-    <thead><tr><th>{{t $l "col.title"}}</th><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.format"}}</th><th class="num">{{t $l "doubles.bitrate"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead>
-    <tbody>{{range $i, $_ := .Tracks}}<tr><td data-card="title" data-label="{{t $l "col.title"}}">{{or .Title .Name}} <button type="button" class="btn btn-quiet btn-sm btn-icon" data-play="{{$i}}" data-title="{{or .Title .Name}} ({{copyName .}})" aria-label="{{t $l "player.play.of" (or .Title .Name)}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span></button><br><small>{{.Artist}}</small></td>
-      <td data-label="{{t $l "upkeep.album"}}"><a href="{{albumURL .Folder}}">{{or .Album (copyName .)}}</a><br><small>{{.AlbumArtist}}</small></td>
-      <td data-label="{{t $l "upkeep.format"}}">{{format $l .Codec}}</td>
-      <td class="num" data-label="{{t $l "doubles.bitrate"}}">{{.Bitrate}} kbit/s</td>
-      <td class="num" data-label="{{t $l "col.length"}}">{{clock .Length}}</td></tr>{{end}}</tbody>
+    <thead><tr><th>{{t $l "col.title"}}</th>{{range .Albums}}<th>{{.Column}}</th>{{end}}<th><span class="sr-only">{{t $l "watch.hide"}}</span></th></tr></thead>
+    <tbody>{{range .Rows}}<tr><td data-card="title">{{.Title}}{{with .Artist}}<br><small>{{.}}</small>{{end}}</td>
+      {{range $i, $copies := .Copies}}<td data-label="{{(index $set.Albums $i).Column}}">{{range $copies}}<div class="double-copy"><button type="button" class="btn btn-quiet btn-sm btn-icon" data-play="{{.At}}" data-title="{{.Heard}}" aria-label="{{t $l "player.play.of" .Heard}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span></button><span>{{format $l .Codec}} · {{.Bitrate}} kbit/s · {{clock .Length}}{{with .Said}}<br><small>{{.}}</small>{{end}}</span></div>{{end}}</td>
+      {{end}}<td class="is-tight"><form method="post" action="/wartung/doppelte/{{if $.Data.OfHidden}}einblenden{{else}}ausblenden{{end}}"><input type="hidden" name="gruppe" value="{{.Key}}"><button class="btn btn-quiet btn-sm">{{if $.Data.OfHidden}}{{t $l "doubles.unhide"}}{{else}}{{t $l "watch.hide"}}{{end}}<span class="sr-only"> {{.Title}}</span></button></form></td></tr>{{end}}</tbody>
   </table></div>
-  <form class="btn-row" method="post" action="/wartung/doppelte/{{if $.Data.OfHidden}}einblenden{{else}}ausblenden{{end}}"><input type="hidden" name="gruppe" value="{{.Key}}"><button class="btn btn-quiet btn-sm">{{if $.Data.OfHidden}}{{t $l "doubles.unhide"}}{{else}}{{t $l "watch.hide"}}{{end}}</button></form>
 </section>{{else}}{{template "empty" (list (t $l "doubles.none") "/wartung" (t $l "nav.upkeep"))}}{{end}}
 {{if or .Back .More}}<nav class="btn-row">{{if .Back}}<a class="btn btn-outline btn-sm" href="{{.Back}}">{{t $l "wall.back"}}</a>{{end}}{{if .More}}<a class="btn btn-outline btn-sm" href="{{.More}}">{{t $l "wall.more"}}</a>{{end}}</nav>{{end}}
 {{template "know" (list $l (t $l "doubles.about") (t $l "doubles.sub") (t $l "doubles.local"))}}
