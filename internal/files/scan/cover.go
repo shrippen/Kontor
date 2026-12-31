@@ -28,9 +28,9 @@ const thumbSide = 240
 const thumbQuality = 75
 
 // Cover reads the picture at place, a picture file or a track, and makes
-// the small copy. A picture that cannot be decoded or needs too much memory
-// gives an empty Cover; an error means the file could not be read and is worth
-// another try.
+// the small copy. A picture that cannot be decoded, a file over hugeFile and
+// one that needs too much memory give an empty Cover; an error means the file
+// could not be read and is worth another try.
 func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	abs, err := folders.Abs(place)
 	if err != nil {
@@ -48,7 +48,7 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 			err = errNoPicture
 		}
 	} else {
-		data, err = files.ReadFile(abs)
+		data, err = pictureUpTo(abs, hugeFile)
 	}
 	if errors.Is(err, taglib.ErrMemory) {
 		return model.Cover{}, nil
@@ -69,6 +69,10 @@ func readImage(abs string) ([]byte, error) {
 	return taglib.ReadImage(named)
 }
 
+// hugeFile is the size from which a picture file is not read at all: more
+// than scans of a cover have, less than fills the memory.
+const hugeFile = 100 << 20
+
 // AlbumCover reads the cover of an album for the catalogue. An album without
 // a picture gets an empty one: it was read.
 func AlbumCover(folders files.Folders, album model.Entry) (*model.Cover, error) {
@@ -84,8 +88,8 @@ func AlbumCover(folders files.Folders, album model.Entry) (*model.Cover, error) 
 
 // SmallCover is Cover for a picture nobody has looked at yet, as in the
 // inbox. Of a track it takes the front cover, as an import does (Front).
-// What is no ordinary file, is over 20 MB or needs too much memory gives an empty Cover; an error
-// means it could not be read and is worth another try.
+// What is no ordinary file, is over 20 MB or needs too much memory gives an
+// empty Cover; an error means it could not be read and is worth another try.
 func SmallCover(folders files.Folders, place model.Place) (model.Cover, error) {
 	abs, err := folders.Abs(place)
 	if err != nil {
