@@ -49,6 +49,7 @@ type Result struct {
 	Failed      bool            // the last search failed; it is tried again
 	GivenUp     bool            // what the owner asked for was given up after restarts
 	Retry       *Retry          // the next try of a preview MusicBrainz was too busy for; nil: none
+	Reimport    *Reimport       // the next try of an import of auto that failed; nil: none
 	Importing   bool            // a pass imports it just now
 	Blocked     Block           // why it is not imported by itself, though it is in auto and sure
 	onward      bool            // without a job, Kontor gets on with it by itself
@@ -207,6 +208,9 @@ func (s *Service) stand(r *Result, planned model.Preview) {
 	}
 	if r.Askable && !r.Computing {
 		r.Retry = s.retryOf(r.Found)
+	}
+	if r.Auto && !r.Computing && !r.Queued && !r.Importing {
+		r.Reimport = s.reimportOf(r.Found)
 	}
 	r.onward = s.onward(*r)
 }

@@ -303,10 +303,12 @@
 {{range $row.Also}} · <b>{{t $l .}}</b>{{end}}{{if .GivenUp}} · <b>{{t $l "job.givenup.short"}}</b>{{end -}}
 {{with since $l $row.Since}}{{if $row.Said}} · {{end}}{{.}}{{end}}{{end}}{{end}}
 
-{{/* album-wait says under the meta when a busy search is tried again or that it failed: (language, result). */}}
+{{/* album-wait says under the meta when a busy preview or import is tried again, or that the search failed: (language, result). */}}
 {{define "album-wait"}}{{$l := index . 0}}{{with index . 1 -}}
 {{with .Retry}}<p class="sub">{{if .Soon}}{{t $l "inbox.retry.short.soon" .Try .Of}}{{else -}}
   {{t $l "inbox.retry.short" (.At.Format "15:04") .Try .Of}}{{end}}</p>{{end -}}
+{{with .Reimport}}<p class="sub">{{if .Soon}}{{t $l "inbox.reimport.soon"}}{{else -}}
+  {{t $l "inbox.reimport" (.At.Format "15:04")}}{{end}}</p>{{end -}}
 {{if and .Failed (not .Searching)}}<p class="sub">{{if .Next.IsZero}}{{t $l "inbox.failed"}}{{else -}}
   {{t $l "inbox.failed.next" (when $l .Next)}}{{end}}</p>{{end}}{{end}}{{end}}
 
