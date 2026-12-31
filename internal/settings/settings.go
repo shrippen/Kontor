@@ -210,11 +210,7 @@ func ReadPaths(text string) (Paths, error) {
 	var file struct {
 		Paths Paths `yaml:"paths"`
 	}
-	var into any = &file.Paths
-	if hasKey(text, "paths") {
-		into = &file
-	}
-	if err := strict(text, into); err != nil && !errors.Is(err, io.EOF) {
+	if err := readSection(text, pathsKey, &file, &file.Paths); err != nil {
 		return Paths{}, err
 	}
 	return file.Paths, nil
@@ -226,14 +222,25 @@ func ReadTags(text string) (Tags, error) {
 	var file struct {
 		Tags Tags `yaml:"tags"`
 	}
-	var into any = &file.Tags
-	if hasKey(text, tagsKey) {
-		into = &file
-	}
-	if err := strict(text, into); err != nil && !errors.Is(err, io.EOF) {
+	if err := readSection(text, tagsKey, &file, &file.Tags); err != nil {
 		return Tags{}, err
 	}
 	return file.Tags, nil
+}
+
+// readSection reads what stands below "key:" in kontor.yaml, with that line or
+// without it: with it into file, else into section, a field of file. What is
+// not known is refused; an empty text leaves both as they are.
+func readSection(text, key string, file, section any) error {
+	into := section
+	if hasKey(text, key) {
+		into = file
+	}
+
+	if err := strict(text, into); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	return nil
 }
 
 // Text writes the rules as they stand in kontor.yaml.

@@ -1,9 +1,7 @@
 package settings
 
 import (
-	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -140,11 +138,7 @@ func ReadArtistLanguage(text string) (ArtistLanguage, error) {
 	var file struct {
 		Artists ArtistLanguage `yaml:"artist_language"`
 	}
-	var into any = &file.Artists
-	if hasKey(text, artistsKey) {
-		into = &file
-	}
-	if err := strict(text, into); err != nil && !errors.Is(err, io.EOF) {
+	if err := readSection(text, artistsKey, &file, &file.Artists); err != nil {
 		return ArtistLanguage{}, err
 	}
 	return file.Artists, file.Artists.check()
