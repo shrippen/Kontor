@@ -1520,6 +1520,7 @@ arrival.refused.notnow: Kontor is working on this book. Try again after that.
 arrival.refused.late: "What you changed is not saved: the book is being taken in as its preview showed."
 arrival.refused.settled: "This choice is settled: it was taken over already, or you asked anew since. The fields show what holds now; what you entered is saved."
 arrival.refused.series: "The series ends in another number than the part. The shelf would show only one of them: take out the wrong one. What you entered is saved."
+arrival.refused.part: Enter a part without a semicolon. What you entered is saved.
 arrival.newer: "These fields were stored otherwise by now than the page showed, and stayed so:"
 arrival.refused.nopreview: "There is no preview any more, as fields or files changed. Have a new one made."
 arrival.refused.noplan: There is another preview by now. Check it before you take the book in.

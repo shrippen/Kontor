@@ -64,8 +64,11 @@ type arrivalData struct {
 	WhyNot    string // why nothing was asked, a key of unasked, or ""
 }
 
-// seriesWhy is the key of books.ErrSeries in notDone.
-const seriesWhy = "series"
+// The keys of books.ErrSeries and books.ErrPartList in notDone.
+const (
+	seriesWhy = "series"
+	partWhy   = "part"
+)
 
 // asinShape is what the field takes, see the pattern of the form.
 var asinShape = regexp.MustCompile(`^[A-Za-z0-9]{10}$`)
@@ -75,7 +78,7 @@ var asinShape = regexp.MustCompile(`^[A-Za-z0-9]{10}$`)
 func (d arrivalData) Odd() bool {
 	asin := d.Fields[string(books.FieldASIN)]
 	part, series := d.Fields[string(books.FieldPart)], d.Fields[string(books.FieldSeries)]
-	return asin != "" && !asinShape.MatchString(asin) || part != "" && series == "" || d.Refused == seriesWhy
+	return asin != "" && !asinShape.MatchString(asin) || part != "" && series == "" || d.Refused == seriesWhy || d.Refused == partWhy
 }
 
 func (s *server) arrivalPage(w http.ResponseWriter, r *http.Request) {
