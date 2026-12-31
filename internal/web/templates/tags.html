@@ -2,6 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "edit.title"}}</h1>
 <p class="sub"><a href="{{albumURL .Album.Folder}}?reiter=tags">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a> · <a href="{{compareURL .Album.Folder}}">{{t $l "compare.title"}}</a></p></div></div>
 <div class="stack">
+{{template "care-next" (list $l .Care)}}
 {{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
 {{if .Shared}}<p class="callout callout-warn" role="status">{{t $l "loud.shared"}} <a href="/wartung/lautheit">{{t $l "loud.title"}}</a></p>{{end}}
 {{if .Unread}}<p class="callout">{{t $l "edit.unread"}}</p>

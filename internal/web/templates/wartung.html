@@ -35,7 +35,7 @@
   <details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p></details>
   {{if and (not .CanLoud) (eq .Kind "loudness")}}<p class="callout" role="status">{{t $l "loud.off"}}</p>{{end}}
   {{if and .CanLoud (eq .Kind "loudness")}}<form class="btn-row" method="post" action="/wartung/lautheit"><input type="hidden" name="alle" value="1"><button class="btn btn-accent btn-sm">{{t $l "loud.all"}}</button></form>{{end}}
-    {{$folders := or (eq .Kind "case") (eq .Kind "folder") (eq .Kind "rule")}}{{$rule := eq .Kind "rule"}}{{$twin := or (eq .Kind "twin") (eq .Kind "clash")}}{{$compare := and (eq .Kind "twin") .CanTwice}}{{$move := and $folders .CanMove}}
+    {{$acts := .Acts}}{{$folders := or (eq .Kind "case") (eq .Kind "folder") (eq .Kind "rule")}}{{$rule := eq .Kind "rule"}}{{$twin := or (eq .Kind "twin") (eq .Kind "clash")}}{{$compare := and (eq .Kind "twin") .CanTwice}}{{$move := and $folders .CanMove}}
   {{if $move}}<form class="stack" method="post" action="/umzug">{{else if $folders}}<p class="callout" role="status">{{t $l "move.off"}}</p>{{end}}
   <div class="table-wrap"><table class="table cards-sm album-list">
   {{if eq .Kind "bare"}}
@@ -50,9 +50,9 @@
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}">{{template "album-cell" (list .Card (albumURL .Card.Folder))}}</td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
       <td data-label="{{t $l "upkeep.files"}}">{{range $i, $d := .Damaged}}{{if $i}}<br>{{end}}<code>{{$d.File}}</code>: {{t $l (print "inbox.damaged." $d.What)}}{{end}}</td></tr>{{end}}</tbody>
   {{else if eq .Kind "ending"}}
-    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.files"}}</th></tr></thead>
+    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.files"}}</th>{{if $acts}}{{template "care-act-head" $l}}{{end}}</tr></thead>
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}">{{template "album-cell" (list .Card (endingURL .Card.Folder))}}</td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
-      <td data-label="{{t $l "upkeep.files"}}">{{range $i, $m := .Misnamed}}{{if $i}}<br>{{end}}<code>{{$m.File}}</code>: {{$m.Format.Label}}{{end}}</td></tr>{{end}}</tbody>
+      <td data-label="{{t $l "upkeep.files"}}">{{range $i, $m := .Misnamed}}{{if $i}}<br>{{end}}<code>{{$m.File}}</code>: {{$m.Format.Label}}{{end}}</td>{{if $acts}}{{template "care-act" (list $l (index $acts .Card.Folder) .Card)}}{{end}}</tr>{{end}}</tbody>
   {{else if eq .Kind "fake"}}
     <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.found"}}</th><th><span class="sr-only">{{t $l "watch.hide"}}</span></th></tr></thead>
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}">{{template "album-cell" (list .Card (albumURL .Card.Folder))}}</td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
@@ -65,20 +65,20 @@
       <td data-label="{{t $l "sound.heard"}}">{{range $i, $h := .Heard}}{{if $i}}<br>{{end}}{{if gt $h.Disc 1}}{{$h.Disc}}.{{end}}{{with $h.Number}}{{.}} {{end}}<a href="{{mbURL "recording" $h.Heard.ID}}" rel="noreferrer">{{range $h.Heard.Artists}}{{.}} – {{end}}{{$h.Heard.Title}}</a>{{with $h.Off}} <small>{{t $l (print "sound.off." .)}}</small>{{end}}{{end}}</td>
       <td><form class="btn-row" method="post" action="/wartung/klang/ausblenden"><input type="hidden" name="folder" value="{{.Card.Folder}}"><a class="btn btn-outline btn-sm" href="{{compareURL .Card.Folder}}">{{t $l "compare.title"}}<span class="sr-only"> {{or .Card.Title .Card.Folder}}</span></a><button class="btn btn-quiet btn-sm">{{t $l "watch.hide"}}<span class="sr-only"> {{or .Card.Title .Card.Folder}}</span></button></form></td></tr>{{end}}</tbody>
   {{else if eq .Kind "plain"}}
-    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.convert"}}</th><th>{{t $l "upkeep.spare"}}</th></tr></thead>
+    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th><th>{{t $l "upkeep.convert"}}</th><th>{{t $l "upkeep.spare"}}</th>{{if $acts}}{{template "care-act-head" $l}}{{end}}</tr></thead>
     <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}">{{template "album-cell" (list .Card (plainURL .Card.Folder))}}</td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
-      <td data-label="{{t $l "upkeep.convert"}}">{{num $l .Plain.Convert}}</td><td data-label="{{t $l "upkeep.spare"}}">{{num $l .Plain.Spare}}</td></tr>{{end}}</tbody>
+      <td data-label="{{t $l "upkeep.convert"}}">{{num $l .Plain.Convert}}</td><td data-label="{{t $l "upkeep.spare"}}">{{num $l .Plain.Spare}}</td>{{if $acts}}{{template "care-act" (list $l (index $acts .Card.Folder) .Card)}}{{end}}</tr>{{end}}</tbody>
   {{else if eq .Kind "cover"}}
-    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th></tr></thead>
-    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}">{{template "album-cell" (list .Card (coverPage .Card.Folder))}}</td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td></tr>{{end}}</tbody>
+    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th>{{if $acts}}{{template "care-act-head" $l}}{{end}}</tr></thead>
+    <tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}">{{template "album-cell" (list .Card (coverPage .Card.Folder))}}</td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>{{if $acts}}{{template "care-act" (list $l (index $acts .Card.Folder) .Card)}}{{end}}</tr>{{end}}</tbody>
   {{else}}
-    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th>{{if or $folders $twin}}<th>{{t $l "upkeep.is"}}</th>{{end}}{{if $folders}}<th>{{t $l "upkeep.want"}}</th>{{end}}{{if $rule}}<th>{{t $l "upkeep.rule"}}</th>{{end}}{{if $twin}}<th>{{t $l "upkeep.format"}}</th><th>{{t $l "upkeep.tracks"}}</th>{{end}}{{if $compare}}<th><span class="sr-only">{{t $l "twice.compare"}}</span></th>{{end}}</tr></thead>
+    <thead><tr><th>{{t $l "upkeep.album"}}</th><th>{{t $l "upkeep.artist"}}</th>{{if or $folders $twin}}<th>{{t $l "upkeep.is"}}</th>{{end}}{{if $folders}}<th>{{t $l "upkeep.want"}}</th>{{end}}{{if $rule}}<th>{{t $l "upkeep.rule"}}</th>{{end}}{{if $twin}}<th>{{t $l "upkeep.format"}}</th><th>{{t $l "upkeep.tracks"}}</th>{{end}}{{if $compare}}<th><span class="sr-only">{{t $l "twice.compare"}}</span></th>{{end}}{{if $acts}}{{template "care-act-head" $l}}{{end}}</tr></thead>
     {{$words := eq .Kind "nolyrics"}}<tbody>{{range .Rows}}<tr><td data-label="{{t $l "upkeep.album"}}">{{if $move -}}
       <label class="check"><input type="checkbox" name="album" value="{{.Card.Folder}}"{{if not $rule}} checked{{end}}><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span><span class="sr-only">{{or .Card.Title .Card.Folder -}}
       </span></label> {{end -}}
       {{template "album-cell" (list .Card (or (and $words (lyricsURL .Card.Folder)) (albumURL .Card.Folder)))}}</td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
       {{if or $folders $twin}}<td data-label="{{t $l "upkeep.is"}}"><span class="path-blocks">{{range $i, $p := parts .Card.Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}
-      {{if $folders}}<td data-label="{{t $l "upkeep.want"}}"><span class="path-blocks">{{range $i, $p := parts .Want}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}{{if $rule}}<td data-label="{{t $l "upkeep.rule"}}"><code>{{.Rule}}</code></td>{{end}}{{if $twin}}<td data-label="{{t $l "upkeep.format"}}">{{format $l .Card.Codec}}</td><td data-label="{{t $l "upkeep.tracks"}}">{{.Card.Tracks}}</td>{{end}}{{if $compare}}<td>{{template "twice-ask" (list $l .Card.Folder "twice.compare")}}</td>{{end}}</tr>{{end}}</tbody>
+      {{if $folders}}<td data-label="{{t $l "upkeep.want"}}"><span class="path-blocks">{{range $i, $p := parts .Want}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}{{if $rule}}<td data-label="{{t $l "upkeep.rule"}}"><code>{{.Rule}}</code></td>{{end}}{{if $twin}}<td data-label="{{t $l "upkeep.format"}}">{{format $l .Card.Codec}}</td><td data-label="{{t $l "upkeep.tracks"}}">{{.Card.Tracks}}</td>{{end}}{{if $compare}}<td>{{template "twice-ask" (list $l .Card.Folder "twice.compare")}}</td>{{end}}{{if $acts}}{{template "care-act" (list $l (index $acts .Card.Folder) .Card)}}{{end}}</tr>{{end}}</tbody>
   {{end}}
   </table></div>
   {{if eq .Kind "plain"}}<p class="btn-row"><a class="btn btn-outline btn-sm" href="/wartung/liedtexte">{{t $l "lyrics.plain.title"}}</a></p>{{end}}
@@ -86,3 +86,9 @@
   {{template "more-rows" (list $l .Listed)}}
 </section>
 {{end}}{{end}}
+
+{{/* care-act-head heads the column of the first steps, care-act is one cell of it: (language, *careAct, card). */}}
+{{define "care-act-head"}}<th><span class="sr-only">{{t . "upkeep.act"}}</span></th>{{end}}
+{{define "care-act"}}{{$l := index . 0}}{{$card := index . 2}}<td>{{with index . 1}}{{$name := or $card.Title $card.Folder}}{{if .Post -}}
+<form method="post" action="{{.URL}}">{{if .Field}}<input type="hidden" name="{{.Field}}" value="{{.Value}}">{{end}}<button class="btn btn-outline btn-sm">{{t $l .Word}}<span class="sr-only"> {{$name}}</span></button></form>
+{{- else}}<a class="btn btn-outline btn-sm" href="{{.URL}}">{{t $l .Word}}<span class="sr-only"> {{$name}}</span></a>{{end}}{{end}}</td>{{end}}

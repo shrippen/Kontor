@@ -26,7 +26,8 @@ type upkeepData struct {
 	Findings []finding
 	Kind     model.HintKind // the kind listed below, or ""
 	Rows     []*model.Hint
-	Listed   cut // which of them these are
+	Listed   cut                 // which of them these are
+	Acts     map[string]*careAct // of the rows, by folder
 	Music    model.Gaps
 	Held     []reason // see holdups
 	Halts    []model.Halt
@@ -99,19 +100,9 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	}
 
 	kind := picked(r, data.Findings)
-	// Told at their finding; with all of them hidden there is none, and the
-	// way back must stay.
-	if kind == model.HintFake || len(byKind[model.HintFake]) == 0 {
-		if data.Hidden, err = s.Library.HiddenFakes(); err != nil {
-			s.fail(w, r, err)
-			return
-		}
-	}
-	if kind == model.HintSound || len(byKind[model.HintSound]) == 0 {
-		if data.Unheard, err = s.Library.HiddenHeard(); err != nil {
-			s.fail(w, r, err)
-			return
-		}
+	if err = s.countHidden(&data, kind, byKind); err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	rows := byKind[kind]
 	if len(rows) == 0 {
@@ -127,7 +118,25 @@ func (s *server) upkeep(w http.ResponseWriter, r *http.Request) {
 	})
 	data.Kind = kind
 	data.Rows, data.Listed = upkeepPage(r, "/wartung", kind, rows)
+	if data.Acts, err = s.actsOf(kind, data.Rows); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	s.render(w, r, "wartung", "nav.upkeep", data)
+}
+
+// countHidden tells what was taken off the lists. It is told at the finding;
+// with all of them hidden there is none, and the way back must stay.
+func (s *server) countHidden(data *upkeepData, kind model.HintKind, byKind map[model.HintKind][]*model.Hint) (err error) {
+	if kind == model.HintFake || len(byKind[model.HintFake]) == 0 {
+		if data.Hidden, err = s.Library.HiddenFakes(); err != nil {
+			return err
+		}
+	}
+	if kind == model.HintSound || len(byKind[model.HintSound]) == 0 {
+		data.Unheard, err = s.Library.HiddenHeard()
+	}
+	return err
 }
 
 // reasonsOf is where the maintenance of the music or a library says why.

@@ -803,6 +803,13 @@ upkeep.lyrics: Lyrics
 upkeep.taken: Already there
 upkeep.convert: Becomes .lrc
 upkeep.spare: Spare
+upkeep.act: Action
+upkeep.act.ending: Correct ending
+upkeep.act.loud: Compute loudness
+upkeep.act.plain: Convert to .lrc
+care.next: "%s: %s left. Next:"
+care.next.last: "No further album: %s"
+care.list: To the list
 hint.case: Folder spelt differently
 hint.case.text: "The folder differs from the path rules only in capitals. Proposal: rename it as the tags spell it."
 hint.folder: Folder does not fit the rules

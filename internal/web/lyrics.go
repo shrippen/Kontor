@@ -61,6 +61,7 @@ type lyricsData struct {
 	Search   bool         // some track can be searched
 	Heads    []disc       // per row the disc that begins with it
 	Unticked bool         // the yes came without a tick
+	Care     *careNext
 }
 
 func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
@@ -79,6 +80,13 @@ func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
 		data.Search = data.Search || searchable(row)
 	}
 	data.Heads = discHeads(tracks)
+	if !page.Waiting {
+		done := page.Written != 0 || slices.ContainsFunc(page.Rows, func(row lyrics.Row) bool { return row.Marked })
+		if data.Care, err = s.nextCare(page.Album.Folder, done, model.HintNoLyrics); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
 	s.render(w, r, "liedtexte", "lyrics.title", data)
 }
 
@@ -218,6 +226,7 @@ type plainData struct {
 	Query         template.URL // which plain lyrics are listed, sent with the yes
 	Pickable      bool         // some album has something to tick
 	Unticked      bool         // the yes came without a tick
+	Care          *careNext    // on the page of one album
 }
 
 func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
@@ -232,6 +241,12 @@ func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
 	data.Query = template.URL(query.Encode())
 	data.Pickable = slices.ContainsFunc(plains.Albums, func(a lyrics.PlainAlbum) bool { return len(a.Convert)+len(a.Spare) > 0 })
 	_, data.Before, data.After = turn(query, pageField, pagesOf(plains.Total, lyrics.PlainsShown))
+	if album := query.Get("album"); album != "" {
+		if data.Care, err = s.nextCare(album, len(plains.Albums) == 0, model.HintPlain); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
 	s.render(w, r, "klartext", "lyrics.plain.title", data)
 }
 

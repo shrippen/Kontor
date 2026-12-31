@@ -2,11 +2,13 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "ending.title"}}</h1>
 <p class="sub"><a href="{{albumURL .Folder}}">{{.Title}}</a> · <a href="/wartung?art=ending#liste">{{t $l "hint.ending"}}</a></p></div></div>
 <div class="stack">
+{{if .Files}}{{template "care-next" (list $l .Care)}}{{end}}
 {{if .Taken}}<p class="callout callout-warn" role="status">{{t $l "ending.taken" .Taken}}</p>
 {{else if .Long}}<p class="callout callout-warn" role="status">{{t $l "ending.long" .Long}}</p>
 {{else if .Failed}}<div role="status">{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}</div>{{end}}
 {{if .Waiting}}{{template "await" (list $l (t $l "edit.waiting") (endingURL .Folder))}}
 {{else if not .Files}}<p class="callout" role="status">{{t $l "ending.none"}}</p>
+{{template "care-next" (list $l .Care)}}
 {{else}}
 {{if not .Planned}}<div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "folders.file"}}</th><th>{{t $l "ending.content"}}</th><th>{{t $l "ending.becomes"}}</th></tr></thead>

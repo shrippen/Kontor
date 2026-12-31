@@ -34,6 +34,7 @@ type compareData struct {
 	Same     []model.FieldDiff
 	Empty    bool // the form sent picked nothing
 	Pickable bool // some row that differs is not protected
+	Care     *careNext
 }
 
 // fieldRow is one row of the table: a field, and the name a box sends.
@@ -71,6 +72,12 @@ func (s *server) comparePage(w http.ResponseWriter, r *http.Request) {
 		data.Differ[i].Cleared = slices.Contains(cleared, row.Pick)
 		data.Differ[i].Ticked = !data.Differ[i].Cleared && (!row.Held || slices.Contains(ticked, row.Pick))
 		data.Pickable = data.Pickable || !row.Kept
+	}
+	if !found.Waiting {
+		if data.Care, err = s.nextCare(folder, false, model.HintYear, model.HintNoPath); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 	}
 	s.render(w, r, "abgleich", "compare.title", data)
 }

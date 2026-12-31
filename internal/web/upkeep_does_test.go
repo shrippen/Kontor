@@ -108,14 +108,19 @@ func TestUpkeepDoesMusic(t *testing.T) {
 		t.Fatalf("kinds %q", kinds)
 	}
 	tools := []string{"/wartung/ordner", "/wartung/regeln", "/wartung/eintraege"}
-	does(t, "start", start, nil, tools, "upkeep.readonly")
+	// The first finding and these two search right from the list.
+	searches := map[string][]string{
+		"cover":    {"/albumcover-suchen/Ann/Fog: ", "/albumcover-suchen/Ann/Sea: "},
+		"nolyrics": {"/liedtexte-suchen/Ann/Fog: ", "/liedtexte-suchen/Ann/Sea: "},
+	}
+	does(t, "start", start, searches["cover"], tools, "upkeep.readonly")
 	for _, kind := range kinds {
 		_, body := get(t, server, "/wartung?art="+kind, "de")
 		links := append([]string{"/wartung?art=" + kinds[0] + "#liste"}, tools...)
 		if kind == "year" {
 			links = append(links, albumLink("Ann/Sea"))
 		}
-		does(t, kind, body, nil, links, "hint."+kind+".text", "upkeep.readonly")
+		does(t, kind, body, searches[kind], links, "hint."+kind+".text", "upkeep.readonly")
 	}
 }
 

@@ -172,3 +172,9 @@
     <td data-label="{{t $l "concerts.city"}}">{{or .Venue.City "–"}}</td>
     <td data-label="{{t $l "concerts.distance"}}">{{t $l "concerts.km" (num $l .Km)}}</td>{{end}}{{end}}
 {{define "concert-links"}}{{$l := index . 0}}{{with index . 1}}{{$c := .}}<td data-label="{{t $l "concerts.source"}}">{{range $i, $link := .Links}}{{if $i}} · {{end}}<a href="{{$link.URL}}" rel="noreferrer">{{t $l (print "health.service." $link.Source)}}<span class="sr-only"> {{$c.Name}} {{day $l $c.Date}}</span></a>{{end}}</td>{{end}}{{end}}
+
+{{/* care-next tells what follows this album in its finding, see nextCare: (language, *careNext). */}}
+{{define "care-next"}}{{$l := index . 0}}{{with index . 1}}<div class="btn-row care-next">
+{{if .Card}}<p>{{t $l "care.next" (t $l (print "hint." .Kind)) (num $l .Left)}}</p><a class="{{if .Done}}btn btn-accent btn-sm{{end}}" href="{{.URL}}">{{or .Card.Title .Card.Folder}}{{with .Card.Artist}} – {{.}}{{end}}</a>
+{{else}}<p>{{t $l "care.next.last" (t $l (print "hint." .Kind))}}</p>{{end}}
+<a href="{{.List}}">{{t $l "care.list"}}</a></div>{{end}}{{end}}

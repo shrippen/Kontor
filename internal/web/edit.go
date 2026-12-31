@@ -50,6 +50,7 @@ type editData struct {
 
 	Heads []string // the tags each track has a field for
 	Odd   bool     // some track has further tags of its own
+	Care  *careNext
 }
 
 // editPage shows the tags of an album to change, or the preview (T-01).
@@ -81,6 +82,12 @@ func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, field := range track.Fields {
 			data.Heads = append(data.Heads, field.Name)
+		}
+	}
+	if !edit.Waiting {
+		if data.Care, err = s.nextCare(folder, false, model.HintYear, model.HintNoPath); err != nil {
+			s.fail(w, r, err)
+			return
 		}
 	}
 	s.render(w, r, "tags", "edit.title", data)

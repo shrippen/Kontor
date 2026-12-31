@@ -59,6 +59,7 @@ type pictureData struct {
 	Place  string // where the picture of an artist goes, or ""
 	Saved  bool   // what was just written is in the files
 	Self   string // the address that keeps saying so
+	Care   *careNext
 }
 
 // Only is the one picture found, to be chosen already; "" if there are several,
@@ -198,12 +199,25 @@ func (s *server) pictures(w http.ResponseWriter, r *http.Request, folder string,
 		}
 	}
 	data.sayWritten(params.Get(savedField))
+	var err error
+	if data.Care, err = s.nextCover(data); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	data.Deezer = data.Album != nil && slices.Contains(data.Missed, model.SourceArchive) && !slices.Contains(data.Missed, model.DeezerEmpty) && !slices.Contains(data.Missed, model.DeezerBlind)
 	title := "pictures.cover"
 	if data.Artist != nil {
 		title = "pictures.artist"
 	}
 	s.render(w, r, "bilder", title, data)
+}
+
+// nextCover is what follows on the page of an album's cover.
+func (s *server) nextCover(data pictureData) (*careNext, error) {
+	if data.Album == nil || data.Looking || data.Writing {
+		return nil, nil
+	}
+	return s.nextCare(data.Album.Folder, data.Saved, model.HintCover)
 }
 
 // sayWritten says "saved" of the one write the address names: one that failed
