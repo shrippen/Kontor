@@ -43,7 +43,7 @@ func (s *server) takeRun(w http.ResponseWriter, r *http.Request, how runBack) {
 		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
-	if r.PostFormValue("confirm") == confirmed {
+	if r.PostFormValue(confirmField) == confirmed {
 		how.leave(how.queue(run))
 		return
 	}

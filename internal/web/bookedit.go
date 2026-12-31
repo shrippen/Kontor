@@ -187,7 +187,7 @@ func (s *server) writeBookEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	library, folder := r.PathValue("library"), folderOf(r)
-	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64) // 0 is no preview
+	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64) // 0 is no preview
 	s.toBookEdit(w, r, library, folder, s.Care.AskWrite(library, folder, id))
 }
 

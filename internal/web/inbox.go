@@ -48,6 +48,9 @@ type inboxView struct {
 	Head, Body, How template.HTML // the parts that renew themselves, as stamped
 }
 
+// inboxPath is the page of the inbox, where its forms lead back to.
+const inboxPath = "/eingang"
+
 // musicCoverPath serves the covers of the music in the inbox.
 const musicCoverPath = "/eingang/cover"
 
@@ -65,17 +68,16 @@ func (s *server) musicCover(w http.ResponseWriter, r *http.Request) {
 // planCoverPath serves the cover a preview would write.
 const (
 	planCoverPath = "/eingang/vorschau-cover"
-	planKey       = "change"
 )
 
 // planCoverAt is its address; sum tells a browser that it is another picture.
 func planCoverAt(id int64, sum string) string {
-	return planCoverPath + "?" + url.Values{planKey: {strconv.FormatInt(id, 10)}, "v": {sum}}.Encode()
+	return planCoverPath + "?" + url.Values{changeField: {strconv.FormatInt(id, 10)}, "v": {sum}}.Encode()
 }
 
 // planCover answers from the stored preview: nothing is loaded from elsewhere.
 func (s *server) planCover(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.URL.Query().Get(planKey), 10, 64)
+	id, err := strconv.ParseInt(r.URL.Query().Get(changeField), 10, 64)
 	if err != nil {
 		notFound(w, r)
 		return
@@ -214,11 +216,7 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	if join := r.PostFormValue(joinKey); join != "" {
 		mode, old = prepare.PreviewJoin, join
 	}
-	if err := s.Inbox.AskPreview(r.PostFormValue("folder"), release, mode, old); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, inboxPath, s.Inbox.AskPreview(r.PostFormValue(folderField), release, mode, old))
 }
 
 // store queues the import of the plan the page showed (E-02, E-03) and
@@ -227,16 +225,12 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, err := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	if err != nil {
 		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.Inbox.AskStore(r.PostFormValue("folder"), id); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, inboxPath, s.Inbox.AskStore(r.PostFormValue(folderField), id))
 }
 
 // shutLibrary is a library of audiobooks with folders nobody may look into.
@@ -295,11 +289,7 @@ func (s *server) searchAll(w http.ResponseWriter, r *http.Request) {
 
 // endRest lets sure albums and books be taken in by themselves again.
 func (s *server) endRest(w http.ResponseWriter, r *http.Request) {
-	if err := s.Inbox.EndRest(); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, inboxPath, s.Inbox.EndRest())
 }
 
 // source keeps the page a folder's album comes from, which queues a search
@@ -308,16 +298,15 @@ func (s *server) source(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.Inbox.SetSource(r.PostFormValue("folder"), r.PostFormValue("source")); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, inboxPath, s.Inbox.SetSource(r.PostFormValue(folderField), r.PostFormValue("source")))
 }
 
-// confirmed is the value of "confirm" in the form of a move or of the
-// trash that was shown the owner.
-const confirmed = "1"
+// confirmField is sent as confirmed by the form of a move or of the trash that
+// was shown the owner.
+const (
+	confirmField = "confirm"
+	confirmed    = "1"
+)
 
 // moveAll shows what moving the chosen folders to the chosen lane would
 // do (A-01); only the form of that page, sent with confirm, queues it
@@ -358,8 +347,8 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PostFormValue("folder")
-	if r.PostFormValue("confirm") != confirmed {
+	folder := r.PostFormValue(folderField)
+	if r.PostFormValue(confirmField) != confirmed {
 		shown, err := s.Inbox.ShowSplit(folder)
 		if err != nil {
 			s.fail(w, r, err)
@@ -368,11 +357,7 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{question: askSplit(shown), Stays: shown.Stays})
 		return
 	}
-	if err := s.Inbox.AskSplit(folder, r.PostFormValue("seen")); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, inboxPath, s.Inbox.AskSplit(folder, r.PostFormValue("seen")))
 }
 
 func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveForm) {
@@ -382,7 +367,7 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 	}
 	folders := foldersOf(plans)
 
-	if r.PostFormValue("confirm") != confirmed {
+	if r.PostFormValue(confirmField) != confirmed {
 		rows, err := form.show(folders)
 		if err != nil {
 			s.fail(w, r, err)
@@ -462,7 +447,7 @@ func (s *server) showTaken(w http.ResponseWriter, r *http.Request, taken, skippe
 	if s.Inbox.Fulls() != before {
 		query.Set(fullKey, "1")
 	}
-	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, inboxPath+"?"+query.Encode(), http.StatusSeeOther)
 }
 
 // parsePicks reads the check boxes' values, "<preview shown>:<folder>",

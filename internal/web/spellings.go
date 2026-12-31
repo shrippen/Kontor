@@ -83,19 +83,11 @@ func (s *server) merge(w http.ResponseWriter, r *http.Request) {
 	kind, names := kindOf(r.PostForm.Get(kindParam)), r.PostForm[spelledField]
 	back := spellingsPath + "?" + kindParam + "=" + string(kind)
 	if r.PostForm.Has(rejoinField) {
-		if err := s.AlbumCare.Rejoin(kind, names); err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		http.Redirect(w, r, back, http.StatusSeeOther)
+		s.goOn(w, r, back, s.AlbumCare.Rejoin(kind, names))
 		return
 	}
 	if r.PostForm.Has(apartField) {
-		if err := s.AlbumCare.KeepApart(kind, names); err != nil {
-			s.fail(w, r, err)
-			return
-		}
-		http.Redirect(w, r, back, http.StatusSeeOther)
+		s.goOn(w, r, back, s.AlbumCare.KeepApart(kind, names))
 		return
 	}
 

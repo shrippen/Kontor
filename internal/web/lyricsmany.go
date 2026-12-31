@@ -67,11 +67,7 @@ func (s *server) searchMany(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		err = s.Lyrics.AskSearchMany(picked)
 	}
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, manyWordsPath, http.StatusSeeOther)
+	s.goOn(w, r, manyWordsPath, err)
 }
 
 func (s *server) stopSearchMany(w http.ResponseWriter, r *http.Request) {

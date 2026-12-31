@@ -127,11 +127,7 @@ func (s *server) markLyrics(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) toLyrics(w http.ResponseWriter, r *http.Request, folder string, err error) {
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, lyricsURL(folder), http.StatusSeeOther)
+	s.goOn(w, r, lyricsURL(folder), err)
 }
 
 // textData is the editor of one track, with the preview once one was asked for.

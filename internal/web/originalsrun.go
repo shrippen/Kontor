@@ -60,7 +60,7 @@ func (s *server) retireAll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	picks := pickedOriginals(r.PostForm[pickField])
-	if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
+	if len(picks) > 0 && r.PostFormValue(confirmField) != confirmed {
 		if !s.Originals.Writes() {
 			s.toRun(w, r, books.ErrReadOnly) // told on the list
 			return

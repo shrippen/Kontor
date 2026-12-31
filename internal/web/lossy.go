@@ -36,7 +36,7 @@ func (s *server) hideLossy(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	s.goOn(w, r, lossyList, s.Library.HideLossy(r.PostFormValue("folder")))
+	s.goOn(w, r, lossyList, s.Library.HideLossy(r.PostFormValue(folderField)))
 }
 
 func (s *server) showLossy(w http.ResponseWriter, r *http.Request) {
