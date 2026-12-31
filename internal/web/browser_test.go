@@ -21,6 +21,9 @@ import (
 const (
 	// browserWait is how long the browser may take for one step.
 	browserWait = 30 * time.Second
+	// startWait is how long it may take to start: the first start of a run reads
+	// it from the disk while all other packages are tested.
+	startWait = 3 * time.Minute
 	// phoneRow is the height a row of one line has at most, in px.
 	phoneRow = 60
 )
@@ -112,7 +115,7 @@ func openChrome(t *testing.T) *chromeTab {
 		out.Close()
 	})
 
-	target := b.call("Target.createTarget", map[string]any{"url": "about:blank"})["targetId"]
+	target := b.callIn(startWait, "Target.createTarget", map[string]any{"url": "about:blank"})["targetId"]
 	b.session, _ = b.call("Target.attachToTarget", map[string]any{"targetId": target, "flatten": true})["sessionId"].(string)
 	b.call("Runtime.enable", nil)
 	b.call("Log.enable", nil)
@@ -121,6 +124,11 @@ func openChrome(t *testing.T) *chromeTab {
 
 // call sends a command and returns its result; of the events, errors are kept.
 func (b *chromeTab) call(method string, params map[string]any) map[string]any {
+	return b.callIn(browserWait, method, params)
+}
+
+// callIn is call with an end of its own.
+func (b *chromeTab) callIn(wait time.Duration, method string, params map[string]any) map[string]any {
 	b.sent++
 	command := map[string]any{"id": b.sent, "method": method, "params": params}
 	if b.session != "" && !strings.HasPrefix(method, "Browser.") {
@@ -131,7 +139,7 @@ func (b *chromeTab) call(method string, params map[string]any) map[string]any {
 		b.t.Fatal(err)
 	}
 	// A browser that neither reads nor answers must not hang the test.
-	end := time.Now().Add(browserWait)
+	end := time.Now().Add(wait)
 	if err := errors.Join(b.in.SetWriteDeadline(end), b.pipe.SetReadDeadline(end)); err != nil {
 		b.t.Fatal(err)
 	}

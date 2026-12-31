@@ -281,6 +281,15 @@ type ArtistChoice struct {
 	Rule    ArtistNames
 }
 
+// ArtistNaming is how one artist of a release may be written, whatever the
+// rules say: which of the names counts, the rule of its country decides.
+type ArtistNaming struct {
+	ID              string
+	Name            string // as MusicBrainz leads
+	Country         string // "": MusicBrainz names none
+	Script, English string // under the rules of these names
+}
+
 // Damage says what is wrong with the sound of a file (E-13).
 type Damage string
 

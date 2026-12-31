@@ -31,7 +31,7 @@ func ordered(t *testing.T) (w *waitWorld, order func() error) {
 	t.Helper()
 	w = parkWorld(t)
 	must(t, w.AskPreview(parkedFog, foggy, prepare.PreviewAdd, ""))
-	w.idle(t, parkedFog)
+	w.settled(t)
 	planned, err := w.changes.Planned(parkedFog)
 	must(t, err)
 	return w, func() error {
@@ -78,15 +78,15 @@ func TestNewestBeatsOrder(t *testing.T) {
 			for _, ask := range asks {
 				must(t, ask())
 				if !c.queued {
-					w.idle(t, parkedFog)
+					w.settled(t)
 				}
 			}
 			release()
-			w.idle(t, parkedFog)
+			w.settled(t)
 
 			back()
 			must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
-			w.idle(t, parkedFog)
+			w.settled(t)
 			_, err := os.Stat(filepath.Join(w.folders[model.RootInbox], parkedFog, "01.flac"))
 			if w.audioIn(t) != stored || err == nil {
 				t.Errorf("%d in the library, want %d; folder still there: %v", w.audioIn(t), stored, err == nil)
@@ -106,11 +106,11 @@ func TestParkedKeepsClickStamp(t *testing.T) {
 	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
 	back := w.loseMark(t)
 	release()
-	w.idle(t, parkedFog)
+	w.settled(t)
 
 	back()
 	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
-	w.idle(t, parkedFog)
+	w.settled(t)
 	if _, err := os.Stat(more); err != nil {
 		t.Errorf("thrown away: %v", err)
 	}

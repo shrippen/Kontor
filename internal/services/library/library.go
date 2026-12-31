@@ -33,25 +33,26 @@ const batch = 100
 // Service reads the library. It changes a music file only through
 // services/change, once the owner has seen the preview (edit.go).
 type Service struct {
-	albums   *repos.Albums
-	marks    *repos.Mark
-	folders  files.Folders
-	rules    *paths.Rules
-	config   string // the folder of kontor.yaml; "": its rules cannot be saved
-	progress progress
-	edits    edits
-	guards   guards
-	wanting  wanting
-	proposed proposed
-	printer  Printer    // nil: no fingerprints for doubles (Z-06)
-	spectrum Spectrum   // nil: no highs are measured (Z-10)
-	sound    sound      // checking tags against it (#290)
-	shown    remembered // the example of the path rules
-	source   source     // what albums are compared with
-	tags     settings.Tags
-	answers  *repos.Answers // nil: no English names for spellings
-	pictures Pictures       // see UsePictures
-	player   Converting     // nil: nothing is converted to be listened to
+	albums    *repos.Albums
+	marks     *repos.Mark
+	folders   files.Folders
+	rules     *paths.Rules
+	config    string // the folder of kontor.yaml; "": its rules cannot be saved
+	progress  progress
+	edits     edits
+	guards    guards
+	wanting   wanting
+	proposed  proposed
+	renamable renamable
+	printer   Printer    // nil: no fingerprints for doubles (Z-06)
+	spectrum  Spectrum   // nil: no highs are measured (Z-10)
+	sound     sound      // checking tags against it (#290)
+	shown     remembered // the example of the path rules
+	source    source     // what albums are compared with
+	tags      settings.Tags
+	answers   *repos.Answers // nil: no English names for spellings
+	pictures  Pictures       // see UsePictures
+	player    Converting     // nil: nothing is converted to be listened to
 }
 
 // New returns the service; rules say where an album belongs.

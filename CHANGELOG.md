@@ -20,6 +20,8 @@ Text ihres Releases auf Gitea und GitHub.
 - The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
+- A link to a file in the same library is no longer read again by the damage check of the music each night, and Kontor now notices a change of the file behind it, for audiobooks too. Links that lead over another link stay as they were.
+- The page “Artist names” no longer reads all answers of MusicBrainz at every visit: with a large library it takes seconds only after a restart or after new answers.
 - Audiobooks: an import a restart finishes is no longer logged as failed.
 - A change that cannot be taken back because of a link says so.
 - What you ask for in the inbox is no longer dropped if the inbox is not mounted when its turn comes: it runs once the inbox is back.
@@ -45,6 +47,8 @@ Text ihres Releases auf Gitea und GitHub.
 - Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
+- Eine Verknüpfung auf eine Datei in derselben Bibliothek liest die Schadensprüfung der Musik nicht mehr jede Nacht neu, und eine Änderung der verknüpften Datei bemerkt Kontor jetzt, auch bei Hörbüchern. Für Verknüpfungen, die über eine weitere führen, ändert sich nichts.
+- Die Seite „Künstlernamen“ liest nicht mehr bei jedem Aufruf alle Antworten von MusicBrainz neu: Bei großen Bibliotheken dauert sie nur noch nach einem Neustart oder nach neuen Antworten Sekunden.
 - Hörbücher: Ein Einlagern, das der Neustart zu Ende führt, steht nicht mehr als Fehler im Log.
 - Lässt sich eine Änderung wegen einer Verknüpfung nicht zurücknehmen, sagt Kontor das.
 - Ein Auftrag im Eingang geht nicht mehr verloren, wenn der Eingang nicht eingehängt ist, sobald er an die Reihe kommt: Er läuft, wenn der Eingang wieder da ist.
