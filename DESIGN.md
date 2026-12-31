@@ -58,7 +58,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `disc-head` | Überschrift über den Titeln einer CD | `.group-row` |
 | `menu-item` | Menüpunkt mit Zahl | `.count` |
 | `looks` | Umschalter, wie eine Liste gezeigt wird: Cover oder Liste, einzeln oder nach Reihe | `.seg` |
-| `player` | Leiste unten, die beim Blättern weiterspielt: kleines Cover, Titel, darunter Künstler oder Autor, Stumm und Lautstärke (am Handy regelt das Gerät); über dem Menü des Handys; unsichtbar, bis etwas spielt | `.player-bar`, `.player-now`, `.player-volume`, `.cover-art.is-row`, `.btn`, `.range`, `.media-icon` |
+| `player` | Leiste unten, die beim Blättern weiterspielt: kleines Cover, Titel, darunter Künstler oder Autor, Stumm und Lautstärke (bis 900 px nur Stumm, am Handy regelt das Gerät); über dem Menü des Handys; unsichtbar, bis etwas spielt | `.player-bar`, `.player-now`, `.player-volume`, `.cover-art.is-row`, `.btn`, `.range`, `.media-icon` |
 | `titled` | Cover, ohne Bild der Titel auf der Fläche | `.cover-title` |
 | `send` | Knopf eines Formulars, das eine Auswahl sofort abschickt; ohne JavaScript sichtbar | `.btn` |
 | `news-wall` | Neue Alben als Cover mit „Holen“ und „Ausblenden“ | `.cover-wall`, `.cover-cell` |

@@ -104,9 +104,9 @@ func TestPlayerBarInBrowser(t *testing.T) {
 	b.press("[data-queue]")
 	b.heardAt("false", "0.7", "70")
 
-	// A phone has the button; the device sets the loudness.
+	// A phone sets the loudness itself.
 	b.window(390, 844)
 	b.wait(volume + `.getBoundingClientRect().width === 0`)
-	b.wait(`document.querySelector("` + mute + `").getBoundingClientRect().width > 0`)
+	b.wait(`document.querySelector("` + mute + `").getBoundingClientRect().width === 0`)
 	b.noErrors()
 }

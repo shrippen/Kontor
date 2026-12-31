@@ -295,7 +295,7 @@ function describe() {
   link.title = track().chapters ? name : `${name} · ${queue.album}`;
   if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: name, artist: queue.artist, album: queue.album,
+    title: name, artist: by, album: queue.album,
     artwork: queue.cover ? [{ src: new URL(queue.cover, location.href).href }] : [],
   });
 }
