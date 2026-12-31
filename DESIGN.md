@@ -4,8 +4,8 @@ Klickbare Skizze: [skizzen/index.html](skizzen/index.html), Daten erfunden.
 
 ## Idee
 
-**Das Regal.** Die Sammlung steht als Plattenregal da: ein Brett je Jahrzehnt, ein Rücken je
-Album, so breit wie seine Titelzahl, in der Farbe seines Covers. Umgefärbt nach Qualität oder
+**Das Regal.** Die Sammlung steht als Plattenregal da: ein Brett je Jahrzehnt (ist es voll,
+weitere), ein Rücken je Album, breiter mit mehr Titeln, wo Platz ist, in der Farbe seines Covers. Umgefärbt nach Qualität oder
 Lyrics wird dasselbe Bild zur Zustandskarte: Man sieht sofort, wo etwas fehlt.
 
 **Die Cover bringen die Farbe.** Die Oberfläche selbst bleibt in Kante, dunkel und kantig. Auf
@@ -32,6 +32,7 @@ der Albumseite leuchtet das Cover den Kopf aus.
 Regal · Musik · Hörbücher · Eingang · Neues · Entdecken · Wartung · Verlauf, „Abmelden“ abgesetzt am Ende.
 Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
 Die Version steht am Fuß jeder Seite und führt zu „Über Kontor“ (`/ueber`); nicht auf der Anmeldeseite, die jeder sieht, und auf Fehlerseiten, die allein stehen.
+Daneben das Aussehen: „Wie das Gerät“ (Vorgabe), „Hell“, „Dunkel“. Die Wahl gilt je Browser, auch auf Anmeldung und Fehlerseiten; ohne JavaScript fehlt der Schalter.
 
 - „Hörbücher“ erscheint, wenn es eine solche Bibliothek gibt; mehrere wechseln über Reiter.
 - „Neues“ hat vier Reiter mit eigener Adresse: Erschienen, Angekündigt, Beobachtet, Holen.
@@ -57,6 +58,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `unknown` | Statt „nichts da“, solange die Musik nicht ganz bekannt ist | `.empty` |
 | `disc-head` | Überschrift über den Titeln einer CD | `.group-row` |
 | `menu-item` | Menüpunkt mit Zahl | `.count` |
+| `appearance` (in `layout.html`) | Aussehen am Fuß: Gerät, hell, dunkel | `.seg` |
 | `looks` | Umschalter, wie eine Liste gezeigt wird: Cover oder Liste, einzeln oder nach Reihe | `.seg` |
 | `player` | Leiste unten, die beim Blättern weiterspielt: kleines Cover, Titel, darunter Künstler oder Autor, Stumm und Lautstärke (bis 900 px nur Stumm, am Handy regelt das Gerät); über dem Menü des Handys; unsichtbar, bis etwas spielt | `.player-bar`, `.player-now`, `.player-volume`, `.cover-art.is-row`, `.btn`, `.range`, `.media-icon` |
 | `titled` | Cover, ohne Bild der Titel auf der Fläche | `.cover-title` |
@@ -72,7 +74,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 
 | Ansicht | Inhalt |
 |---|---|
-| **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal |
+| **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal (ein Rücken mindestens 5 px; was nicht auf das Brett eines Jahrzehnts passt, läuft auf Brettern darunter weiter) |
 | **Musik** | Coverwand oder Liste mit kleinem Cover, Filter mit Anzahl, Suche beim Tippen, Sortieren sofort, Auswahl mit Sammelaktionen und eigener Ansicht „Ausgewählt“ |
 | **Album** | „Album abspielen“ im Kopf, je Titel ein Abspielknopf; Titel (Künstler nur bei Samplern, bei mehreren CDs eine Überschrift je CD) · Lyrics (Zeilen mit Zeiten, ein Klick spielt ab dort, die laufende ist markiert) · Tags (gemeinsame einmal, abweichende je Titel) · Dateien · Verlauf; „Tags ändern“ im Kopf |
 | **Tags ändern** | Ganzes Album, darunter eine Zeile je Titel. Vorschau: was bei allen gleich ist, einmal; der Rest je Titel |
