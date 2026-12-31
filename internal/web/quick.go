@@ -31,7 +31,7 @@ type quickLink struct{ key, link, library string }
 // quickPages are the points of the menu besides the books and the pages of
 // maintenance and news.
 var quickPages = []quickLink{
-	{key: string(menuShelf), link: "/"}, {key: string(menuMusic), link: "/bibliothek"}, {key: string(menuInbox), link: "/eingang"},
+	{key: string(menuShelf), link: "/"}, {key: string(menuMusic), link: "/bibliothek"}, {key: string(menuInbox), link: inboxPath},
 	{key: string(menuNews), link: newsPath}, {key: string(menuFinds), link: discoverPath},
 	{key: string(menuUpkeep), link: "/wartung"}, {key: string(menuHistory), link: historyPath},
 	{key: concertsTitle, link: concertsPath}, {key: "stats.title", link: "/auswertung"}, {key: "watch.watched", link: watchedPath}, {key: "watch.announced", link: soonPath}, {key: "fetch.title", link: fetchPath},
@@ -42,7 +42,7 @@ var quickPages = []quickLink{
 }
 
 var quickActions = []quickLink{
-	{key: "quick.do.store", link: "/eingang"}, {key: "quick.do.undo", link: historyPath}, {key: "quick.do.restore", link: trashPath},
+	{key: "quick.do.store", link: inboxPath}, {key: "quick.do.undo", link: historyPath}, {key: "quick.do.restore", link: trashPath},
 	{key: "quick.do.move", link: rulesPath}, {key: "quick.do.tags", link: wallPath + "?" + pickParam + "=1"},
 	{key: "quick.do.genres", link: tagRulesPath}, {key: "quick.do.spellings", link: spellingsPath}, {key: "quick.do.doubles", link: doublesPath},
 	{key: "quick.do.loud", link: loudPath}, {key: "quick.do.lyrics", link: plainPath}, {key: "quick.do.watch", link: watchedPath},

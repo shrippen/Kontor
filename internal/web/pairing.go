@@ -121,7 +121,7 @@ func (s *server) pair(w http.ResponseWriter, r *http.Request) {
 	folder := r.PostFormValue(folderField)
 	err := s.Inbox.Pair(folder, r.PostFormValue(releaseKey), chosen)
 	if err == nil {
-		http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+		http.Redirect(w, r, inboxPath, http.StatusSeeOther)
 		return
 	}
 	why := refusedChoice(err)
@@ -142,5 +142,5 @@ func (s *server) unpair(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	s.goOn(w, r, "/eingang", s.Inbox.Unpair(r.PostFormValue(folderField)))
+	s.goOn(w, r, inboxPath, s.Inbox.Unpair(r.PostFormValue(folderField)))
 }

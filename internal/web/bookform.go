@@ -97,10 +97,10 @@ func (s *server) bookGone(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if why == goneStored && len(edits) == 0 {
-		http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+		http.Redirect(w, r, inboxPath, http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/eingang?"+goneKey+"="+why, http.StatusSeeOther)
+	http.Redirect(w, r, inboxPath+"?"+goneKey+"="+why, http.StatusSeeOther)
 }
 
 // refuseBook shows the page once more, with the reason. What was typed is

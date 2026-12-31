@@ -178,7 +178,7 @@ func (v view) Items() []menuItem {
 	if len(v.Books) > 0 {
 		add(menuBooks, shelfPath(v.Books[0]), 0)
 	}
-	add(menuInbox, "/eingang", v.Menu.Inbox.All)
+	add(menuInbox, inboxPath, v.Menu.Inbox.All)
 	add(menuNews, newsPath, v.Menu.News.All)
 	add(menuFinds, discoverPath, 0)
 	add(menuUpkeep, "/wartung", v.Menu.Upkeep.All+v.Menu.Health.All)

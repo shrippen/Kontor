@@ -184,7 +184,7 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 		s.refuseBook(w, r, folder, err)
 		return
 	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	http.Redirect(w, r, inboxPath, http.StatusSeeOther)
 }
 
 // askMixed shows what the files of a book name, and asks whether they are one.
@@ -222,7 +222,7 @@ func (s *server) moveBook(w http.ResponseWriter, r *http.Request) {
 		s.refuseBook(w, r, folder, err)
 		return
 	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	http.Redirect(w, r, inboxPath, http.StatusSeeOther)
 }
 
 // stopBook ends the preview, whatever becomes of the fields.
