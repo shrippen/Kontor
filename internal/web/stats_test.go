@@ -50,6 +50,9 @@ func TestStatsUndated(t *testing.T) {
 		if err := repos.NewAlbums(d).Note([]model.Note{{Folder: "Ann/Fog", Added: added}}); err != nil {
 			t.Fatal(err)
 		}
+		if err := repos.NewAlbums(d).Put([]model.Entry{{Album: model.Album{Folder: "Bo/Sea", Title: "Sea"}}}); err != nil {
+			t.Fatal(err) // without a date: the sentence stays
+		}
 		holds(t, serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t))), "/auswertung", want)
 	}
 }

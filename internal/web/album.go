@@ -245,21 +245,24 @@ type disc struct {
 }
 
 // discHeads gives each track the disc that begins with it, the others and the
-// tracks of an album of one disc none (Number 0).
+// tracks of an album of one disc none (Number 0). A file without tags, as it
+// cannot be read, is of no known disc.
 func discHeads(tracks []model.TrackRow) []disc {
 	out := make([]disc, len(tracks))
 	if !slices.ContainsFunc(tracks, func(t model.TrackRow) bool { return t.Disc > 1 }) {
 		return out
 	}
 
-	at := 0
+	head := &disc{}
 	for i, t := range tracks {
-		number := max(t.Disc, 1)
-		if number == at {
+		if t.Problem != "" && t.Disc == 0 {
 			continue
 		}
-		at = number
-		out[i] = disc{Number: number, Name: strings.Join(t.Tags[model.TagDiscSubtitle], " · ")}
+		if number := max(t.Disc, 1); number != head.Number {
+			head = &out[i]
+			head.Number = number
+		}
+		head.Name = cmp.Or(head.Name, strings.Join(t.Tags[model.TagDiscSubtitle], " · "))
 	}
 	return out
 }
