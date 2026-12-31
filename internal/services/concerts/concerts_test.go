@@ -202,6 +202,9 @@ func TestNoAttraction(t *testing.T) {
 	}
 }
 
+// giveUp is after how many failures in a row rounds leaves a source.
+const giveUp = 3
+
 // A source that fails leaves what it said before, and is asked again soon.
 func TestSourceFails(t *testing.T) {
 	for _, c := range []struct {
@@ -341,5 +344,15 @@ func TestNamelessNotAsked(t *testing.T) {
 	asked, err := w.store.Asked(model.ServiceTicketmaster)
 	if err != nil || len(asked) != 0 || len(w.tm.searched) != 0 {
 		t.Error(asked, w.tm.searched, err)
+	}
+}
+
+// One failed ask after answers, here the last, does not put a source in doubt.
+func TestLastAskFails(t *testing.T) {
+	w := collection(t, 3, 3)
+	w.tm.broken = []string{"Artist 3"}
+	w.run(t, start)
+	if got := w.see(t, start); len(w.tm.searched) != 3 || len(got.Troubles) != 0 {
+		t.Error(w.tm.searched, got.Troubles)
 	}
 }
