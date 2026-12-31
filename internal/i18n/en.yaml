@@ -2332,6 +2332,7 @@ player.unsure: "The answer cannot be shown here. Reload to see whether it was do
 lyrics.play: "Play track"
 lyrics.pause: "Pause track"
 player.listed: "List loaded."
+player.unlisted: "The list did not arrive. Try again."
 lyrics.draft.stale: "The file has changed since you wrote. Your draft is still here."
 lyrics.take: "Use draft"
 player.all: "Play all"

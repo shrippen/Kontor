@@ -2332,6 +2332,7 @@ player.unsure: "Die Antwort ließ sich hier nicht zeigen. Ob es getan ist, zeigt
 lyrics.play: "Titel abspielen"
 lyrics.pause: "Titel anhalten"
 player.listed: "Liste geladen."
+player.unlisted: "Die Liste kam nicht. Versuch es noch einmal."
 lyrics.draft.stale: "Die Datei wurde geändert, seit du geschrieben hast. Dein Entwurf ist noch da."
 lyrics.take: "Übernehmen"
 player.all: "Alle abspielen"

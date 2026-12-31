@@ -35,11 +35,16 @@ func (b *chromeTab) limited() {
 	}
 }
 
+// unlisted is what is said of a list that did not arrive.
+const unlisted = `document.querySelector("[data-note]").textContent === "Die Liste kam nicht. Versuch es noch einmal."`
+
+const listPath = "/ton/hoerbuch/kapitel"
+
 // A list nobody sends is given up: the button is free again and it is said.
 func TestListHungInBrowser(t *testing.T) {
 	demand(t)
 	server, _, _ := chapterSite(t)
-	hangOn(t, server, func(r *http.Request) bool { return r.URL.Path == "/ton/hoerbuch/kapitel" })
+	hangOn(t, server, func(r *http.Request) bool { return r.URL.Path == listPath })
 	b := signedIn(t, server, "/hoerbuecher/Novels/buch/Ann/Fog")
 	b.wait(`document.querySelector("[data-load]")?.hidden === false && window.kontorLive`)
 	b.eval(noteWait)
@@ -47,8 +52,28 @@ func TestListHungInBrowser(t *testing.T) {
 	b.press("[data-load]")
 	b.wait(`document.querySelector("[data-load]").disabled`)
 	b.wait(`!document.querySelector("[data-load]").disabled`)
-	b.wait(`document.querySelector("[data-note]").textContent === document.querySelector("#player").dataset.failed`)
+	b.wait(unlisted)
 	b.limited()
+	b.noErrors()
+}
+
+// A line that breaks says the same.
+func TestListBrokenInBrowser(t *testing.T) {
+	demand(t)
+	server, _, _ := chapterSite(t)
+	inner := server.Config.Handler
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == listPath {
+			panic(http.ErrAbortHandler)
+		}
+		inner.ServeHTTP(w, r)
+	})
+	b := signedIn(t, server, "/hoerbuecher/Novels/buch/Ann/Fog")
+	b.wait(`document.querySelector("[data-load]")?.hidden === false && window.kontorLive`)
+
+	b.press("[data-load]")
+	b.wait(unlisted)
+	b.wait(`!document.querySelector("[data-load]").disabled`)
 	b.noErrors()
 }
 
