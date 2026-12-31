@@ -200,3 +200,31 @@ func (w world) loudSettledMany(t *testing.T) {
 	}
 	t.Fatal("the run does not end")
 }
+
+// The discs of an album are written together: a run stopped, or without its
+// library, once they are counts each of them.
+func TestLoudnessDiscsStopped(t *testing.T) {
+	for name, one := range map[string]struct {
+		act  func(t *testing.T, w world)
+		told string
+	}{
+		"stopped":     {func(_ *testing.T, w world) { w.library.StopRun() }, "1 of 1"},
+		"not mounted": {func(t *testing.T, w world) { w.unmount(t) }, "1 of 1, ended"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := twoDiscs(t)
+			w.measured(t, "Ann/Fog/CD1")
+			w.atChange(2, func() error { one.act(t, w); return nil })
+			w.loudWritten(t)
+			w.loudSettledMany(t)
+			for _, disc := range []string{disc1, disc2} {
+				if got := w.tagsAt(t, disc); len(got[albumGain]) != 1 {
+					t.Errorf("%s is not written: %v", disc, got)
+				}
+			}
+			if got := told(w.library.Many()); got != one.told {
+				t.Errorf("told as %s, want %s", got, one.told)
+			}
+		})
+	}
+}

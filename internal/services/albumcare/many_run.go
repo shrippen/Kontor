@@ -40,6 +40,9 @@ var ErrNoneBack = model.Unavailable("nothing of this run is left to take back")
 type task struct {
 	folder string
 	do     func() error
+	// begun says whether an earlier task did this one too: do then only tells
+	// how that went. nil: none does.
+	begun func() bool
 }
 
 // Task is what another service does to one album in a run of many, e.g. the
@@ -313,16 +316,27 @@ func (s *Service) runAll(ctx context.Context, tasks []task) {
 	m := s.many
 	defer m.end()
 	defer s.lib.RunBegins()() // ends before the run is told as done
-	pieces := make([]change.Piece, 0, len(tasks))
+	pieces, counted := make([]change.Piece, 0, len(tasks)), 0
 	for _, one := range tasks {
 		pieces = append(pieces, change.Piece{
 			Library: s.edits.changes,
 			Do:      func(context.Context) error { return one.do() },
-			Count:   func(err error) { m.count(one.folder, err) },
+			Count:   func(err error) { counted++; m.count(one.folder, err) },
 		})
 	}
-	if err := change.RunAll(ctx, pieces); err != nil {
-		m.fail(err)
+	ended := change.RunAll(ctx, pieces)
+	if ended != nil {
+		m.fail(ended)
+	}
+
+	// Another disc of the album wrote these before the run ended.
+	for _, one := range tasks[counted:] {
+		if one.begun == nil || !one.begun() {
+			continue
+		}
+		if err := one.do(); err == nil || ended == nil {
+			m.count(one.folder, err)
+		}
 	}
 }
 
