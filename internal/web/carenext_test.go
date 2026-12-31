@@ -204,3 +204,19 @@ func TestCareNextAfterCover(t *testing.T) {
 		t.Errorf("%d yellow buttons:\n%s", n, body)
 	}
 }
+
+// A plain lyrics file is converted on its album's page, reached from the row.
+func TestUpkeepActPlain(t *testing.T) {
+	d := testkit.Database(t)
+	folders := testkit.Folders(t)
+	album := filepath.Join(folders[model.RootLibrary], "Ann/Fog")
+	testkit.Audio(t, filepath.Join(album, "01.flac"), model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}})
+	if err := os.WriteFile(filepath.Join(album, "01.txt"), []byte("la"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
+	if _, err := lib.Scan(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	has(t, serve(t, d, lib), "/wartung?art=plain", `href="/wartung/liedtexte?album=Ann%2FFog">In .lrc umwandeln<span`)
+}

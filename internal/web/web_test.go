@@ -751,9 +751,6 @@ func TestUpkeepPlain(t *testing.T) {
 	if !strings.Contains(body, "Liedtexte als .txt") || !strings.Contains(body, `data-label="Wird .lrc">1<`) || !strings.Contains(body, `data-label="Überflüssig">1<`) {
 		t.Errorf("Fog with 1 to convert and 1 spare not listed:\n%s", body)
 	}
-	if !strings.Contains(body, `href="/wartung/liedtexte?album=Ann%2FFog">In .lrc umwandeln<span`) {
-		t.Errorf("no way to convert right in the row:\n%s", body)
-	}
 }
 
 // The inbox page shows each folder's best release, whether it is sure, and
