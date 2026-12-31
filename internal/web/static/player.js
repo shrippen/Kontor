@@ -389,7 +389,6 @@ async function fetchList(from) {
   const loader = from.closest("[data-loader]");
   const into = loader.querySelector("[data-loaded]");
   const note = loader.querySelector("[data-note]");
-  // Read here: live.js comes after this script.
   const live = window.kontorLive;
   from.disabled = true;
   let text;

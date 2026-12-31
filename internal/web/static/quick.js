@@ -67,7 +67,6 @@ async function ask(text) {
   asking?.abort();
   asking = new AbortController();
   const signal = asking.signal;
-  // Read here: live.js comes after this script.
   const { get, SIGNED_OUT } = window.kontorLive;
   try {
     const hits = await (await get(PART + encodeURIComponent(text), signal)).text();
