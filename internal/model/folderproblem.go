@@ -71,7 +71,8 @@ func (p FolderProblem) Attempted() bool {
 }
 
 // String is the problem in words, for the log, the API and the page; "" for
-// none. Nothing is told by them.
+// none. No kind is told by them, but keep them: a preview that waits for its
+// retry knows its row by these words, and the page finds its own by them.
 func (p FolderProblem) String() string {
 	switch p.Kind {
 	case ProblemNone, ProblemOther:

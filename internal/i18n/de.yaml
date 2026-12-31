@@ -1902,6 +1902,7 @@ pair.nothing: Keine Datei gehört dazu.
 inbox.label.unpaired: Zuordnung gilt nicht mehr
 inbox.namesake: In diesem Ordner liegt inzwischen ein anderes Album gleichen Namens. Mach eine neue Vorschau, dann bekommt dieses einen Zusatz.
 inbox.dropped: "Dein Auftrag von vor dem Neustart wurde nicht ausgeführt: Der Ordner hat sich seither geändert."
+inbox.left.there: Diese Dateien blieben hier, die Bibliothek hat sie schon.
 inbox.left.out: Diese Dateien blieben hier, du hast sie nicht zum Album genommen.
 inbox.left.join: Diese Dateien blieben hier, weil du sie weggelassen hast oder die Bibliothek sie schon hat.
 pair.bad.folder: Kontor kann die Dateien im Ordner nicht lesen.
