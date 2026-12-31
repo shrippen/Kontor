@@ -213,7 +213,7 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	if join := r.PostFormValue(joinKey); join != "" {
 		mode, old = prepare.PreviewJoin, join
 	}
-	s.goOn(w, r, "/eingang", s.Inbox.AskPreview(r.PostFormValue("folder"), release, mode, old))
+	s.goOn(w, r, "/eingang", s.Inbox.AskPreview(r.PostFormValue(folderField), release, mode, old))
 }
 
 // store queues the import of the plan the page showed (E-02, E-03) and
@@ -227,7 +227,7 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
-	s.goOn(w, r, "/eingang", s.Inbox.AskStore(r.PostFormValue("folder"), id))
+	s.goOn(w, r, "/eingang", s.Inbox.AskStore(r.PostFormValue(folderField), id))
 }
 
 // shutLibrary is a library of audiobooks with folders nobody may look into.
@@ -295,7 +295,7 @@ func (s *server) source(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	s.goOn(w, r, "/eingang", s.Inbox.SetSource(r.PostFormValue("folder"), r.PostFormValue("source")))
+	s.goOn(w, r, "/eingang", s.Inbox.SetSource(r.PostFormValue(folderField), r.PostFormValue("source")))
 }
 
 // confirmed is the value of "confirm" in the form of a move or of the
@@ -341,7 +341,7 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	folder := r.PostFormValue("folder")
+	folder := r.PostFormValue(folderField)
 	if r.PostFormValue("confirm") != confirmed {
 		shown, err := s.Inbox.ShowSplit(folder)
 		if err != nil {
