@@ -28,9 +28,9 @@ func (r Run) Rest() int { return r.Total - len(r.Some) }
 
 // Page lists a page of the history, latest end first, from page 1 on, and says
 // whether older ones follow. A run is one line, at its newest change.
-func (s *Service) Page(page int) (lines []Line, more bool, err error) {
+func (s *Service) Page(filter model.ChangeFilter, page int) (lines []Line, more bool, err error) {
 	// One more than shown tells whether a next page is there.
-	batches, err := s.log.Batches(pageSize+1, (page-1)*pageSize)
+	batches, err := s.log.Batches(filter, pageSize+1, (page-1)*pageSize)
 	if err != nil {
 		return nil, false, err
 	}
@@ -46,7 +46,7 @@ func (s *Service) Page(page int) (lines []Line, more bool, err error) {
 			runs = append(runs, b.Batch)
 		}
 	}
-	some, err := s.log.Samples(runs, samples)
+	some, err := s.log.Samples(filter, runs, samples)
 	if err != nil {
 		return nil, false, err
 	}

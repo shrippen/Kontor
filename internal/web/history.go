@@ -22,6 +22,10 @@ const (
 	ofLibraryField = "bibliothek"
 	ofBackField    = "zurueck"
 	pageField      = "seite"
+
+	// The filter of the list; its text is in searchField.
+	sortField  = "art"
+	standField = "zustand"
 )
 
 // historyData is the list of changes: one page of it.
@@ -31,6 +35,25 @@ type historyData struct {
 
 	Newer, Older string // addresses of the pages beside this one, or ""
 	ReadOnly     bool   // nothing can be taken back now
+
+	Filter model.ChangeFilter
+	Lines  int // on this page
+}
+
+// Sorts and Stands are what the filter offers.
+func (historyData) Sorts() []model.ChangeSort   { return model.ChangeSorts }
+func (historyData) Stands() []model.ChangeStand { return model.ChangeStands }
+
+// filterOf is the filter an address asks for; what no list offers is left out.
+func filterOf(query url.Values) model.ChangeFilter {
+	out := model.ChangeFilter{Text: strings.TrimSpace(query.Get("q"))}
+	if sort := model.ChangeSort(query.Get(sortField)); slices.Contains(model.ChangeSorts, sort) {
+		out.Sort = sort
+	}
+	if stand := model.ChangeStand(query.Get(standField)); slices.Contains(model.ChangeStands, stand) {
+		out.Stand = stand
+	}
+	return out
 }
 
 // changeData is the page of one change; Ask is what it asks about, or nil.
@@ -62,15 +85,18 @@ func pageNumber(query url.Values) int {
 	return page
 }
 
-// historyPage lists the changes, latest first (A-02), or those of one run.
+// historyPage lists the changes, latest first (A-02), those the filter fits,
+// or those of one run.
 func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	page := pageNumber(query)
 	run, _ := strconv.ParseInt(query.Get(ofRunField), 10, 64)
 	of := model.Batch{Library: query.Get(ofLibraryField), Run: run, Back: query.Has(ofBackField)}
 
-	list := s.History.Page
+	filter := filterOf(query)
+	list := func(page int) ([]history.Line, bool, error) { return s.History.Page(filter, page) }
 	if run > 0 {
+		filter = model.ChangeFilter{}
 		list = func(page int) ([]history.Line, bool, error) { return s.History.PageOf(of, page) }
 	}
 	lines, more, err := list(page)
@@ -84,7 +110,7 @@ func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := historyData{Days: days(rows), ReadOnly: !s.History.Writes()}
+	data := historyData{Days: days(rows), ReadOnly: !s.History.Writes(), Filter: filter, Lines: len(rows)}
 	if run > 0 && len(rows) > 0 {
 		data.Of = &rows[0]
 	}

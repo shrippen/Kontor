@@ -38,7 +38,7 @@ func TestHistoryByEnd(t *testing.T) {
 
 	var got []int64
 	for offset := range 4 {
-		page, err := log.Batches(1, offset)
+		page, err := log.Batches(model.ChangeFilter{}, 1, offset)
 		if err != nil || len(page) != 1 {
 			t.Fatal(page, err)
 		}
@@ -52,7 +52,7 @@ func TestHistoryByEnd(t *testing.T) {
 	if ids, err := log.OfBatch(run, 9, 0); err != nil || !slices.Equal(ids, []int64{first, second}) {
 		t.Errorf("of the run %v %v", ids, err)
 	}
-	some, err := log.Samples([]model.Batch{run}, 9)
+	some, err := log.Samples(model.ChangeFilter{}, []model.Batch{run}, 9)
 	if err != nil || len(some[run]) != 2 || some[run][0].ID != first {
 		t.Errorf("samples %+v %v", some[run], err)
 	}

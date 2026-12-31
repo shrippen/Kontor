@@ -92,7 +92,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Pfadregeln** | Oben je Art ein Album, echt oder als erfunden gekennzeichnet: Ordner heute, mit diesen Regeln, und welche greift; dann Regeln, die nie greifen. Der Text der Regeln ist eingeklappt; Ausprobieren zeigt alt → neu |
 | **Geänderte Einträge** | Eine Zeile je Album: „Label: alt → neu“, ab der vierten Änderung eingeklappt; „MusicBrainz“ und „Ausblenden“ am Ende |
 | **Papierkorb** | Von der Wartung aus. Oben je Bibliothek der Pfad, dass nur von Hand geleert wird, wann gezählt wurde und was keine eigene Zeile hat; ein fehlender Ordner oder einer, dessen Dateien mit dem Gerät verschwanden, wird als möglicherweise nicht eingehängt genannt; je Änderung Grund, Datum, Zahl und Größe, „Zurücklegen“ oder warum nicht, offene mit Zustand und Link; Filter nach Bibliothek und Grund |
-| **Verlauf** | Je Zeile, was geschehen ist („Orchard Road eingelagert“); Vergangenheit nur, wenn es fertig ist oder war (zurückgenommen, mit Etikett), sonst „einlagern“ mit Etikett |
+| **Verlauf** | Je Zeile, was geschehen ist („Orchard Road eingelagert“); Vergangenheit nur, wenn es fertig ist oder war (zurückgenommen, mit Etikett), sonst „einlagern“ mit Etikett. Oben Suche beim Tippen, Art und Zustand; ein Durchgang bleibt eine Zeile, passt nur ein Teil, sagt sie „Treffer: 2 von 48“ und klappt nur diese auf |
 | **Änderung** | Woher, wohin und Zahlen; je Angabe eine Zeile; verschiedene alte Werte immer offen; Technisches und einzelne Dateien eingeklappt |
 | **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
 
