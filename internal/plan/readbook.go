@@ -2,6 +2,7 @@ package plan
 
 import (
 	"cmp"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +26,7 @@ func ReadBook(tags model.Tags) model.Book {
 	for _, t := range textTags {
 		*t.at(&book) = firstTag(tags, t.names()...)
 	}
+	book.Publisher = cmp.Or(book.Publisher, copyrightPublisher(tags))
 	if year := wrkit.Year(tags, model.TagDate); year > 0 {
 		book.Date = strconv.Itoa(year)
 	}
@@ -37,6 +39,19 @@ func ReadBook(tags model.Tags) model.Book {
 		book.Series = []model.BookSeries{{Name: name, Part: part}}
 	}
 	return book
+}
+
+// rights is what a notice has and a name of a publisher does not, as in the
+// files of Audible: "©2020 Ann (P)2020 Fog House".
+var rights = regexp.MustCompile(`(?i)©|℗|\([cp]\)|copyright|\bcopr\b|rights reserved|rechte vorbehalten|(^|\D)\d{4}(\D|$)`)
+
+// copyrightPublisher is the publisher audiobookshelf embeds as COPYRIGHT, or
+// "" if any value of the tag states rights: it is emptied as a whole.
+func copyrightPublisher(tags model.Tags) string {
+	if slices.ContainsFunc(wrkit.Values(tags, model.TagCopyright), rights.MatchString) {
+		return ""
+	}
+	return firstTag(tags, model.TagCopyright)
 }
 
 // SplitPeople parts names that stand together: "Ann; Bob". A comma parts

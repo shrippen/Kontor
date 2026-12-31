@@ -38,6 +38,8 @@ var (
 	ErrDraft = model.BadInput("a field of the book is wrong")
 	// ErrSeries means the name of the series ends in another number than its part.
 	ErrSeries = fmt.Errorf("%w: a series with two numbers", ErrDraft)
+	// ErrPartList means a part would read as several.
+	ErrPartList = model.BadInput("a part of a series cannot hold a semicolon")
 	// ErrLate means what was typed is not kept: the book leaves the inbox.
 	ErrLate = fmt.Errorf("%w: it is taken in as its preview says", ErrNotNow)
 )
@@ -273,7 +275,7 @@ func (s *Service) AskPreview(folder string, edits Edits) error {
 		err = ErrNotNow
 	}
 	if err == nil {
-		err = Complete(found.Wanted())
+		err = fitsNew(found.Wanted())
 	}
 	if err == nil {
 		err = s.in.Waiting.SetPlan(folder, found.Work, 0)
@@ -304,6 +306,16 @@ func Complete(book model.Book) error {
 		}
 	}
 	return nil
+}
+
+// fitsNew is Complete for a book of the inbox. A part with a semicolon would
+// read as two: "1;7". Not part of Complete, as a book on the shelf may have
+// such a part and must stay open to other changes.
+func fitsNew(book model.Book) error {
+	if len(book.Series) > 0 && strings.Contains(book.Series[0].Part, ";") {
+		return ErrPartList
+	}
+	return Complete(book)
 }
 
 // AskStore queues the import of the preview the owner saw. It refuses files

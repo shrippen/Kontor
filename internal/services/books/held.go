@@ -247,7 +247,7 @@ func (r round) flaw(book model.WaitingBook) model.BookHeld {
 
 // placed says whether the tags alone tell where the book goes.
 func (r round) placed(book model.WaitingBook) bool {
-	if book.AuthorFrom != model.FromTags || book.TitleFrom != model.FromTags || Complete(book.Wanted()) != nil {
+	if book.AuthorFrom != model.FromTags || book.TitleFrom != model.FromTags || fitsNew(book.Wanted()) != nil {
 		return false
 	}
 	_, err := r.s.shelves[book.Library].Place(book.Wanted())

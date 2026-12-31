@@ -205,6 +205,11 @@ const (
 //
 // An import replaces the description under all its names.
 func keepOthers(out, has model.Tags, was, now model.Book, by writer) {
+	// An emptied publisher would show again from COPYRIGHT.
+	if was.Publisher != "" && now.Publisher == "" && copyrightPublisher(has) != "" {
+		out[model.TagCopyright] = nil
+	}
+
 	read := ReadBook(has)
 	for _, t := range textTags {
 		replaced := by == byImport && t.onImport == importReplaces

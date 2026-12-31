@@ -242,3 +242,24 @@ func TestTokenRight(t *testing.T) {
 		t.Errorf("rights: %v", rights)
 	}
 }
+
+// Publisher, language and genres show in the API, the first two on the page of
+// the book too. The catalogue keeps no genres of a book: the list is empty.
+func TestBookPublisherShown(t *testing.T) {
+	d, folders := testkit.Database(t), testkit.Folders(t)
+	const name = "Novels & Plays"
+	keep(t, bookFolders, d, map[string]files.Folders{name: folders})
+	book := model.BookEntry{Folder: "Ann/Fog", Book: model.Book{Title: "Fog", Authors: []string{"Ann"},
+		Publisher: "Fog <House>", Language: "german", Genres: []string{"Crime"}}}
+	if err := repos.NewBooks(d, name).Put(book); err != nil {
+		t.Fatal(err)
+	}
+	server, _ := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)), testkit.Folders(t), nil)
+
+	res, got := call(t, server, http.MethodGet, "/api/v1/books/"+url.PathEscape(name)+"/Ann/Fog", tokenOf(t, server), "")
+	genres, listed := got["genres"].([]any)
+	if res.StatusCode != http.StatusOK || got["publisher"] != "Fog <House>" || got["language"] != "german" || !listed || len(genres) != 0 {
+		t.Errorf("api: %d %v", res.StatusCode, got)
+	}
+	says(t, server, editShelf+"/buch/Ann/Fog", "· Fog &lt;House&gt; · german")
+}
