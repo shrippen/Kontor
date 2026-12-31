@@ -9,74 +9,57 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/rounds"
 )
 
-const (
-	// giveUp failures in a row take a source for gone until the next run.
-	giveUp = 3
-	// bundled is how many artists one search of MusicBrainz names.
-	bundled = 20
-)
+// bundled is how many artists one search of MusicBrainz names.
+const bundled = 20
 
-// due are the artists a source is to be asked about now: those never asked
-// first, then those asked longest ago, so that some that always fail do not
-// keep the others from their turn.
+// due are the artists a source is to be asked about now.
 func (s *Service) due(source model.OutsideService, artists []artist, now time.Time) ([]artist, error) {
 	asked, err := s.parts.Store.Asked(source)
 	if err != nil {
 		return nil, err
 	}
-	out := slices.DeleteFunc(slices.Clone(artists), func(a artist) bool {
-		last, ever := asked[a.ID]
-		wait := renewAfter
-		if !last.OK {
-			wait = retryAfter
-		}
-		return ever && now.Sub(last.At) < wait
-	})
-	slices.SortStableFunc(out, func(a, b artist) int { return asked[a.ID].At.Compare(asked[b.ID].At) })
-	return out, nil
+	waits := rounds.Waits{Answered: renewAfter, Failed: retryAfter}
+	return rounds.Due(artists, func(a artist) string { return a.ID }, asked, waits, now), nil
 }
 
-// outcome is what a run has heard of one source.
-type outcome struct {
-	source  model.OutsideService
-	trouble model.SourceTrouble
-	inRow   int
-}
-
-// failed notes a failed ask of these artists and says whether the source is to
-// be left for this run.
-func (s *Service) failed(o *outcome, artists []artist, err error, now time.Time) (stop bool, _ error) {
-	slog.Warn("ask for concerts", "source", o.source, "err", err)
+// failed notes a failed ask of these artists. A spent day or a refused key
+// halts the round; why then says which.
+func (s *Service) failed(source model.OutsideService, artists []artist, err error, now time.Time, why *model.SourceTrouble) (rounds.Reply, error) {
+	slog.Warn("ask for concerts", "source", source, "err", err)
 	switch {
 	case errors.Is(err, model.ErrKeyRefused):
-		o.trouble = model.TroubleKey
-		return true, nil
+		*why = model.TroubleKey
+		return rounds.Halt, nil
 	case errors.Is(err, model.ErrTooMany):
-		o.trouble = model.TroubleBusy
-		return true, nil
+		*why = model.TroubleBusy
+		return rounds.Halt, nil
 	}
-	o.trouble = model.TroubleAnswer
-	o.inRow++
 	for _, a := range artists {
-		if err := s.parts.Store.SetAsked(o.source, a.ID, repos.Tried{At: now}); err != nil {
-			return true, err
+		if err := s.parts.Store.SetAsked(source, a.ID, repos.Tried{At: now}); err != nil {
+			return rounds.Failed, err
 		}
 	}
-	return o.inRow == giveUp, nil
+	return rounds.Failed, nil
 }
 
-// note keeps the outcome. A run with nothing to ask leaves what was last heard.
-func (s *Service) note(o outcome, asked int, now time.Time) error {
+// note keeps the trouble of a run: why it was halted, else whether the source
+// is disturbed. A run with nothing to ask leaves what was last heard.
+func (s *Service) note(source model.OutsideService, halted model.SourceTrouble, disturbed bool, asked int, now time.Time) error {
+	trouble := halted
+	if trouble == model.TroubleNone && disturbed {
+		trouble = model.TroubleAnswer
+	}
 	if asked == 0 {
 		sources, err := s.parts.Store.Sources()
 		if err != nil {
 			return err
 		}
-		o.trouble = sources[o.source].Trouble
+		trouble = sources[source].Trouble
 	}
-	return s.parts.Store.SetSource(o.source, o.trouble, now)
+	return s.parts.Store.SetSource(source, trouble, now)
 }
 
 func (s *Service) askTickets(ctx context.Context, artists []artist, now time.Time) error {
@@ -86,28 +69,21 @@ func (s *Service) askTickets(ctx context.Context, artists []artist, now time.Tim
 	}
 	// Watched by ID alone there is no name to search for yet: not asked.
 	pending = slices.DeleteFunc(pending, func(a artist) bool { return a.Name == "" || a.Name == a.ID })
-	o := outcome{source: model.ServiceTicketmaster}
-	for _, a := range pending {
+	source, halted := model.ServiceTicketmaster, model.TroubleNone
+	disturbed, err := rounds.Each(pending, func(a artist) (rounds.Reply, error) {
 		found, err := s.ticketsOf(ctx, a, now)
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return rounds.Failed, ctx.Err()
 		}
 		if err != nil {
-			stop, err := s.failed(&o, []artist{a}, err, now)
-			if err != nil {
-				return err
-			}
-			if stop {
-				break
-			}
-			continue
+			return s.failed(source, []artist{a}, err, now, &halted)
 		}
-		if err := s.parts.Store.Replace(o.source, a.ID, found, now); err != nil {
-			return err
-		}
-		o.inRow, o.trouble = 0, model.TroubleNone
+		return rounds.Answered, s.parts.Store.Replace(source, a.ID, found, now)
+	})
+	if err != nil {
+		return err
 	}
-	return s.note(o, len(pending), now)
+	return s.note(source, halted, disturbed, len(pending), now)
 }
 
 // ticketsOf are the coming concerts Ticketmaster has of an artist. Whom it
@@ -147,32 +123,29 @@ func (s *Service) askEvents(ctx context.Context, artists []artist, now time.Time
 	if err != nil {
 		return err
 	}
-	o := outcome{source: model.ServiceMusicBrainz}
-	for bundle := range slices.Chunk(pending, bundled) {
+	source, halted := model.ServiceMusicBrainz, model.TroubleNone
+	bundles := slices.Collect(slices.Chunk(pending, bundled))
+	disturbed, err := rounds.Each(bundles, func(bundle []artist) (rounds.Reply, error) {
 		found, err := s.eventsOf(ctx, bundle, now)
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return rounds.Failed, ctx.Err()
 		}
 		var unplaced *placesError
 		if err == nil || errors.As(err, &unplaced) {
 			if err := s.keepEvents(bundle, found, now); err != nil {
-				return err
+				return rounds.Failed, err
 			}
 		}
 		if err != nil {
 			// Noted as failed after keeping, so the places are asked for soon.
-			stop, err := s.failed(&o, bundle, err, now)
-			if err != nil {
-				return err
-			}
-			if stop {
-				break
-			}
-			continue
+			return s.failed(source, bundle, err, now, &halted)
 		}
-		o.inRow, o.trouble = 0, model.TroubleNone
+		return rounds.Answered, nil
+	})
+	if err != nil {
+		return err
 	}
-	return s.note(o, len(pending), now)
+	return s.note(source, halted, disturbed, len(pending), now)
 }
 
 // keepEvents replaces what is kept of each artist of the bundle.

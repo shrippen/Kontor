@@ -71,9 +71,5 @@ func (s *server) revokeToken(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.Auth.RevokeToken(id); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, tokensPath, http.StatusSeeOther)
+	s.goOn(w, r, tokensPath, s.Auth.RevokeToken(id))
 }

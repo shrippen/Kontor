@@ -144,3 +144,16 @@ func TestQuickReopened(t *testing.T) {
 		field.dispatchEvent(new Event("input", { bubbles: true })) })()`)
 	b.wait(`document.querySelector("#quick-list [role=option]")`)
 }
+
+// Signed out, the box says so and leads to the sign-in.
+func TestQuickBoxSignedOut(t *testing.T) {
+	demand(t)
+	b := quickTab(t, quickSite(t))
+
+	b.key("k", 'K', true)
+	b.wait(quickOpen)
+	b.call("Network.clearBrowserCookies", nil)
+	b.call("Input.insertText", map[string]any{"text": "fog"})
+	b.wait(`document.querySelector("#quick a[href='/anmelden']")?.closest("[data-quick-out]").hidden === false`)
+	b.wait(`!document.getElementById("quick-said").textContent`)
+}

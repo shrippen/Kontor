@@ -52,13 +52,20 @@ func (d historyData) Awaits() bool {
 // Awaits says whether the page of a change changes by itself.
 func (d changeData) Awaits() bool { return d.awaits() }
 
+// pageNumber is the page an address asks for, 1 where it names none or
+// one no list can have.
+func pageNumber(query url.Values) int {
+	page, err := strconv.Atoi(query.Get(pageField))
+	if err != nil || page < 1 || page > math.MaxInt32 {
+		return 1
+	}
+	return page
+}
+
 // historyPage lists the changes, latest first (A-02), or those of one run.
 func (s *server) historyPage(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	page, err := strconv.Atoi(query.Get(pageField))
-	if err != nil || page < 1 || page > math.MaxInt32 {
-		page = 1
-	}
+	page := pageNumber(query)
 	run, _ := strconv.ParseInt(query.Get(ofRunField), 10, 64)
 	of := model.Batch{Library: query.Get(ofLibraryField), Run: run, Back: query.Has(ofBackField)}
 
@@ -237,7 +244,7 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if r.PostFormValue("confirm") != confirmed {
+	if r.PostFormValue(confirmField) != confirmed {
 		s.showQuestion(w, r, action)
 		return
 	}
@@ -245,11 +252,7 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 	if !ok {
 		return
 	}
-	if err := ask(id); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, changePath(id), http.StatusSeeOther)
+	s.goOn(w, r, changePath(id), ask(id))
 }
 
 // changeID reads the number in the address; anything else is no change.

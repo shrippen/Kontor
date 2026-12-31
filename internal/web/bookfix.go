@@ -205,7 +205,7 @@ func (s *server) askFixes(kind model.HintKind, ask func(library string, picks []
 		}
 
 		library, page := r.PathValue("library"), pageAsked(r.URL.Query())
-		if len(picks) > 0 && r.PostFormValue("confirm") != confirmed {
+		if len(picks) > 0 && r.PostFormValue(confirmField) != confirmed {
 			ask, err := s.askPicked(library, kind, picks, page)
 			if err != nil {
 				s.fail(w, r, err)

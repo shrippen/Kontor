@@ -1,7 +1,6 @@
 package web
 
 import (
-	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -55,10 +54,7 @@ func (s *server) trashRoutes(mux *http.ServeMux) {
 // of the history.
 func (s *server) trashPage(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	page, err := strconv.Atoi(query.Get(pageField))
-	if err != nil || page < 1 || page > math.MaxInt32 {
-		page = 1
-	}
+	page := pageNumber(query)
 	filter := history.TrashFilter{Reason: history.TrashReason(query.Get(trashReasonField))}
 	if query.Has(trashLibraryField) {
 		library := query.Get(trashLibraryField)

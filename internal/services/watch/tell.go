@@ -47,7 +47,7 @@ func (s *Service) tellNews(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	_, fresh, _, seen, err := s.news(credits, now)
+	fresh, seen, err := s.news(credits, now)
 	if err != nil {
 		return err
 	}

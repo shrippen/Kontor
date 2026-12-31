@@ -20,7 +20,7 @@ type tile struct {
 func (v view) Tiles(state verdict, doubt watch.Doubt) []tile {
 	in, news, upkeep := v.Menu.Inbox, v.Menu.News, v.Menu.Upkeep
 	return []tile{
-		{i18n.T(v.Lang, "tile.inbox"), "/eingang", in.All, v.sayInbox(in)},
+		{i18n.T(v.Lang, "tile.inbox"), inboxPath, in.All, v.sayInbox(in)},
 		{i18n.T(v.Lang, "tile.news"), newsPath, news.All, v.sayNews(news, doubt)},
 		{v.UpkeepName(), "/wartung", upkeep.All, v.sayUpkeep(upkeep, state)},
 	}

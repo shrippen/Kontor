@@ -67,7 +67,7 @@ func (s *server) inboxTracks(w http.ResponseWriter, r *http.Request) {
 		s.failTone(w, r, err)
 		return
 	}
-	list := playing{Key: inboxTonePath + "?" + folder, Title: folder, Link: "/eingang"}
+	list := playing{Key: inboxTonePath + "?" + folder, Title: folder, Link: inboxPath}
 	var out hearing
 	for _, track := range tracks {
 		row := model.TrackRow{Track: track.Track, Name: track.Name, Title: titleOf(track.Track)}
@@ -103,7 +103,7 @@ func (s *server) arrivalChapters(w http.ResponseWriter, r *http.Request) {
 		s.failTone(w, r, err)
 		return
 	}
-	list := playing{Key: arrivalTonePath + "?" + folder, Link: "/eingang"}
+	list := playing{Key: arrivalTonePath + "?" + folder, Link: inboxPath}
 	s.fragment(w, r, chaptersOf(sound, list, arrivalTonePath, url.Values{folderParam: {folder}}))
 }
 

@@ -15,17 +15,16 @@ const revisedShow = revisedPath + "/einblenden"
 const changesShown = 3
 
 type revisedData struct {
-	Rows  []revisedRow
-	All   int // albums that differ
-	Asked int // of Known
-	Known int // albums with an entry
+	Rows   []revisedRow
+	Listed cut    // which albums these are
+	At     string // the page, for the way back from a form
+	All    int    // albums that differ
+	Asked  int    // of Known
+	Known  int    // albums with an entry
 
 	Hidden int  // albums whose differences are hidden
 	Sure   bool // all of the music is known: the page may say nothing differs
 }
-
-// Rest is how many albums are not listed.
-func (d revisedData) Rest() int { return d.All - len(d.Rows) }
 
 // revisedRow is an album with the changes that show, and those that fold.
 type revisedRow struct {
@@ -46,7 +45,9 @@ func (s *server) revisedPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := revisedData{All: len(all)}
-	for _, album := range all[:min(len(all), upkeepRows)] {
+	rows, listed := cutList(all, upkeepRows, pageAddress(r.URL.Query(), pageField, ""))
+	data.Listed, data.At = listed, onPage("?", listed.Page)
+	for _, album := range rows {
 		at := min(len(album.Changes), changesShown)
 		data.Rows = append(data.Rows, revisedRow{Revised: album, Shown: album.Changes[:at], Folded: album.Changes[at:]})
 	}
@@ -66,17 +67,9 @@ func (s *server) hideRevised(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.Library.HideRevised(r.PostFormValue(folderField)); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, revisedPath, http.StatusSeeOther)
+	s.goOn(w, r, revisedPath+onPage("?", pageAsked(r.URL.Query())), s.Library.HideRevised(r.PostFormValue(folderField)))
 }
 
 func (s *server) showRevised(w http.ResponseWriter, r *http.Request) {
-	if err := s.Library.ShowRevised(); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, revisedPath, http.StatusSeeOther)
+	s.goOn(w, r, revisedPath, s.Library.ShowRevised())
 }

@@ -1,14 +1,20 @@
 package scan
 
 import (
-	"bytes"
 	"encoding/binary"
-	"errors"
-	"io"
 	"math/bits"
 	"os"
 
 	"kontor/internal/model"
+)
+
+const (
+	// flacHeadMax is the most bytes the head of a frame has.
+	flacHeadMax = 16
+	// zeroTail are the zeros at the end that tell a download that had its space
+	// reserved and broke off. They leave a checksum of 0 as it is, so the frame
+	// seems to reach to their end.
+	zeroTail = 3
 )
 
 // checkFLAC walks the frames. A frame does not say how long it is; it ends
@@ -29,40 +35,56 @@ func checkFLAC(f *os.File, start, size int64) (model.Damage, error) {
 	if at > size {
 		return model.Cut, nil
 	}
-	data := make([]byte, size-at)
-	if _, err := f.ReadAt(data, at); err != nil && !errors.Is(err, io.EOF) {
+	end, err := beforeID3v1(f, at, size)
+	if err != nil {
 		return model.Whole, err
 	}
-	return walkFLAC(withoutID3v1(data), total), nil
+
+	w := newWindow(f, end)
+	what := walkFLAC(w, at, total)
+	if w.err != nil {
+		return model.Whole, w.err
+	}
+	return what, nil
 }
 
-// walkFLAC goes from frame to frame and compares the samples with the
-// total.
-func walkFLAC(data []byte, total uint64) model.Damage {
-	head, ok := flacHead(data)
-	if !ok && len(data) == 0 {
+// beforeID3v1 is where the sound ends that begins at start: before the old
+// tags.
+func beforeID3v1(f *os.File, start, size int64) (int64, error) {
+	tail := make([]byte, min(size-start, id3v1Size))
+	if _, err := f.ReadAt(tail, size-int64(len(tail))); err != nil {
+		return 0, err
+	}
+	return size - int64(len(tail)-len(withoutID3v1(tail))), nil
+}
+
+// walkFLAC goes from frame to frame, the first at at, and compares the
+// samples with the total.
+func walkFLAC(w *window, at int64, total uint64) model.Damage {
+	if at >= w.end {
 		return model.Cut
 	}
+	head, ok := w.flacHead(at)
 	if !ok || head.number != 0 {
 		return model.Holed
 	}
-	if total == 0 && zerosBehind(data) {
+	if total == 0 && w.end-at > zeroTail && w.zeros(w.end-zeroTail) {
 		return model.Cut
 	}
 	var samples uint64
-	for len(data) > 0 {
-		size, next := frameEnd(data, head)
-		if size == 0 {
+	for at < w.end {
+		end, next := w.frameEnd(at, head)
+		if end < 0 {
 			// The last frame of a cut file is broken too, but nothing
 			// whole comes after it.
-			if anotherFrame(data[1:], head) {
+			if w.anotherFrame(at+1, head) {
 				return model.Holed
 			}
 			return model.Cut
 		}
 		samples += head.samples
-		data = data[size:]
-		if len(data) > 0 && next.number != head.following() {
+		at = end
+		if at < w.end && next.number != head.following() {
 			return model.Holed
 		}
 		head = next
@@ -74,14 +96,6 @@ func walkFLAC(data []byte, total uint64) model.Damage {
 		return model.Cut
 	}
 	return model.Holed
-}
-
-// zerosBehind says whether zeros follow the last frame: a download that had
-// its space reserved and broke off. They leave a checksum of 0 as it is, so
-// the frame seems to reach to their end.
-func zerosBehind(data []byte) bool {
-	n := len(data) - 3
-	return n > 0 && data[n]|data[n+1]|data[n+2] == 0
 }
 
 // flacStart returns where the frames begin and how many samples the
@@ -127,47 +141,59 @@ func (h frame) following() uint64 {
 	return h.number + 1
 }
 
-// frameEnd returns the length of the frame data begins with, and the head
-// behind it; 0 if no end with the right checksum is there.
-func frameEnd(data []byte, head frame) (int, frame) {
+func (w *window) flacHead(at int64) (frame, bool) { return flacHead(w.from(at, flacHeadMax)) }
+
+// frameEnd returns where the frame that begins at start ends, and the head
+// behind it; -1 if no end with the right checksum is there.
+func (w *window) frameEnd(start int64, head frame) (int64, frame) {
 	var crc uint16
-	done := 0
-	for at := 2; ; at++ {
-		hop := bytes.IndexByte(data[at:], 0xff)
-		if hop < 0 {
+	done := start
+	for at := start + 2; ; at++ {
+		if at = w.find(0xff, at, w.end); at < 0 {
 			break
 		}
-		at += hop
-		next, ok := flacHead(data[at:])
+		next, ok := w.flacHead(at)
 		if !ok || next.varies != head.varies {
 			continue
 		}
-		crc = flacCRC16(crc, data[done:at])
+		crc = w.crc16(crc, done, at)
 		done = at
 		// Over the frame and its checksum together the result is 0.
 		if crc == 0 {
 			return at, next
 		}
 	}
-	if flacCRC16(crc, data[done:]) == 0 {
-		return len(data), frame{}
+	if w.crc16(crc, done, w.end) == 0 {
+		return w.end, frame{}
 	}
-	return 0, frame{}
+	return -1, frame{}
 }
 
-// anotherFrame says whether a whole frame comes later in data.
-func anotherFrame(data []byte, broken frame) bool {
-	for at := 0; at < len(data); at++ {
-		hop := bytes.IndexByte(data[at:], 0xff)
-		if hop < 0 {
+// crc16 goes on with a checksum over the bytes from at to end.
+func (w *window) crc16(crc uint16, at, end int64) uint16 {
+	for at < end {
+		part := w.from(at, 1)
+		if len(part) == 0 {
+			return crc
+		}
+		part = part[:min(int64(len(part)), end-at)]
+		crc = flacCRC16(crc, part)
+		at += int64(len(part))
+	}
+	return crc
+}
+
+// anotherFrame says whether a whole frame comes from at on.
+func (w *window) anotherFrame(at int64, broken frame) bool {
+	for ; at < w.end; at++ {
+		if at = w.find(0xff, at, w.end); at < 0 {
 			return false
 		}
-		at += hop
-		head, ok := flacHead(data[at:])
+		head, ok := w.flacHead(at)
 		if !ok || head.number <= broken.number {
 			continue
 		}
-		if size, _ := frameEnd(data[at:], head); size > 0 {
+		if end, _ := w.frameEnd(at, head); end >= 0 {
 			return true
 		}
 	}

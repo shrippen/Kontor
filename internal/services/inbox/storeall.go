@@ -125,8 +125,8 @@ func (s *Service) AskCleanStores(plans []Plan) (taken, skipped int, err error) {
 	}
 
 	// An order is the newest ask for its folders; no job parks meanwhile.
-	s.retries.asking.Lock()
-	defer s.retries.asking.Unlock()
+	s.backlog.asking.Lock()
+	defer s.backlog.asking.Unlock()
 
 	name := s.orders.begin(kept, left)
 	if len(kept) == 0 {

@@ -114,7 +114,7 @@ func (s *server) upload(w http.ResponseWriter, r *http.Request) {
 }
 
 func toInbox(w http.ResponseWriter, r *http.Request, query url.Values) {
-	http.Redirect(w, r, "/eingang?"+query.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, inboxPath+"?"+query.Encode(), http.StatusSeeOther)
 }
 
 func whyNot(err error) string {

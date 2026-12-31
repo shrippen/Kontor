@@ -12,6 +12,9 @@ const DRAFTS = "kontor-lyrics:"; // unsaved lyrics of liedtext.js
 const RESTART_S = 3; // "back" later than this starts the track anew
 const CUT_S = 5; // a converted track that ends this much early broke off
 const CUE_SLACK_S = 0.05; // a seek lands this close before its cue
+// The server reads the files of a list one after the other, up to 5 s each.
+const LIST_MS = 120000;
+const UNAVAILABLE = "503"; // as get() of live.js names it
 // The inside of the bar; the labels come from the frame in the page.
 const icon = (name) => `<span class="media-icon" data-icon="${name}"></span>`;
 bar.innerHTML = `
@@ -308,7 +311,8 @@ async function explain() {
   const asked = loads;
   let res;
   try {
-    res = await fetch(source(0), { method: "HEAD", redirect: "manual", cache: "no-store" });
+    const signal = AbortSignal.timeout(window.kontorLive.ANSWER_MS);
+    res = await fetch(source(0), { method: "HEAD", redirect: "manual", cache: "no-store", signal });
   } catch (e) { /* said below */ }
   if (!queue || t !== track() || loads !== asked) return;
   if (!res) return say(bar.dataset.failed);
@@ -387,16 +391,16 @@ async function fetchList(from) {
   const loader = from.closest("[data-loader]");
   const into = loader.querySelector("[data-loaded]");
   const note = loader.querySelector("[data-note]");
+  const live = window.kontorLive;
   from.disabled = true;
-  let res, text;
+  let text;
   try {
-    res = await fetch(from.dataset.load, { redirect: "manual", cache: "no-store" });
-    text = await res.text();
-  } catch (e) { /* said below */ }
-  from.disabled = false;
-  if (!res?.ok) {
-    into.textContent = note.textContent = refusal(res);
+    text = await (await live.get(from.dataset.load, undefined, LIST_MS)).text();
+  } catch (e) {
+    into.textContent = note.textContent = refusal(e, live);
     return;
+  } finally {
+    from.disabled = false;
   }
   into.innerHTML = text; // our own template, escaped there
   from.parentElement.hidden = true;
@@ -409,11 +413,14 @@ async function fetchList(from) {
   first?.focus();
 }
 
-// refusal says why a list did not come.
-function refusal(res) {
-  if (res?.type === "opaqueredirect") return bar.dataset.signedout;
-  if (res?.status === 404) return bar.dataset.gone;
-  return res?.status === 503 ? bar.dataset.busy : bar.dataset.failed;
+// refusal says why a list did not come, by what get() of live.js threw.
+function refusal(error, { SIGNED_OUT, GONE }) {
+  if (error === SIGNED_OUT) return bar.dataset.signedout;
+  if (error === GONE) return bar.dataset.gone;
+  // No answer, or half of one: the time limit (Firefox calls it AbortError
+  // once the headers are there), or fetch's error for a broken line.
+  if (["TimeoutError", "AbortError"].includes(error.name) || error instanceof TypeError) return bar.dataset.unlisted;
+  return error.message === UNAVAILABLE ? bar.dataset.busy : bar.dataset.failed;
 }
 
 document.addEventListener("click", (event) => {

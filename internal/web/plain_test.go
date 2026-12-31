@@ -22,6 +22,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
+	"kontor/internal/files/audio"
 	"kontor/internal/i18n"
 	"kontor/internal/match"
 	"kontor/internal/model"
@@ -53,7 +54,7 @@ func planErr(t *testing.T, folder string, files, status int, body string, origin
 	t.Cleanup(mb.Close)
 	rules := prepare.Rules{Books: []string{"preview/Books"}}
 	planner := prepare.New(folders, testkit.Unpaced(musicbrainz.New(mb.URL, "test")), nil, nil, nil, rules)
-	_, err := planner.Preview(context.Background(), folder, plainRelease, origin, prepare.PreviewAdd, "")
+	_, err := planner.PreviewPaired(context.Background(), folder, plainRelease, origin, prepare.PreviewAdd, "", nil, nil)
 	if err == nil {
 		t.Fatal("the preview worked")
 	}
@@ -238,6 +239,8 @@ func applyCases() []saidAs {
 		{stepped(syscall.EROFS), "nur lesbar"},
 		{stepped(syscall.EIO), "Lesefehler"},
 		{stepped(syscall.ENOENT), "fehlt"},
+		{fmt.Errorf("read tags: %w", audio.ErrTags), "viel zu groß"},
+		{fmt.Errorf("read length: call: %w", errors.New("tags too large")), "viel zu groß"}, // taglib.ErrMemory
 	}
 }
 

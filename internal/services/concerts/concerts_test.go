@@ -95,7 +95,7 @@ func collection(t *testing.T, n, heard int) world {
 
 	lat, lon := 10.0, 10.0
 	w := world{store: repos.NewConcerts(d), watched: repos.NewWatched(d), mb: &events{}, tm: &tickets{}}
-	w.Service = New(Parts{Store: w.store, Watched: w.watched, Plays: plays, Albums: albums, MusicBrainz: w.mb, Tickets: w.tm,
+	w.Service = New(Parts{Store: w.store, Watched: w.watched, Plays: plays, ReadPlays: func(context.Context, time.Time) error { return nil }, Albums: albums, MusicBrainz: w.mb, Tickets: w.tm,
 		Where: &settings.Concerts{Latitude: &lat, Longitude: &lon}, Queue: jobs.New()})
 	return w
 }
@@ -200,6 +200,9 @@ func TestNoAttraction(t *testing.T) {
 		t.Error(w.tm.searched, w.tm.listed)
 	}
 }
+
+// giveUp is after how many failures in a row rounds leaves a source.
+const giveUp = 3
 
 // A source that fails leaves what it said before, and is asked again soon.
 func TestSourceFails(t *testing.T) {
@@ -340,5 +343,15 @@ func TestNamelessNotAsked(t *testing.T) {
 	asked, err := w.store.Asked(model.ServiceTicketmaster)
 	if err != nil || len(asked) != 0 || len(w.tm.searched) != 0 {
 		t.Error(asked, w.tm.searched, err)
+	}
+}
+
+// One failed ask after answers, here the last, does not put a source in doubt.
+func TestLastAskFails(t *testing.T) {
+	w := collection(t, 3, 3)
+	w.tm.broken = []string{"Artist 3"}
+	w.run(t, start)
+	if got := w.see(t, start); len(w.tm.searched) != 3 || len(got.Troubles) != 0 {
+		t.Error(w.tm.searched, got.Troubles)
 	}
 }

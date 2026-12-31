@@ -201,15 +201,22 @@ func apiQueued(w http.ResponseWriter, err error) {
 	}{true})
 }
 
+// decodeBody reads the JSON of a body of at most limit bytes, with these
+// fields alone.
+func decodeBody(w http.ResponseWriter, r *http.Request, limit int64, into any) (*json.Decoder, error) {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	decoder.DisallowUnknownFields()
+	return decoder, decoder.Decode(into)
+}
+
 // readBody reads a small JSON body with these fields alone.
 func readBody(w http.ResponseWriter, r *http.Request, into any) bool {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, formLimit))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(into); err != nil {
+	decoder, err := decodeBody(w, r, formLimit, into)
+	if err != nil {
 		return false
 	}
 	// Nothing may follow.
-	_, err := decoder.Token()
+	_, err = decoder.Token()
 	return err == io.EOF
 }
 
