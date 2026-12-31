@@ -14,6 +14,7 @@ Kontor ist wartbar, und kein Fund gefährdet Musik oder Hörbücher. Seit dem le
 Gezählt wie im letzten Audit. Zwei Prüfer haben je einen Bereich gelesen, manches nur in Stichproben. Die Tests liefen dabei nicht.
 
 ## Funde
+Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 ### 1. Konzerte der meistgehörten Künstler hängen unbemerkt an „Entdecken“.
 - **Was ist:** Die Seite „Konzerte“ sucht für beobachtete und für die 50 meistgehörten Künstler. Die Hörzahlen aus Navidrome liest aber nur der Lauf für „Entdecken“. Steht `discover: false`, läuft er nie. Dann fehlen die meistgehörten Künstler ganz, oder es gelten für immer die alten Zahlen. Die Seite für Konzerte läuft trotzdem weiter. Die Beispielkonfiguration deutet den Zusammenhang nur in einer Klammer an.
 - **Was es kostet:** Wer „Entdecken“ ausschaltet, bekommt weniger oder veraltete Konzerte, ohne Hinweis. Wer „Entdecken“ ändert, ändert ungewollt auch die Konzerte.
@@ -121,6 +122,8 @@ Gezählt wie im letzten Audit. Zwei Prüfer haben je einen Bereich gelesen, manc
 - **Beleg:** `internal/match/albums.go:24`, `internal/services/library/kept.go:25` (nur `internal/services/library/compare_test.go:274`), `internal/services/library/library.go:73`, `internal/services/prepare/planner.go:124`; ungelesene Ergebnisse `internal/services/watch/news.go:176`.
 
 ### 16. Die Themenliste in `ARCHITECTURE.md` nennt „Konzerte“ nicht.
+Behoben: mit diesem Bericht
+
 Der Dienst hat dort eine eigene Zeile, fehlt aber in der Aufzählung aller Themen. Wer nur die Übersicht liest, übersieht ihn. Vorschlag: das Wort ergänzen. Aufwand sehr klein, kein Risiko. Beleg: `ARCHITECTURE.md:22`, eigene Zeile `ARCHITECTURE.md:31`.
 
 ## Sicherheit
