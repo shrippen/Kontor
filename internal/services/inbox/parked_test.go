@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -19,16 +20,28 @@ func parkWorld(t *testing.T) *waitWorld {
 	return w
 }
 
+// settled waits until the queue is empty. idle does not do here: the albums of
+// an order count as done before the order is kept for the inbox.
+func (w *waitWorld) settled(t *testing.T) {
+	t.Helper()
+	for deadline := time.Now().Add(time.Minute); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if len(w.queue.List()) == 0 {
+			return
+		}
+	}
+	t.Fatal("still at work")
+}
+
 // turnAway runs ask, which the queue reaches while the inbox is away, then
 // brings the inbox back and passes over it.
 func (w *waitWorld) turnAway(t *testing.T, folder string, ask func() error) {
 	t.Helper()
 	back := w.loseMark(t)
 	must(t, ask())
-	w.idle(t, folder)
+	w.settled(t)
 	back()
 	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
-	w.idle(t, folder)
+	w.settled(t)
 }
 
 // An ask whose turn comes while the inbox is away is done once it is back (#422).
@@ -64,7 +77,7 @@ func TestAskWaitsForInbox(t *testing.T) {
 func TestOrderWaitsForInbox(t *testing.T) {
 	w := parkWorld(t)
 	must(t, w.AskPreview("preview/Fog", foggy, prepare.PreviewAdd, ""))
-	w.idle(t, "preview/Fog")
+	w.settled(t)
 	planned, err := w.changes.Planned("preview/Fog")
 	must(t, err)
 
@@ -84,7 +97,7 @@ func TestNewestAskWaits(t *testing.T) {
 	for _, lane := range []string{"bootleg", "prepare"} {
 		_, _, err := w.AskMoves([]string{"preview/Fog"}, lane)
 		must(t, err)
-		w.idle(t, "preview/Fog")
+		w.settled(t)
 	}
 	rows, err := repos.NewJobs(w.db).List(awayQueue)
 	must(t, err)
@@ -94,7 +107,7 @@ func TestNewestAskWaits(t *testing.T) {
 
 	back()
 	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
-	w.idle(t, "preview/Fog")
+	w.settled(t)
 	moved, err := filepath.Glob(filepath.Join(w.folders[model.RootInbox], "prepare/Fog/*.flac"))
 	if err != nil || len(moved) != 1 {
 		t.Errorf("not in prepare: %v %v", moved, err)
