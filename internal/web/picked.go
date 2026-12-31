@@ -22,6 +22,7 @@ const (
 	howField  = "wie"     // one album, "album"
 	allField  = "alle"    // every album of the filters
 	noneField = "leeren"
+	pickLimit = 1 << 17  // of the form: with Shift all albums of a page
 	spotField = "stelle" // where on the page to come back to
 
 	markPick = "dazu"
@@ -138,7 +139,7 @@ func marked(cards []model.Card, picked map[string]bool) []pickedCard {
 
 // pickAlbums keeps what a button of the wall says.
 func (s *server) pickAlbums(w http.ResponseWriter, r *http.Request) {
-	if !readForm(w, r, formLimit) {
+	if !readForm(w, r, pickLimit) {
 		return
 	}
 	params := r.URL.Query()

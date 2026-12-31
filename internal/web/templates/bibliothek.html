@@ -60,7 +60,7 @@
 
 
 {{/* pick-cover is a cover that picks its album or lets it go: (language, address of the form, card). */}}
-{{define "pick-cover"}}{{$l := index . 0}}{{$action := index . 1}}{{with index . 2}}<form class="cover-cell" id="{{.Spot}}" method="post" action="{{$action}}"><input type="hidden" name="album" value="{{.Folder}}"><input type="hidden" name="stelle" value="{{.Spot}}"><button class="cover" name="wie" value="{{if .Picked}}weg{{else}}dazu{{end}}" aria-pressed="{{.Picked}}">{{template "wall-face" (list $l . "pick")}}</button></form>{{end}}{{end}}
+{{define "pick-cover"}}{{$l := index . 0}}{{$action := index . 1}}{{with index . 2}}<form class="cover-cell" id="{{.Spot}}" method="post" action="{{$action}}"><input type="hidden" name="album" value="{{.Folder}}"><input type="hidden" name="stelle" value="{{.Spot}}"><button data-item class="cover" name="wie" value="{{if .Picked}}weg{{else}}dazu{{end}}" aria-pressed="{{.Picked}}">{{template "wall-face" (list $l . "pick")}}</button></form>{{end}}{{end}}
 
 {{/* pick-one picks an album or lets it go: (language, address of the form, card). */}}
 {{define "pick-one"}}{{$l := index . 0}}{{$action := index . 1}}{{with index . 2}}<form method="post" action="{{$action}}"><input type="hidden" name="album" value="{{.Folder}}"><input type="hidden" name="stelle" value="{{.Spot}}"><button class="btn btn-outline btn-sm" name="wie" value="{{if .Picked}}weg{{else}}dazu{{end}}" aria-pressed="{{.Picked}}">{{if .Picked}}{{t $l "pick.picked"}}{{else}}{{t $l "pick.pick"}}{{end}}<span class="sr-only"> {{.Title}}</span></button></form>{{end}}{{end}}

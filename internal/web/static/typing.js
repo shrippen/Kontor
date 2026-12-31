@@ -9,15 +9,21 @@
 (function () {
   const FOCUSABLE = "a[href], button";
 
-  // The filters and the head have the same controls in the same order whatever
-  // is typed, so there the place tells them; in the list what a control is.
+  // The filters and the head have the same controls whatever is typed, genres in
+  // another order: there word and place tell them; in the list what a control is.
   function keep(view, parts) {
     const active = document.activeElement;
     const part = parts.find((one) => one.contains(active));
     if (!part) return () => {};
     if (part.dataset.part !== "list") {
       const place = [...part.querySelectorAll(FOCUSABLE)].indexOf(active);
-      return () => part.querySelectorAll(FOCUSABLE)[place]?.focus({ preventScroll: true });
+      const word = (one) => one?.firstChild?.textContent.toLowerCase(); // the most frequent spelling may change
+      const name = word(active);
+      return () => {
+        const all = [...part.querySelectorAll(FOCUSABLE)];
+        const same = word(all[place]) === name ? all[place] : all.find((one) => word(one) === name);
+        (same ?? all[place])?.focus({ preventScroll: true });
+      };
     }
     const nature = window.kontorFocus.nature(active);
     view.tabIndex = -1; // where the focus goes if the control is gone
@@ -31,7 +37,9 @@
     const giveBack = keep(view, parts);
     for (const part of parts) {
       const same = part.id ? `#${part.id}` : `[data-part="${part.dataset.part}"]`;
+      const open = part.querySelector("details")?.open;
       part.replaceChildren(...next.querySelector(same).childNodes);
+      if (open) part.querySelector("details")?.setAttribute("open", "");
     }
     const looks = next.querySelectorAll("form[data-typing] .seg a");
     form.querySelectorAll(".seg a").forEach((a, i) => a.setAttribute("href", looks[i].getAttribute("href")));
@@ -106,7 +114,7 @@
   // left, as the search has to go on if leaving fails.
   function takeAlong(view, form, box, listed, left) {
     view.addEventListener("submit", (event) => {
-      if (carry(event.target, box, listed())) left();
+      if (!event.defaultPrevented && carry(event.target, box, listed())) left();
     }, { signal: window.pageSignal });
     view.addEventListener("click", (event) => {
       const link = event.target.closest('[data-part="head"] a[href], #filter a[href]:not([data-untyped] a)');
