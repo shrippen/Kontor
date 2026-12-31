@@ -64,9 +64,9 @@ func useLoudness(care *albumcare.Service, set settings.Settings, rules plan.TagR
 }
 
 // useFingerprints hands over what works with them.
-func useFingerprints(lib *library.Service, care *albumcare.Service, set settings.Settings, ac *acoustid.Client, outside *outsideServices) {
+func useFingerprints(b *base, lib *library.Service, care *albumcare.Service) {
 	usePrinter(lib, care)
-	useSoundCheck(lib, set, ac, outside)
+	useSoundCheck(lib, b.set, b.acoustID, b.outside)
 }
 
 // usePrinter lets the server find the same recording twice (Z-06): local

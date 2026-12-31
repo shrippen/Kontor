@@ -13,18 +13,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"kontor/internal/checks"
 	"kontor/internal/db"
 	"kontor/internal/drivers/acoustid"
 	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/coverart"
-	"kontor/internal/drivers/discogs"
-	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/drivers/lastfm"
 	"kontor/internal/drivers/lyrics"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
-	"kontor/internal/model"
 	"kontor/internal/paths"
 	"kontor/internal/plan"
 	"kontor/internal/repos"
@@ -33,8 +29,6 @@ import (
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
-	"kontor/internal/services/concerts"
-	"kontor/internal/services/discover"
 	"kontor/internal/services/fetch"
 	"kontor/internal/services/health"
 	"kontor/internal/services/history"
@@ -45,9 +39,7 @@ import (
 	"kontor/internal/services/menu"
 	"kontor/internal/services/originals"
 	"kontor/internal/services/prepare"
-	"kontor/internal/services/volumes"
 	"kontor/internal/services/waiting"
-	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 	"kontor/internal/web"
 )
@@ -130,21 +122,9 @@ type app struct {
 	trashLooks *jobs.Queue
 	// measures recomputes the loudness of albums (Z-04); it only reads.
 	measures *jobs.Queue
-	// follows takes the owner's requests about those watched.
-	follows *jobs.Queue
 	bookQueues
-	due      map[string]chan struct{} // has a library of them read again
-	artists  *watch.Service
-	finds    *discover.Service
-	concerts *concerts.Service
-	// concertAsks asks for concerts; it only reads, also while read-only.
-	concertAsks *jobs.Queue
-	volumes     *volumes.Service // of the series of audiobooks
-	// volumeAsks asks Audible about series; it only reads, also while
-	// read-only.
-	volumeAsks *jobs.Queue
-	// searches asks for suggestions; it only reads, also while read-only.
-	searches *jobs.Queue
+	due map[string]chan struct{} // has a library of them read again
+	outsideSearch
 	entries  *waiting.Service
 	auth     *auth.Service
 	refresh  *library.Refresh // nil: Navidrome is not told
@@ -193,6 +173,52 @@ func readConfig(dir string) (settings.Settings, prepare.Rules, map[string]*paths
 	return set, rules, bookRules, nil
 }
 
+// base is what more than one part of the wiring uses.
+type base struct {
+	db      *sql.DB
+	dir     string // the folder of kontor.yaml
+	set     settings.Settings
+	folders files.Folders
+	rules   prepare.Rules
+	queue   *jobs.Queue     // what the owner asks for of the music
+	changes *change.Service // of the music; wireChanges makes it
+	outside *outsideServices
+
+	// One client each, so all share its pace.
+	mb       *musicbrainz.Client
+	covers   *coverart.Client
+	songs    *lyrics.Client
+	lastfm   *lastfm.Client   // nil without a key
+	acoustID *acoustid.Client // nil without both keys
+	shop     *audible.Client
+}
+
+func newBase(d *sql.DB, dir string, set settings.Settings, rules prepare.Rules) *base {
+	mb := musicbrainz.New(set.MusicBrainz.URL, version)
+	mb.PerSecond(int(set.MusicBrainz.PerSecond))
+
+	return &base{db: d, dir: dir, set: set, folders: set.Folders(), rules: rules, queue: jobs.New(), outside: &outsideServices{},
+		mb: mb, covers: coverart.New(nil, version), songs: newLyrics(d, set, nil), lastfm: newLastfm(), acoustID: newAcoustID(),
+		shop: audible.New(nil)}
+}
+
+// newApp holds what of the program no topic makes.
+func newApp(b *base) *app {
+	return &app{
+		set:      b.set,
+		config:   b.dir,
+		db:       b.db,
+		backups:  filepath.Join(b.dir, backupDir),
+		outside:  b.outside,
+		source:   b.mb,
+		queue:    b.queue,
+		examples: jobs.New(),
+		chores:   chores{hold: shortChore},
+		rescans:  make(chan struct{}, 1),
+		backedUp: make(chan struct{}, 1),
+	}
+}
+
 func open() (*app, error) {
 	dir := configDir()
 	set, rules, bookRules, err := readConfig(dir)
@@ -204,160 +230,23 @@ func open() (*app, error) {
 		return nil, err
 	}
 
-	// By topic. Each gets what it uses, so none can be wired too early.
-	folders, queue, covers, outside := set.Folders(), jobs.New(), coverart.New(nil, version), &outsideServices{}
-	mb := musicbrainz.New(set.MusicBrainz.URL, version)
-	mb.PerSecond(int(set.MusicBrainz.PerSecond))
-	changes, libraries, refresh, changeLog := wireChanges(d, dir, set, folders, queue)
-	client, fm, ac := newLyrics(d, set, nil), newLastfm(), newAcoustID()
-	prep, in := wireInbox(d, set, folders, rules, mb, changes, queue, client, fm, ac, covers, outside)
-	words, sweeps := jobs.New(), jobs.New()
-	supply, artists := wireArtists(d, dir, set, rules.Paths.Name, mb, changes, in, outside)
-	entries := wireEntries(d, folders, mb, queue, outside)
-	lib := wireLibrary(d, dir, folders, rules.Paths, changes, queue)
-	lib.UseReleases(mb, set.ArtistLanguage, rules.Tags)
-	lib.UseTags(set.Tags)
-	runs, measures, follows := jobs.New(), jobs.New(), jobs.New()
-	care := wireAlbumCare(d, lib, folders, rules.Paths, set.Tags, changes, queue, runs)
-	lib.UseAnswers(repos.NewAnswers(d))
-	artists.UseJobs(follows)
-	useLoudness(care, set, rules.Tags, measures)
-	useFingerprints(lib, care, set, ac, outside)
-	audiobooks := audible.New(nil) // one, so all share its pace
-	shelf, backup, queues, due := wireBooks(d, dir, set, bookRules, libraries, mb, audiobooks)
-	useListening(lib, in, shelf)
+	// By topic; the order counts.
+	b := newBase(d, dir, set, rules)
+	out := newApp(b)
+	b.changes, out.libraries, out.refresh, out.history = wireChanges(b)
+	out.changes = b.changes
+	lib, in := out.wireMusic(b)
+	out.books, out.originals, out.bookQueues, out.due = wireBooks(b, bookRules, out.libraries)
+	useListening(lib, in, out.books)
+	words := out.wirePageWork(b, lib)
 
-	out := &app{
-		libraries:    libraries,
-		chores:       chores{hold: shortChore},
-		pictureLooks: wirePictures(d, lib, set, covers),
-		trashLooks:   countTrash(changeLog),
+	// serve restores the jobs. A run of lyrics needs its tasks before that,
+	// as one of loudness needs the guard wireMusic has registered.
+	out.albumCare.UseTasks(albumcare.ForWords, lyricsTasks(words))
 
-		set:        set,
-		config:     dir,
-		db:         d,
-		backups:    filepath.Join(dir, backupDir),
-		changes:    changes,
-		inbox:      in,
-		prep:       prep,
-		library:    lib,
-		albumCare:  care,
-		books:      shelf,
-		care:       bookcare.New(shelf, backup),
-		originals:  backup,
-		history:    changeLog,
-		fetch:      supply,
-		queue:      queue,
-		lyrics:     wireLyrics(d, set, folders, client, changes, words, sweeps, outside),
-		words:      words,
-		sweeps:     sweeps,
-		examples:   jobs.New(),
-		rescans:    make(chan struct{}, 1),
-		backedUp:   make(chan struct{}, 1),
-		runs:       runs,
-		measures:   measures,
-		follows:    follows,
-		bookQueues: queues,
-		due:        due,
-		artists:    artists,
-		entries:    entries,
-		auth:       newAuth(d, set.OIDC),
-		outside:    outside,
-		refresh:    refresh,
-		source:     mb,
-	}
-	// Before the jobs are restored: a run of lyrics needs it to come back.
-	care.UseTasks(albumcare.ForWords, lyricsTasks(out.lyrics))
-	out.wireFinds(d, mb, covers.DeezerPace(), fm)
-	out.wireVolumes(d, audiobooks) // before the reports, which watch every queue
-	out.wireReports(d, dir, changeLog)
+	out.wireFinds(b)
+	out.wireReports(d, dir, out.history) // last: it watches every queue
 	return out, nil
-}
-
-// judge is what checks knows about a replacement (Z-12).
-var judge = prepare.Judge{Measurable: checks.MayBeFaked, Shortfalls: checks.Shortfalls}
-
-// wireInbox wires what takes in albums, with what the settings ask of it.
-func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules prepare.Rules, mb *musicbrainz.Client, changes *change.Service, queue *jobs.Queue, client *lyrics.Client, fm *lastfm.Client, ac *acoustid.Client, covers *coverart.Client, outside *outsideServices) (*prepare.Planner, *inbox.Service) {
-	var words prepare.Lyrics
-	if set.Lyrics {
-		words = songsOf(client, set)
-	}
-	albums := repos.NewAlbums(d)
-	prep := prepare.New(folders, mb, words, changes, albums, rules)
-	useGenres(prep, set, fm, outside)
-	prep.UseArchive(covers, coverart.ErrPicture)
-	prep.Remember(repos.NewAnswers(d), set.AnswersFor, set.MissesFor)
-	useSound(prep, set)
-	useFingerprint(prep, set, ac, outside)
-	prep.UseJudge(judge)
-	// Without ffmpeg a replacement says that nobody measured it (Z-12).
-	if spectrum, err := ffmpeg.New(ffmpeg.Program); err == nil {
-		prep.UseSpectrum(spectrum)
-	}
-	return prep, inbox.New(prep, folders, changes, repos.NewMatches(d), albums, rules, queue)
-}
-
-// wireArtists wires the watched artists and the plugins that get their albums.
-func wireArtists(d *sql.DB, dir string, set settings.Settings, name fetch.Namer, mb *musicbrainz.Client, changes *change.Service, in *inbox.Service, outside *outsideServices) (*fetch.Service, *watch.Service) {
-	supply := newFetch(d, dir, set, changes, name)
-	artists := newWatch(d, mb, in, supply, outside)
-	// An address without a login is shown on health, not left out.
-	switch client := newNavidrome(set); {
-	case client != nil:
-		artists.UseFavourites(client)
-		outside.use(model.ServiceNavidrome, set.Navidrome)
-	case set.Navidrome != "":
-		outside.useWrong(model.ServiceNavidrome)
-	}
-	return supply, artists
-}
-
-// wireEntries wires the entries the owner makes for what no release fits.
-func wireEntries(d *sql.DB, folders files.Folders, mb *musicbrainz.Client, queue *jobs.Queue, outside *outsideServices) *waiting.Service {
-	entries := waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), mb, queue)
-	if token := os.Getenv(discogsEnv); token != "" {
-		entries.UseDiscogs(discogs.New(nil, token))
-		outside.use(model.ServiceDiscogs, "")
-	}
-	return entries
-}
-
-// wireLibrary wires the catalogue of the music.
-func wireLibrary(d *sql.DB, dir string, folders files.Folders, rules *paths.Rules, changes *change.Service, queue *jobs.Queue) *library.Service {
-	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules)
-	lib.UseConfig(dir)
-	lib.UseChanges(changes, queue)
-	changes.OnApplied(lib.Changed)
-	return lib
-}
-
-// wireAlbumCare wires what changes many albums at once, with the guard of
-// their loudness: before any job is restored.
-func wireAlbumCare(d *sql.DB, lib *library.Service, folders files.Folders, rules *paths.Rules, tags settings.Tags, changes *change.Service, queue, runs *jobs.Queue) *albumcare.Service {
-	care := albumcare.New(lib, repos.NewAlbums(d), folders, rules)
-	care.UseTags(tags)
-	care.UseChanges(changes, queue)
-	care.UseRuns(repos.NewChanges(d), runs)
-	return care
-}
-
-// countTrash returns the queue that looks what lies in the trashes.
-func countTrash(changeLog *history.Service) *jobs.Queue {
-	looks := jobs.New()
-	changeLog.UseCounts(looks)
-	return looks
-}
-
-// wirePictures lets the owner choose covers and artist pictures, and returns
-// the queue of the searches.
-func wirePictures(d *sql.DB, lib *library.Service, set settings.Settings, covers *coverart.Client) *jobs.Queue {
-	looks := jobs.New()
-	lib.UsePictures(library.Pictures{
-		Offers: repos.NewOffers(d), Answers: repos.NewAnswers(d), Sources: covers, Looks: looks,
-		AnswersFor: set.AnswersFor, MissesFor: set.MissesFor, Tidy: set.Tidy,
-	})
-	return looks
 }
 
 func readRules(set settings.Settings) (prepare.Rules, error) {
