@@ -36,6 +36,8 @@ Text ihres Releases auf Gitea und GitHub.
 - After Kontor writes tags into a fragmented MP4 file, players that use its seek table (GStreamer) find the sound again after a jump.
 - Signed out, the search from anywhere says so. A list of tracks or chapters that does not come is given up after two minutes, and its button is free again.
 - A file whose tags are far too large no longer fills the memory: Kontor names it as unreadable and goes on.
+- Loudness of an album with several discs: a run you stop while it is written counts it as done.
+- In the inbox, retries of failed previews no longer pause for good if the queue was full at the wrong moment.
 - The damage check and the writing of tags no longer load a whole file into the memory.
 - A picture file over 100 MB no longer counts as the cover of an album or an audiobook; reading it took twice its size in memory.
 - Kontor now refuses a `kontor.yaml` in which `backup` and `artist_images` are the same folder or one lies in the other: pictures and originals would mix.
@@ -71,6 +73,8 @@ Text ihres Releases auf Gitea und GitHub.
 - Schreibt Kontor Tags in eine fragmentierte MP4-Datei, finden Player, die deren Sprungtabelle nutzen (GStreamer), nach einem Sprung den Ton wieder.
 - Abgemeldet sagt die Suche über alles das jetzt. Eine Liste mit Titeln oder Kapiteln, die nicht kommt, wird nach zwei Minuten aufgegeben, und ihr Knopf ist wieder frei.
 - Eine Datei mit viel zu großen Tags füllt nicht mehr den Arbeitsspeicher: Kontor meldet sie als unlesbar und macht weiter.
+- Lautheit eines Albums mit mehreren CDs: Hältst du den Lauf an, während es geschrieben wird, zählt es als erledigt.
+- Im Eingang bleiben Wiederholungen gescheiterter Vorschauen nicht mehr stehen, wenn die Warteschlange im falschen Moment voll war.
 - Die Schadensprüfung und das Schreiben von Tags laden keine ganze Datei mehr in den Speicher.
 - Eine Bilddatei über 100 MB gilt nicht mehr als Cover eines Albums oder Hörbuchs; sie zu lesen brauchte doppelt so viel Arbeitsspeicher.
 - Kontor lehnt jetzt eine `kontor.yaml` ab, in der `backup` und `artist_images` derselbe Ordner sind oder einer im anderen liegt: Bilder und Originale würden sich vermischen.

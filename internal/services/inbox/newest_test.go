@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -150,7 +151,7 @@ func TestUnqueuedRowStays(t *testing.T) {
 	}
 	w.retries.mu.Lock()
 	defer w.retries.mu.Unlock()
-	if w.retries.queued {
+	if w.retries.queued != 0 {
 		t.Error("a retry counts as queued")
 	}
 }
@@ -223,19 +224,42 @@ func TestStartDropsOutdatedRow(t *testing.T) {
 }
 
 // A retry that ends while another ask comes back is not brought back by the
-// refusal of that ask: no other retry would start.
+// refusal of that ask: no other retry would start. Nor does the end of one
+// count for another that is still in the queue.
 func TestRefusedKeepsRetryEnded(t *testing.T) {
 	for name, data := range map[string]string{"a move": `{}`, "another retry": `{"try":1}`} {
 		w := parkWorld(t)
-		w.setQueued(true) // one runs
+		w.retryQueued() // one runs
 		_, refused, err := w.revive(askMove, "auto/Fog", []byte(data))
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.setQueued(false) // it ended
+		w.retryOver() // it ended
+		if busy := w.retries.queued > 0; busy != (name == "another retry") {
+			t.Errorf("%s: before the refusal a retry counts as queued: %v", name, busy)
+		}
 		refused()
-		if w.isQueued() {
+		if w.retries.queued != 0 {
 			t.Errorf("%s: a retry counts as queued", name)
 		}
+	}
+}
+
+// What waited for the end of a refused retry gets its timer.
+func TestRefusedRetryWakes(t *testing.T) {
+	w := parkWorld(t)
+	clock := &alarms{time: time.Now()}
+	w.now, w.after = clock.now, clock.after
+	_, refused, err := w.revive(askPreview, "auto/Fog", []byte(`{"try":1}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.putBack("auto/Gale", &pending{Try: 1, At: clock.now().Add(time.Minute)})
+	refused()
+
+	w.retries.mu.Lock()
+	defer w.retries.mu.Unlock()
+	if w.retries.stop == nil {
+		t.Error("no timer runs for the retry that waits")
 	}
 }
