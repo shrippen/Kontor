@@ -26,7 +26,7 @@ import (
 
 // envNames are all environment variables; the report says which are set.
 var envNames = []string{configEnv, secretEnv, lastfmKeyEnv, acoustidKeyEnv, acoustidUserEnv, discogsEnv,
-	notifyEnv, navidromeUserEnv, navidromePasswordEnv, oidcSecretEnv}
+	ticketmasterKeyEnv, notifyEnv, navidromeUserEnv, navidromePasswordEnv, oidcSecretEnv}
 
 // containerMarks are files Docker and Podman put into each container.
 var containerMarks = []string{"/.dockerenv", "/run/.containerenv"}

@@ -18,6 +18,7 @@ import (
 	"kontor/internal/services/auth"
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
+	"kontor/internal/services/concerts"
 	"kontor/internal/services/discover"
 	"kontor/internal/services/fetch"
 	healthsrv "kontor/internal/services/health"
@@ -62,6 +63,7 @@ type Parts struct {
 	Health    *healthsrv.Service
 	Finds     *discover.Service // nothing the library lacks is looked for by others
 	Volumes   *volumes.Service  // of series of audiobooks
+	Concerts  *concerts.Service // of the artists of the owner
 	Trusted   []netip.Prefix    // proxies that may name the sender of a request
 	Runs      Runs
 	Chores    func() []model.Chore // the runs of Kontor itself that are at work
@@ -118,6 +120,7 @@ func Handler(p Parts) http.Handler {
 	s.pairRoutes(mux)
 	s.arrivalRoutes(mux)
 	s.discoverRoutes(mux)
+	s.concertRoutes(mux)
 	s.soundRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
@@ -207,7 +210,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung", "ueber"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "konzerte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung", "ueber"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(versionedFS{templateFiles}, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}

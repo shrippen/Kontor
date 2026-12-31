@@ -2296,6 +2296,7 @@ discover.show: "Show again"
 discover.trouble.key: "%s refuses the key. The other sources go on."
 discover.trouble.answer: "%s did not answer. What came last still counts."
 health.service.listenbrainz: ListenBrainz
+health.service.ticketmaster: Ticketmaster
 ending.title: Correct file endings
 ending.content: Content
 ending.becomes: New name
@@ -2586,6 +2587,7 @@ activity.job.lyrics.write: "Writing lyrics"
 activity.job.watch.search: "Searching an artist"
 activity.job.watch.releases: "Asking for releases"
 activity.job.discover: "Looking for suggestions"
+activity.job.concerts: "Looking for concerts"
 activity.chore.sound: "Checking files for damage"
 activity.chore.doubles: "Looking for double recordings"
 activity.chore.fakes: "Measuring lossy sources"
@@ -2809,3 +2811,31 @@ about.ffmpeg: Checks files, measures loudness and joins audiobooks
 about.chromaprint: Takes the fingerprint by which AcoustID knows recordings
 about.keyfinder: Finds the key
 about.musicbrainz: The database the details of albums come from
+nav.concerts: Concerts
+concerts.hint: "Announced concerts near you."
+concerts.search: "Search now"
+concerts.searching: "Kontor is searching."
+concerts.off: "Concerts are off. Set latitude, longitude and radius_km under concerts: in kontor.yaml and restart Kontor."
+concerts.noartists: "No artist to ask about yet. Watch one under “News”."
+concerts.never: "Not searched yet. Kontor searches at night, or press “Search now”."
+concerts.none: "No announced concert within %s km."
+concerts.asked: "Last searched: %s"
+concerts.radius: "Within %s km"
+concerts.notickets: "Only MusicBrainz is asked. KONTOR_TICKETMASTER_KEY is missing for Ticketmaster."
+concerts.unplaced: "%s concerts without a known place are missing here."
+concerts.unplaced.one: "One concert without a known place is missing here."
+concerts.date: "Date"
+concerts.venue: "Venue"
+concerts.city: "City"
+concerts.distance: "Distance"
+concerts.why: "Why"
+concerts.source: "Source"
+concerts.km: "%s km"
+concerts.watched: "watched"
+concerts.heard: "often played"
+concerts.status.cancelled: "cancelled"
+concerts.status.postponed: "postponed"
+concerts.status.rescheduled: "new date"
+concerts.trouble.key: "%s rejects the key. Check KONTOR_TICKETMASTER_KEY."
+concerts.trouble.answer: "%s did not answer. What came last still counts."
+concerts.trouble.busy: "%s takes no requests right now. Kontor asks again later."

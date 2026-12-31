@@ -7,6 +7,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/concerts"
 	"kontor/internal/services/discover"
 	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
@@ -26,6 +27,7 @@ func TestAwaitOnlyWhileRunning(t *testing.T) {
 		on, idle any
 	}{
 		{"entdecken", 1, discoverData{Overview: discover.Overview{On: true, Searching: true}}, discoverData{Overview: discover.Overview{On: true}}},
+		{"konzerte", 1, concertsData{Overview: concerts.Overview{On: true, Searching: true}}, concertsData{Overview: concerts.Overview{On: true}}},
 		{"beobachtet", 1, watchedData{Search: watch.Search{Waiting: true}}, watchedData{}},
 		{"beobachtet", 1, watchedData{Watched: []watchedRow{{Profile: watch.Profile{Asking: true}}}}, watchedData{Watched: []watchedRow{{}}}},
 		{"diskografie", 1, discographyData{Discography: watch.Discography{Asking: true}}, discographyData{}},

@@ -147,6 +147,7 @@ func hostsOf(a *app) map[string]model.OutsideService {
 		"lrclib.net": model.ServiceLyrics, "lrc.red": model.ServiceLyrics, "api.lrcmux.dev": model.ServiceLyrics,
 		"unison.boidu.dev": model.ServiceLyrics, "genius.com": model.ServiceLyrics, "www.musixmatch.com": model.ServiceLyrics,
 		"ws.audioscrobbler.com": model.ServiceLastfm,
+		"app.ticketmaster.com":  model.ServiceTicketmaster,
 		"api.acoustid.org":      model.ServiceAcoustID,
 		"api.discogs.com":       model.ServiceDiscogs,
 		"api.audible.":          model.ServiceAudible, "api.audnex.us": model.ServiceAudible,

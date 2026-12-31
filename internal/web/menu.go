@@ -57,6 +57,7 @@ var menuOf = map[string]menuEntry{
 	"diskografie":   menuNews,
 	"nachschub":     menuNews,
 	"entdecken":     menuFinds,
+	"konzerte":      menuFinds,
 	"wartung":       menuUpkeep,
 	"buchwartung":   menuUpkeep,
 	"buchfrage":     menuUpkeep,

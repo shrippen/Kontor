@@ -66,6 +66,7 @@ func TestBackupLeavesOutPrints(t *testing.T) {
 	if _, err := d.Exec("INSERT INTO jobs (queue, seq, kind, key, data) VALUES ('q', 1, 'k', 'a', '{}')"); err != nil {
 		t.Fatal(err)
 	}
+	keepConcerts(t, d)
 	dir := t.TempDir()
 	day := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
 	if err := Backup(d, dir, day); err != nil {
@@ -102,6 +103,49 @@ func rowsOf(t *testing.T, d *sql.DB, table string) (n int) {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// keepConcerts gives each table of the concerts one row.
+func keepConcerts(t *testing.T, d *sql.DB) {
+	t.Helper()
+	for _, query := range []string{
+		`INSERT INTO concerts (source, artist, id, title, date, time, status, url, venue_id, venue, city, country, fetched)
+			VALUES ('ticketmaster', 'a', '1', 't', '2027-01-01', '', '', '', '', 'v', 'c', 'DE', 1)`,
+		"INSERT INTO concert_asked (source, artist, asked, ok) VALUES ('ticketmaster', 'a', 1, 1)",
+		"INSERT INTO concert_attractions (artist, attraction, asked) VALUES ('a', 'x', 1)",
+		"INSERT INTO concert_sources (source, trouble, ran) VALUES ('ticketmaster', '', 1)",
+		"INSERT INTO concert_places (id, name, city, asked) VALUES ('p', 'v', 'c', 1)",
+	} {
+		if _, err := d.Exec(query); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Ticketmaster allows keeping its rows for a reasonable time only, so no copy
+// holds any. Put back, everything is asked anew; places of MusicBrainz stay.
+func TestBackupLeavesOutConcerts(t *testing.T) {
+	d, err := Open(filepath.Join(t.TempDir(), "kontor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	keepConcerts(t, d)
+	dir := t.TempDir()
+	if err := Backup(d, dir, time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := Open(filepath.Join(dir, "kontor-2026-12-20.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	for table, want := range map[string]int{"concerts": 0, "concert_asked": 0, "concert_attractions": 0, "concert_sources": 0, "concert_places": 1} {
+		if n := rowsOf(t, again, table); n != want {
+			t.Error("in the copy:", table, n)
+		}
+	}
 }
 
 // A copy that fails leaves nothing behind, and stray parts of copies

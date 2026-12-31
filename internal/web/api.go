@@ -59,6 +59,7 @@ func (s *server) apiRoutes() []apiRoute {
 		{http.MethodGet, apiRoot + "/discover", s.apiDiscover, model.TokenReads},
 		{http.MethodGet, apiRoot + "/discover/artists", s.apiSimilar, model.TokenReads},
 		{http.MethodGet, apiRoot + "/discover/albums", s.apiMissing, model.TokenReads},
+		{http.MethodGet, apiRoot + "/concerts", s.apiConcerts, model.TokenReads},
 		{http.MethodPost, apiRoot + "/scan", s.apiScan, model.TokenReads},
 		{http.MethodGet, apiRoot + "/books", s.apiBooks, model.TokenReads},
 		{http.MethodGet, apiRoot + "/books/{library}/{folder...}", s.apiBook, model.TokenReads},
@@ -178,9 +179,16 @@ func paging(w http.ResponseWriter, r *http.Request) (page, size int, ok bool) {
 
 // apiPage answers with the page of all that was asked for.
 func apiPage[T any](w http.ResponseWriter, r *http.Request, all []T) {
+	if list, ok := pageOf(w, r, all); ok {
+		apiAnswer(w, http.StatusOK, list)
+	}
+}
+
+// pageOf cuts the page asked for out of all; it answers a wrong one itself.
+func pageOf[T any](w http.ResponseWriter, r *http.Request, all []T) (apiList, bool) {
 	page, size, ok := paging(w, r)
 	if !ok {
-		return
+		return apiList{}, false
 	}
 	from := len(all)
 	if page-1 <= len(all)/size {
@@ -189,7 +197,7 @@ func apiPage[T any](w http.ResponseWriter, r *http.Request, all []T) {
 	to := min(from+size, len(all))
 	items := append([]T{}, all[from:to]...) // [] rather than null
 	total := len(all)
-	apiAnswer(w, http.StatusOK, apiList{Items: items, Page: page, PerPage: size, Total: &total, More: to < total})
+	return apiList{Items: items, Page: page, PerPage: size, Total: &total, More: to < total}, true
 }
 
 func (s *server) apiOpenAPI(w http.ResponseWriter, _ *http.Request) {

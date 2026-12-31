@@ -60,6 +60,8 @@ var allowed = map[string][]string{
 	// The same as watch, whose tables of discographies it shares.
 	"internal/services/discover": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks", "internal/wrkit"},
 
+	"internal/services/concerts": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks", "internal/wrkit"},
+
 	"internal/services/watch": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks"},
 
 	"internal/services/fetch": {"internal/services/change", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/crypto"},
@@ -88,6 +90,7 @@ var allowed = map[string][]string{
 	"internal/drivers/keyfinder":    {"internal/drivers/program"},
 	"internal/drivers/lastfm":       {"internal/drivers/outside"},
 	"internal/drivers/listenbrainz": {"internal/drivers/outside"},
+	"internal/drivers/ticketmaster": {"internal/drivers/outside", "internal/wrkit"},
 	"internal/drivers/deezer":       {"internal/drivers/outside", "internal/wrkit"},
 	"internal/drivers/fpcalc":       {"internal/drivers/program"},
 	"internal/drivers/acoustid":     {"internal/drivers/outside"},

@@ -72,4 +72,5 @@ const (
 	TroubleKey    SourceTrouble = "key" // the service refuses the key
 	TroublePro    SourceTrouble = "pro" // it asks for a paid account
 	TroubleAnswer SourceTrouble = "answer"
+	TroubleBusy   SourceTrouble = "busy" // it takes no more requests for now
 )

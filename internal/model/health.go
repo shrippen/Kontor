@@ -51,6 +51,7 @@ const (
 	ServiceAudible      OutsideService = "audible" // with Audnexus
 	ServiceNavidrome    OutsideService = "navidrome"
 	ServiceNotify       OutsideService = "notify"
+	ServiceTicketmaster OutsideService = "ticketmaster"
 )
 
 // OutsideProblem says why a request failed, without its address or words.

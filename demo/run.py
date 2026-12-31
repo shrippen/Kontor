@@ -71,7 +71,8 @@ def environment(root, proxy_port, authority):
     return {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(root / "home"), "LANG": "C.UTF-8",
             "TMPDIR": str(root / "home"), "KONTOR_CONFIG": str(root / "config"), "GOMAXPROCS": "8",
             "HTTP_PROXY": proxy, "HTTPS_PROXY": proxy, "SSL_CERT_FILE": str(authority),
-            "SSL_CERT_DIR": str(root / "certs/none")}
+            "SSL_CERT_DIR": str(root / "certs/none"),
+            "KONTOR_TICKETMASTER_KEY": "demo"}
 
 
 def write_cli(root, env):

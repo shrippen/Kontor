@@ -27,6 +27,7 @@ var neverShown = map[string]string{
 	"drivers/lyrics":         "log: the source is left alone (lyrics.go, Run.Each)",
 	"drivers/notify":         "log: a message that did not go",
 	"drivers/oidc":           "the sign-in page says its own text (services/auth.ErrProvider)",
+	"drivers/ticketmaster":   "log: the page of the concerts says which source failed and how",
 	"drivers/ffmpeg.ErrBusy": "the player's request answers 503 (web/listen.go)",
 
 	// Settings but those the pages of the rules read and save.
@@ -58,6 +59,8 @@ var neverShown = map[string]string{
 	"settings.errProxy":                   "start",
 	"settings.Proxy.UnmarshalText":        "start",
 	"settings.ErrOutdated":                "the page of the rules says rules.edited (errors.Is)",
+	"settings.Concerts.UnmarshalYAML":     "start",
+	"settings.Concerts.check":             "start",
 
 	// The database: copies are made in the log, restored by command.
 	"db.ErrUnmarked": "log (cmd/kontor/mirror.go)",

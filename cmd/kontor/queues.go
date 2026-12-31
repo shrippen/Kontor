@@ -73,6 +73,7 @@ func (a *app) queueTable() []queueRow {
 		{a.follows, followsQueue, servedByOwner, atOnce}, // by artists.Run
 		{a.trashLooks, "", servedAlways, atOnce},
 		{a.searches, "", servedAlways, atOnce},
+		{a.concertAsks, "", servedAlways, atOnce},
 		{a.volumeAsks, "", servedAlways, atOnce},
 	}
 }

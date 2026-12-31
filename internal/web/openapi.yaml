@@ -160,6 +160,24 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /concerts:
+    get:
+      summary: Announced concerts near the owner, by date
+      description: >
+        What the page "Konzerte" shows, of the watched and the most heard
+        artists. Reading starts no search. Without a place in the settings
+        (on: false) the list is empty. The place itself is not sent, but venues
+        and distances tell roughly where it is: a token that reads learns that.
+      parameters:
+        - { $ref: "#/components/parameters/page" }
+        - { $ref: "#/components/parameters/per_page" }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/ConcertList" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /scan:
     post:
       summary: Read the libraries again now
@@ -637,7 +655,8 @@ components:
         kind:
           type: string
           enum: [
-            audible, discover.search, edit, edit.write, example, fix,
+            audible, concerts.search, discover.search, edit, edit.write,
+            example, fix,
             history.retry, history.trash, history.undo, inbox.move, inbox.pair,
             inbox.preview, inbox.recheck, inbox.search, inbox.split,
             inbox.store, inbox.storeall, inbox.trash, inbox.void, lane, length,
@@ -690,7 +709,45 @@ components:
       type: object
       properties:
         source: { type: string }
-        kind: { type: string, enum: [key, pro, answer], description: 'The key is refused, a paid account is needed, or no answer' }
+        kind: { type: string, enum: [key, pro, answer, busy], description: 'The key is refused, a paid account is needed, no answer, or too many requests' }
+    ConcertList:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Concert" } }
+        page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        more: { type: boolean }
+        on: { type: boolean }
+        searching: { type: boolean }
+        ran: { type: boolean }
+        asked: { type: string, format: date-time, description: 'When the last search asked a source' }
+        ticketmaster: { type: boolean, description: 'Ticketmaster is asked beside MusicBrainz: there is a key' }
+        artists: { type: integer, description: 'Artists whose concerts are wanted' }
+        radius_km: { type: integer }
+        unplaced: { type: integer, description: 'Concerts left out as their place is not known' }
+        troubles: { type: array, items: { $ref: "#/components/schemas/Trouble" }, description: 'Sources that failed when last asked; kind busy: it takes no more requests for now' }
+    Concert:
+      type: object
+      properties:
+        artist_id: { type: string, description: 'Of MusicBrainz' }
+        artist: { type: string }
+        title: { type: string }
+        date: { type: string }
+        time: { type: string, description: '"20:00", or ""' }
+        venue: { type: string }
+        city: { type: string }
+        country: { type: string }
+        distance_km: { type: integer }
+        status: { type: string, enum: ['', cancelled, postponed, rescheduled] }
+        watched: { type: boolean }
+        heard: { type: boolean, description: 'Among the most played' }
+        links: { type: array, items: { $ref: "#/components/schemas/ConcertLink" } }
+    ConcertLink:
+      type: object
+      properties:
+        source: { type: string }
+        url: { type: string }
     SimilarList:
       type: object
       properties:

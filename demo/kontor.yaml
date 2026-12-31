@@ -28,3 +28,5 @@ quiet_for: 10s
 lyrics_sources: [lrclib]
 genres: false
 fingerprint: false
+# Invented concerts near a neutral spot, see net.py.
+concerts: {latitude: 50.0, longitude: 10.0, radius_km: 100}
