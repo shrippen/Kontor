@@ -298,9 +298,12 @@ func (s *server) source(w http.ResponseWriter, r *http.Request) {
 	s.goOn(w, r, "/eingang", s.Inbox.SetSource(r.PostFormValue(folderField), r.PostFormValue("source")))
 }
 
-// confirmed is the value of "confirm" in the form of a move or of the
-// trash that was shown the owner.
-const confirmed = "1"
+// confirmField is sent as confirmed by the form of a move or of the trash that
+// was shown the owner.
+const (
+	confirmField = "confirm"
+	confirmed    = "1"
+)
 
 // moveAll shows what moving the chosen folders to the chosen lane would
 // do (A-01); only the form of that page, sent with confirm, queues it
@@ -342,7 +345,7 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := r.PostFormValue(folderField)
-	if r.PostFormValue("confirm") != confirmed {
+	if r.PostFormValue(confirmField) != confirmed {
 		shown, err := s.Inbox.ShowSplit(folder)
 		if err != nil {
 			s.fail(w, r, err)
@@ -361,7 +364,7 @@ func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveFo
 	}
 	folders := foldersOf(plans)
 
-	if r.PostFormValue("confirm") != confirmed {
+	if r.PostFormValue(confirmField) != confirmed {
 		rows, err := form.show(folders)
 		if err != nil {
 			s.fail(w, r, err)

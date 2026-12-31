@@ -237,7 +237,7 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if r.PostFormValue("confirm") != confirmed {
+	if r.PostFormValue(confirmField) != confirmed {
 		s.showQuestion(w, r, action)
 		return
 	}

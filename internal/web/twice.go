@@ -125,7 +125,7 @@ func (s *server) removeTwice(w http.ResponseWriter, r *http.Request) {
 	}
 	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	picks, fields := pickedPairs(r.PostForm)
-	if r.PostFormValue("confirm") == confirmed {
+	if r.PostFormValue(confirmField) == confirmed {
 		s.toMany(w, r, s.AlbumCare.AskRemove(id, picks))
 		return
 	}

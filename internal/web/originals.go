@@ -183,7 +183,7 @@ func (s *server) retire(w http.ResponseWriter, r *http.Request) {
 	}
 	name := r.PostFormValue(nameField)
 	shown := originals.BookAt{Library: r.PostFormValue(libraryField), Folder: r.PostFormValue(originalFolderField)}
-	if r.PostFormValue("confirm") == confirmed {
+	if r.PostFormValue(confirmField) == confirmed {
 		s.toOriginals(w, r, s.Originals.AskRetire(name, shown))
 		return
 	}
