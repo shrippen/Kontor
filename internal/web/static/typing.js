@@ -58,8 +58,24 @@
     }
   }
 
-  // carry has a pick come back to the text in box, for another text than listed
-  // to the top of its list; false for other forms.
+  // told shows what went wrong: "lost", "out", or "" for nothing.
+  function told(view, wrong) {
+    for (const name of ["lost", "out"]) view.querySelector(`[data-live-${name}]`).hidden = name !== wrong;
+  }
+
+  // lock keeps "all" from being picked while the list is for another text.
+  function lock(view, other) {
+    for (const button of view.querySelectorAll('button[name="alle"]')) button.disabled = other;
+  }
+
+  window.kontorTyped = { apply, address, fetched, told, lock };
+})();
+
+// What leaves a list being typed in before the answer comes back to the text
+// as typed: a pick, and a link of the head such as that which starts picking.
+(function () {
+  // carry readdresses the form of a pick, for another text than listed to the
+  // top of its list; false for other forms.
   function carry(picking, box, listed) {
     const action = new URL(picking.getAttribute("action"), location.href);
     if (action.pathname !== "/auswahl") return false;
@@ -73,12 +89,31 @@
     return true;
   }
 
-  // told shows what went wrong: "lost", "out", or "" for nothing.
-  function told(view, wrong) {
-    for (const name of ["lost", "out"]) view.querySelector(`[data-live-${name}]`).hidden = name !== wrong;
+  // readdress does so for a link back to this list, once the text is another
+  // than listed; false for other links.
+  function readdress(link, form, box, listed) {
+    const url = new URL(link.href);
+    if (box.value === listed || url.pathname !== new URL(form.action).pathname) return false;
+    if (box.value) url.searchParams.set(box.name, box.value);
+    else url.searchParams.delete(box.name);
+    url.searchParams.delete("seite");
+    link.setAttribute("href", url.pathname + url.search);
+    return true;
   }
 
-  window.kontorTyped = { apply, address, fetched, carry, told };
+  // takeAlong listens on view, so before swap.js reads the address. It calls
+  // left, as the search has to go on if leaving fails.
+  function takeAlong(view, form, box, listed, left) {
+    view.addEventListener("submit", (event) => {
+      if (carry(event.target, box, listed())) left();
+    }, { signal: window.pageSignal });
+    view.addEventListener("click", (event) => {
+      const link = event.target.closest('[data-part="head"] a[href]');
+      if (link && readdress(link, form, box, listed())) left();
+    }, { signal: window.pageSignal });
+  }
+
+  window.kontorTyped.takeAlong = takeAlong;
 })();
 
 (function () {
@@ -97,11 +132,6 @@
   function stop() {
     clearTimeout(timer);
     asking?.abort();
-  }
-
-  // lock keeps "all" from being picked while the list is for another text.
-  function lock() {
-    for (const button of view.querySelectorAll('button[name="alle"]')) button.disabled = box.value !== listed;
   }
 
   // search shows what the text finds; false if that could not be fetched,
@@ -137,7 +167,7 @@
 
   box.addEventListener("input", () => {
     stop();
-    lock();
+    window.kontorTyped.lock(view, box.value !== listed);
     failed = 0;
     timer = setTimeout(search, PAUSE);
   });
@@ -149,13 +179,11 @@
     if (!(await search())) form.requestSubmit();
   });
 
-  // A pick sent before the answer comes back to the text as typed. On view,
-  // so before swap.js reads the address. If the pick fails, the search goes on.
-  view.addEventListener("submit", (event) => {
-    if (!window.kontorTyped.carry(event.target, box, listed)) return;
+  // What leaves before the answer takes the text along.
+  window.kontorTyped.takeAlong(view, form, box, () => listed, () => {
     stop();
     timer = setTimeout(search, RETRY);
-  }, { signal: window.pageSignal });
+  });
 
   form.addEventListener("submit", stop);
   addEventListener("popstate", stop, { signal: window.pageSignal });
