@@ -67,7 +67,7 @@ func (r inboxRow) Target() string {
 }
 
 // mbSearch is where an owner looks for a release by hand.
-const mbSearch = "https://musicbrainz.org/search?"
+const mbSearch = mbSite + "search?"
 
 // SearchURL searches MusicBrainz for the album: by the name in the tags, else
 // by that of the folder.

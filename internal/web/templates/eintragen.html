@@ -5,7 +5,7 @@
 {{if not .Writes}}<p class="callout" role="status">{{t $l "arrival.readonly"}}</p>{{end}}
 {{with .Entered}}<div class="callout"><p>{{t $l "entry.entered" .}}</p>
   <div class="btn-row">{{if $v.Writes}}<form method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="other" value="{{.}}"><button class="btn btn-accent btn-sm">{{t $l "entry.import"}}</button></form>{{end}}
-  {{if $v.Pictures}}<a class="btn btn-outline btn-sm" href="https://musicbrainz.org/release/{{.}}/add-cover-art" target="_blank" rel="noopener noreferrer">{{t $l "entry.cover"}}</a>{{end}}</div>
+  {{if $v.Pictures}}<a class="btn btn-outline btn-sm" href="{{mbURL "release" .}}/add-cover-art" target="_blank" rel="noopener noreferrer">{{t $l "entry.cover"}}</a>{{end}}</div>
   {{if $v.Pictures}}<p class="sub">{{t $l "entry.pictures"}} {{range $i, $p := $v.Pictures}}{{if $i}}, {{end}}<code>{{$p}}</code>{{end}}</p>{{end}}</div>{{end}}
 {{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
 {{if .Working}}{{template "await" (list $l (t $l "entry.reading") (entryURL .Folder))}}{{end}}
@@ -20,7 +20,7 @@
   <div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "col.album"}}</th><th>{{t $l "entry.year"}}</th><th>{{t $l "entry.format"}}</th><th>{{t $l "inbox.cmp.tracks"}}</th><th>{{t $l "entry.catalog"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
     <tbody>{{range .Known}}<tr>
-      <td data-label="{{t $l "col.album"}}"><a href="https://musicbrainz.org/release/{{.ReleaseID}}" target="_blank" rel="noopener noreferrer">{{.Artist}} – {{.Title}}</a></td>
+      <td data-label="{{t $l "col.album"}}"><a href="{{mbURL "release" .ReleaseID}}" target="_blank" rel="noopener noreferrer">{{.Artist}} – {{.Title}}</a></td>
       <td data-label="{{t $l "entry.year"}}">{{if .Year}}{{.Year}}{{else}}–{{end}}{{with .Country}} · {{.}}{{end}}</td>
       <td data-label="{{t $l "entry.format"}}">{{or .Format "–"}}</td>
       <td data-label="{{t $l "inbox.cmp.tracks"}}">{{if .Tracks}}{{num $l .Tracks}}{{else}}–{{end}}</td>
