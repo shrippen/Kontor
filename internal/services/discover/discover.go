@@ -2,13 +2,14 @@
 // (#285): similar artists it lacks, and studio albums it lacks of its own
 // artists. It changes no music and fetches none.
 //
-//	Ask ─► queue ─► Run ─► Navidrome: plays ─► seeds by weight
+//	Ask ─► queue ─► Run ─► ReadPlays ─► seeds by weight
 //	                  ├──► sources: similar artists of a few seeds ─► kontor.db
 //	                  ├──► MusicBrainz: discographies of a few seeds ─► kontor.db
 //	                  └──► checks.Similar ─► discover_found
 //	Overview ◄── kontor.db alone
 //
 // The sources learn the ID or name of the artists asked for, no plays.
+// ReadPlays serves the concerts too.
 package discover
 
 import (
@@ -18,6 +19,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"kontor/internal/checks"
@@ -43,6 +45,9 @@ const (
 	// keptFound is how many similar artists are kept, more than are shown, as
 	// some are watched or put aside later.
 	keptFound = 300
+	// playsFresh is how long read plays are not read again: the searches for
+	// suggestions and concerts start in the same night.
+	playsFresh = time.Hour
 )
 
 // Source names artists similar to one, the closest first.
@@ -79,7 +84,12 @@ type Parts struct {
 }
 
 // Service suggests music the collection lacks.
-type Service struct{ parts Parts }
+type Service struct {
+	parts Parts
+
+	playsMu sync.Mutex
+	playsAt time.Time // of the last read that worked
+}
 
 // New returns the service.
 func New(parts Parts) *Service { return &Service{parts: parts} }
@@ -104,7 +114,7 @@ func (s *Service) Run(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	if err := s.readPlays(ctx); err != nil {
+	if err := s.ReadPlays(ctx, now); err != nil {
 		return err
 	}
 	seeds, err := s.seeds(credits)
@@ -123,11 +133,18 @@ func (s *Service) Run(ctx context.Context, now time.Time) error {
 	return s.workOut(seeds, credits)
 }
 
-// readPlays keeps how often each artist was heard; when Navidrome fails, the
-// last numbers stay.
-func (s *Service) readPlays(ctx context.Context) error {
+// ReadPlays keeps how often each artist was heard; when Navidrome fails, the
+// last numbers stay. It also works while nothing is suggested, and reads once
+// for callers close together.
+func (s *Service) ReadPlays(ctx context.Context, now time.Time) error {
+	s.playsMu.Lock()
+	defer s.playsMu.Unlock()
+
 	if s.parts.Player == nil {
 		return s.parts.Store.SetPlays(nil)
+	}
+	if now.Sub(s.playsAt) < playsFresh {
+		return nil
 	}
 	played, err := s.parts.Player.Plays(ctx)
 	if ctx.Err() != nil {
@@ -142,7 +159,11 @@ func (s *Service) readPlays(ctx context.Context) error {
 	for _, p := range played {
 		plays[wrkit.TitleKey(p.Artist)] += p.Plays
 	}
-	return errors.Join(s.parts.Store.SetPlays(plays), s.parts.Store.SetTrouble(model.ServiceNavidrome, model.TroubleNone))
+	if err := s.parts.Store.SetPlays(plays); err != nil {
+		return err
+	}
+	s.playsAt = now
+	return s.parts.Store.SetTrouble(model.ServiceNavidrome, model.TroubleNone)
 }
 
 // seeds are the artists of the library with an ID, the best liked first: by

@@ -458,3 +458,47 @@ func TestRunPro(t *testing.T) {
 		t.Error(got.Troubles)
 	}
 }
+
+// Both searches of a night read once; a failed read is tried again.
+func TestReadPlaysOnce(t *testing.T) {
+	f := &fake{played: []model.Played{{Artist: "Ann", Plays: 1}}}
+	w := collection(t, 1, f, f)
+	for _, c := range []struct {
+		after time.Duration
+		deaf  bool
+		plays int // as kept afterwards
+	}{
+		{0, true, 0},
+		{time.Minute, false, 2},
+		{2 * time.Minute, false, 2},
+		{2 * playsFresh, false, 4},
+	} {
+		f.deaf = nil
+		if c.deaf {
+			f.deaf = errors.New("down")
+		}
+		if err := w.ReadPlays(context.Background(), day.Add(c.after)); err != nil {
+			t.Fatal(err)
+		}
+		plays, err := w.store.Plays()
+		if err != nil || plays[wrkit.TitleKey("Ann")] != c.plays {
+			t.Error(c.after, plays, err)
+		}
+		f.played[0].Plays++
+	}
+}
+
+// The search for concerts reads the plays too. That is no search for
+// suggestions, so the page still says there was none.
+func TestPlaysAreNoRun(t *testing.T) {
+	f := &fake{played: []model.Played{{Artist: "Ann", Plays: 1}}}
+	w := collection(t, 1, f, f, Named{Name: model.ServiceDeezer, Source: f})
+	for _, f.deaf = range []error{errors.New("down"), nil} {
+		if err := w.ReadPlays(context.Background(), day); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := w.Overview(); err != nil || !got.On || got.Ran {
+			t.Errorf("plays read, Navidrome %v: ran %v, %v", f.deaf, got.Ran, err)
+		}
+	}
+}

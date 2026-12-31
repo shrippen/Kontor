@@ -68,7 +68,7 @@ func TestFoldersPage(t *testing.T) {
 		"/wartung/ordner":                       {`href="/wartung/ordner/Artist%200"`, "Fremde Dateien (" + all + ")", "Leere Ordner (1)", "leer</span>"},
 		"/wartung/ordner/Artist%200/Album%200":  {`href="/album/Artist%200/Album%200"`, "12,3 MB", "Scans/"},
 		"/wartung/ordner/Artist%201":            {"nicht gelesen"},
-		"/wartung/ordner?zeige=fremde":          {"&lt;b&gt;.exe", "999 B", fmt.Sprintf("Weitere: %d", over)},
+		"/wartung/ordner?zeige=fremde":          {"&lt;b&gt;.exe", "999 B", `href="?seite=1&amp;zeige=fremde">Weiter<`},
 		"/wartung/ordner?zeige=fremde&art=.exe": {".exe · " + all},
 		"/wartung/ordner?zeige=fremde&art=.dsf": {"Nichts gefunden"},
 		"/wartung/ordner?zeige=leere":           {"Bare/"},

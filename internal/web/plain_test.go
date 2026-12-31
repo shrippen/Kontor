@@ -22,6 +22,7 @@ import (
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
+	"kontor/internal/files/audio"
 	"kontor/internal/i18n"
 	"kontor/internal/match"
 	"kontor/internal/model"
@@ -238,6 +239,8 @@ func applyCases() []saidAs {
 		{stepped(syscall.EROFS), "nur lesbar"},
 		{stepped(syscall.EIO), "Lesefehler"},
 		{stepped(syscall.ENOENT), "fehlt"},
+		{fmt.Errorf("read tags: %w", audio.ErrTags), "viel zu groß"},
+		{fmt.Errorf("read length: call: %w", errors.New("tags too large")), "viel zu groß"}, // taglib.ErrMemory
 	}
 }
 
