@@ -288,6 +288,9 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 		return nil
 	case again == retryLater && prepare.Transient(err):
 		slog.Warn(what+" an album; trying again later", "folder", f.Folder, "err", err)
+		if what == workImport {
+			s.noteReimport(f)
+		}
 		return nil
 	}
 

@@ -37,11 +37,12 @@ type decided struct {
 	sides    []plan.Side
 	made     newFiles
 	album    *joined
+	noGenres string // why asking for genres failed, or ""
 }
 
 // reportOf says why the import takes its release and where each field comes from (#291).
 func (p *Planner) reportOf(by decided) *model.ImportReport {
-	out := &model.ImportReport{Why: why(by), Fields: p.fieldsOf(by), Archive: by.made.cover}
+	out := &model.ImportReport{Why: why(by), Fields: p.fieldsOf(by), Archive: by.made.cover, NoGenres: by.noGenres}
 	for _, c := range by.searched {
 		if len(out.Candidates) < mostReported {
 			out.Candidates = append(out.Candidates, reported(c))

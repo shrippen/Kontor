@@ -98,10 +98,8 @@ func retag(from, half string, tags model.Tags, others twins) (dropped []string, 
 		return nil, nil
 	}
 
-	if others == dropTwins {
-		if dropped, err = audio.DropTwins(half, tags); err != nil {
-			return nil, err
-		}
+	if dropped, err = dropStale(half, tags, others); err != nil {
+		return nil, err
 	}
 	if err := taglib.WriteTags(half, tags, 0); err != nil {
 		return nil, err
