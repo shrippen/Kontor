@@ -15,7 +15,7 @@ import (
 )
 
 // An address for messages that is none sends nothing; the page on health says
-// so and shows nothing of it, as it may hold a secret (AUDIT.md 9).
+// so and shows nothing of it, as it may hold a secret (#408).
 func TestNotifyAddressNoneOnHealth(t *testing.T) {
 	const secret = "s3cret-key"
 	for name, want := range map[string]string{
