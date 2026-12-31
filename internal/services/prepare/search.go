@@ -164,6 +164,7 @@ func reweigh(tracks []model.Track, candidates []model.Candidate, loaded map[stri
 func weigh(c *model.Candidate, tracks []model.Track, release model.Release) {
 	files, stands := assigned(tracks, release)
 	c.Match, c.Unlike = wrkit.Similarity(files, release), wrkit.Differs(files, release, stands...)
+	c.Unlike.Order = slices.Contains(stands, wrkit.Unplaced)
 }
 
 // assigned is the folder's tags in the order of the release's tracks as

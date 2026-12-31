@@ -82,6 +82,7 @@ type albumData struct {
 
 	History  []historyDay // its changes, on historyTab
 	ReadOnly bool         // none of them can be taken back now
+	Move     bool         // the album can be moved now
 
 	Queue sounds // what player.js plays of the album
 
@@ -106,6 +107,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Better = s.Fetch.CanImprove(entry)
 	data.Loud = s.AlbumCare.CanLoud()
+	data.Move = s.AlbumCare.CanRun()
 	track, _ := strconv.Atoi(params.Get("titel"))
 	if track < 0 || track >= len(entry.Tracks) {
 		track = 0

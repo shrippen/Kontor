@@ -43,7 +43,7 @@ type spellingsData struct {
 func (s *server) spellingsPage(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	kind := kindOf(params.Get(kindParam))
-	data := spellingsData{Kind: kind, Can: s.AlbumCare.CanBack(), Same: params.Has(sameKey)}
+	data := spellingsData{Kind: kind, Can: s.AlbumCare.CanRun(), Same: params.Has(sameKey)}
 	for _, one := range []model.NameKind{model.NameArtist, model.NameGenre} {
 		data.Kinds = append(data.Kinds, look{Text: "spell." + string(one), Link: spellingsPath + "?" + kindParam + "=" + string(one), On: one == kind})
 	}

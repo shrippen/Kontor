@@ -35,6 +35,9 @@ history.replaceState({ kontor: entry }, "", location.href);
 // As a reload, keeping the place on the page, for scripts that want one.
 window.kontorReload = () => (player.hidden ? location.reload() : visit(new URL(location.href), { keep: true }));
 
+// To url, as a load, but swapped in while something plays (upload.js).
+window.kontorGo = (url) => (player.hidden ? location.assign(url) : visit(url, {}));
+
 // Shows the page just fetched from url in place of this one, keeping the place
 // on it (await.js); false if that takes a load. ready may change what comes and
 // returns what puts the reader's place back once it is in.

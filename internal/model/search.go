@@ -67,9 +67,10 @@ const (
 // Unlike names what a folder's tags say otherwise than a release.
 type Unlike struct {
 	Album, Artist, Label, Catalog, Barcode, Format bool
-	Tracks                                         int // whose title differs
-	TrackArtists                                   int // whose artist differs
-	Lacking                                        int // without a title or an artist in the files
+	Order                                          bool // which file is which track is not clear
+	Tracks                                         int  // whose title differs
+	TrackArtists                                   int  // whose artist differs
+	Lacking                                        int  // without a title or an artist in the files
 }
 
 // Edition is what tells a release apart from the others of its group.

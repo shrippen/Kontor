@@ -425,7 +425,7 @@ components:
         failed: { type: string, format: date-time }
         problem: { type: string, description: 'Of the last failure' }
         status: { type: integer }
-        misset: { type: boolean, description: 'Its address is none, so it is never asked' }
+        misset: { type: boolean, description: 'It is set up wrong, so it is never asked' }
     Copies:
       type: object
       properties:

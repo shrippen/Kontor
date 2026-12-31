@@ -271,7 +271,7 @@
      looked up anew each time, which a thousand rows feel. */}}
 {{define "inbox-album"}}{{$v := index . 0}}{{$l := $v.Lang}}{{$row := index . 1}}{{with index . 2}}{{$label := $row.Label -}}
 <li class="hint-card is-row" data-item="{{.Found.Folder}}" data-row="{{.Found.Folder}}"{{/*
-*/}} data-doing="{{$row.Doing}}" data-since="{{$row.Since.UnixNano}}" data-change="{{.PlanID}}" tabindex="-1">
+*/}} data-doing="{{$row.Doing}}" data-since="{{$row.Since.UnixNano}}" data-change="{{.PlanID}}"{{if $row.Anew}} data-anew{{end}} tabindex="-1">
   {{if $v.Data.Pick}}{{template "album-pick" (list $l .)}}{{end}}
   {{template "album-cover" .}}
   <div class="row-main"><span class="title">{{$row.Title}}</span>
@@ -438,6 +438,7 @@
     {{if $u.Catalog}}<li>{{t $l "inbox.unlike.catalog"}}</li>{{end -}}
     {{if $u.Barcode}}<li>{{t $l "inbox.unlike.barcode"}}</li>{{end -}}
     {{if $u.Format}}<li>{{t $l "inbox.unlike.format"}}</li>{{end -}}
+    {{if $u.Order}}<li>{{t $l "inbox.unlike.order"}}</li>{{end -}}
     {{if .Missing}}<li>{{many $l "inbox.unlike.missing" .Missing}}</li>{{end}}</ul></div>{{end}}{{end}}
 
 {{/* inbox-plan is the preview of a folder: what speaks against storing it and

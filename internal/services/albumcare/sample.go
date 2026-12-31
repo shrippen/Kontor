@@ -252,7 +252,7 @@ func (s *Service) startWrite(p toWrite, run int64, rest *remainder) error {
 
 // AskRest queues what a sample left of its preview.
 func (s *Service) AskRest(id int64) error {
-	if !s.canRun() {
+	if !s.CanRun() {
 		return library.ErrReadOnly
 	}
 	// A sample of a move that stopped waits to go on first: the rest would take

@@ -77,7 +77,7 @@ func (s *Service) readyDiscs() (toWrite, func(string) Tried) {
 }
 
 func (s *Service) askLoudWrite(how share) error {
-	if !s.CanLoud() || !s.canRun() {
+	if !s.CanLoud() || !s.CanRun() {
 		return library.ErrReadOnly
 	}
 	if s.loudBusy() {

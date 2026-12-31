@@ -33,6 +33,7 @@ type pairingView struct {
 	inbox.PairView
 	Selected []int
 	Refused  string // a key of the texts, "" for none
+	Writes   bool   // albums can be stored now
 }
 
 // Queue has the files as they were read, one for each row.
@@ -68,7 +69,7 @@ func (s *server) pairPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.render(w, r, "zuordnen", "nav.inbox", pairingView{PairView: view, Selected: selected(view.Pairing)})
+	s.render(w, r, "zuordnen", "nav.inbox", pairingView{PairView: view, Selected: selected(view.Pairing), Writes: s.Inbox.Writes()})
 }
 
 func pairAt(folder string) string {
@@ -137,7 +138,7 @@ func (s *server) pair(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.renderAs(w, r, http.StatusBadRequest, "zuordnen", "nav.inbox", pairingView{PairView: view, Selected: chosen, Refused: why})
+	s.renderAs(w, r, http.StatusBadRequest, "zuordnen", "nav.inbox", pairingView{PairView: view, Selected: chosen, Refused: why, Writes: s.Inbox.Writes()})
 }
 
 // unpair forgets the owner's choice.

@@ -171,10 +171,14 @@ func goneSaid(q url.Values) string {
 func (s *server) heldOf(q url.Values, results []inbox.Result) (map[string]heldRow, error) {
 	held := heldRows(q)
 	for folder, row := range held {
-		if slices.ContainsFunc(results, func(r inbox.Result) bool { return r.Folder == folder }) {
+		var err error
+		if i := slices.IndexFunc(results, func(r inbox.Result) bool { return r.Folder == folder }); i >= 0 {
+			if row.anew, err = s.Inbox.Anew(results[i], row.change); err != nil {
+				return nil, err
+			}
+			held[folder] = row
 			continue
 		}
-		var err error
 		if row.left, row.into, err = s.Inbox.Left(folder, row.change); err != nil {
 			return nil, err
 		}

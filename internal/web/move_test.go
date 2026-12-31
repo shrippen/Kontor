@@ -89,7 +89,11 @@ func TestMoveFromUpkeep(t *testing.T) {
 	if err := albums.SetWanted(map[string]model.Wanted{"A/Fog": {Path: "A/New"}, "B/Seed": {Path: "Soundtracks/Seed", Rule: "albumtypes: soundtrack"}}); err != nil {
 		t.Fatal(err)
 	}
-	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+	lib := library.New(albums, repos.NewMark(d), nil, rules(t))
+	server := serve(t, d, lib)
+	runs := jobs.New()
+	albumCareOf(t, d, lib, nil).UseRuns(repos.NewChanges(d), runs)
+	serveRuns(t, runs) // else no move is offered
 
 	_, folders := get(t, server, "/wartung?art=folder", "de")
 	inOrder(t, folders, `action="/umzug"`, `name="album" value="A/Fog" checked`, "Gewählte ansehen", `name="art" value="folder"`)

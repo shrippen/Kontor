@@ -7,13 +7,31 @@ Text ihres Releases auf Gitea und GitHub.
 
 ### English
 
+#### New
+- Each page names the version of Kontor at its foot. It leads to a new page “About Kontor” with what is new, the source code, where to report bugs, and what Kontor builds on.
+
 #### Fixed
+- With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
+- The health page says when Navidrome lacks user or password, and when Last.fm rejects the key.
+- What you type into the search of the library is no longer lost when you start picking or click a filter, or type before the page is ready.
+- Music plays on after you upload a file.
+- The inbox says when it is not clear which file is which track, as that lowers the percentage.
+- The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
 
 ### Deutsch
 
+#### Neu
+- Jede Seite nennt unten die Version von Kontor. Sie führt zur neuen Seite „Über Kontor“: was neu ist, Quelltext, wo man Fehler meldet und worauf Kontor aufbaut.
+
 #### Behoben
+- Mit `read_only: true` bieten die Seiten nicht mehr an, Alben umzuziehen, Liedtexte zu schreiben oder eine Vorschau zu erstellen; Kontor würde das ablehnen.
+- Die Seite „Gesundheit“ sagt, wenn für Navidrome Benutzer oder Passwort fehlt und wenn Last.fm den Schlüssel ablehnt.
+- Was du in die Suche der Bibliothek tippst, geht nicht mehr verloren, wenn du „Auswählen“ oder einen Filter anklickst oder tippst, bevor die Seite fertig ist.
+- Die Musik läuft weiter, nachdem du eine Datei hochgeladen hast.
+- Der Eingang sagt, wenn sich die Dateien den Titeln nicht eindeutig zuordnen lassen, denn das senkt den Prozentwert.
+- Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
 

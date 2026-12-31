@@ -31,6 +31,7 @@ der Albumseite leuchtet das Cover den Kopf aus.
 
 Regal · Musik · Hörbücher · Eingang · Neues · Entdecken · Wartung · Verlauf, „Abmelden“ abgesetzt am Ende.
 Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
+Die Version steht am Fuß jeder Seite und führt zu „Über Kontor“ (`/ueber`); nicht auf der Anmeldeseite, die jeder sieht, und auf Fehlerseiten, die allein stehen.
 
 - „Hörbücher“ erscheint, wenn es eine solche Bibliothek gibt; mehrere wechseln über Reiter.
 - „Neues“ hat vier Reiter mit eigener Adresse: Erschienen, Angekündigt, Beobachtet, Holen.

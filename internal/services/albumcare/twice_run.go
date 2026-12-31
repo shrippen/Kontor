@@ -74,7 +74,7 @@ func (m *many) chosen(id int64, picks []Pick) (out []Removal, left []Skip, err e
 
 // AskRemove queues putting the picked albums in the trash.
 func (s *Service) AskRemove(id int64, picks []Pick) error {
-	if !s.canRun() {
+	if !s.CanRun() {
 		return library.ErrReadOnly
 	}
 	m := s.many

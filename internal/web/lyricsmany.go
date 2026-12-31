@@ -32,8 +32,9 @@ const (
 type manyWordsData struct {
 	lyrics.Many
 	Page          []model.FoundAlbum
-	Count         int // picked
-	Sure          int // texts
+	Count         int  // picked
+	Sure          int  // texts
+	Can           bool // they can be written now
 	Before, After string
 }
 
@@ -48,7 +49,7 @@ func (s *server) manyWordsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := manyWordsData{Count: len(picked)}
+	data := manyWordsData{Count: len(picked), Can: s.AlbumCare.CanRun()}
 	if data.Many, err = s.Lyrics.Many(); err != nil {
 		s.fail(w, r, err)
 		return

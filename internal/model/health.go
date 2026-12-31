@@ -65,6 +65,7 @@ const (
 	OutsideCertificate OutsideProblem = "certificate"
 	OutsideSilent      OutsideProblem = "silent" // no valid answer
 	OutsidePro         OutsideProblem = "pro"    // it asks for a paid account
+	OutsideKey         OutsideProblem = "key"    // it does not take the key
 )
 
 // Outside is what Kontor last heard of a service; a zero time: never.

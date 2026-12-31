@@ -617,6 +617,7 @@ inbox.unlike.label: "Das Label ist anders."
 inbox.unlike.catalog: "Die Katalognummer ist anders."
 inbox.unlike.barcode: "Der Barcode ist anders."
 inbox.unlike.format: "Das Format (etwa CD oder digital) ist anders."
+inbox.unlike.order: "Die Dateien lassen sich den Titeln nicht eindeutig zuordnen."
 inbox.unlike.missing: "%s Titel dieser Ausgabe fehlen."
 inbox.unlike.missing.one: "1 Titel dieser Ausgabe fehlt."
 inbox.problem: Problem
@@ -1957,6 +1958,7 @@ doubles.sub: "Verglichen wird die erste halbe Minute, bei ähnlicher Länge, auc
 doubles.local: "Alles bleibt auf diesem Rechner."
 move.title: Umziehen
 move.show: Umzug ansehen
+move.off: "Umziehen ist gerade nicht möglich: Der Nur-Lesen-Schalter ist an, oder Kontor startet noch."
 move.ticked: Gewählte ansehen
 move.kind: Alle dieser Art ansehen
 move.rules: Alben, die nicht den Pfadregeln folgen, kannst du umziehen.
@@ -2113,6 +2115,7 @@ health.service.navidrome: Navidrome
 health.service.notify: Apprise
 health.misset: falsch eingestellt
 health.misset.notify: Die Adresse ist keine http- oder https-Adresse, deshalb verschickt Kontor keine Meldungen. Setze KONTOR_NOTIFY_URL richtig und starte Kontor neu.
+health.misset.navidrome: Benutzer oder Passwort fehlen, deshalb fragt Kontor Navidrome nicht. Setze KONTOR_NAVIDROME_USER und KONTOR_NAVIDROME_PASSWORD und starte Kontor neu.
 health.problem.status: "Antwort %d"
 health.problem.timeout: keine Antwort in der Zeit
 health.problem.refused: Verbindung abgelehnt
@@ -2713,6 +2716,7 @@ error.hidden: "Das hat nicht geklappt. Was genau, steht im Protokoll von Kontor.
 error.home: "Zur Startseite"
 scan.failed.lead: "Einlesen gescheitert:"
 health.problem.pro: "Last.fm verlangt dafür ein Pro-Konto."
+health.problem.key: "Last.fm hat den Schlüssel abgelehnt."
 discover.trouble.pro: "%s verlangt dafür ein Pro-Konto. Die anderen Quellen tragen weiter."
 problem.token.name: "Gib dem Token einen Namen, nicht zu lang."
 problem.navidrome.failed: "Navidrome ist nicht erreichbar. Prüf die Adresse in kontor.yaml."
@@ -2782,3 +2786,22 @@ bookedit.guessed.write: "In die Tags schreiben"
 bookedit.refused.einbuch: "Bestätige zuerst, dass es ein Buch ist."
 bookedit.failed.series: "Die Dateien nennen nicht alle dieselbe eine Reihe und denselben Teil. Reihe und Teil werden deshalb nicht geändert."
 bookedit.failed.mixed: "Die Dateien nennen verschiedene Titel oder Autoren. Ist es ein Buch, bestätige das und lass die Vorschau neu machen."
+about.title: Über Kontor
+about.sub: Hält Musik und Hörbücher in Ordnung.
+about.version: Version
+about.news: Was ist neu
+about.project: Projekt
+about.where: Wo
+about.site: Website
+about.source: Quelltext
+about.bugs: Fehler melden
+about.license: Lizenz
+about.parts: Baut auf
+about.part: Projekt
+about.does: Wofür
+about.wrtag: Vergleicht Alben mit MusicBrainz und sucht Liedtexte
+about.taglib: Liest und schreibt Tags
+about.ffmpeg: Prüft Dateien, misst Lautheit und fügt Hörbücher zusammen
+about.chromaprint: Bildet den Fingerabdruck, an dem AcoustID Aufnahmen erkennt
+about.keyfinder: Bestimmt die Tonart
+about.musicbrainz: Die Datenbank, aus der die Angaben zu Alben kommen

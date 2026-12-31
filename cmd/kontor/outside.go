@@ -70,6 +70,14 @@ func heardPro() {
 	}
 }
 
+// heardRefused is heardPro for a key Last.fm does not take; it may say so
+// with status 200.
+func heardRefused() {
+	if heard := ears.Load(); heard != nil {
+		heard.to.Heard(model.ServiceLastfm, model.OutsideKey, http.StatusForbidden)
+	}
+}
+
 // failedStatus: the service did not serve. "Not found" is an answer.
 func failedStatus(status int) bool {
 	switch status {

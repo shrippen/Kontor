@@ -37,7 +37,7 @@ var quickPages = []quickLink{
 	{key: "folders.title", link: foldersPath}, {key: "rules.title", link: rulesPath}, {key: "tagrules.title", link: tagRulesPath}, {key: "artists.title", link: artistRulesPath},
 	{key: "spell.title", link: spellingsPath}, {key: "trash.title", link: trashPath}, {key: "health.title", link: healthPage}, {key: "diagnosis.title", link: diagnosisPage},
 	{key: "revised.title", link: revisedPath}, {key: "doubles.title", link: doublesPath}, {key: "loud.title", link: loudPath}, {key: "lossy.title", link: lossyPath}, {key: "lyrics.plain.title", link: plainPath},
-	{key: "api.title", link: tokensPath},
+	{key: "api.title", link: tokensPath}, {key: "about.title", link: aboutPath},
 }
 
 var quickActions = []quickLink{

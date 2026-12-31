@@ -22,7 +22,8 @@ func (s *Service) Heard(name model.OutsideService, problem model.OutsideProblem,
 	last, known := s.heard[name]
 	skip := known && (last.problem == model.OutsideAnswered) == (problem == model.OutsideAnswered) && now.Sub(last.at) < again
 	// What a driver reads in the answer says more than its status, heard before.
-	skip = skip && (problem != model.OutsidePro || last.problem == model.OutsidePro)
+	read := problem == model.OutsidePro || problem == model.OutsideKey
+	skip = skip && (!read || last.problem == problem)
 	if !skip {
 		s.heard[name] = heard{now, problem}
 	}

@@ -30,6 +30,7 @@ type rulesData struct {
 	Wrong    string // why the rules do not work, or ""
 	Done     bool
 	Counting bool // the examples are not there yet
+	Move     bool // albums can be moved now
 	library.Trial
 	Rest int // of Moves, not listed
 }
@@ -55,6 +56,13 @@ func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	s.renderRules(w, r, data)
+}
+
+// renderRules shows the page of the rules of the music, with the move where
+// albums can be moved.
+func (s *server) renderRules(w http.ResponseWriter, r *http.Request, data rulesData) {
+	data.Move = s.AlbumCare.CanRun()
 	s.render(w, r, "regeln", "rules.title", data)
 }
 
@@ -119,7 +127,7 @@ func (s *server) saveRules(w http.ResponseWriter, r *http.Request) {
 		path:  rulesPath,
 		save:  s.Library.SaveRules,
 		tried: func(data rulesData) { s.showTried(w, r, data) },
-		show:  func(data rulesData) { s.render(w, r, "regeln", "rules.title", data) },
+		show:  func(data rulesData) { s.renderRules(w, r, data) },
 	})
 }
 
@@ -159,5 +167,5 @@ func (s *server) showTried(w http.ResponseWriter, r *http.Request, data rulesDat
 	data.Trial = found // empty when the rules do not work
 	data.Moves = found.Moves[:min(len(found.Moves), upkeepRows)]
 	data.Rest = len(found.Moves) - len(data.Moves)
-	s.render(w, r, "regeln", "rules.title", data)
+	s.renderRules(w, r, data)
 }

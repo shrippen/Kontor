@@ -296,9 +296,13 @@ func wireInbox(d *sql.DB, set settings.Settings, folders files.Folders, rules pr
 func wireArtists(d *sql.DB, dir string, set settings.Settings, name fetch.Namer, mb *musicbrainz.Client, changes *change.Service, in *inbox.Service, outside *outsideServices) (*fetch.Service, *watch.Service) {
 	supply := newFetch(d, dir, set, changes, name)
 	artists := newWatch(d, mb, in, supply, outside)
-	if client := newNavidrome(set); client != nil {
+	// An address without a login is shown on health, not left out.
+	switch client := newNavidrome(set); {
+	case client != nil:
 		artists.UseFavourites(client)
 		outside.use(model.ServiceNavidrome, set.Navidrome)
+	case set.Navidrome != "":
+		outside.useWrong(model.ServiceNavidrome)
 	}
 	return supply, artists
 }
@@ -378,7 +382,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	return web.Handler(web.Parts{
 		Library: a.library, AlbumCare: a.albumCare, Books: a.books, Volumes: a.volumes, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
 		Fetch: a.fetch, Waiting: a.entries, Lyrics: a.lyrics, Auth: a.auth, Counts: counts, Health: a.health,
-		Finds: a.finds, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
+		Version: version, Finds: a.finds, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
 	})
 }
 

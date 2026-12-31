@@ -53,6 +53,7 @@ type heldRow struct {
 	change int64
 	left   model.Left
 	into   string
+	anew   bool // it is there, but another album than the row showed
 }
 
 // heldRows are the folders the query holds.
@@ -107,6 +108,7 @@ type inboxRow struct {
 	// that is there; Into is the library folder a stored one leads to.
 	Left model.Left
 	Into string
+	Anew bool // another album than the held row showed
 }
 
 // Title names the row: the title of a book, else the name of the folder.
@@ -155,7 +157,7 @@ func (l inboxList) Theirs() int { return l.Turns.All - l.Turns.Ready - l.Turns.W
 func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt, held map[string]heldRow) inboxList {
 	out := inboxList{Art: art}
 	for _, r := range results {
-		row := inboxRow{Music: &r, Left: held[r.Folder].left, Into: held[r.Folder].into}
+		row := inboxRow{Music: &r, Left: held[r.Folder].left, Into: held[r.Folder].into, Anew: held[r.Folder].anew}
 		if r.Import == model.StateApplied || row.Left != "" {
 			if art != artBooks {
 				out.put(cmp.Or(held[r.Folder].block, blockStored), row)

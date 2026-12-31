@@ -57,13 +57,13 @@ type diagOutside struct {
 	Failed   string `yaml:"failed"`
 	Problem  string `yaml:"problem,omitempty"`
 	Status   int    `yaml:"status,omitempty"`
-	Misset   bool   `yaml:"misset,omitempty"` // its address is none
+	Misset   bool   `yaml:"misset,omitempty"` // it is set up wrong
 }
 
 var (
 	placeStates = []model.PlaceState{model.PlaceOK, model.PlaceMissing, model.PlaceSilent, model.PlaceFailed}
 	problems    = []model.OutsideProblem{model.OutsideStatus, model.OutsideTimeout, model.OutsideRefused,
-		model.OutsideUnknownHost, model.OutsideCertificate, model.OutsideSilent, model.OutsidePro}
+		model.OutsideUnknownHost, model.OutsideCertificate, model.OutsideSilent, model.OutsidePro, model.OutsideKey}
 )
 
 // diagFolder names a library only for a folder that belongs to one.

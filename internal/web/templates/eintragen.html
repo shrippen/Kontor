@@ -2,9 +2,10 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "entry.title"}}</h1>
 <p class="sub"><a href="/eingang">{{t $l "nav.inbox"}}</a> · <code>{{.Folder}}</code></p></div></div>
 <div class="stack">
+{{if not .Writes}}<p class="callout" role="status">{{t $l "arrival.readonly"}}</p>{{end}}
 {{with .Entered}}<div class="callout"><p>{{t $l "entry.entered" .}}</p>
-  <form class="btn-row" method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="other" value="{{.}}"><button class="btn btn-accent btn-sm">{{t $l "entry.import"}}</button>
-  {{if $v.Pictures}}<a class="btn btn-outline btn-sm" href="https://musicbrainz.org/release/{{.}}/add-cover-art" target="_blank" rel="noopener noreferrer">{{t $l "entry.cover"}}</a>{{end}}</form>
+  <div class="btn-row">{{if $v.Writes}}<form method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="other" value="{{.}}"><button class="btn btn-accent btn-sm">{{t $l "entry.import"}}</button></form>{{end}}
+  {{if $v.Pictures}}<a class="btn btn-outline btn-sm" href="https://musicbrainz.org/release/{{.}}/add-cover-art" target="_blank" rel="noopener noreferrer">{{t $l "entry.cover"}}</a>{{end}}</div>
   {{if $v.Pictures}}<p class="sub">{{t $l "entry.pictures"}} {{range $i, $p := $v.Pictures}}{{if $i}}, {{end}}<code>{{$p}}</code>{{end}}</p>{{end}}</div>{{end}}
 {{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
 {{if .Working}}{{template "await" (list $l (t $l "entry.reading") (entryURL .Folder))}}{{end}}
@@ -24,7 +25,7 @@
       <td data-label="{{t $l "entry.format"}}">{{or .Format "–"}}</td>
       <td data-label="{{t $l "inbox.cmp.tracks"}}">{{if .Tracks}}{{num $l .Tracks}}{{else}}–{{end}}</td>
       <td data-label="{{t $l "entry.catalog"}}">{{or .CatalogNumber "–"}}</td>
-      <td data-label="{{t $l "inbox.action"}}"><form method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="other" value="{{.ReleaseID}}"><button class="btn btn-outline btn-sm">{{t $l "entry.take"}}</button></form></td>
+      <td data-label="{{t $l "inbox.action"}}">{{if $v.Writes}}<form method="post" action="/eingang/vorschau"><input type="hidden" name="folder" value="{{$v.Folder}}"><input type="hidden" name="other" value="{{.ReleaseID}}"><button class="btn btn-outline btn-sm">{{t $l "entry.take"}}</button></form>{{end}}</td>
     </tr>{{end}}</tbody>
   </table></div>
   {{else}}<p class="sub">{{t $l "entry.unknown"}}</p>{{end}}</section>{{end}}

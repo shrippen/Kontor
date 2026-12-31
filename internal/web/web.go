@@ -65,6 +65,7 @@ type Parts struct {
 	Trusted   []netip.Prefix    // proxies that may name the sender of a request
 	Runs      Runs
 	Chores    func() []model.Chore // the runs of Kontor itself that are at work
+	Version   string               // of the program, as the build names it
 }
 
 // Handler returns all routes.
@@ -89,6 +90,7 @@ func Handler(p Parts) http.Handler {
 	mux.HandleFunc("GET /auswertung", s.stats)
 	mux.HandleFunc("GET /wartung", s.upkeep)
 	mux.HandleFunc("GET "+healthPage, s.healthPage)
+	mux.HandleFunc("GET "+aboutPath, s.aboutPage)
 	s.diagnosisRoutes(mux)
 	mux.HandleFunc("GET "+foldersPath, s.foldersPage)
 	mux.HandleFunc("GET "+foldersPath+"/{folder...}", s.foldersPage)
@@ -205,7 +207,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung", "ueber"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(versionedFS{templateFiles}, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}
@@ -228,6 +230,7 @@ type view struct {
 	Activity load
 
 	Mark    string // the name of outCookie, for static/signedout.js
+	Version string // of the program
 	Counted bool   // Menu holds the numbers; they can be missing
 }
 
@@ -261,7 +264,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 		return
 	}
 	v.Shut = shut.Told()
-	v.Keys, v.Mark = pageKeys(), outName(r)
+	v.Keys, v.Mark, v.Version = pageKeys(), outName(r), s.Version
 	s.count(&v)
 	if v.Page != signInView {
 		v.Activity = s.doing().load(v.Lang)

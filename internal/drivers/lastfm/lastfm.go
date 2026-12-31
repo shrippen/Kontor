@@ -47,12 +47,16 @@ var (
 type Client struct {
 	ask *outside.Client
 	key string // secret: never part of an error
-	// pro hears that the account of the key lacks the paid plan; may be nil.
-	pro func()
+	// pro hears that the account of the key lacks the paid plan, refused that
+	// the key itself is not taken; either may be nil.
+	pro, refused func()
 }
 
 // OnPro has heard called when Last.fm asks for a Pro account.
 func (c *Client) OnPro(heard func()) { c.pro = heard }
+
+// OnKeyRefused has heard called when Last.fm does not take the key.
+func (c *Client) OnKeyRefused(heard func()) { c.refused = heard }
 
 // New returns a client with the API key. A nil http is a plain one with a
 // timeout.
@@ -85,9 +89,18 @@ func (c *Client) topTags(ctx context.Context, method string, query url.Values) (
 	return genresOf(tags), nil
 }
 
+// note tells who asked to hear why Last.fm refused. A missing plan is a
+// refused key too, so it is asked first.
 func (c *Client) note(err error) {
-	if c.pro != nil && errors.Is(err, model.ErrProRequired) {
-		c.pro()
+	heard := c.refused
+	switch {
+	case errors.Is(err, model.ErrProRequired):
+		heard = c.pro
+	case !errors.Is(err, model.ErrKeyRefused):
+		return
+	}
+	if heard != nil {
+		heard()
 	}
 }
 
@@ -164,7 +177,7 @@ func parse(data []byte, status int, into any) (known bool, err error) {
 		return false, nil
 	case failed.Error == codeNoAccess:
 		return false, model.ErrProRequired
-	case refusesKey(failed.Error, status):
+	case refusesKey(failed.Error):
 		return false, model.ErrKeyRefused
 	case failed.Error == codeTooMany:
 		return false, errBusy
@@ -178,11 +191,7 @@ func parse(data []byte, status int, into any) (known bool, err error) {
 	return true, json.Unmarshal(data, into)
 }
 
-// refusesKey: by the code, or by the status alone where there is none.
-func refusesKey(code, status int) bool {
-	switch code {
-	case codeAuthFailed, codeInvalidKey, codeSuspendedKey:
-		return true
-	}
-	return code == 0 && (status == http.StatusUnauthorized || status == http.StatusForbidden)
+// refusesKey goes by the code alone: a bare 403 may be of a proxy between.
+func refusesKey(code int) bool {
+	return code == codeAuthFailed || code == codeInvalidKey || code == codeSuspendedKey
 }

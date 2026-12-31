@@ -80,6 +80,12 @@ func (s *Service) Left(folder string, from int64) (model.Left, string, error) {
 	return s.changes.Left(folder, from)
 }
 
+// Anew says whether r is another album than the one that lay in its folder
+// when the change numbered from was the newest.
+func (s *Service) Anew(r Result, from int64) (bool, error) {
+	return s.changes.Anew(r.Folder, from, r.Searched)
+}
+
 // Resting says whether nothing is taken in by itself, as a copy of the database
 // was put back; EndRest ends that, for the audiobooks too.
 func (s *Service) Resting() (bool, error) { return s.changes.Resting() }

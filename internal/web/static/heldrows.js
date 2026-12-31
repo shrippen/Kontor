@@ -21,6 +21,7 @@
       li.replaceChildren(...fresh.cloneNode(true).childNodes);
       li.dataset.doing = fresh.dataset.doing;
       li.dataset.change = fresh.dataset.change ?? li.dataset.change;
+      if (fresh.dataset.anew !== undefined) li.dataset.anew = "";
       tick(ticked);
     });
   }
@@ -44,6 +45,11 @@
         const left = LEFT.includes(doing);
         if (at.left && !left) at.change = 0;
         at.left = left;
+      }
+      // So it is where the first left unseen, in a hidden tab: the server tells.
+      if (row?.dataset.anew !== undefined) {
+        at.change = 0;
+        delete row.dataset.anew; // once: a number noted later is its own
       }
       at.change = Math.max(at.change, Number(change ?? 0));
     };

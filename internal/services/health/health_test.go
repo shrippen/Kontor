@@ -347,3 +347,14 @@ func TestHeardPro(t *testing.T) {
 		w.now = w.now.Add(2 * again)
 	}
 }
+
+// A refused key, read in the answer, says more than the status heard before.
+func TestHeardKey(t *testing.T) {
+	w := newWorld(t)
+	w.Heard(model.ServiceMusicBrainz, model.OutsideStatus, 403)
+	w.Heard(model.ServiceMusicBrainz, model.OutsideKey, 403)
+	got := w.report().Outside
+	if !slices.ContainsFunc(got, func(o model.Outside) bool { return o.Name == model.ServiceMusicBrainz && o.Problem == model.OutsideKey }) {
+		t.Errorf("heard %+v", got)
+	}
+}

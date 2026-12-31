@@ -617,6 +617,7 @@ inbox.unlike.label: "The label differs."
 inbox.unlike.catalog: "The catalogue number differs."
 inbox.unlike.barcode: "The barcode differs."
 inbox.unlike.format: "The format (e.g. CD or digital) differs."
+inbox.unlike.order: "Which file is which track is not clear."
 inbox.unlike.missing: "%s tracks of this release are missing."
 inbox.unlike.missing.one: "1 track of this release is missing."
 inbox.problem: Problem
@@ -1957,6 +1958,7 @@ doubles.sub: "The first half minute is compared, at a similar length, across for
 doubles.local: "Nothing leaves this machine."
 move.title: Move
 move.show: See the move
+move.off: "Moving is not possible now: the read-only switch is on, or Kontor is still starting."
 move.ticked: See the ticked
 move.kind: See all of this kind
 move.rules: You can move albums that do not follow the path rules.
@@ -2113,6 +2115,7 @@ health.service.navidrome: Navidrome
 health.service.notify: Apprise
 health.misset: set wrong
 health.misset.notify: The address is no http or https address, so Kontor sends no messages. Correct KONTOR_NOTIFY_URL and restart Kontor.
+health.misset.navidrome: User or password is missing, so Kontor does not ask Navidrome. Set KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD and restart Kontor.
 health.problem.status: "answered %d"
 health.problem.timeout: no answer in time
 health.problem.refused: connection refused
@@ -2713,6 +2716,7 @@ error.hidden: "That did not work. The log of Kontor says why."
 error.home: "To the start page"
 scan.failed.lead: "Reading failed:"
 health.problem.pro: "Last.fm asks for a Pro account for this."
+health.problem.key: "Last.fm rejected the key."
 discover.trouble.pro: "%s asks for a Pro account for this. The other sources carry on."
 problem.token.name: "Give the token a name, not too long."
 problem.navidrome.failed: "Navidrome cannot be reached. Check the address in kontor.yaml."
@@ -2782,3 +2786,22 @@ bookedit.guessed.write: "Write into the tags"
 bookedit.refused.einbuch: "First confirm that it is one book."
 bookedit.failed.series: "Not all files name the same one series and part, so series and part are not changed."
 bookedit.failed.mixed: "The files name different titles or authors. If it is one book, confirm that and ask for the preview again."
+about.title: About Kontor
+about.sub: Keeps your music and audiobooks in order.
+about.version: Version
+about.news: What is new
+about.project: Project
+about.where: Where
+about.site: Website
+about.source: Source code
+about.bugs: Report a bug
+about.license: License
+about.parts: Builds on
+about.part: Project
+about.does: What for
+about.wrtag: Compares albums with MusicBrainz and finds lyrics
+about.taglib: Reads and writes tags
+about.ffmpeg: Checks files, measures loudness and joins audiobooks
+about.chromaprint: Takes the fingerprint by which AcoustID knows recordings
+about.keyfinder: Finds the key
+about.musicbrainz: The database the details of albums come from

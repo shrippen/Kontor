@@ -37,7 +37,7 @@ type outsideServices struct {
 	// at holds each service set up, with its address; "" for those whose hosts
 	// are fixed.
 	at     map[model.OutsideService]string
-	misset []model.OutsideService // their address is none
+	misset []model.OutsideService // their address is none, or their login lacks
 }
 
 // use notes that name is set up; address is that of kontor.yaml or the
@@ -49,7 +49,8 @@ func (o *outsideServices) use(name model.OutsideService, address string) {
 	o.at[name] = address
 }
 
-// useWrong notes a service that is set up with an address that is none.
+// useWrong notes a service that is set up with an address that is none, or
+// without its login.
 func (o *outsideServices) useWrong(name model.OutsideService) {
 	o.use(name, "") // the address is not kept: it may hold a secret
 	o.misset = append(o.misset, name)
@@ -145,6 +146,7 @@ func newLastfm() *lastfm.Client {
 	}
 	client := lastfm.New(nil, key)
 	client.OnPro(heardPro)
+	client.OnKeyRefused(heardRefused)
 	return client
 }
 
