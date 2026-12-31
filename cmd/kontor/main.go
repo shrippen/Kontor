@@ -202,7 +202,7 @@ func (a *app) backup(ctx context.Context) {
 		}
 		// Also after an error: the copy may be there all the same.
 		second.run()
-		if err := a.prep.Forget(); err != nil {
+		if err := a.prep.Forget(ctx); err != nil && ctx.Err() == nil {
 			slog.Error("delete expired answers", "err", err)
 		}
 		a.tellBackup()

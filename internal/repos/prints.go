@@ -1,6 +1,7 @@
 package repos
 
 import (
+	"context"
 	"database/sql"
 	"encoding/binary"
 	"path"
@@ -15,8 +16,8 @@ const samePrint = "f.folder = p.folder AND f.name = p.name AND f.size = p.size A
 
 // Unprinted returns the audio files without a print of them as they are now
 // (Z-06), by folder, and forgets the prints of files that are gone.
-func (r *Albums) Unprinted() ([]model.AlbumFile, error) {
-	if err := forgetGone(r.db, "prints AS p", samePrint); err != nil {
+func (r *Albums) Unprinted(ctx context.Context) ([]model.AlbumFile, error) {
+	if err := forgetGone(ctx, r.db, "prints AS p", samePrint); err != nil {
 		return nil, err
 	}
 	return collect(r.db, `SELECT f.folder, f.name, f.size, f.changed FROM tracks t

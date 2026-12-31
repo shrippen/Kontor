@@ -3,6 +3,18 @@
 Die Release-Notes von Kontor, das Neueste zuerst. Der Abschnitt einer Version ist zugleich der
 Text ihres Releases auf Gitea und GitHub.
 
+## [Unreleased]
+
+### English
+
+#### Fixed
+- When the disk of the database stalls for more than five seconds, the nightly checks no longer give up for the night. Kontor now waits up to a minute.
+
+### Deutsch
+
+#### Behoben
+- Hängt die Platte der Datenbank länger als fünf Sekunden, geben die nächtlichen Prüfungen nicht mehr für die ganze Nacht auf. Kontor wartet jetzt bis zu einer Minute.
+
 ## [0.1.1] — 2026-12-30
 
 ### English

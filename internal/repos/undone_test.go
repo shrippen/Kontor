@@ -1,6 +1,7 @@
 package repos_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ func TestUndoneNeedsNoLock(t *testing.T) {
 	}
 	defer writer.Rollback()
 
-	for name, ask := range undone(albums) {
+	for name, ask := range undone(t.Context(), albums) {
 		if n, err := ask(); err != nil || n != 1 {
 			t.Errorf("%s while another writes: %d, %v; want 1", name, n, err)
 		}
@@ -51,7 +52,7 @@ func TestUndoneForgets(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for name, ask := range undone(albums) {
+	for name, ask := range undone(t.Context(), albums) {
 		if _, err := ask(); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -78,7 +79,7 @@ func TestUndoneKeepsBack(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if files, err := repos.NewAlbums(between).Unchecked(); err != nil || len(files) != 0 {
+	if files, err := repos.NewAlbums(between).Unchecked(t.Context()); err != nil || len(files) != 0 {
 		t.Errorf("%v %v, want none: it was checked", files, err)
 	}
 }
@@ -91,11 +92,11 @@ func oneTrack() model.Entry {
 }
 
 // undone is what each check has to do, as a number of files or albums.
-func undone(albums *repos.Albums) map[string]func() (int, error) {
+func undone(ctx context.Context, albums *repos.Albums) map[string]func() (int, error) {
 	return map[string]func() (int, error){
-		"Uncut":     func() (int, error) { files, err := albums.Uncut(); return len(files), err },
-		"Unchecked": func() (int, error) { files, err := albums.Unchecked(); return len(files), err },
-		"Unprinted": func() (int, error) { files, err := albums.Unprinted(); return len(files), err },
-		"DueSound":  func() (int, error) { found, err := albums.DueSound(repos.Due{}, 10); return len(found), err },
+		"Uncut":     func() (int, error) { files, err := albums.Uncut(ctx); return len(files), err },
+		"Unchecked": func() (int, error) { files, err := albums.Unchecked(ctx); return len(files), err },
+		"Unprinted": func() (int, error) { files, err := albums.Unprinted(ctx); return len(files), err },
+		"DueSound":  func() (int, error) { found, err := albums.DueSound(ctx, repos.Due{}, 10); return len(found), err },
 	}
 }

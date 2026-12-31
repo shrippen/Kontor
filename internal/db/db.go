@@ -3,6 +3,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"errors"
@@ -18,7 +19,9 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-const pragmas = "_pragma=busy_timeout(5000)&_pragma=journal_mode(wal)&_pragma=synchronous(full)&_pragma=foreign_keys(on)&_txlock=immediate"
+// A write waits a minute for the lock of the writer. Who holds it waits for the disk, and a
+// cheap SSD stalls for many seconds at times; a check that gives up is lost for the night (#428).
+const pragmas = "_pragma=busy_timeout(60000)&_pragma=journal_mode(wal)&_pragma=synchronous(full)&_pragma=foreign_keys(on)&_txlock=immediate"
 
 // Open opens the database, creating it if needed, and brings it up to date.
 func Open(path string) (*sql.DB, error) {
@@ -78,7 +81,12 @@ func migrate(d *sql.DB) error {
 
 // Tx runs fn as one unit: all of it or nothing.
 func Tx(d *sql.DB, fn func(*sql.Tx) error) error {
-	tx, err := d.Begin()
+	return TxWithin(context.Background(), d, fn)
+}
+
+// TxWithin is Tx that ctx ends, also while it waits for the lock of the writer.
+func TxWithin(ctx context.Context, d *sql.DB, fn func(*sql.Tx) error) error {
+	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}

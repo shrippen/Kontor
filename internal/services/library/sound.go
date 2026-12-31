@@ -17,7 +17,7 @@ func (s *Service) CheckSound(ctx context.Context) (checked, damaged int, err err
 	if err := s.Identify(); err != nil {
 		return 0, 0, err
 	}
-	files, err := s.albums.Unchecked()
+	files, err := s.albums.Unchecked(ctx)
 	if err != nil {
 		return 0, 0, err
 	}

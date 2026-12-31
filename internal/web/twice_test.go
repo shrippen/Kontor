@@ -182,7 +182,7 @@ func TestTwiceBetterPage(t *testing.T) {
 // cut marks a file as damaged, as the nightly check would.
 func (w manyWorld) cut(t *testing.T, folder, name string) {
 	t.Helper()
-	files, err := w.albums.Unchecked()
+	files, err := w.albums.Unchecked(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
