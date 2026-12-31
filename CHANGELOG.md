@@ -3,17 +3,27 @@
 Die Release-Notes von Kontor, das Neueste zuerst. Der Abschnitt einer Version ist zugleich der
 Text ihres Releases auf Gitea und GitHub.
 
-## [Unreleased]
+## [0.1.2] — 2026-12-31
 
 ### English
 
+A fix for slow disks: the checks of the night wait longer for a disk that stalls.
+
 #### Fixed
-- When the disk of the database stalls for more than five seconds, the nightly checks no longer give up for the night. Kontor now waits up to a minute.
+- When the disk of the database stalls for more than five seconds, the nightly checks no longer give up for the night. Kontor now waits up to a minute, also when you save something on a page.
+- When Kontor is stopped, it no longer finishes tidying its database first.
+
+[All changes since 0.1.1](https://github.com/shrippen/Kontor/compare/v0.1.1...v0.1.2)
 
 ### Deutsch
 
+Eine Korrektur für langsame Platten: Die nächtlichen Prüfungen warten länger auf eine Platte, die hängt.
+
 #### Behoben
-- Hängt die Platte der Datenbank länger als fünf Sekunden, geben die nächtlichen Prüfungen nicht mehr für die ganze Nacht auf. Kontor wartet jetzt bis zu einer Minute.
+- Hängt die Platte der Datenbank länger als fünf Sekunden, geben die nächtlichen Prüfungen nicht mehr für die ganze Nacht auf. Kontor wartet jetzt bis zu einer Minute, auch wenn du auf einer Seite etwas speicherst.
+- Beim Beenden räumt Kontor seine Datenbank nicht mehr erst zu Ende auf.
+
+[Alle Änderungen seit 0.1.1](https://github.com/shrippen/Kontor/compare/v0.1.1...v0.1.2)
 
 ## [0.1.1] — 2026-12-30
 
