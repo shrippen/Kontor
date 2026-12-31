@@ -23,6 +23,8 @@ Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 - **Beleg:** Einziges Lesen `internal/services/discover/discover.go:128-145`; kein Lauf ohne Quellen `internal/services/discover/discover.go:88-94`; Navidrome nur bei eingeschaltetem „Entdecken“ `cmd/kontor/wireoutside.go:123-143`; Nutzung `internal/services/concerts/artists.go:59-83`; Hinweis `kontor.example.yaml:273-275`.
 
 ### 2. Lange Listen enden auf drei Seiten nach 200 Einträgen, ohne Weiterblättern.
+Behoben: #447
+
 - **Was ist:** Für lange Listen gibt es einen Baustein zum Blättern, und `ARCHITECTURE.md` schreibt ihn vor. Die geänderten MusicBrainz-Einträge, „Neues“ mit „Angekündigt“ und die Ordneransicht (fremde Dateien, leere Ordner) schneiden stattdessen nach 200 ab und nennen nur die Zahl der übrigen.
 - **Was es kostet:** An den 201. Eintrag kommt man auf diesen Seiten erst, wenn vordere erledigt oder ausgeblendet sind. Wer eine neue Liste baut, findet zwei Vorbilder.
 - **Vorschlag:** Diese Seiten auf den Baustein umstellen. Die Probeläufe der Regeln schneiden ebenso ab, dürfen aber so bleiben: Sie zeigen nur eine Vorschau.
