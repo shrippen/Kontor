@@ -43,6 +43,7 @@ type wallPick struct {
 	Only    bool   // only the picked albums are listed
 	Count   int    // picked, over all pages and filters
 	Unseen  int    // of them, not on this page
+	Found   int    // of them, among the filters, over all pages
 	Action  string // address of its forms, with the filters of the wall
 	Start   string // address that shows the buttons, or hides them
 	OnlyAt  string // address that lists the picked alone, or all again
@@ -117,11 +118,11 @@ func onlyAt(params url.Values) string {
 	return "?" + out.Encode()
 }
 
-// pickedAmong counts the picked of the cards shown.
-func pickedAmong(cards []pickedCard) int {
+// pickedAmong counts the picked of these cards.
+func pickedAmong(cards []model.Card, picked map[string]bool) int {
 	n := 0
 	for _, c := range cards {
-		if c.Picked {
+		if picked[c.Folder] {
 			n++
 		}
 	}

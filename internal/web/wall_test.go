@@ -148,6 +148,25 @@ func TestPickedView(t *testing.T) {
 	}
 }
 
+// Nothing picked, nothing to let go. The Shift key is told apart, as a touch
+// screen has none.
+func TestPickHints(t *testing.T) {
+	server, d := wallSite(t, 8)
+
+	const drop = `name="alle" value="weg"`
+	if _, body := get(t, server, "/bibliothek?auswahl=1", "de"); strings.Contains(body, drop) || !strings.Contains(body, `<span class="mouse-only">`) {
+		t.Error("picking without a pick:", body)
+	}
+
+	if err := repos.NewAlbums(d).Pick([]string{"A/000"}); err != nil {
+		t.Fatal(err)
+	}
+	has(t, server, "/bibliothek?auswahl=1", drop)
+	if _, body := get(t, server, "/bibliothek?auswahl=1&q=beta", "de"); strings.Contains(body, drop) {
+		t.Error("nothing of the search is picked, yet it can be let go")
+	}
+}
+
 const searchBox = `document.querySelector("form[data-typing] input[type=search]")`
 
 // typeText types into what has the focus.
@@ -288,7 +307,10 @@ const (
 // the text, nobody can pick "all" of it.
 func TestTypingFails(t *testing.T) {
 	demand(t)
-	server, _ := wallSite(t, 8)
+	server, d := wallSite(t, 8)
+	if err := repos.NewAlbums(d).Pick([]string{"A/000"}); err != nil { // else there is no button to deselect
+		t.Fatal(err)
+	}
 	var down atomic.Bool
 	inner := server.Config.Handler
 	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
