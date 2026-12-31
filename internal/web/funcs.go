@@ -283,11 +283,11 @@ func span(lang i18n.Lang, d time.Duration) string {
 	return number(lang, int(d.Hours())) + " h"
 }
 
-// facetName names a value to filter by: a decade, or a quality or reach of
-// lyrics.
 // genreURL is the wall with the albums of a genre.
 func genreURL(name string) string { return "/bibliothek?" + genreParam + "=" + url.QueryEscape(name) }
 
+// facetName names a value to filter by: a decade, or a quality or reach of
+// lyrics.
 func facetName(lang i18n.Lang, value string) string {
 	if d, err := strconv.Atoi(value); err == nil {
 		return decade(lang, d)
