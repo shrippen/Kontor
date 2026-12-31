@@ -124,7 +124,7 @@ func TestAPIDiscoverEmpty(t *testing.T) {
 	}
 }
 
-// A token is needed, one that only reads is enough, and nothing can be written.
+// A token is needed, one that only reads is enough, and these take no post.
 func TestAPIDiscoverRights(t *testing.T) {
 	w, _ := discoverWorld(t, annID, deezerOnly)
 	secret := tokenOf(t, w)

@@ -9,6 +9,7 @@ Text ihres Releases auf Gitea und GitHub.
 
 #### New
 - Each page names the version of Kontor at its foot. It leads to a new page “About Kontor” with what is new, the source code, where to report bugs, and what Kontor builds on.
+- With a token that may write, the API can watch an artist and hide a suggestion.
 
 #### Fixed
 - With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
@@ -27,6 +28,7 @@ Text ihres Releases auf Gitea und GitHub.
 
 #### Neu
 - Jede Seite nennt unten die Version von Kontor. Sie führt zur neuen Seite „Über Kontor“: was neu ist, Quelltext, wo man Fehler meldet und worauf Kontor aufbaut.
+- Mit einem Token, das schreiben darf, kann die API einen Künstler beobachten und einen Vorschlag ausblenden.
 
 #### Behoben
 - Mit `read_only: true` bieten die Seiten nicht mehr an, Alben umzuziehen, Liedtexte zu schreiben oder eine Vorschau zu erstellen; Kontor würde das ablehnen.

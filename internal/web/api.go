@@ -14,8 +14,8 @@ import (
 
 // The HTTP API (A-13), described in openapi.yaml. It reads what the pages show
 // through the same services, and starts a scan and a search. With a token that
-// may write it also stores a preview and takes a change back (apichange.go). It
-// knows a token alone, no cookie:
+// may write it also stores a preview, takes a change back, watches an artist and
+// hides a suggestion (apichange.go). It knows a token alone, no cookie:
 //
 //	Authorization: Bearer kontor_…
 const (
@@ -66,6 +66,8 @@ func (s *server) apiRoutes() []apiRoute {
 		{http.MethodGet, apiRoot + "/inbox/previews/{id}", s.apiPreview, model.TokenReads},
 		{http.MethodPost, apiRoot + "/inbox/previews/{id}/confirm", s.apiConfirm, model.TokenWrites},
 		{http.MethodPost, apiRoot + "/history/{id}/undo", s.apiUndo, model.TokenWrites},
+		{http.MethodPost, apiRoot + "/watched", s.apiWatch, model.TokenWrites},
+		{http.MethodPost, apiRoot + "/discover/hidden", s.apiHide, model.TokenWrites},
 	}
 }
 

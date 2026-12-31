@@ -4,8 +4,8 @@ info:
   version: "1"
   description: >
     Reads what the pages show, and starts a scan or a search. A token that may
-    write also imports a preview and takes a change back; any other is
-    answered with 403 there. A token is made
+    write also imports a preview, takes a change back, watches an artist and
+    hides a suggestion; any other is answered with 403 there. A token is made
     on the page "Maintenance" under "API access" or with "kontor token new".
     Times are RFC 3339; a time that is not known is left out. A wrong token
     is answered with 401, after several from one sender with 429.
@@ -224,6 +224,56 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /watched:
+    post:
+      summary: Watch an artist; needs a token that may write
+      description: >
+        As the button of a suggestion: new releases are told, nothing is fetched.
+        One watched already stays as it is.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              additionalProperties: false
+              properties:
+                id: { type: string, description: 'artist_id of /discover/artists' }
+                name: { type: string }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/Watched" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /discover/hidden:
+    post:
+      summary: Hide a suggestion for good; needs a token that may write
+      description: >
+        Taken back on the page "Discover". One hidden already is a success.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              additionalProperties: false
+              properties:
+                kind: { type: string, enum: [artist, album] }
+                id: { type: string, description: 'artist_id or release_group_id; "" for an artist without one' }
+                name: { type: string, description: 'name or title; needed for an artist without an ID' }
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/Hidden" } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /books:
     get:
       summary: The audiobooks
@@ -291,6 +341,14 @@ components:
       type: object
       properties:
         queued: { type: boolean }
+    Watched:
+      type: object
+      properties:
+        watched: { type: boolean }
+    Hidden:
+      type: object
+      properties:
+        hidden: { type: boolean }
     Preview:
       type: object
       properties:

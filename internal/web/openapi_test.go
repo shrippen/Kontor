@@ -117,7 +117,7 @@ func TestDescriptionHasFields(t *testing.T) {
 	for name, v := range map[string]any{"Album": apiAlbum{}, "AlbumFull": apiAlbumFull{}, "Track": apiTrack{}, "Folder": apiFolder{},
 		"Release": apiRelease{}, "Change": apiChange{}, "Run": apiRun{}, "Jobs": apiJobs{}, "Job": apiJob{}, "Scan": apiScan{},
 		"Download": apiDownload{}, "News": apiNewsItem{},
-		"Discover": apiDiscoverState{}, "Trouble": apiTrouble{}, "Similar": apiSimilarArtist{}, "Missing": apiMissingAlbum{},
+		"Discover": apiDiscoverState{}, "Trouble": apiTrouble{}, "Watched": apiWatched{}, "Hidden": apiHidden{}, "Similar": apiSimilarArtist{}, "Missing": apiMissingAlbum{},
 		"Preview": apiPreview{}, "Step": apiStep{}, "Tag": apiTag{}, "Book": apiBook{}, "BookFull": apiBookFull{}, "Series": apiSeries{}, "Chapter": apiChapter{},
 		"Health": apiHealthReport{}, "HealthLibrary": apiLibrary{}, "Place": apiPlace{}, "Disk": apiDisk{}, "Unchecked": apiUnchecked{},
 		"Trash": apiTrash{}, "Service": apiService{}, "Copies": apiCopies{}} {
