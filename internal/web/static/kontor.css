@@ -86,9 +86,14 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .series-shelf .cover-cell{width:10.5rem}.series-shelf .cover-cell>.cover{width:auto}
 @media(max-width:640px){
   .series-shelf .cover-cell{width:calc(50% - .5rem)}
-  :is(.news-wall,.work-acts) .btn-accent{padding-inline:.6rem}:is(.news-wall,.work-acts) .btn-quiet{padding-inline:.1rem;letter-spacing:.04em}
+  :is(.news-wall,.work-acts) .btn:not(.btn-quiet){padding-inline:.6rem}:is(.news-wall,.work-acts) .btn-quiet{padding-inline:.1rem;letter-spacing:.04em}
 }
-.h-label+:is(.cover-wall,.stack){margin-top:.9rem}
+.h-label+:is(.cover-wall,.stack,.empty){margin-top:.9rem}.h-label+.chart-wrap{margin-top:.5rem}
+/* What follows a text or a table keeps clear of it, a section of the one before. */
+:not(.stack,.btn-row,.empty)>p+:is(.table-wrap,.btn),.entry-options+.field{margin-top:.8rem}
+.cols+.h-label{margin-top:2rem}:not(.stack)>:is(.fold+section,section+.fold){margin-top:1.6rem}
+:is(#bereit,#deins){margin-block:1.6rem}
+legend.h-label{width:100%;margin-bottom:.7rem}
 .cover-cell .pill,.table .pill,.reasons .pill{white-space:normal;overflow-wrap:anywhere}
 .cover-cell>.btn-row{margin-top:.5rem}.cover-cell>p{margin:.5rem 0 0}.cover-cell[id]{scroll-margin-top:5rem}
 .watch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
@@ -125,7 +130,7 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .health-disk{min-width:0}
 .health-report{white-space:pre-line}
 .rules-example{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:1.4rem;align-items:center}
-.rules-example h2{margin:0 0 .6rem;overflow-wrap:anywhere}.rules-example .kv>dd{font-size:1rem}.rules-example .h-label{margin:0 0 .3rem}
+.rules-example h2{font-family:var(--font-heading);margin:0 0 .6rem;overflow-wrap:anywhere}.rules-example .kv>dd{font-size:1rem}.rules-example .h-label{margin:0 0 .3rem}
 @media(max-width:640px){.rules-example{grid-template-columns:minmax(0,1fr)}.rules-example>.cover-art{width:7rem}.rules-example .kv{grid-template-columns:minmax(0,1fr)}}
 .revised .btn-row{gap:0}
 @media(min-width:641px){.revised td:last-child{width:1%}.revised .btn-row{flex-wrap:nowrap}}
@@ -148,6 +153,8 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .history-day{margin-top:1.8rem}
 .history-list{list-style:none;margin:.5rem 0 0;padding:0}
 .history-list>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.3rem 1rem;align-items:center;padding:.6rem 0;border-top:1px solid var(--bg2);overflow-wrap:anywhere}
+/* The line below the day is that of its first row. */
+.h-label+.history-list{margin-top:0}.h-label+.history-list>li:first-child{border-top:0}
 .history-list>li:has(>div>.fold[open]){align-items:start}
 .history-list small{display:block;color:var(--fg2)}
 .history-list .fold{margin:0}
@@ -186,7 +193,7 @@ main:has(input[name=pick]:checked) .inbox-many{display:flex}
 /* In a list fetched to listen to, the button's column is only as wide as it. */
 [data-sounds] td:first-child:has(>.btn:only-child){width:1%}
 td.num:has(>[data-play]){white-space:nowrap}
-@media(max-width:640px){.btn[data-play]{margin:-.35rem -.25rem}}
+@media(max-width:640px){.btn[data-play]{margin:-.35rem -.25rem}.is-tight>.btn[data-play]{margin-inline:-.4rem}}
 /* Buttons with text keep apart; as cards, the two versions stand side by side. */
 :is(.btn-row,.versions) .btn[data-play]{margin:0}
 @media(max-width:640px){

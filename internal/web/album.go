@@ -70,6 +70,7 @@ type albumData struct {
 	Tab    string
 	Tabs   []string
 	Track  int    // the track whose lyrics show, from 0
+	Heads  []disc // per track the disc that begins with it
 	Artist string // MusicBrainz ID of the album artist, or ""
 	Lyrics []line
 	Unread string // the file of lyrics whose kind Kontor does not read
@@ -114,6 +115,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Track, data.Artist = track, albumArtist(entry)
 	data.Queue = soundsOf(entry)
+	data.Heads = discHeads(entry.Tracks)
 
 	if len(entry.Tracks) > 0 && data.Tab == lyricsTab {
 		draft, err := s.Lyrics.Draft(entry.Album.Folder, entry.Tracks[track].Name)
@@ -232,6 +234,35 @@ func severalIn(tracks []model.TrackRow) map[string]bool {
 		for name, values := range track.Tags {
 			out[name] = out[name] || len(values) > 1
 		}
+	}
+	return out
+}
+
+// disc is the head above the tracks of a disc.
+type disc struct {
+	Number int
+	Name   string // "" if it has none
+}
+
+// discHeads gives each track the disc that begins with it, the others and the
+// tracks of an album of one disc none (Number 0). A file without tags, as it
+// cannot be read, is of no known disc.
+func discHeads(tracks []model.TrackRow) []disc {
+	out := make([]disc, len(tracks))
+	if !slices.ContainsFunc(tracks, func(t model.TrackRow) bool { return t.Disc > 1 }) {
+		return out
+	}
+
+	head := &disc{}
+	for i, t := range tracks {
+		if t.Problem != "" && t.Disc == 0 {
+			continue
+		}
+		if number := max(t.Disc, 1); number != head.Number {
+			head = &out[i]
+			head.Number = number
+		}
+		head.Name = cmp.Or(head.Name, strings.Join(t.Tags[model.TagDiscSubtitle], " · "))
 	}
 	return out
 }

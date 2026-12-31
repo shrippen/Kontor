@@ -98,8 +98,8 @@ func TestShelfNames(t *testing.T) {
 	}
 
 	for lang, want := range map[string][]string{
-		"de": {`title="Sea" aria-label="Sea"`, `title="Tide" aria-label="Tide"`, "1 Album · 1 Hörbuch<", "1990: 1 Album zeigen"},
-		"en": {`title="Sea" aria-label="Sea"`, "1 album · 1 audiobook<", "1990: show 1 album\""},
+		"de": {`title="Sea" aria-label="Sea"`, `title="Tide" aria-label="Tide"`, "1 Album · 1 Hörbuch<", "1990er: 1 Album zeigen"},
+		"en": {`title="Sea" aria-label="Sea"`, "1 album · 1 audiobook<", "1990s: show 1 album\""},
 	} {
 		_, body := get(t, server, "/", lang)
 		for _, part := range want {

@@ -50,6 +50,11 @@ type growthChart struct {
 	First, Middle, Last                string
 }
 
+// Any says whether some month has an album: else there is nothing to draw.
+func (g growthChart) Any() bool {
+	return slices.ContainsFunc(g.Bars, func(m monthBar) bool { return m.Count > 0 })
+}
+
 type monthBar struct {
 	library.Tally
 	Slot, X, Y, Height int

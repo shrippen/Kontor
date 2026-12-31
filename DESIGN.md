@@ -22,7 +22,7 @@ der Albumseite leuchtet das Cover den Kopf aus.
 
 1. **Ein Satz pro Abschnitt.** Alles Weitere klappt unter „Gut zu wissen“ auf. Was vor Schaden
    schützt, steht zusätzlich in der Rückfrage.
-2. **Oben steht, was du tun kannst,** mit einem gelben Knopf je Abschnitt. Seltenes liegt unter „Mehr“.
+2. **Oben steht, was du tun kannst,** mit einem gelben Knopf je Abschnitt; was sich je Zeile oder Cover wiederholt, ist nie gelb. Eine aufgeklappte Zeile zählt als Abschnitt. Seltenes liegt unter „Mehr“.
 3. **Zustände sind kurze Etiketten** („Autor fehlt“), die Erklärung steht erst beim Eintrag.
 4. **Alt → neu statt technischer Pfade,** der neue Teil hervorgehoben: `Eingang/…`, nie `inbox:…`.
 5. **Leere Seiten** sagen in einem Satz, was hier erscheinen wird, und bieten den nächsten Schritt an.
@@ -55,6 +55,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `move` | Alt → neu, der neue Teil hervorgehoben | `.diff` |
 | `unread` | Nicht ganz gelesene Alben oder Bücher, mit Link | `.fold` |
 | `unknown` | Statt „nichts da“, solange die Musik nicht ganz bekannt ist | `.empty` |
+| `disc-head` | Überschrift über den Titeln einer CD | `.group-row` |
 | `menu-item` | Menüpunkt mit Zahl | `.count` |
 | `looks` | Umschalter, wie eine Liste gezeigt wird: Cover oder Liste, einzeln oder nach Reihe | `.seg` |
 | `player` | Leiste unten, die beim Blättern weiterspielt; über dem Menü des Handys; unsichtbar, bis etwas spielt | `.player-bar`, `.btn`, `.range`, `.media-icon` |
@@ -72,7 +73,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 |---|---|
 | **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal |
 | **Musik** | Coverwand oder Liste mit kleinem Cover, Filter mit Anzahl, Suche beim Tippen, Sortieren sofort, Auswahl mit Sammelaktionen und eigener Ansicht „Ausgewählt“ |
-| **Album** | „Album abspielen“ im Kopf, je Titel ein Abspielknopf; Titel (Künstler nur bei Samplern) · Lyrics (Zeilen mit Zeiten, ein Klick spielt ab dort, die laufende ist markiert) · Tags (gemeinsame einmal, abweichende je Titel) · Dateien · Verlauf; „Tags ändern“ im Kopf |
+| **Album** | „Album abspielen“ im Kopf, je Titel ein Abspielknopf; Titel (Künstler nur bei Samplern, bei mehreren CDs eine Überschrift je CD) · Lyrics (Zeilen mit Zeiten, ein Klick spielt ab dort, die laufende ist markiert) · Tags (gemeinsame einmal, abweichende je Titel) · Dateien · Verlauf; „Tags ändern“ im Kopf |
 | **Tags ändern** | Ganzes Album, darunter eine Zeile je Titel. Vorschau: was bei allen gleich ist, einmal; der Rest je Titel |
 | **Cover** | Bilder nebeneinander mit Quelle, Maßen und Größe; wählen, Vorschau, schreiben, „Rückgängig“. Bei mehreren CDs je CD eine Wahl |
 | **Künstlerbild** | Wie „Cover“, für ein Bild; erreichbar von der Seite des Künstlers |

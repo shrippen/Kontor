@@ -13,6 +13,9 @@ Text ihres Releases auf Gitea und GitHub.
 - With a token that may write, the API can watch an artist and hide a suggestion.
 
 #### Fixed
+- Albums of several discs list their tracks under a head for each disc, with its name if it has one, instead of numbers like “2.1”.
+- Tidier pages: heads of number columns match the others, numbers no longer take a third of a table, rows with a play button are level, headings keep clear of the text above, and each section has one yellow button.
+- “Statistics” shows no empty chart when no album has a date added.
 - Pages open faster on the first visit: style sheets and scripts go out packed, about a quarter of their size.
 - The folders of the library are shown 200 at a time; with thousands of artists the page was endless.
 - With a large library, tag rules are tried faster.
@@ -54,6 +57,9 @@ Text ihres Releases auf Gitea und GitHub.
 - Mit einem Token, das schreiben darf, kann die API einen Künstler beobachten und einen Vorschlag ausblenden.
 
 #### Behoben
+- Alben mit mehreren CDs zeigen ihre Titel unter einer Überschrift je CD, mit deren Namen, wenn sie einen hat, statt mit Nummern wie „2.1“.
+- Aufgeräumtere Seiten: Köpfe von Zahlenspalten passen zu den anderen, Nummern nehmen nicht mehr ein Drittel der Tabelle ein, Zeilen mit Abspielknopf stehen gerade, Überschriften halten Abstand, und jeder Abschnitt hat einen gelben Knopf.
+- „Auswertung“ zeigt kein leeres Diagramm mehr, wenn kein Album ein Aufnahmedatum hat.
 - Beim ersten Besuch öffnen sich Seiten schneller: Gestaltung und Skripte gehen gepackt raus, gut ein Viertel so groß.
 - Die Ordner der Bibliothek erscheinen in Seiten zu 200; bei Tausenden Künstlern war die Seite endlos.
 - Tag-Regeln lassen sich bei großer Bibliothek schneller ausprobieren.

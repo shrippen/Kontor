@@ -90,7 +90,7 @@ func TestArtistPages(t *testing.T) {
 	shows("/neues", "Open Sea", "release-group/"+groupID(4))
 	shows("/neues/angekuendigt", "Far Shore")
 	shows("/neues/beobachtet", "Nicht mehr beobachten", "Jetzt fragen")
-	shows("/kuenstler/"+annID, "vorhanden 1 von 3", "Old Fog", `href="/album/Ann/One"`, "fehlt")
+	shows("/kuenstler/"+annID, "1 von 3 vorhanden", "Old Fog", `href="/album/Ann/One"`, "fehlt")
 	shows("/kuenstler/"+boID, "Diskografie laden", "Beobachten")
 
 	form("/kuenstler/ausblenden", url.Values{"id": {groupID(4)}}, http.StatusSeeOther)

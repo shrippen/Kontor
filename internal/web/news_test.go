@@ -155,8 +155,8 @@ func TestDiscographyWall(t *testing.T) {
 	page := "/kuenstler/" + annID
 	holds(t, server, page, `href="/album/Ann/One"`, `src="/cover/Ann/One"`, `<span class="sr-only">vorhanden</span>`,
 		`<a class="cover is-missing" href="https://musicbrainz.org/release-group/`+groupID(2)+`"`, "<em>fehlt</em>", "<em>angekündigt</em>",
-		`aria-current="true">Alles</a>`, `<a href="?ansicht=fehlt">Nur Fehlendes</a>`, "vorhanden 1 von 4")
-	holds(t, server, page+"?ansicht=fehlt", "!/album/Ann/One", "Old Fog", `aria-current="true">Nur Fehlendes</a>`, "vorhanden 1 von 4", "!Nichts fehlt")
+		`aria-current="true">Alles</a>`, `<a href="?ansicht=fehlt">Nur Fehlendes</a>`, "1 von 4 vorhanden")
+	holds(t, server, page+"?ansicht=fehlt", "!/album/Ann/One", "Old Fog", `aria-current="true">Nur Fehlendes</a>`, "1 von 4 vorhanden", "!Nichts fehlt")
 
 	one := []model.ReleaseGroup{{ID: groupID(1), Title: "One", Type: "Album", FirstDate: "2020-02"}}
 	for list, want := range map[model.ListState]string{model.ListWhole: "Nichts fehlt.", model.ListCut: "!Nichts fehlt."} {

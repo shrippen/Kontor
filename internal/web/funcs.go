@@ -104,6 +104,7 @@ var funcs = template.FuncMap{
 	"format":      formatName,
 	"rest":        func(items []string) []string { return items[1:] },
 	"decade":      decade,
+	"typeName":    typeName,
 	"parts":       func(path string) []string { return strings.Split(path, "/") },
 	"percent":     percent,
 	"pill":        pill,
@@ -203,12 +204,12 @@ func day(lang i18n.Lang, date string) string {
 	return strings.Join(parts, ".")
 }
 
-// decade names a board of the shelf: "1990", or "no year".
+// decade names a board of the shelf: "1990er", "1990s", or "no year".
 func decade(lang i18n.Lang, d int) string {
 	if d < 0 {
 		return i18n.T(lang, "shelf.noyear")
 	}
-	return strconv.Itoa(d)
+	return i18n.T(lang, "shelf.years", strconv.Itoa(d))
 }
 
 // coverPath is the address of an album's cover.

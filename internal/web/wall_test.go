@@ -71,7 +71,7 @@ func TestFacetCounts(t *testing.T) {
 	}
 
 	_, body := get(t, server, "/bibliothek?q=alpha", "de")
-	if !strings.Contains(body, "jahrzehnt=1990&amp;q=alpha\">1990<small>6</small>") {
+	if !strings.Contains(body, "jahrzehnt=1990&amp;q=alpha\">1990er<small>6</small>") {
 		t.Error("the search does not count:", body)
 	}
 }

@@ -18,14 +18,14 @@
 {{if .Search}}<form class="btn-row" method="post" action="/liedtexte-suchen/{{path $a.Folder}}"><button class="btn {{if .Found}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "lyrics.search"}}</button></form>{{end}}
 
 <div class="table-wrap"><table class="table cards-sm">
-<thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "col.title"}}</th><th>{{t $l "wall.words"}}</th><th></th></tr></thead><tbody>
-{{range .Rows}}<tr><td class="num">{{if gt .Track.Disc 1}}{{.Track.Disc}}.{{end}}{{.Track.Number}}</td><td data-label="{{t $l "col.title"}}">{{or .Track.Title .Track.Name}}</td>
+<thead><tr><th class="num is-tight">{{t $l "col.no"}}</th><th>{{t $l "col.title"}}</th><th>{{t $l "wall.words"}}</th><th></th></tr></thead><tbody>
+{{range $i, $row := .Rows}}{{with $row}}{{template "disc-head" (list $l (index $.Data.Heads $i) 4)}}<tr><td class="num is-tight">{{.Track.Number}}</td><td data-label="{{t $l "col.title"}}">{{or .Track.Title .Track.Name}}</td>
   <td data-label="{{t $l "wall.words"}}">{{if .Silent}}<span class="pill" data-state="ok">{{t $l "lyrics.3"}}</span>{{else if .Side}}{{t $l (print "lyrics." .Track.Lyrics)}} <code>{{.Side}}</code>{{else if .Track.Lyrics}}{{t $l "lyrics.tag"}}{{else if and .Found (not .Found.Lyric.Text)}}{{t $l "lyrics.none"}}{{else}}–{{end}}{{with .Found}}{{if .Failed}} <span class="sub">{{t $l "lyrics.failed" .Failed}}</span>{{end}}{{end}}</td>
   <td><div class="btn-row">
     {{if and (not .Silent) (not .Side) (not .Track.Problem)}}<form method="post" action="/liedtexte-suchen/{{path $a.Folder}}"><input type="hidden" name="datei" value="{{.Track.Name}}"><button class="btn btn-quiet btn-sm">{{t $l "lyrics.search.one"}}<span class="sr-only">: {{or .Track.Title .Track.Name}}</span></button></form>{{end}}
     {{if not .Track.Problem}}<a class="btn btn-quiet btn-sm" href="{{textURL $a.Folder .Track.Name}}">{{t $l "lyrics.edit"}}<span class="sr-only">: {{or .Track.Title .Track.Name}}</span></a>{{end}}
     <form method="post" action="/liedtexte-instrumental/{{path $a.Folder}}"><input type="hidden" name="datei" value="{{.Track.Name}}">{{if .Marked}}<button class="btn btn-quiet btn-sm">{{t $l "lyrics.sung"}}<span class="sr-only">: {{or .Track.Title .Track.Name}}</span></button>{{else}}<input type="hidden" name="instrumental" value="1"><button class="btn btn-quiet btn-sm">{{t $l "lyrics.3"}}<span class="sr-only">: {{or .Track.Title .Track.Name}}</span></button>{{end}}</form>
-  </div></td></tr>{{end}}
+  </div></td></tr>{{end}}{{end}}
 </tbody></table></div>
 
 <div class="btn-row">
