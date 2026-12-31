@@ -21,7 +21,54 @@ type careAct struct {
 }
 
 // acting says what can be done now.
-type acting struct{ loud, rename bool }
+type acting struct{ rename bool }
+
+// findingField in the address is the finding the album was in: the page leads on
+// in it, and once the album has left it, says so.
+const findingField = "fund"
+
+// withFinding adds the finding to an address, "" adds none.
+func withFinding(address string, kind model.HintKind) string {
+	if kind == "" {
+		return address
+	}
+	sign := "?"
+	if strings.Contains(address, "?") {
+		sign = "&"
+	}
+	return address + sign + url.Values{findingField: {string(kind)}}.Encode()
+}
+
+// findingOf is the finding a form or an address names, if it is one of kinds.
+func findingOf(values url.Values, kinds ...model.HintKind) model.HintKind {
+	if kind := model.HintKind(values.Get(findingField)); slices.Contains(kinds, kind) {
+		return kind
+	}
+	return ""
+}
+
+// left is the finding once nothing of it is to be done on the page of the album.
+func left(todo int, kind model.HintKind) model.HintKind {
+	if todo > 0 {
+		return ""
+	}
+	return kind
+}
+
+// heldIn is the finding a write may take the album out of, asked before it: the
+// one it came from, else the first that holds it, "" for none.
+func (s *server) heldIn(folder string, from model.HintKind, kinds ...model.HintKind) model.HintKind {
+	hints, err := s.Library.Hints()
+	if err != nil {
+		return "" // the page does without what follows
+	}
+	for _, kind := range append([]model.HintKind{from}, kinds...) {
+		if _, holds := followers(hints, kind, folder); holds {
+			return kind
+		}
+	}
+	return ""
+}
 
 // tagHints are the findings dealt with by the tags.
 var tagHints = []model.HintKind{model.HintYear, model.HintNoPath}
@@ -40,12 +87,6 @@ var careActs = map[model.HintKind]func(*model.Hint, acting) *careAct{
 			return nil
 		}
 		return &careAct{Word: "upkeep.act.ending", URL: endingPath, Post: true, Field: "album", Value: h.Card.Folder}
-	},
-	model.HintLoudness: func(h *model.Hint, can acting) *careAct {
-		if !can.loud {
-			return nil
-		}
-		return &careAct{Word: "upkeep.act.loud", URL: loudPath, Post: true, Field: folderField, Value: h.Card.Folder}
 	},
 	model.HintYear:   fixTags,
 	model.HintNoPath: fixTags,
@@ -78,10 +119,11 @@ func carePage(kind model.HintKind, card model.Card) string {
 	case model.HintPlain:
 		return plainPath + "?album=" + url.QueryEscape(card.Folder)
 	}
+	// Two findings lead there: which one is gone on with, the address says.
 	if card.ReleaseID != "" {
-		return compareURL(card.Folder)
+		return withFinding(compareURL(card.Folder), kind)
 	}
-	return editURL(card.Folder)
+	return withFinding(editURL(card.Folder), kind)
 }
 
 // actsOf are the acts of the rows listed, by folder; nil if none has one.
@@ -90,7 +132,7 @@ func (s *server) actsOf(kind model.HintKind, rows []*model.Hint) (map[string]*ca
 	if act == nil || len(rows) == 0 {
 		return nil, nil
 	}
-	can := acting{loud: s.AlbumCare.CanLoud()}
+	var can acting
 	if kind == model.HintEnding {
 		edit, err := s.Library.Editing(rows[0].Card.Folder)
 		if err != nil {
@@ -125,34 +167,28 @@ type careNext struct {
 // List is the finding in the maintenance.
 func (n careNext) List() string { return "/wartung?art=" + string(n.Kind) + "#liste" }
 
-// nextCare tells what follows an album in the first of these findings that
-// holds it; done says the page has dealt with it, which counts only if no
-// finding holds it any more. nil: nothing to say. In the order of the list, by
-// folder, the next is the first after it, at the end the first.
-func (s *server) nextCare(folder string, done bool, kinds ...model.HintKind) (*careNext, error) {
+// nextCare tells what follows an album in its finding: the one it came from,
+// which may be behind it now, else the first of kinds that holds it. nil:
+// nothing to say. In the order of the list, by folder, the next is the first
+// after it, at the end the first.
+func (s *server) nextCare(folder string, from model.HintKind, kinds ...model.HintKind) (*careNext, error) {
 	hints, err := s.Library.Hints()
 	if err != nil {
 		return nil, err
 	}
-
-	var fallback *careNext
-	for _, kind := range kinds {
-		next, holds := followers(hints, kind, folder)
-		if holds && next.Card != nil {
+	if from != "" {
+		if next, holds := followers(hints, from, folder); !holds {
+			next.Done = true
 			return next, nil
 		}
-		if holds {
-			return nil, nil // nothing after it, and it is not done
-		}
-		if fallback == nil || fallback.Card == nil && next.Card != nil {
-			fallback = next
+	}
+
+	for _, kind := range append([]model.HintKind{from}, kinds...) {
+		if next, holds := followers(hints, kind, folder); holds && next.Card != nil {
+			return next, nil
 		}
 	}
-	if !done {
-		return nil, nil
-	}
-	fallback.Done = true
-	return fallback, nil
+	return nil, nil
 }
 
 // followers is the finding without this album, and whether it held it.

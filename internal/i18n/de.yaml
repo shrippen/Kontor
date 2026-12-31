@@ -805,7 +805,6 @@ upkeep.convert: Wird .lrc
 upkeep.spare: Überflüssig
 upkeep.act: Aktion
 upkeep.act.ending: Endung berichtigen
-upkeep.act.loud: Lautheit berechnen
 upkeep.act.plain: In .lrc umwandeln
 care.next: "%s: noch %s. Nächstes:"
 care.next.last: "Kein weiteres Album: %s"

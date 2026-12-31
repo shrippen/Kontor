@@ -805,7 +805,6 @@ upkeep.convert: Becomes .lrc
 upkeep.spare: Spare
 upkeep.act: Action
 upkeep.act.ending: Correct ending
-upkeep.act.loud: Compute loudness
 upkeep.act.plain: Convert to .lrc
 care.next: "%s: %s left. Next:"
 care.next.last: "No further album: %s"

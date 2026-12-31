@@ -63,8 +63,8 @@ func TestUpkeepActs(t *testing.T) {
 		"cover": {`action="/albumcover-suchen/` + inPath(firstAlbum) + `"`, `action="/albumcover-suchen/` + inPath(thirdAlbum) + `"`,
 			`>Cover suchen<span class="sr-only"> ` + firstAlbum + `</span></button>`},
 		"nolyrics": {`action="/liedtexte-suchen/` + inPath(firstAlbum) + `"`, `>Liedtexte suchen<span`},
-		"year": {`href="/abgleich/` + inPath(secondAlbum) + `">Mit MusicBrainz abgleichen<span`,
-			`href="/tags/` + inPath(firstAlbum) + `">Tags ändern<span`},
+		"year": {`href="/abgleich/` + inPath(secondAlbum) + `?fund=year">Mit MusicBrainz abgleichen<span`,
+			`href="/tags/` + inPath(firstAlbum) + `?fund=year">Tags ändern<span`},
 	} {
 		_, body := get(t, server, "/wartung?art="+kind, "de")
 		body = html.UnescapeString(body)
@@ -107,9 +107,37 @@ func TestUpkeepActEnding(t *testing.T) {
 }
 
 // Loudness of one album is asked right in the list.
+// One run measures at a time: a button per album would drop the one before.
 func TestUpkeepActLoudness(t *testing.T) {
 	server, _ := loudSite(t)
-	has(t, server, "/wartung?art=loudness", `name="folder" value="Ann/Fog"><button class="btn btn-outline btn-sm">Lautheit berechnen<span`)
+	has(t, server, "/wartung?art=loudness", `name="alle" value="1"`)
+	if _, body := get(t, server, "/wartung?art=loudness", "de"); strings.Contains(body, `name="folder" value="Ann/Fog"`) {
+		t.Error("a button for one album")
+	}
+}
+
+// An album in two findings goes on in the one it came from.
+func TestCareNextTwoFindings(t *testing.T) {
+	server, _, _ := editServer(t, func(dir string) {
+		for folder, tags := range map[string]model.Tags{"A": {}, "B": {"DATE": {"1999"}}, "D": {"ALBUMARTIST": {"Ann"}}} {
+			tags["ALBUM"], tags["TITLE"] = []string{folder}, []string{"One"}
+			testkit.Audio(t, filepath.Join(dir, "../../Zoe", folder, "1.flac"), tags)
+		}
+	})
+
+	has(t, server, "/wartung?art=nopath", `href="/tags/Zoe/A?fund=nopath"`)
+	if line := told(t, server, "/tags/Zoe/A?fund=nopath"); !strings.Contains(line, `href="/tags/Zoe/B?fund=nopath"`) {
+		t.Errorf("came from the path: %q", line)
+	}
+	if line := told(t, server, "/tags/Zoe/A?fund=year"); !strings.Contains(line, `href="/tags/Zoe/D?fund=year"`) {
+		t.Errorf("came from the year: %q", line)
+	}
+	if line := told(t, server, "/albumcover/Zoe/A"); !strings.Contains(line, "Kein Cover") {
+		t.Errorf("no cover: %q", line)
+	}
+	if line := told(t, server, "/tags/Zoe/D?fund=nopath"); !strings.Contains(line, "btn-accent") {
+		t.Errorf("out of the finding it came from: %q", line)
+	}
 }
 
 // The next album is the one after this in the finding, at its end the first.
@@ -119,8 +147,8 @@ func TestCareNext(t *testing.T) {
 		"cover":   {"/albumcover/" + inPath(firstAlbum), "/albumcover/" + inPath(secondAlbum)},
 		"wrap":    {"/albumcover/" + inPath(thirdAlbum), "/albumcover/" + inPath(firstAlbum)},
 		"lyrics":  {"/liedtexte/" + inPath(secondAlbum), "/liedtexte/" + inPath(thirdAlbum)},
-		"compare": {"/abgleich/" + inPath(secondAlbum), "/tags/" + inPath(thirdAlbum)},
-		"tags":    {"/tags/" + inPath(firstAlbum), "/abgleich/" + inPath(secondAlbum)},
+		"compare": {"/abgleich/" + inPath(secondAlbum), "/tags/" + inPath(thirdAlbum) + "?fund=year"},
+		"tags":    {"/tags/" + inPath(firstAlbum), "/abgleich/" + inPath(secondAlbum) + "?fund=year"},
 	} {
 		line := told(t, server, c.page)
 		if !strings.Contains(line, "noch 2. Nächstes:") || !strings.Contains(line, `href="`+html.UnescapeString(c.next)+`"`) {
@@ -238,7 +266,7 @@ func TestCareNextAfterTags(t *testing.T) {
 	body = settled(t, server, at)
 
 	line := html.UnescapeString(careLine.FindString(body))
-	if !strings.Contains(line, "noch 1. Nächstes:") || !strings.Contains(line, `class="btn btn-accent btn-sm" href="/tags/Zoe/Tide"`) {
+	if !strings.Contains(line, "noch 1. Nächstes:") || !strings.Contains(line, `class="btn btn-accent btn-sm" href="/tags/Zoe/Tide?fund=`) {
 		t.Errorf("done: %q at %s", line, at)
 	}
 	if n := strings.Count(body, "btn-accent"); n != 1 {

@@ -18,13 +18,13 @@
 {{with .Edit.Summary.Apart}}<section><h2 class="h-label">{{t $l "edit.tracks"}}</h2>
   <div class="table-wrap"><table class="table diff cards-sm"><thead><tr><th>{{t $l "folders.file"}}</th>{{template "diff-head" $l}}</tr></thead><tbody>{{range $step := .}}{{range .Tags}}<tr><td data-label="{{t $l "folders.file"}}">{{base $step.To}}</td>{{template "diff-tag" (list $l .)}}</tr>{{end}}{{end}}</tbody></table></div></section>{{end}}
 <p class="sub">{{t $l "edit.originals" (num $l .Edit.Originals)}} {{t $l "edit.undo"}}</p>
-<form class="btn-row" method="post" action="/tags-schreiben/{{path .Album.Folder}}"><input type="hidden" name="change" value="{{.Edit.Planned}}">
+<form class="btn-row" method="post" action="/tags-schreiben/{{path .Album.Folder}}"><input type="hidden" name="change" value="{{.Edit.Planned}}">{{with .From}}<input type="hidden" name="fund" value="{{.}}">{{end}}
   <button class="btn btn-accent btn-sm">{{t $l "edit.write"}}</button>
   <a class="btn btn-outline btn-sm" href="{{editURL .Album.Folder}}?neu">{{t $l "edit.again"}}</a></form>
 {{else}}
 <p class="sub">{{t $l "edit.hint"}}</p>
 {{template "know" (list $l (t $l "edit.about") (t $l "edit.more.values") (t $l "edit.more.empty"))}}
-<form class="stack" method="post" action="{{editURL .Album.Folder}}"><input type="hidden" name="stand" value="{{$f.Stamp}}">
+<form class="stack" method="post" action="{{editURL .Album.Folder}}">{{with .From}}<input type="hidden" name="fund" value="{{.}}">{{end}}<input type="hidden" name="stand" value="{{$f.Stamp}}">
   <h2 class="h-label">{{t $l "edit.album"}}</h2>
   <div class="edit-grid">{{range $f.Fields}}{{template "edit-field" (list $l . (t $l "edit.mixed") (t $l "edit.clear"))}}{{end}}</div>
   {{if $f.More}}<details class="fold"><summary>{{t $l "edit.more" (num $l (len $f.More))}}</summary><div class="edit-grid">{{range $f.More}}{{template "edit-field" (list $l . (t $l "edit.mixed") (t $l "edit.clear"))}}{{end}}</div></details>{{end}}

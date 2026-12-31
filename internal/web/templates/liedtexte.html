@@ -4,7 +4,7 @@
 <div class="stack">
 {{template "care-next" (list $l .Care)}}
 {{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
-{{if .Waiting}}{{template "await" (list $l (t $l "lyrics.waiting") (lyricsURL $a.Folder))}}{{end}}
+{{if .Waiting}}{{template "await" (list $l (t $l "lyrics.waiting") .Self)}}{{end}}
 {{if .Unticked}}<p class="callout callout-warn">{{t $l "compare.nothing"}}</p>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}
 

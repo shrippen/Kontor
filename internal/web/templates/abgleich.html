@@ -1,4 +1,4 @@
-{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$fetch := print "/abgleich-holen/" (path .Album.Folder)}}{{$guard := print "/abgleich-schutz/" (path .Album.Folder)}}
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$fetch := withFinding (print "/abgleich-holen/" (path .Album.Folder)) .From}}{{$guard := withFinding (print "/abgleich-schutz/" (path .Album.Folder)) .From}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "compare.title"}}</h1>
 <p class="sub"><a href="{{albumURL .Album.Folder}}">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a></p></div></div>
 <div class="stack">
@@ -9,7 +9,7 @@
 {{if and .Differ .Pickable .Can}}<button class="sr-only" form="wahl" tabindex="-1" aria-hidden="true">{{t $l "edit.ask"}}</button>{{end}}
 {{if .Kept}}<section><h2 class="h-label">{{t $l "compare.kept.title"}}</h2><div class="btn-row">{{range .Kept}}<span>{{tagLabel $l .}} {{template "compare-guard" (list $l . true $guard)}}</span>{{end}}</div></section>{{end}}
 {{if not (and .Differ (not .Waiting) .ReleaseID (not .Unfit))}}<form id="wahl" method="post" action="{{$guard}}"></form>{{end}}
-{{if .Waiting}}{{template "await" (list $l (t $l "compare.waiting") (compareURL .Album.Folder))}}
+{{if .Waiting}}{{template "await" (list $l (t $l "compare.waiting") .Self)}}
 {{else if .ReleaseID}}
 <p class="sub"><a href="{{mbURL "release" .ReleaseID}}" rel="noreferrer">{{t $l "compare.entry"}}</a> · {{t $l "watch.asked" (when $l .Asked)}}</p>
 {{if .Unfit}}<p class="callout callout-warn">{{t $l "compare.unfit"}}</p>
@@ -17,7 +17,7 @@
 {{if .Empty}}<p class="callout">{{t $l "compare.nothing"}}</p>{{end}}
 {{if .Lacking}}<p class="sub">{{t $l "compare.lacking" (num $l .Lacking)}}</p>{{end}}
 {{if .Differ}}{{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{end}}
-<form id="wahl" class="stack" method="post" action="{{compareURL .Album.Folder}}">{{if .Can}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
+<form id="wahl" class="stack" method="post" action="{{compareURL .Album.Folder}}">{{with .From}}<input type="hidden" name="fund" value="{{.}}">{{end}}{{if .Can}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
   <div class="table-wrap"><table class="table diff cards-sm">
     <thead><tr><th>{{t $l "compare.take"}}</th><th>{{t $l "col.tag"}}</th><th>{{t $l "edit.was"}}</th><th>{{t $l "edit.will"}}</th><th><span class="sr-only">{{t $l "compare.guard"}}</span></th></tr></thead>
     <tbody>{{range .Differ}}<tr><td data-label="{{t $l "compare.take"}}">{{if .Kept -}}

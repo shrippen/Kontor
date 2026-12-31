@@ -65,7 +65,7 @@ func (s *server) endingPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Some = slices.ContainsFunc(ending.Files, func(f model.Misnamed) bool { return f.Format.Renamable() })
 	if !ending.Waiting {
-		if data.Care, err = s.nextCare(folder, len(ending.Files) == 0, model.HintEnding); err != nil {
+		if data.Care, err = s.nextCare(folder, left(len(ending.Files), model.HintEnding), model.HintEnding); err != nil {
 			s.fail(w, r, err)
 			return
 		}

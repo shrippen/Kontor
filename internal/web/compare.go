@@ -35,6 +35,8 @@ type compareData struct {
 	Empty    bool // the form sent picked nothing
 	Pickable bool // some row that differs is not protected
 	Care     *careNext
+	From     model.HintKind // the finding it leads on in, or ""
+	Self     string         // the address of the page, with it
 }
 
 // fieldRow is one row of the table: a field, and the name a box sends.
@@ -73,8 +75,10 @@ func (s *server) comparePage(w http.ResponseWriter, r *http.Request) {
 		data.Differ[i].Ticked = !data.Differ[i].Cleared && (!row.Held || slices.Contains(ticked, row.Pick))
 		data.Pickable = data.Pickable || !row.Kept
 	}
+	data.From = findingOf(r.URL.Query(), tagHints...)
+	data.Self = withFinding(compareURL(folder), data.From)
 	if !found.Waiting {
-		if data.Care, err = s.nextCare(folder, false, tagHints...); err != nil {
+		if data.Care, err = s.nextCare(folder, data.From, tagHints...); err != nil {
 			s.fail(w, r, err)
 			return
 		}
@@ -103,7 +107,7 @@ func (s *server) fetchCompared(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
-	s.goOn(w, r, compareURL(folder), s.Library.AskCompare(folder, r.PostFormValue(otherField)))
+	s.goOn(w, r, withFinding(compareURL(folder), findingOf(r.Form, tagHints...)), s.Library.AskCompare(folder, r.PostFormValue(otherField)))
 }
 
 // keepField protects a field or frees it.
@@ -131,6 +135,7 @@ func (s *server) keepField(w http.ResponseWriter, r *http.Request) {
 	if len(cleared)+len(ticked) > 0 {
 		page += "?" + url.Values{clearedName: cleared, heldName: ticked}.Encode()
 	}
+	page = withFinding(page, findingOf(r.Form, tagHints...))
 	http.Redirect(w, r, page, http.StatusSeeOther)
 }
 
@@ -175,7 +180,7 @@ func (s *server) take(w http.ResponseWriter, r *http.Request) {
 	}
 	err := s.Library.AskTake(folder, r.PostForm.Get(stampField), picked)
 	if errors.Is(err, library.ErrSame) {
-		http.Redirect(w, r, compareURL(folder)+"?"+sameKey, http.StatusSeeOther)
+		http.Redirect(w, r, withFinding(compareURL(folder)+"?"+sameKey, findingOf(r.PostForm, tagHints...)), http.StatusSeeOther)
 		return
 	}
 	s.toEdit(w, r, folder, err)
