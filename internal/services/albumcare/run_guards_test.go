@@ -287,27 +287,24 @@ func (w world) unmount(t *testing.T) {
 }
 
 // The library goes away, or turns read-only, under the second change: the run
-// ends there, no album is blamed, and no change is left that nobody carries out.
+// ends there and no album is blamed. Seen before the next change, none is left
+// behind; told by the change itself, that one stays planned.
 func TestRunUnwritable(t *testing.T) {
 	for name, one := range map[string]struct {
+		at     int
 		act    func(t *testing.T, w world) error
 		stored int // changes stored beside the first
 	}{
 		// Seen before the next change is stored.
-		"not mounted": {act: func(t *testing.T, w world) error { w.unmount(t); return nil }, stored: 1},
+		"not mounted": {at: 1, act: func(t *testing.T, w world) error { w.unmount(t); return nil }},
 		// Told by the change itself, which is stored then.
-		"read-only": {act: func(*testing.T, world) error { return apply.ErrReadOnly }, stored: 1},
+		"read-only": {at: 2, act: func(*testing.T, world) error { return apply.ErrReadOnly }, stored: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w, _ := threeAlbums(t)
 			queue := w.runs(t)
 			cuttable(t, queue)
-			at := 2
-			if name == "not mounted" {
-				at = 1
-				one.stored = 0
-			}
-			w.atChange(at, func() error { return one.act(t, w) })
+			w.atChange(one.at, func() error { return one.act(t, w) })
 			w.askMood(t)
 			if got := ran(t, w.library, queue); got != "1 of 3, stopped, ended" {
 				t.Error(got)

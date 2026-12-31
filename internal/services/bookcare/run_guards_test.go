@@ -266,7 +266,8 @@ func (w intake) unmount(t *testing.T) {
 }
 
 // The library goes away, or turns read-only, under a change: the run ends
-// there, no book is blamed, and no change is left that nobody carries out.
+// there and no book is blamed. Seen before the next change, none is left
+// behind; told by the change itself, that one stays planned.
 func TestRunUnwritable(t *testing.T) {
 	for name, one := range map[string]struct {
 		at     int
