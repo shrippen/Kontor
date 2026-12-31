@@ -4,8 +4,8 @@ import (
 	"cmp"
 	"slices"
 
+	"kontor/internal/checks"
 	"kontor/internal/model"
-	"kontor/internal/wrkit"
 )
 
 // ByArtist is an artist as the catalogue has it: with the MusicBrainz IDs its
@@ -22,7 +22,7 @@ type ByArtist struct {
 	// call them: that is nobody to look for.
 	Various bool
 
-	titles map[string]string // folder by title, of the albums without a release group
+	ungrouped []model.Card // of the albums, those that name no release group
 }
 
 // Namesake is one of several artists of a name, with an album of it.
@@ -42,9 +42,6 @@ func (s *Service) ByID(id, name string, found []string) (ByArtist, error) {
 	if len(names) > 0 {
 		out.Name = names[0]
 	}
-	named := namedSo(credits, append(names, out.Name)...)
-	alone := !slices.ContainsFunc(idsOf(named), func(other string) bool { return other != id })
-
 	folders := map[string]bool{}
 	for _, folder := range found {
 		folders[folder] = true
@@ -54,29 +51,25 @@ func (s *Service) ByID(id, name string, found []string) (ByArtist, error) {
 			folders[c.Folder] = true
 		}
 	}
-	for _, c := range named {
-		if alone && !model.ValidMBID(c.ArtistID) {
-			folders[c.Folder] = true
+	// Each spelling on its own: a namesake may share one of them only.
+	for _, one := range append(names, out.Name) {
+		named := namedSo(credits, one)
+		if slices.ContainsFunc(idsOf(named), func(other string) bool { return other != id }) {
+			continue
+		}
+		for _, c := range named {
+			if !model.ValidMBID(c.ArtistID) {
+				folders[c.Folder] = true
+			}
 		}
 	}
 	return out, s.albumsIn(&out, folders, credits)
 }
 
-// Fill gives the works that are there by their title alone, as the album names
-// no release group, the folder of it, and counts them.
+// Fill gives the works that are there by their title alone the folder of the
+// album, and counts them.
 func (b ByArtist) Fill(sections []model.Section) ([]model.Section, int) {
-	out, found := slices.Clone(sections), 0
-	for i := range out {
-		out[i].Works = slices.Clone(out[i].Works)
-		for j := range out[i].Works {
-			work := &out[i].Works[j]
-			if folder := b.titles[wrkit.TitleKey(work.Group.Title)]; work.Folder == "" && folder != "" {
-				work.Folder = folder
-				found++
-			}
-		}
-	}
-	return out, found
+	return checks.Titled(sections, b.ungrouped)
 }
 
 // ByName returns the albums of all artists of a name; ErrNoArtist without any.
@@ -143,7 +136,6 @@ func idsOf(credits []model.Credit) []string {
 
 // albumsIn puts the albums in the folders into out.
 func (s *Service) albumsIn(out *ByArtist, folders map[string]bool, credits []model.Credit) error {
-	out.titles = map[string]string{}
 	grouped := map[string]bool{}
 	for _, c := range credits {
 		grouped[c.Folder] = c.GroupID != ""
@@ -158,14 +150,8 @@ func (s *Service) albumsIn(out *ByArtist, folders map[string]bool, credits []mod
 			continue
 		}
 		out.Albums = append(out.Albums, c)
-		if grouped[c.Folder] {
-			continue
-		}
-		// "Abbey Road (Remastered)" is "Abbey Road" too.
-		for _, title := range []string{c.Title, wrkit.BareAlbum(c.Title)} {
-			if key := wrkit.TitleKey(title); key != "" {
-				out.titles[key] = c.Folder
-			}
+		if !grouped[c.Folder] {
+			out.ungrouped = append(out.ungrouped, c)
 		}
 	}
 	slices.SortFunc(out.Albums, func(a, b model.Card) int {

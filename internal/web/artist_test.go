@@ -57,6 +57,7 @@ func TestArtistSpellings(t *testing.T) {
 	}
 	entries := []model.Entry{credit("A/None", "", annID, groupID(1)), credit("B/One", "Guns N’ Roses", annID, groupID(2)), credit("B/Two", "Guns N' Roses", annID, groupID(3)),
 		noGroup("C/Three", "Guns N' Roses", "", "Old Fog (Remastered)"), credit("F/None", "", "", ""),
+		credit("N/1", "Nirvana", groupID(8), ""), credit("N/2", "Nirvana", groupID(9), ""), credit("N/3", "Nirvana UK", groupID(9), ""), credit("N/4", "Nirvana UK", "", ""),
 		credit("V/A", "Verschiedene", model.VariousArtistsID, "")}
 	if err := albums.Put(entries); err != nil {
 		t.Fatal(err)
@@ -68,6 +69,7 @@ func TestArtistSpellings(t *testing.T) {
 	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
 
 	holds(t, server, "/kuenstler/"+annID, "4 Alben", `href="/album/C/Three"`, "!/album/F/None", "1 von 2 vorhanden", "Open Sea", "!>Old Fog<")
+	holds(t, server, "/kuenstler/"+groupID(9), "3 Alben", `href="/album/N/4"`, "!/album/N/1")
 	holds(t, server, "/kuenstler?name=Verschiedene", `href="/album/V/A"`, "!Was fehlt")
 	holds(t, server, "/kuenstler/"+model.VariousArtistsID, "Verschiedene</h1>", `href="/album/V/A"`, "!Was fehlt", "!Beobachten")
 }
