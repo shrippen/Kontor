@@ -492,12 +492,12 @@ func TestReadPlaysOnce(t *testing.T) {
 // suggestions, so the page still says there was none.
 func TestPlaysAreNoRun(t *testing.T) {
 	f := &fake{played: []model.Played{{Artist: "Ann", Plays: 1}}}
-	w := collection(t, 1, f, f)
+	w := collection(t, 1, f, f, Named{Name: model.ServiceDeezer, Source: f})
 	for _, f.deaf = range []error{errors.New("down"), nil} {
 		if err := w.ReadPlays(context.Background(), day); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := w.Overview(); err != nil || got.Ran {
+		if got, err := w.Overview(); err != nil || !got.On || got.Ran {
 			t.Errorf("plays read, Navidrome %v: ran %v, %v", f.deaf, got.Ran, err)
 		}
 	}
