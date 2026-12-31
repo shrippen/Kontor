@@ -43,7 +43,7 @@ type foldersData struct {
 	Kind        string // the ending picked with ?art=, or ""
 	StrangeList []model.AlbumFile
 	EmptyList   []string
-	Rest        int  // of either list, not shown
+	Listed      cut  // the page of either list
 	Known       bool // all files and folders are known: a list may say it has none
 }
 
@@ -72,11 +72,9 @@ func (s *server) foldersPage(w http.ResponseWriter, r *http.Request) {
 		if data.Kind != "" {
 			foreign = slices.DeleteFunc(foreign, func(f model.AlbumFile) bool { return ending(f) != data.Kind })
 		}
-		data.StrangeList = foreign[:min(len(foreign), upkeepRows)]
-		data.Rest = len(foreign) - len(data.StrangeList)
+		data.StrangeList, data.Listed = cutList(foreign, upkeepRows, pageAddress(r.URL.Query(), pageField, ""))
 	case showEmpty:
-		data.EmptyList = empty[:min(len(empty), upkeepRows)]
-		data.Rest = len(empty) - len(data.EmptyList)
+		data.EmptyList, data.Listed = cutList(empty, upkeepRows, pageAddress(r.URL.Query(), pageField, ""))
 	default:
 		data.Show, data.Crumbs = "", crumbs(tree.Folder)
 		data.sort()

@@ -18,7 +18,7 @@ func (s *server) hideHeard(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	s.goOn(w, r, heardList, s.Library.HideHeard(r.PostFormValue("folder")))
+	s.goOn(w, r, heardList, s.Library.HideHeard(r.PostFormValue(folderField)))
 }
 
 func (s *server) showHeard(w http.ResponseWriter, r *http.Request) {

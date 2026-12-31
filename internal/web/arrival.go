@@ -166,12 +166,12 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, arrivalAt("", folder)+"&"+whyField+"="+editedWhy, http.StatusSeeOther)
 		return
 	}
-	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, err := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	if err != nil {
 		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
-	if r.PostFormValue("confirm") == confirmed {
+	if r.PostFormValue(confirmField) == confirmed {
 		err = s.Books.StoreMixed(folder, id, r.PostFormValue("seen"))
 	} else {
 		err = s.Books.AskStore(folder, id)
@@ -184,7 +184,7 @@ func (s *server) storeBook(w http.ResponseWriter, r *http.Request) {
 		s.refuseBook(w, r, folder, err)
 		return
 	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	http.Redirect(w, r, inboxPath, http.StatusSeeOther)
 }
 
 // askMixed shows what the files of a book name, and asks whether they are one.
@@ -196,7 +196,7 @@ func (s *server) askMixed(w http.ResponseWriter, r *http.Request, folder string)
 		return
 	}
 	view, status := confirmView{question: askMix(found), Mix: found.Mix}, http.StatusOK
-	if r.PostFormValue("confirm") == confirmed {
+	if r.PostFormValue(confirmField) == confirmed {
 		view.Warn, status = []said{say{Key: "confirm.mixed.newer"}}, http.StatusConflict
 	}
 	s.renderAs(w, r, status, "bestaetigen", "nav.inbox", view)
@@ -209,7 +209,7 @@ func (s *server) moveBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder, lane := r.PostFormValue(folderField), r.PostFormValue("lane")
-	if r.PostFormValue("confirm") != confirmed {
+	if r.PostFormValue(confirmField) != confirmed {
 		to, err := s.Books.ShowLane(folder, lane)
 		if err != nil {
 			s.refuseBook(w, r, folder, err)
@@ -222,7 +222,7 @@ func (s *server) moveBook(w http.ResponseWriter, r *http.Request) {
 		s.refuseBook(w, r, folder, err)
 		return
 	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	http.Redirect(w, r, inboxPath, http.StatusSeeOther)
 }
 
 // stopBook ends the preview, whatever becomes of the fields.

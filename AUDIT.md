@@ -16,6 +16,8 @@ Gezählt wie im letzten Audit. Zwei Prüfer haben je einen Bereich gelesen, manc
 ## Funde
 Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 ### 1. Konzerte der meistgehörten Künstler hängen unbemerkt an „Entdecken“.
+Behoben: #446
+
 - **Was ist:** Die Seite „Konzerte“ sucht für beobachtete und für die 50 meistgehörten Künstler. Die Hörzahlen aus Navidrome liest aber nur der Lauf für „Entdecken“. Steht `discover: false`, läuft er nie. Dann fehlen die meistgehörten Künstler ganz, oder es gelten für immer die alten Zahlen. Die Seite für Konzerte läuft trotzdem weiter. Die Beispielkonfiguration deutet den Zusammenhang nur in einer Klammer an.
 - **Was es kostet:** Wer „Entdecken“ ausschaltet, bekommt weniger oder veraltete Konzerte, ohne Hinweis. Wer „Entdecken“ ändert, ändert ungewollt auch die Konzerte.
 - **Vorschlag:** Das Lesen der Hörzahlen wird ein eigener kleiner Schritt, den beide Läufe benutzen. Er läuft, sobald Navidrome eingerichtet ist und einer der beiden an ist.
@@ -23,6 +25,8 @@ Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 - **Beleg:** Einziges Lesen `internal/services/discover/discover.go:128-145`; kein Lauf ohne Quellen `internal/services/discover/discover.go:88-94`; Navidrome nur bei eingeschaltetem „Entdecken“ `cmd/kontor/wireoutside.go:123-143`; Nutzung `internal/services/concerts/artists.go:59-83`; Hinweis `kontor.example.yaml:273-275`.
 
 ### 2. Lange Listen enden auf drei Seiten nach 200 Einträgen, ohne Weiterblättern.
+Behoben: #447
+
 - **Was ist:** Für lange Listen gibt es einen Baustein zum Blättern, und `ARCHITECTURE.md` schreibt ihn vor. Die geänderten MusicBrainz-Einträge, „Neues“ mit „Angekündigt“ und die Ordneransicht (fremde Dateien, leere Ordner) schneiden stattdessen nach 200 ab und nennen nur die Zahl der übrigen.
 - **Was es kostet:** An den 201. Eintrag kommt man auf diesen Seiten erst, wenn vordere erledigt oder ausgeblendet sind. Wer eine neue Liste baut, findet zwei Vorbilder.
 - **Vorschlag:** Diese Seiten auf den Baustein umstellen. Die Probeläufe der Regeln schneiden ebenso ab, dürfen aber so bleiben: Sie zeigen nur eine Vorschau.
@@ -30,6 +34,8 @@ Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 - **Beleg:** `internal/web/revised.go:49`, `internal/web/news.go:19` und `:63-66`, `internal/web/folders.go:75-79`; Baustein `internal/web/paging.go:57`, Regel `ARCHITECTURE.md:171`; Probeläufe `internal/web/rules.go:168`, `internal/web/artistrules.go:25`.
 
 ### 3. Schnellsuche und Player fragen den Server noch auf eigene Weise.
+Behoben: #449
+
 - **Was ist:** Rest des alten Funds 1. Der gemeinsame Abruf bricht nach 20 Sekunden ab und erkennt eine Abmeldung. Die Schnellsuche und zwei Stellen im Player rufen selbst ab, ohne Zeitgrenze. Ist man abgemeldet, sagt die Schnellsuche „Die Suche antwortet nicht“. Antwortet der Server nicht, bleibt der Knopf zum Laden einer Titelliste gesperrt, bis der Browser selbst aufgibt. Die Suche beim Tippen nutzt den gemeinsamen Abruf, hat aber eigene Wartezeiten.
 - **Was es kostet:** Eine neue Regel für Störungen muss an mehreren Stellen eingebaut werden.
 - **Vorschlag:** Schnellsuche und Titelliste auf den gemeinsamen Abruf stellen. Die Nachfrage, warum ein Titel nicht spielt, braucht nur die Zeitgrenze.
@@ -37,6 +43,8 @@ Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 - **Beleg:** `internal/web/static/quick.js:64`, `internal/web/static/player.js:311` und `:393`, `internal/web/static/typing.js:121` und `:156`; gemeinsam `internal/web/static/live.js:11-20`.
 
 ### 4. „Einen fremden Dienst der Reihe nach fragen“ ist sechsmal gebaut.
+Behoben: #452. Mit eigener Schleife bleiben der Abgleich mit MusicBrainz (`library/revised.go`) und die Suche des Eingangs (`inbox/waiting.go`): Ihre Grenzen und Meldungen bräuchten im Baustein eigene Schalter.
+
 - **Was ist:** Einen nach dem anderen fragen, nach mehreren Fehlschlägen hintereinander aufhören, Fehlschläge später wiederholen: Das steht je eigens in Entdecken, Konzerten, Hörbuchreihen, Beobachten, beim Abgleich mit MusicBrainz und im Eingang. Entdecken und Konzerte haben auch die Auswahl der Fälligen fast wortgleich. Sie weichen schon voneinander ab: Antwortet eine Quelle und scheitert danach nur die letzte Frage, gilt sie bei Entdecken als in Ordnung, bei Konzerten als gestört.
 - **Was es kostet:** Jede neue Quelle bringt eine weitere Kopie. Eine Verbesserung bei Störungen muss an sechs Stellen geschehen.
 - **Vorschlag:** Ein gemeinsamer Baustein für Auswahl, Schleife und Abbruch. Zuerst ziehen Entdecken und Konzerte um, die anderen nur, wo es ohne Verrenkung passt. Vorher entscheiden, wann eine Quelle als gestört gilt.
@@ -72,6 +80,8 @@ Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 - **Beleg:** `internal/services/inbox/parked.go:28-30`, `:41-44` und Funktion `requeue`; `internal/services/inbox/retry.go` (`retries`, `journalOfRetries`); zweites Anlaufen `internal/services/inbox/restart.go:93-107`.
 
 ### 9. „Nach dem Formular weiter“ ist noch 19-mal ausgeschrieben.
+Behoben: #451. Die Fassung der Buchdaten (`toData`) bleibt: Ein unbekannter Fehler führt dort zum Buch zurück, und die Adresse hat einen Anker.
+
 - **Was ist:** Rest des alten Funds 15. „Bei einem Fehler melden, sonst zur Seite führen“ gibt es als gemeinsame Funktion, viele Stellen nutzen sie. 19 weitere schreiben denselben Block von Hand. Auch „bekannter Grund: auf der Seite erklären“ hat eine gemeinsame Funktion und daneben zwei eigene Fassungen.
 - **Was es kostet:** Jede Änderung an diesem Schritt trifft nur einen Teil der Formulare, und neue Seiten übernehmen die lange Form.
 - **Vorschlag:** Die 19 Stellen ersetzen. Von den beiden eigenen Fassungen passt die der Originale direkt; die der Buchdaten behandelt Fehler anders und braucht einen Parameter.
@@ -79,6 +89,8 @@ Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 - **Beleg:** gemeinsam `internal/web/artists.go:322` und `internal/web/bookfix.go:282`; von Hand zum Beispiel `internal/web/inbox.go:217`, `:235`, `:298`, `:311` und `:371`, `internal/web/pairing.go:90` und `:149`, `internal/web/revised.go:69` und `:77`, `internal/web/compare.go:99`, `internal/web/tokens.go:74`; eigene Fassungen `internal/web/originals.go:211`, `internal/web/bookdata.go:128`.
 
 ### 10. Namen von Formularfeldern und Adressen stehen teils als Konstante, teils als Text da.
+Behoben: #451
+
 - **Was ist:** Das Feld für die Nummer einer Änderung hat zwei Konstanten und wird meist trotzdem als Text geschrieben. Das Feld für den Ordner hat eine Konstante und steht daneben oft als Text. Das Bestätigungsfeld hat keine. Die Adresse des Eingangs steht 41-mal als Text. Auch die Vorsilbe „war.“ hat zwei Konstanten.
 - **Was es kostet:** Wer ein Feld oder eine Adresse umbenennt, muss nach Text suchen, und der Compiler meldet eine vergessene Stelle nicht.
 - **Vorschlag:** Je Begriff eine Konstante, die doppelten zusammenlegen, die Texte ersetzen.
@@ -100,6 +112,8 @@ Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 - **Beleg:** `internal/web/templates/album.html:8` und `:17`; Knöpfe `internal/web/templates/blocks.html:33`, `entdecken.html:31`, `diskografie.html:25`; Adressen `internal/web/inboxnext.go:70`, `internal/web/apidiscover.go:47-48`, `internal/web/templates/album.html:54` und `:61`.
 
 ### 13. Regeln in den Einstellungen lesen ist dreimal gebaut.
+Behoben: #445
+
 - **Was ist:** Pfadregeln, Tag-Regeln und Künstlernamen werden mit demselben Ablauf gelesen, der dreimal ausgeschrieben ist. Welche Ordner einer Sicherung nicht in die Quere kommen dürfen, steht in zwei Listen, und nur eine nennt den Ordner der Künstlerbilder.
 - **Was es kostet:** Ein vierter Abschnitt kopiert den Ablauf erneut. Ein neuer Ordner muss in beide Listen.
 - **Vorschlag:** Eine gemeinsame Lesefunktion und eine gemeinsame Grundliste der Ordner. Dabei klären, ob der Unterschied bei den Künstlerbildern gewollt ist.

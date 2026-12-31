@@ -231,20 +231,39 @@ func checkOgg(f *os.File, start int64) (model.Damage, error) {
 	}
 }
 
+const (
+	// oggMark begins a page.
+	oggMark = "OggS"
+	// oggChunk is how much is searched for one at a time.
+	oggChunk = 64 << 10
+)
+
 // oggRest judges what is no page: behind the end of every stream it is no
 // sound, e.g. zeros, unless pages go on after it.
 func oggRest(in io.Reader, streams, open int) (model.Damage, error) {
 	if streams == 0 {
 		return model.Alien, nil
 	}
-	rest, err := io.ReadAll(in)
-	if err != nil {
-		return model.Whole, err
-	}
-	if open > 0 || bytes.Contains(rest, []byte("OggS")) {
+	if open > 0 {
 		return model.Holed, nil
 	}
-	return model.Whole, nil
+
+	// A part at a time, each behind the last bytes of the one before.
+	const keep = len(oggMark) - 1
+	part := make([]byte, keep+oggChunk)
+	for {
+		n, err := io.ReadFull(in, part[keep:])
+		if bytes.Contains(part[:keep+n], []byte(oggMark)) {
+			return model.Holed, nil
+		}
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return model.Whole, nil
+		}
+		if err != nil {
+			return model.Whole, err
+		}
+		copy(part, part[n:])
+	}
 }
 
 // oggPage reads the next page into space; nil if there is none here.

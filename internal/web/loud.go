@@ -116,11 +116,10 @@ func (s *server) stopLoudness(w http.ResponseWriter, r *http.Request) {
 // toLoud leads to the run; one that is going on shows there, and so does that
 // nothing is left to write.
 func (s *server) toLoud(w http.ResponseWriter, r *http.Request, err error) {
-	if err != nil && !errors.Is(err, albumcare.ErrLoudBusy) && !errors.Is(err, albumcare.ErrNoLoud) {
-		s.fail(w, r, err)
-		return
+	if errors.Is(err, albumcare.ErrLoudBusy) || errors.Is(err, albumcare.ErrNoLoud) {
+		err = nil
 	}
-	http.Redirect(w, r, loudPath, http.StatusSeeOther)
+	s.goOn(w, r, loudPath, err)
 }
 
 // loudState is how far the run is, for the progress bar.

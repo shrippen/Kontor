@@ -37,6 +37,7 @@ function forget() {
 
 // show puts hits in the list, marks the first and says how many there are.
 function show(hits, said) {
+  document.querySelector("#quick [data-quick-out]").hidden = true;
   const list = document.getElementById("quick-list");
   list.innerHTML = hits; // the server's own page, every name in it escaped
   options().forEach((option, i) => { option.id = "quick-" + i; });
@@ -52,6 +53,12 @@ function mark(chosen) {
   chosen.scrollIntoView({ block: "nearest" });
 }
 
+// signedOut takes the hits away and leads to the sign-in.
+function signedOut() {
+  show("", "");
+  document.querySelector("#quick [data-quick-out]").hidden = false;
+}
+
 const marked = () => options().find((option) => option.getAttribute("aria-selected") === "true");
 
 // ask fetches the hits for text. An older request is aborted, so that its
@@ -60,13 +67,14 @@ async function ask(text) {
   asking?.abort();
   asking = new AbortController();
   const signal = asking.signal;
+  const { get, SIGNED_OUT } = window.kontorLive;
   try {
-    const res = await fetch(PART + encodeURIComponent(text), { signal, redirect: "error", cache: "no-store" });
-    if (!res.ok) throw new Error(res.status);
-    const hits = await res.text();
+    const hits = await (await get(PART + encodeURIComponent(text), signal)).text();
     if (!signal.aborted) show(hits, "");
   } catch (e) {
-    if (!signal.aborted) show("", box().dataset.lost);
+    if (signal.aborted) return;
+    if (e === SIGNED_OUT) signedOut();
+    else show("", box().dataset.lost);
   }
 }
 

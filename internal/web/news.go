@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
 
 	"kontor/internal/model"
@@ -15,7 +16,7 @@ const (
 	watchedPath = newsPath + "/beobachtet"
 	getPath     = newsPath + "/holen"
 
-	// newsShown is how many releases a view lists.
+	// newsShown is how many releases a page of a view lists.
 	newsShown = 200
 
 	// soonView names the announced in the field of a form, see newsView.
@@ -44,7 +45,8 @@ func (v view) NewsTabs() []newsTab {
 type newsData struct {
 	View     string // for the forms, see newsView
 	Rows     []model.News
-	More     int // not shown
+	Listed   cut    // which releases these are
+	At       string // the page, for the way back from a form
 	CanFetch bool
 	Watched  int
 	Unsure   int // of them, whose releases are not surely all known
@@ -60,9 +62,9 @@ type undated struct {
 	More   int
 }
 
-func shownNews(all []model.News) newsData {
-	shown := min(len(all), newsShown)
-	return newsData{Rows: all[:shown], More: len(all) - shown}
+func shownNews(all []model.News, asked url.Values) newsData {
+	rows, listed := cutList(all, newsShown, pageAddress(asked, pageField, ""))
+	return newsData{Rows: rows, Listed: listed, At: onPage("?", listed.Page)}
 }
 
 func (s *server) newsPage(w http.ResponseWriter, r *http.Request) {
@@ -71,7 +73,7 @@ func (s *server) newsPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data := shownNews(found.Fresh)
+	data := shownNews(found.Fresh, r.URL.Query())
 	data.View, data.CanFetch, data.Watched, data.Unsure = "neu", found.CanFetch, len(found.Watched), found.Unsure
 	data.Maybe = found.Maybe
 	by := found.Undated.By
@@ -87,7 +89,7 @@ func (s *server) soonPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data := shownNews(found.Announced)
+	data := shownNews(found.Announced, r.URL.Query())
 	data.View, data.Watched, data.Unsure = soonView, len(found.Watched), found.Unsure
 	s.render(w, r, "angekuendigt", "watch.announced", data)
 }

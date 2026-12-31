@@ -17,6 +17,10 @@ const (
 	formMultipart  = "a multipart form is not taken here"
 )
 
+// changeField names the number of a change, in a form or in the address of
+// what its preview shows.
+const changeField = "change"
+
 // readForm reads the URL-encoded form of a request, at most limit bytes. Else
 // it answers itself and returns false: PostFormValue would read the fields of
 // such a form as empty, also those of a multipart one.
@@ -59,4 +63,13 @@ func refuseUpload(w http.ResponseWriter, r *http.Request, body io.Reader, to str
 	// The browser reads no answer before it has sent everything.
 	_, _ = io.Copy(io.Discard, body)
 	http.Redirect(w, r, to, http.StatusSeeOther)
+}
+
+// goOn leads to a page after a form.
+func (s *server) goOn(w http.ResponseWriter, r *http.Request, back string, err error) {
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }

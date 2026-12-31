@@ -16,14 +16,13 @@ import (
 // Albums that are there twice (Z-08): looked for from the page of the doubles,
 // picked on the page of a run, seen once more, then removed by it.
 const (
-	twiceAskPath  = doublesPath + "/alben"
-	twiceRunPath  = manyPath + "/doppelte"
-	pairField     = "paar"  // + its number
-	pickGone      = "gehen" // the proposed one goes
-	pickSwap      = "tauschen"
-	albumKey      = "album" // the album whose pairs alone are wanted
-	changeIDField = "change"
-	unsureField   = "offen" // the page of the albums without a proposal
+	twiceAskPath = doublesPath + "/alben"
+	twiceRunPath = manyPath + "/doppelte"
+	pairField    = "paar"  // + its number
+	pickGone     = "gehen" // the proposed one goes
+	pickSwap     = "tauschen"
+	albumKey     = "album" // the album whose pairs alone are wanted
+	unsureField  = "offen" // the page of the albums without a proposal
 )
 
 // pairRow is a pair of the preview with its number.
@@ -124,9 +123,9 @@ func (s *server) removeTwice(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, editLimit) {
 		return
 	}
-	id, _ := strconv.ParseInt(r.PostFormValue(changeIDField), 10, 64)
+	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	picks, fields := pickedPairs(r.PostForm)
-	if r.PostFormValue("confirm") == confirmed {
+	if r.PostFormValue(confirmField) == confirmed {
 		s.toMany(w, r, s.AlbumCare.AskRemove(id, picks))
 		return
 	}
@@ -141,7 +140,7 @@ func (s *server) removeTwice(w http.ResponseWriter, r *http.Request) {
 	}
 	ask := question{Title: say{Key: "twice.confirm.title"}, Text: many("twice.confirm.count", len(removals)),
 		Warn: []said{say{Key: "twice.confirm.warn"}}, Action: twiceRunPath, Leave: manyPath, Risk: riskTrash,
-		Fields: append(fields, formValue{changeIDField, strconv.FormatInt(id, 10)}), Yes: "twice.yes", Safe: "twice.safe"}
+		Fields: append(fields, formValue{changeField, strconv.FormatInt(id, 10)}), Yes: "twice.yes", Safe: "twice.safe"}
 	for _, one := range removals {
 		names, stay := goneRows(one)
 		ask.Names, ask.Stay = append(ask.Names, names...), append(ask.Stay, stay...)

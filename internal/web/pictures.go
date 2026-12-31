@@ -352,7 +352,7 @@ func (s *server) writeCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
-	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	s.written(w, r, coverPageURL(folder), id, s.Library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
 }
 
@@ -366,7 +366,7 @@ func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	change, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	change, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	s.written(w, r, portraitURL(id), change, s.Library.AskPictureWrite(found.Owner(), found.Key(), change))
 }
 

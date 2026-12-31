@@ -135,9 +135,10 @@ func (a *app) wireDiscover(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.L
 			parts.Sources = append(parts.Sources, discover.Named{Name: model.ServiceLastfm, Source: fm})
 			a.outside.use(model.ServiceLastfm, "")
 		}
-		if client := newNavidrome(a.set); client != nil {
-			parts.Player = client
-		}
+	}
+	// The concerts weigh by the plays too, also without suggestions.
+	if client := newNavidrome(a.set); client != nil && (a.set.Discover || a.set.Concerts != nil) {
+		parts.Player = client
 	}
 	a.finds = discover.New(parts)
 }
@@ -152,7 +153,7 @@ func (a *app) wireFinds(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.Limi
 // own. Without a place in the settings it asks nobody.
 func (a *app) wireConcerts(d *sql.DB, mb *musicbrainz.Client) {
 	a.concertAsks = jobs.New()
-	parts := concerts.Parts{Store: repos.NewConcerts(d), Watched: repos.NewWatched(d), Plays: repos.NewDiscover(d),
+	parts := concerts.Parts{Store: repos.NewConcerts(d), Watched: repos.NewWatched(d), Plays: repos.NewDiscover(d), ReadPlays: a.finds.ReadPlays,
 		Albums: repos.NewAlbums(d), MusicBrainz: mb, Where: a.set.Concerts, Queue: a.concertAsks}
 	if key := os.Getenv(ticketmasterKeyEnv); key != "" && a.set.Concerts != nil {
 		parts.Tickets = ticketmaster.New(nil, version, key)

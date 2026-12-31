@@ -52,3 +52,24 @@ func TestBackup(t *testing.T) {
 		}
 	}
 }
+
+// Originals and artist pictures lie apart: pictures written into backup would
+// lie among the originals, and only pictures belong in artist_images (C-02).
+func TestBackupArtistImages(t *testing.T) {
+	base := t.TempDir()
+	text := strings.ReplaceAll("inbox: B/in\nlibrary: B/lib\ntrash: B/trash\n", "B", base)
+
+	for name, c := range map[string]struct{ backup, images string }{
+		"the same folder":    {"faces", "faces"},
+		"pictures in backup": {"backup", "backup/faces"},
+		"backup in pictures": {"faces/backup", "faces"},
+	} {
+		folders := "backup: " + filepath.Join(base, c.backup) + "\nartist_images: " + filepath.Join(base, c.images) + "\n"
+		if _, err := load(t, text+folders); err == nil {
+			t.Errorf("%s: taken", name)
+		}
+	}
+	if _, err := load(t, text+"backup: "+base+"/backup\nartist_images: "+base+"/faces\n"); err != nil {
+		t.Errorf("apart: %v", err)
+	}
+}

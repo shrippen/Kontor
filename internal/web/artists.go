@@ -238,6 +238,10 @@ func (s *server) besides(view, id string) (string, error) {
 	for i, n := range list {
 		ids[i] = n.Group.ID
 	}
+	// The page of the one it goes on at, which moves up once id is gone.
+	if at := slices.Index(ids, id); at >= 0 {
+		back += onPage("?", min(at, len(ids)-2)/newsShown)
+	}
 	return besideIn(back, ids, id), nil
 }
 
@@ -303,7 +307,7 @@ func (s *server) fetchRelease(w http.ResponseWriter, r *http.Request) {
 		back += "?" + lookParam + "=" + missingLook
 	}
 	if view := r.PostFormValue(listField); view != "" {
-		back = newsView(view)
+		back = newsView(view) + onPage("?", pageAsked(r.URL.Query()))
 	}
 	s.goOn(w, r, back+"#"+url.PathEscape(group), s.Artists.Fetch(id, group))
 }
@@ -316,15 +320,6 @@ func (s *server) askReleases(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) unwatch(w http.ResponseWriter, r *http.Request) {
 	s.goOn(w, r, watchedPath, s.Artists.Unwatch(r.PathValue(idField)))
-}
-
-// goOn leads to a page after a form.
-func (s *server) goOn(w http.ResponseWriter, r *http.Request, back string, err error) {
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
 // kindName writes a kind, or several as "Album · Live", in the reader's
