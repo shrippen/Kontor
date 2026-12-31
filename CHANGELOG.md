@@ -20,6 +20,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
 - Audiobooks: an import a restart finishes is no longer logged as failed.
+- A change that cannot be taken back because of a link says so.
 
 ### Deutsch
 
@@ -36,6 +37,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
 - Hörbücher: Ein Einlagern, das der Neustart zu Ende führt, steht nicht mehr als Fehler im Log.
+- Lässt sich eine Änderung wegen einer Verknüpfung nicht zurücknehmen, sagt Kontor das.
 
 ## [0.1.2] — 2026-12-31
 

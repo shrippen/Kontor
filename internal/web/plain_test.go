@@ -20,6 +20,7 @@ import (
 
 	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/musicbrainz"
+	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/i18n"
 	"kontor/internal/match"
@@ -196,6 +197,8 @@ func changeCases() []saidAs {
 		{wrapped(change.ErrChanged, "library:a to trash:b"), "nicht mehr so"},
 		{fmt.Errorf("%w: %w: %s", change.ErrChanged, change.ErrNoOriginal, "trash:a"), "nicht mehr im Papierkorb"},
 		{fmt.Errorf("%w: %w: %s", change.ErrChanged, change.ErrBlocked, "inbox:a"), "liegt schon eine andere Datei"},
+		// As a change that cannot be turned around stores it.
+		{fmt.Errorf("%w: %w by a link: inbox:a", change.ErrChanged, files.ErrOutside), "Verknüpfung"},
 		{&change.TakenError{Folder: "Ann/Fog"}, "Den Ordner „Ann/Fog“ hat schon ein anderes Album."},
 		{wrapped(change.ErrOccupied, "preview/Fog"), "Am Ziel gibt es den Ordner schon"},
 		{wrapped(change.ErrImported, "Ann/Fog (change 3)"), "schon eingelagert"},

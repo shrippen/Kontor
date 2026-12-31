@@ -73,6 +73,8 @@ var composedWordings = []wording{
 	// The music holds up what the books do.
 	says("problem.music.away", `no book is stored or taken back while the music is not there: (?P<cause>.+)`),
 	says("problem.catalogue", `the change is done, but the folder cannot be read`),
+	// takeback.go wraps the link into "files changed", which would not name it.
+	says("problem.linkout.back", `files changed since: path outside the configured folders by a link`),
 	// What a plugin says is its own, even if it sounds like an error of Kontor.
 	says("problem.plugin.says", `the plugin reports: (?P<cmd>[^;\s](?s:.*?))(?:; stderr: (?s:.*))?$`),
 	says("problem.plugin.setup", `plugin \S+: plugin\.yaml: `),

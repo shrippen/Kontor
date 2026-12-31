@@ -2750,6 +2750,7 @@ problem.plugin.version: "Das Plugin passt nicht zu dieser Version von Kontor. Ak
 problem.plugin.odd: "Das Plugin hat etwas hinterlassen, das keine normale Datei ist. Kontor übernimmt es nicht."
 problem.newer: "Eine neuere Änderung muss zuerst zurück. Nimm sie im Verlauf zurück."
 problem.linkout: "Der Ordner führt über eine Verknüpfung aus der Bibliothek oder dem Eingang hinaus. Dort ändert Kontor nichts."
+problem.linkout.back: "Kontor kann die Änderung nicht zurückdrehen: Eine Verknüpfung führt aus der Bibliothek oder dem Eingang hinaus. Nimm sie weg und versuch es erneut."
 problem.internal: "Diesen Schritt hat Kontor nicht ausgeführt, er ist nicht erlaubt. Das ist ein Fehler in Kontor: Melde ihn."
 problem.special: "Das ist eine Verknüpfung oder keine normale Datei, die nimmt Kontor nicht. Leg die Datei selbst an ihre Stelle."
 problem.replaced: "Die Datei hat sich beim Verschieben geändert. Warte, bis niemand mehr hineinschreibt, und versuch es erneut."
