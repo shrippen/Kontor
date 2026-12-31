@@ -37,7 +37,7 @@ func (s *Service) PresentInbox() error {
 	if err != nil {
 		return err
 	}
-	if is == repos.LibraryOther {
+	if is == repos.MarkOther {
 		return ErrInbox
 	}
 	return nil

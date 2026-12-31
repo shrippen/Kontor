@@ -13,11 +13,11 @@ func TestCompareMark(t *testing.T) {
 		known, found, stored string
 		want                 Identity
 	}{
-		{"", "", "", LibraryUnmarked},
-		{"", "a", "a", LibraryKnown},
-		{"a", "a", "a", LibraryKnown},
-		{"a", "b", "a", LibraryOther},
-		{"a", "", "a", LibraryOther},
+		{"", "", "", MarkNone},
+		{"", "a", "a", MarkKnown},
+		{"a", "a", "a", MarkKnown},
+		{"a", "b", "a", MarkOther},
+		{"a", "", "a", MarkOther},
 	} {
 		marks := NewMark(testkit.Database(t))
 		if c.known != "" {
@@ -40,11 +40,11 @@ func TestCheckMark(t *testing.T) {
 		known, found string
 		want         Identity
 	}{
-		{"", "", LibraryUnmarked},
-		{"", "a", LibraryUnmarked},
-		{"a", "a", LibraryKnown},
-		{"a", "b", LibraryOther},
-		{"a", "", LibraryOther},
+		{"", "", MarkNone},
+		{"", "a", MarkNone},
+		{"a", "a", MarkKnown},
+		{"a", "b", MarkOther},
+		{"a", "", MarkOther},
 	} {
 		marks := NewMark(testkit.Database(t))
 		if c.known != "" {
@@ -67,7 +67,7 @@ func TestCheckMarkUnread(t *testing.T) {
 	if err := d.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := NewMark(d).Check("a"); err == nil || got != LibraryOther {
+	if got, err := NewMark(d).Check("a"); err == nil || got != MarkOther {
 		t.Errorf("%d, %v", got, err)
 	}
 }
@@ -83,10 +83,10 @@ func TestMarkOfLibrary(t *testing.T) {
 	if got, err := books.Get(); err != nil || got != "" {
 		t.Errorf("books know %q %v", got, err)
 	}
-	if got, err := books.Compare("a"); err != nil || got != LibraryOther {
+	if got, err := books.Compare("a"); err != nil || got != MarkOther {
 		t.Errorf("the folder of the music as books: %d %v", got, err)
 	}
-	if got, err := books.Compare("b"); err != nil || got != LibraryKnown {
+	if got, err := books.Compare("b"); err != nil || got != MarkKnown {
 		t.Errorf("books: %d %v", got, err)
 	}
 	if got, err := music.Get(); err != nil || got != "a" {

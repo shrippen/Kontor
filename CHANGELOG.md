@@ -20,6 +20,11 @@ Text ihres Releases auf Gitea und GitHub.
 - The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
+- Audiobooks: an import a restart finishes is no longer logged as failed.
+- A change that cannot be taken back because of a link says so.
+- What you ask for in the inbox is no longer dropped if the inbox is not mounted when its turn comes: it runs once the inbox is back.
+- If the disk of the inbox goes while Kontor works on it, no album gets the blame for it.
+- `kontor preview` works with `read_only: true` on a new install, where there is no trash yet.
 - The inbox says when storing from `auto` did not work and Kontor tries it again.
 - The API names when a failed preview is tried again (`next_preview`).
 - The preview of an album says when its genres are missing as Last.fm did not answer, and why.
@@ -40,6 +45,11 @@ Text ihres Releases auf Gitea und GitHub.
 - Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
+- Hörbücher: Ein Einlagern, das der Neustart zu Ende führt, steht nicht mehr als Fehler im Log.
+- Lässt sich eine Änderung wegen einer Verknüpfung nicht zurücknehmen, sagt Kontor das.
+- Ein Auftrag im Eingang geht nicht mehr verloren, wenn der Eingang nicht eingehängt ist, sobald er an die Reihe kommt: Er läuft, wenn der Eingang wieder da ist.
+- Verschwindet die Platte des Eingangs, während Kontor darin arbeitet, bekommt kein Album mehr die Schuld dafür.
+- `kontor preview` geht mit `read_only: true` auch bei einer neuen Installation, in der es noch keinen Papierkorb gibt.
 - Der Eingang sagt, wenn das Einlagern aus `auto` nicht geklappt hat und Kontor es wieder versucht.
 - Die API nennt, wann eine gescheiterte Vorschau wieder versucht wird (`next_preview`).
 - Die Vorschau eines Albums sagt, wenn Genres fehlen, weil Last.fm nicht geantwortet hat, und warum.

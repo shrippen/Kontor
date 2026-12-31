@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"slices"
 
+	"kontor/internal/files"
 	"kontor/internal/files/apply"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
@@ -26,7 +27,11 @@ func (s *Service) check(change model.Change) error {
 		if sum, ok := landed[step.From]; ok && sum == step.FromSum && emptied[step.To] {
 			continue
 		}
-		if err := s.untouched(step, emptied[step.To]); err != nil {
+		bare, err := s.noTrashFor(step)
+		if err != nil {
+			return err
+		}
+		if err := s.untouched(step, emptied[step.To] || bare); err != nil {
 			return err
 		}
 		if step.Kind == model.StepMove {
@@ -36,11 +41,21 @@ func (s *Service) check(change model.Change) error {
 	return nil
 }
 
-// untouched makes sure a step has not been done. Its target is where
-// another step of the change takes a file away (emptied): it is there now,
-// and the step is only checked at its source.
-func (s *Service) untouched(step model.Step, emptied bool) error {
-	if !emptied {
+// noTrashFor says whether a step goes to a trash that is not made yet, as on a
+// new install that only reads: the lock makes it before anything is written.
+func (s *Service) noTrashFor(step model.Step) (bool, error) {
+	if step.To.Root != model.RootTrash {
+		return false, nil
+	}
+	there, err := files.Exists(s.folders[model.RootTrash])
+	return !there, err
+}
+
+// untouched makes sure a step has not been done. Its source alone is checked
+// (sourceOnly) where the target tells nothing: another step of the change
+// takes the file there away, or there is no trash yet.
+func (s *Service) untouched(step model.Step, sourceOnly bool) error {
+	if !sourceOnly {
 		status, err := s.writer.Status(step)
 		if err != nil {
 			return err

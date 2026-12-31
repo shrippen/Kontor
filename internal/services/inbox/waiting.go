@@ -114,6 +114,9 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	if err != nil || got.out == missed {
 		return got.out, err
 	}
+	if err := s.inboxThere(); err != nil {
+		return got.out, err
+	}
 	if got.problem != "" {
 		f.Problem = got.problem
 	} else {

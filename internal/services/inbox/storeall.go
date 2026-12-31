@@ -124,6 +124,10 @@ func (s *Service) AskCleanStores(plans []Plan) (taken, skipped int, err error) {
 		kept = append(kept, p)
 	}
 
+	// An order is the newest ask for its folders; no job parks meanwhile.
+	s.retries.asking.Lock()
+	defer s.retries.asking.Unlock()
+
 	name := s.orders.begin(kept, left)
 	if len(kept) == 0 {
 		return 0, len(left), nil
@@ -140,6 +144,11 @@ func (s *Service) AskCleanStores(plans []Plan) (taken, skipped int, err error) {
 	if errors.Is(err, jobs.ErrFull) {
 		s.fulls.Add(1)
 		return 0, len(kept) + len(left), nil
+	}
+	if err == nil {
+		for _, p := range kept {
+			s.unpark(p.Folder)
+		}
 	}
 	return len(kept), len(left), err
 }
