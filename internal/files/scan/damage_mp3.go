@@ -3,8 +3,6 @@ package scan
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
-	"io"
 	"os"
 
 	"kontor/internal/model"
@@ -12,6 +10,8 @@ import (
 
 const (
 	id3v1Size = 128
+	// mp3Head is how many bytes say what a frame is.
+	mp3Head = 4
 	// startSlack is how much may lie before the first frame: padding that
 	// some programs leave behind the tags.
 	startSlack = 64 << 10
@@ -36,83 +36,81 @@ func checkMP3(f *os.File, start, size int64) (model.Damage, error) {
 	if start >= size {
 		return model.Cut, nil
 	}
-	data := make([]byte, size-start)
-	if _, err := f.ReadAt(data, start); err != nil && !errors.Is(err, io.EOF) {
+	end, err := beforeTags(f, size)
+	if err == nil && end < start { // no tag is larger than all there is
+		end, err = beforeID3v1(f, start, size)
+	}
+	if err != nil {
 		return model.Whole, err
 	}
-	data = withoutTrailer(data)
 
-	at := firstFrame(data, 0, min(len(data), startSlack))
-	if at < 0 {
-		return model.Alien, nil
+	w := newWindow(f, end)
+	what := walkMP3(w, start)
+	if w.err != nil {
+		return model.Whole, w.err
 	}
-	promised := frameCount(data[at:])
+	return what, nil
+}
+
+func walkMP3(w *window, start int64) model.Damage {
+	at := w.firstFrame(start, min(w.end, start+startSlack))
+	if at < 0 {
+		return model.Alien
+	}
+	promised := frameCount(w.from(at, startSlack))
 	count := 0
 	if promised > 0 {
-		at += mp3Frame(data[at:])
+		at += int64(mp3Frame(w.from(at, mp3Head)))
 	}
-	for at < len(data) {
-		long := mp3Frame(data[at:])
+	for at < w.end {
+		head := w.from(at, mp3Head)
+		long := mp3Frame(head)
 		if long == 0 {
 			// Zeros or odd bytes behind the last frame are no sound; if
 			// frames go on later, some are missing here.
-			if firstFrame(data, at, len(data)) >= 0 {
-				return model.Holed, nil
+			begun := w.end-at < mp3Head && len(head) > 0 && head[0] == 0xff
+			if w.firstFrame(at, w.end) >= 0 {
+				return model.Holed
 			}
 			// Cut in a head, or a download that had its space reserved.
-			if len(data)-at < 4 && data[at] == 0xff || promised <= 1 && reserved(data[at:]) {
-				return model.Cut, nil
+			if begun || promised <= 1 && w.reserved(at) {
+				return model.Cut
 			}
 			break
 		}
-		at += long
+		at += int64(long)
 		count++
 	}
-	if at > len(data) || count < promised-1 {
-		return model.Cut, nil
+	if at > w.end || count < promised-1 {
+		return model.Cut
 	}
-	return model.Whole, nil
+	return model.Whole
 }
 
 // reserved says whether what lies behind the last frame is space that was
 // never filled: many zeros, at most behind the begun head of a frame.
-func reserved(rest []byte) bool {
-	begun := bytes.TrimRight(rest, "\x00")
-	return len(rest) > endSlack && len(begun) < 4 && (len(begun) == 0 || begun[0] == 0xff)
-}
-
-// withoutTrailer takes tags from the end: ID3v1, and APE before it.
-func withoutTrailer(data []byte) []byte {
-	data = withoutID3v1(data)
-	const footer = 32
-	if n := len(data) - footer; n >= 0 && string(data[n:n+8]) == "APETAGEX" {
-		size := int64(binary.LittleEndian.Uint32(data[n+12:]))
-		if binary.LittleEndian.Uint32(data[n+20:])&(1<<31) != 0 {
-			size += footer // the head repeats the footer
-		}
-		if size <= int64(len(data)) {
-			data = data[:int64(len(data))-size]
-		}
+func (w *window) reserved(at int64) bool {
+	if w.end-at <= endSlack {
+		return false
 	}
-	return data
+	first := w.from(at, mp3Head)
+	return len(first) > 0 && (first[0] == 0xff || first[0] == 0 && w.zeros(at)) && w.zeros(at+mp3Head-1)
 }
 
 // firstFrame finds the first of several frames in a row from at on; -1 if
 // there is none before end.
-func firstFrame(data []byte, at, end int) int {
+func (w *window) firstFrame(at, end int64) int64 {
 	for ; at < end; at++ {
-		hop := bytes.IndexByte(data[at:end], 0xff)
-		if hop < 0 {
+		if at = w.find(0xff, at, end); at < 0 {
 			return -1
 		}
-		at += hop
 		next, n := at, 0
-		for n < chained && next < len(data) {
-			long := mp3Frame(data[next:])
+		for n < chained && next < w.end {
+			long := mp3Frame(w.from(next, mp3Head))
 			if long == 0 {
 				break
 			}
-			next += long
+			next += int64(long)
 			n++
 		}
 		if n == chained {
@@ -120,6 +118,11 @@ func firstFrame(data []byte, at, end int) int {
 		}
 	}
 	return -1
+}
+
+// firstFrame is that of a window, for the begin of a file.
+func firstFrame(data []byte, at, end int) int {
+	return int(newWindow(bytes.NewReader(data), int64(len(data))).firstFrame(int64(at), int64(end)))
 }
 
 // Bit rates in kbit/s by version (1, or 2 and 2.5) and layer.
@@ -139,7 +142,7 @@ var (
 
 // mp3Frame returns the length of the frame data begins with, 0 if none.
 func mp3Frame(data []byte) int {
-	if len(data) < 4 || data[0] != 0xff || data[1]&0xe0 != 0xe0 {
+	if len(data) < mp3Head || data[0] != 0xff || data[1]&0xe0 != 0xe0 {
 		return 0
 	}
 	version, layer := data[1]>>3&3, 4-int(data[1]>>1&3) // version 3 is 1, 2 is 2, 0 is 2.5

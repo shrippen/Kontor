@@ -34,6 +34,7 @@ Text ihres Releases auf Gitea und GitHub.
 - The preview of an album says when its genres are missing as Last.fm did not answer, and why.
 - After Kontor writes tags into a fragmented MP4 file, players that use its seek table (GStreamer) find the sound again after a jump.
 - A file whose tags are far too large no longer fills the memory: Kontor names it as unreadable and goes on.
+- The damage check and the writing of tags no longer load a whole file into the memory.
 
 ### Deutsch
 
@@ -64,6 +65,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Die Vorschau eines Albums sagt, wenn Genres fehlen, weil Last.fm nicht geantwortet hat, und warum.
 - Schreibt Kontor Tags in eine fragmentierte MP4-Datei, finden Player, die deren Sprungtabelle nutzen (GStreamer), nach einem Sprung den Ton wieder.
 - Eine Datei mit viel zu großen Tags füllt nicht mehr den Arbeitsspeicher: Kontor meldet sie als unlesbar und macht weiter.
+- Die Schadensprüfung und das Schreiben von Tags laden keine ganze Datei mehr in den Speicher.
 
 ## [0.1.2] — 2026-12-31
 

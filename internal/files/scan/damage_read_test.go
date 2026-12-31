@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+
+	"kontor/internal/model"
 )
 
 // A disk that fails within an Ogg page is no missing end.
@@ -20,6 +22,18 @@ func TestOggPageReadError(t *testing.T) {
 			}
 			if _, err := oggPage(in, make([]byte, 1<<10)); !errors.Is(err, want) {
 				t.Errorf("%s: %v, want %v", name, err, want)
+			}
+		}
+	}
+}
+
+// A page that goes on is found wherever the reads part it.
+func TestOggRest(t *testing.T) {
+	for at := oggChunk - 5; at < oggChunk+5; at++ {
+		for tail, want := range map[string]model.Damage{"OggS": model.Holed, "Ogg-": model.Whole} {
+			in := strings.NewReader(strings.Repeat("\x00", at) + tail + "\x00")
+			if got, err := oggRest(in, 1, 0); err != nil || got != want {
+				t.Errorf("%q at %d: %q, %v", tail, at, got, err)
 			}
 		}
 	}
