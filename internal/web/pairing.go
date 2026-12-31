@@ -87,11 +87,7 @@ func (s *server) askPairing(w http.ResponseWriter, r *http.Request) {
 		release = r.PostFormValue(releaseKey)
 	}
 	folder := r.PostFormValue(folderField)
-	if err := s.Inbox.AskPairing(folder, release); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, pairAt(folder), http.StatusSeeOther)
+	s.goOn(w, r, pairAt(folder), s.Inbox.AskPairing(folder, release))
 }
 
 // refusedChoice names why a choice was not taken, "" for another error.
@@ -125,7 +121,7 @@ func (s *server) pair(w http.ResponseWriter, r *http.Request) {
 	folder := r.PostFormValue(folderField)
 	err := s.Inbox.Pair(folder, r.PostFormValue(releaseKey), chosen)
 	if err == nil {
-		http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+		http.Redirect(w, r, inboxPath, http.StatusSeeOther)
 		return
 	}
 	why := refusedChoice(err)
@@ -146,9 +142,5 @@ func (s *server) unpair(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.Inbox.Unpair(r.PostFormValue(folderField)); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, inboxPath, s.Inbox.Unpair(r.PostFormValue(folderField)))
 }

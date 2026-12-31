@@ -237,7 +237,7 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if r.PostFormValue("confirm") != confirmed {
+	if r.PostFormValue(confirmField) != confirmed {
 		s.showQuestion(w, r, action)
 		return
 	}
@@ -245,11 +245,7 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 	if !ok {
 		return
 	}
-	if err := ask(id); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, changePath(id), http.StatusSeeOther)
+	s.goOn(w, r, changePath(id), ask(id))
 }
 
 // changeID reads the number in the address; anything else is no change.

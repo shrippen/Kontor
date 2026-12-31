@@ -96,11 +96,7 @@ func (s *server) fetchCompared(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
-	if err := s.Library.AskCompare(folder, r.PostFormValue(otherField)); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, compareURL(folder), http.StatusSeeOther)
+	s.goOn(w, r, compareURL(folder), s.Library.AskCompare(folder, r.PostFormValue(otherField)))
 }
 
 // keepField protects a field or frees it.

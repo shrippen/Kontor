@@ -23,7 +23,6 @@ const (
 	manyStop     = "/durchgang/stopp"
 	manyBack     = "/durchgang/zurueck"
 	manyState    = "/durchgang/stand"
-	wasField     = "war." // what the form showed in a field
 	wallPath     = "/bibliothek"
 )
 
@@ -65,7 +64,7 @@ func (s *server) askMany(w http.ResponseWriter, r *http.Request) {
 	}
 	var shownAs []library.Field
 	for field := range r.PostForm {
-		name, ok := strings.CutPrefix(field, wasField)
+		name, ok := strings.CutPrefix(field, shownField)
 		if !ok {
 			continue
 		}
@@ -81,11 +80,7 @@ func (s *server) askMany(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) toMany(w http.ResponseWriter, r *http.Request, err error) {
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, manyPath, http.StatusSeeOther)
+	s.goOn(w, r, manyPath, err)
 }
 
 type manyData struct {
@@ -189,7 +184,7 @@ func (s *server) writeMany(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	write := s.AlbumCare.AskRun
 	if r.PostForm.Has(sampleField) {
 		write = s.AlbumCare.AskSample
@@ -206,7 +201,7 @@ func (s *server) writeRest(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	id, _ := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	err := s.AlbumCare.AskRest(id)
 	if errors.Is(err, library.ErrNoEdit) || errors.Is(err, albumcare.ErrLoudBusy) {
 		err = nil // as above

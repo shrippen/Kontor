@@ -322,15 +322,6 @@ func (s *server) unwatch(w http.ResponseWriter, r *http.Request) {
 	s.goOn(w, r, watchedPath, s.Artists.Unwatch(r.PathValue(idField)))
 }
 
-// goOn leads to a page after a form.
-func (s *server) goOn(w http.ResponseWriter, r *http.Request, back string, err error) {
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, back, http.StatusSeeOther)
-}
-
 // kindName writes a kind, or several as "Album · Live", in the reader's
 // language; one without a text stays as MusicBrainz names it.
 func kindName(lang i18n.Lang, kind string) string {

@@ -90,17 +90,17 @@ func (s *server) bookGone(w http.ResponseWriter, r *http.Request) {
 	if len(edits) > 0 {
 		why = goneTyped
 	}
-	id, err := strconv.ParseInt(r.PostFormValue("change"), 10, 64)
+	id, err := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	if err == nil {
 		if entry, err := s.History.Entry(id); err == nil && entry.State == model.StateApplied {
 			why = goneStored
 		}
 	}
 	if why == goneStored && len(edits) == 0 {
-		http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+		http.Redirect(w, r, inboxPath, http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, "/eingang?"+goneKey+"="+why, http.StatusSeeOther)
+	http.Redirect(w, r, inboxPath+"?"+goneKey+"="+why, http.StatusSeeOther)
 }
 
 // refuseBook shows the page once more, with the reason. What was typed is

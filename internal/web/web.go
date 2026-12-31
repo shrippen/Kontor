@@ -145,7 +145,7 @@ func (s *server) newsRoutes(mux *http.ServeMux) {
 
 // inboxRoutes are the inbox and what its forms ask for.
 func (s *server) inboxRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /eingang", s.inboxPage)
+	mux.HandleFunc("GET "+inboxPath, s.inboxPage)
 	mux.HandleFunc("GET "+inboxStandPath, s.inboxStand)
 	mux.HandleFunc("GET "+musicCoverPath, s.musicCover)
 	mux.HandleFunc("GET "+planCoverPath, s.planCover)
