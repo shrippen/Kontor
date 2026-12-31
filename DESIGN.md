@@ -4,8 +4,8 @@ Klickbare Skizze: [skizzen/index.html](skizzen/index.html), Daten erfunden.
 
 ## Idee
 
-**Das Regal.** Die Sammlung steht als Plattenregal da: ein Brett je Jahrzehnt, ein Rücken je
-Album, so breit wie seine Titelzahl, in der Farbe seines Covers. Umgefärbt nach Qualität oder
+**Das Regal.** Die Sammlung steht als Plattenregal da: ein Brett je Jahrzehnt (ist es voll,
+weitere), ein Rücken je Album, breiter mit mehr Titeln, wo Platz ist, in der Farbe seines Covers. Umgefärbt nach Qualität oder
 Lyrics wird dasselbe Bild zur Zustandskarte: Man sieht sofort, wo etwas fehlt.
 
 **Die Cover bringen die Farbe.** Die Oberfläche selbst bleibt in Kante, dunkel und kantig. Auf

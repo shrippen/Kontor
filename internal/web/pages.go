@@ -33,7 +33,7 @@ const pageSize = 96
 const spineGap = 6
 
 // narrowShare is the share of a board, in percent, below which a spine has the
-// width of its floor in kontor.css: 0.5 % is 5 px on a desk.
+// width of its floor in Kante: 0.5 % is 5 px on a desk.
 const narrowShare = 0.5
 
 // Tints colour the spines of the shelf; "cover" takes each cover's colour.
@@ -182,7 +182,7 @@ func boards(cards []model.Card, tint string) []board {
 // writeSpine writes one album of a board, as short as it can be: there are
 // thousands. A narrow one names no width, and one without a colour none.
 //
-//	<a href="/album/Ann/Sea" tabindex="-1" title="Ann – Sea" style="--c:#a0522d;--w:1.234%;--h:.83"></a>
+//	<a href="/album/Ann/Sea" tabindex="-1" title="Ann – Sea" style="--c:#a0522d;--w:1.234%;--h:0.83"></a>
 func writeSpine(out *strings.Builder, c model.Card, tint string, share float64) {
 	fmt.Fprintf(out, `<a href="%s" tabindex="-1" title="%s" style="`,
 		html.EscapeString(albumPath(c.Folder)), html.EscapeString(c.Artist+" – "+c.Title))

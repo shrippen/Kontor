@@ -10,7 +10,7 @@
   <div class="strip-covers is-wide">{{range .Recent}}<a class="cover" href="{{.Link}}" title="{{.Title}}{{with .By}}, {{.}}{{end}}" aria-label="{{.Title}}{{with .By}}, {{.}}{{end}}">{{template "picture" (list .Color .Cover)}}{{if not .Color}}<small>{{.Title}}</small>{{end}}</a>{{end}}</div>
 </section>{{end}}
 
-{{if .Albums}}<section class="shelf" aria-label="{{t $l "shelf.label"}}">
+{{if .Albums}}<section class="shelf is-wrapping" aria-label="{{t $l "shelf.label"}}">
   <form class="shelf-tools" method="get" action="/">
     <span class="sub">{{t $l "shelf.tint"}}</span>
     <div class="seg" role="group">{{range $k := list "cover" "quality" "words"}}<button name="farbe" value="{{$k}}" aria-pressed="{{eq $k $.Data.Tint}}">{{t $l (print "tint." $k)}}</button>{{end}}</div>
