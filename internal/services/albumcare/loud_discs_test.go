@@ -11,6 +11,7 @@ import (
 	"go.senan.xyz/taglib"
 
 	"kontor/internal/checks"
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/services/albumcare"
 	"kontor/internal/services/library"
@@ -229,22 +230,38 @@ func TestLoudnessDiscsStopped(t *testing.T) {
 	}
 }
 
+// leaving is a writer after whose last step the library goes.
+type leaving struct {
+	*apply.Writer
+	left *int // steps
+	gone func()
+}
+
+// Sum is the last a change asks of a step.
+func (l leaving) Sum(at model.Place) (string, error) {
+	sum, err := l.Writer.Sum(at)
+	if *l.left--; *l.left == 0 {
+		l.gone()
+	}
+	return sum, err
+}
+
 // A library that goes before the last disc is read again leaves the album
 // written all the same.
 func TestLoudnessDiscsGoneUnread(t *testing.T) {
 	w := twoDiscs(t)
-	w.measured(t, "Ann/Fog/CD1")
-	at, written := w.folders[model.RootLibrary], 0
-	w.changes.OnApplied(func([]string) {
-		if written++; written == 2 {
-			if err := os.Rename(at, at+"-away"); err != nil {
-				t.Error(err)
-			}
+	at, left := w.folders[model.RootLibrary], 4 // two steps for each disc
+	w.useWriter(leaving{apply.New(w.folders, apply.Writable), &left, func() {
+		if err := os.Rename(at, at+"-away"); err != nil {
+			t.Error(err)
 		}
-	})
+	}})
+	w.library.UseChanges(w.changes, served(t))
+	cuttable(t, w.runs(t))
+	w.measured(t, "Ann/Fog/CD1")
 	w.loudWritten(t)
 	w.loudSettledMany(t)
-	if got := told(w.library.Many()); got != "1 of 1, ended" {
-		t.Errorf("told as %s", got)
+	if got := told(w.library.Many()); got != "1 of 1, ended" || left != 0 {
+		t.Errorf("told as %s, %d steps left", got, left)
 	}
 }
