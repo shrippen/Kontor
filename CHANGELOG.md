@@ -3,6 +3,20 @@
 Die Release-Notes von Kontor, das Neueste zuerst. Der Abschnitt einer Version ist zugleich der
 Text ihres Releases auf Gitea und GitHub.
 
+## [Unreleased]
+
+### English
+
+#### Fixed
+- Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
+- Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
+
+### Deutsch
+
+#### Behoben
+- Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
+- Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
+
 ## [0.1.2] — 2026-12-31
 
 ### English

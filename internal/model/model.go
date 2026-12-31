@@ -69,6 +69,7 @@ const (
 	TagBarcode           = "BARCODE"
 	TagCatalogNumber     = "CATALOGNUMBER"
 	TagComposer          = "COMPOSER" // of a book: who reads it
+	TagCopyright         = "COPYRIGHT"
 	TagDate              = "DATE"
 	TagDisc              = "DISCNUMBER"
 	TagDiscSubtitle      = "DISCSUBTITLE"

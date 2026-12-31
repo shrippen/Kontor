@@ -76,7 +76,7 @@ var notDone = []struct {
 	why   string
 	known error
 }{
-	{"series", books.ErrSeries}, {"draft", books.ErrDraft}, {"late", books.ErrLate}, {"notnow", books.ErrNotNow}, {"nopreview", books.ErrNoPreview}, {"noplan", books.ErrNoPlan},
+	{"series", books.ErrSeries}, {"part", books.ErrPartList}, {"draft", books.ErrDraft}, {"late", books.ErrLate}, {"notnow", books.ErrNotNow}, {"nopreview", books.ErrNoPreview}, {"noplan", books.ErrNoPlan},
 	{"settled", books.ErrSettled}, {"offer", books.ErrOffer}, {"seen", books.ErrSeen}, {"full", jobs.ErrFull},
 }
 
@@ -120,7 +120,7 @@ func (s *server) refuseBook(w http.ResponseWriter, r *http.Request, folder strin
 			return
 		}
 		status := http.StatusConflict
-		if errors.Is(err, books.ErrDraft) {
+		if errors.Is(err, books.ErrDraft) || errors.Is(err, books.ErrPartList) {
 			status = http.StatusBadRequest
 		}
 		data.Refused = reason.why

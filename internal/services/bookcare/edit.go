@@ -49,7 +49,7 @@ var ErrNoPicture = model.BadInput("choose a picture first")
 var ErrSeveral = plan.ErrSeriesUnclear
 
 // ErrPartList means a part would read as several.
-var ErrPartList = model.BadInput("a part of a series cannot hold a semicolon")
+var ErrPartList = books.ErrPartList
 
 // SeriesLock says why series and part cannot be changed.
 type SeriesLock string

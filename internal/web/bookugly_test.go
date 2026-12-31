@@ -225,3 +225,15 @@ func TestArrivalOddFields(t *testing.T) {
 		t.Errorf("year 0000: %d", status)
 	}
 }
+
+// A part with a semicolon would read as two parts in the tags: no preview. A
+// series with one is written with a comma instead.
+func TestArrivalPartList(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	form := fogForm()
+	form.Set("teil", "1;7")
+	if status, body := postBody(t, a.server, "/eingang/hoerbuch/vorschau", form); status != http.StatusBadRequest || !strings.Contains(body, "Trag einen Teil ohne Semikolon ein") {
+		t.Errorf("a list as part: %d", status)
+	}
+}
