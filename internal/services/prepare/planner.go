@@ -116,16 +116,11 @@ type Preview struct {
 	Existing string
 }
 
-// Preview plans the import of an inbox folder as a MusicBrainz release;
+// PreviewPaired plans the import of an inbox folder as a MusicBrainz release;
 // without a release the album keeps the tags it has. origin says who asked,
 // mode what to do with the album of the library that is there already; old
 // is its folder: with PreviewReplace it goes to the trash, with PreviewJoin
-// it takes the tracks it lacks.
-func (p *Planner) Preview(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string) (Preview, error) {
-	return p.PreviewPaired(ctx, folder, releaseID, origin, mode, old, nil, nil)
-}
-
-// PreviewPaired is Preview with the files assigned as the owner chose (pair);
+// it takes the tracks it lacks. pair assigns the files as the owner chose;
 // nil leaves that to match. searched are the releases of the folder's search,
 // best first, which the report of the import names.
 func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, origin model.ChangeOrigin, mode PreviewMode, old string, pair *model.Pairing, searched []model.Candidate) (Preview, error) {

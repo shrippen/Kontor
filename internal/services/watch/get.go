@@ -34,7 +34,7 @@ func (s *Service) fetchNew(now time.Time) error {
 	if err != nil {
 		return err
 	}
-	_, fresh, _, _, err := s.news(credits, now)
+	fresh, _, err := s.news(credits, now)
 	if err != nil {
 		return err
 	}

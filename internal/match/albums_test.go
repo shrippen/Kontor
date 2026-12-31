@@ -15,6 +15,12 @@ func tagged(pairs ...string) model.Track {
 	return model.Track{Tags: tags}
 }
 
+// albumsOf are the albums of members alone.
+func albumsOf(tracks []model.Track) []model.Group {
+	groups, _ := members(tracks)
+	return groups
+}
+
 func TestAlbums(t *testing.T) {
 	album, artist, release := model.TagAlbum, model.TagAlbumArtist, model.TagReleaseID
 	for _, c := range []struct {
@@ -66,7 +72,7 @@ func TestAlbums(t *testing.T) {
 		{"a name that is only a disc mark stays", []model.Track{tagged(album, "CD 1"), tagged(album, "Sea")},
 			[]model.Group{{Name: "CD 1", Tracks: 1}, {Name: "Sea", Tracks: 1}}},
 	} {
-		if got := Albums(c.tracks); !slices.Equal(got, c.want) {
+		if got := albumsOf(c.tracks); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
@@ -94,7 +100,7 @@ func TestAlbumsOrder(t *testing.T) {
 		for i, p := range perm {
 			ordered[i] = tracks[p]
 		}
-		if got := sizes(Albums(ordered)); !slices.Equal(got, want) {
+		if got := sizes(albumsOf(ordered)); !slices.Equal(got, want) {
 			t.Errorf("order %v: %v, want %v", perm, got, want)
 		}
 	}
@@ -116,7 +122,7 @@ func TestAlbumsOrderReleases(t *testing.T) {
 			ordered[i] = tracks[p]
 		}
 		var got []int
-		for _, g := range Albums(ordered) {
+		for _, g := range albumsOf(ordered) {
 			got = append(got, g.Tracks)
 		}
 		slices.Sort(got)

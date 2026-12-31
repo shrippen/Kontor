@@ -29,7 +29,7 @@ func TestKeptPlural(t *testing.T) {
 		if err := w.library.SetKept(editFolder, other, library.FreeField); err != nil {
 			t.Fatal(err)
 		}
-		if kept, err := w.library.Kept(editFolder); err != nil || len(kept) != 0 {
+		if kept, err := w.albums.Kept(editFolder); err != nil || len(kept) != 0 {
 			t.Errorf("%s freed as %s: %q %v", one, other, kept, err)
 		}
 	}

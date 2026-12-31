@@ -250,11 +250,7 @@ func sameArtist(tag string, heard []string) bool {
 // SoundHints names each album still in the catalogue with tracks heard as
 // something else (#290). heard is by folder.
 func SoundHints(heard map[string][]model.Misheard, cards []model.Card) []model.Hint {
-	var out []model.Hint
-	for _, c := range cards {
-		if tracks := heard[c.Folder]; len(tracks) > 0 {
-			out = append(out, model.Hint{Kind: model.HintSound, Card: c, Heard: tracks})
-		}
-	}
-	return out
+	return fileHints(heard, cards, func(c model.Card, tracks []model.Misheard) model.Hint {
+		return model.Hint{Kind: model.HintSound, Card: c, Heard: tracks}
+	})
 }

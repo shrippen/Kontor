@@ -12,7 +12,7 @@ import (
 // none is the group of a file that stays where it is.
 const none = -1
 
-// Parts is Albums for an inbox folder that also says which files each album
+// Parts is members for an inbox folder that also says which files each album
 // takes when the folder is split (E-12). names are all files below folder.
 // An album takes its tracks, the lyrics named like one of them, and all of
 // a subfolder whose tracks are all its own. What no album takes is noted in
