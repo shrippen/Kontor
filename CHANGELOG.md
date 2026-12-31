@@ -3,6 +3,24 @@
 Die Release-Notes von Kontor, das Neueste zuerst. Der Abschnitt einer Version ist zugleich der
 Text ihres Releases auf Gitea und GitHub.
 
+## [Unreleased]
+
+### English
+
+#### Fixed
+- With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
+- The health page says when Navidrome lacks user or password, and when Last.fm rejects the key.
+- What you type into the search of the library is no longer lost when you start picking, or type before the page is ready.
+- Music plays on after you upload a file.
+
+### Deutsch
+
+#### Behoben
+- Mit `read_only: true` bieten die Seiten nicht mehr an, Alben umzuziehen, Liedtexte zu schreiben oder eine Vorschau zu erstellen; Kontor würde das ablehnen.
+- Die Seite „Gesundheit“ sagt, wenn für Navidrome Benutzer oder Passwort fehlt und wenn Last.fm den Schlüssel ablehnt.
+- Was du in die Suche der Bibliothek tippst, geht nicht mehr verloren, wenn du „Auswählen“ klickst oder tippst, bevor die Seite fertig ist.
+- Die Musik läuft weiter, nachdem du eine Datei hochgeladen hast.
+
 ## [0.1.2] — 2026-12-31
 
 ### English
