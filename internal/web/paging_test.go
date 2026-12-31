@@ -2,8 +2,10 @@ package web_test
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -78,4 +80,92 @@ func TestSuggestionsPaging(t *testing.T) {
 	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
 
 	has(t, server, "/neues/beobachtet?seite=99", `value="Artist 099"`, `href="?seite=0#vorschlaege">Zurück<`)
+}
+
+// pageRows is how many entries the long lists show at once (upkeepRows, newsShown).
+const pageRows = 200
+
+// As above, among the changed entries.
+func TestRevisedPaging(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	for i := range pageRows + 1 {
+		folder := fmt.Sprintf("Ann/Fog %03d", i)
+		if err := albums.Put([]model.Entry{{Album: model.Album{Folder: folder, ReleaseID: groupID(1)}}}); err != nil {
+			t.Fatal(err)
+		}
+		changes := []model.Revision{{Tag: "LABEL", Is: "a", Now: "b"}}
+		if err := albums.SetRevised(folder, groupID(1), changes, time.Now(), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+
+	has(t, server, "/wartung/eintraege", `href="?seite=1">Weiter`)
+	has(t, server, "/wartung/eintraege?seite=1", "Fog%20200", `href="?seite=0">Zurück<`, `action="/wartung/eintraege/ausblenden?seite=1"`)
+
+	// Hiding stays on the page it was asked for on.
+	_, to := postLocation(t, server, "/wartung/eintraege/ausblenden?seite=1", url.Values{"folder": {"Ann/Fog 000"}})
+	if to != "/wartung/eintraege?seite=1" {
+		t.Error("hiding leads to", to)
+	}
+}
+
+// As above, among the releases that are out and those announced.
+func TestNewsPaging(t *testing.T) {
+	server, watched := newsWorld(t)
+	dates := []string{"2000"} // group 1 is in the library
+	for i := range pageRows + 2 {
+		dates = append(dates, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -i).Format(time.DateOnly))
+	}
+	soon := len(dates) + 1 // the first announced
+	for i := range pageRows + 2 {
+		dates = append(dates, time.Date(2998, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, i).Format(time.DateOnly))
+	}
+	releases(t, watched, model.ListWhole, dates...)
+
+	for view, c := range map[string]struct {
+		path  string
+		first int // group of the first of the list
+	}{"neu": {"/neues", 2}, "angekuendigt": {"/neues/angekuendigt", soon}} {
+		last := c.first + pageRows + 1
+		has(t, server, c.path, `href="?seite=1">Weiter`)
+		has(t, server, c.path+"?seite=1", `id="`+groupID(last)+`"`, `href="?seite=0">Zurück<`)
+
+		// Hiding goes on at the page of the next one.
+		_, to := postLocation(t, server, "/kuenstler/ausblenden", url.Values{"id": {groupID(last - 1)}, "liste": {view}})
+		if want := c.path + "?seite=1#" + groupID(last); to != want {
+			t.Errorf("hiding leads to %q, want %q", to, want)
+		}
+	}
+
+	// Fetching too. There is nothing to fetch with here: the form is posted by hand.
+	group := groupID(pageRows + 3)
+	_, to := postLocation(t, server, "/kuenstler/"+annID+"/holen?seite=1", url.Values{"werk": {group}, "liste": {"neu"}})
+	if want := "/neues?seite=1#" + group; to != want {
+		t.Errorf("fetching leads to %q, want %q", to, want)
+	}
+}
+
+// As above, among the foreign files and the empty folders.
+func TestFoldersPaging(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	bare := map[string][]model.File{}
+	var foreign []model.AlbumFile
+	for i := range pageRows + 1 {
+		bare[fmt.Sprintf("Bare %03d", i)] = []model.File{}
+		foreign = append(foreign, model.AlbumFile{Folder: "Ann/Fog", File: model.File{Name: fmt.Sprintf("%03d.exe", i)}})
+	}
+	if err := albums.SetTree(bare, nil, foreign); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+
+	const page = "/wartung/ordner?zeige="
+	has(t, server, page+"fremde", `href="?seite=1&amp;zeige=fremde">Weiter`)
+	has(t, server, page+"fremde&seite=1", "200.exe", `href="?seite=0&amp;zeige=fremde">Zurück<`)
+	has(t, server, page+"fremde&art=.exe", `href="?art=.exe&amp;seite=1&amp;zeige=fremde">Weiter`)
+	has(t, server, page+"leere", `href="?seite=1&amp;zeige=leere">Weiter`)
+	has(t, server, page+"leere&seite=1", "Bare 200/", `href="?seite=0&amp;zeige=leere">Zurück<`)
 }
