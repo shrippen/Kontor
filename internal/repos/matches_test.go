@@ -16,7 +16,7 @@ func TestSetAlbums(t *testing.T) {
 	matches := NewMatches(d)
 	known := []model.Group{{Name: "Known", Tracks: 1}}
 	for _, f := range []model.Found{
-		{Folder: "auto/old", Problem: "preview: failed", Searched: time.Unix(5, 0), Candidates: []model.Candidate{{ReleaseID: "r"}}},
+		{Folder: "auto/old", Problem: model.FolderProblem{Kind: model.ProblemPreview, Text: "failed"}, Searched: time.Unix(5, 0), Candidates: []model.Candidate{{ReleaseID: "r"}}},
 		{Folder: "auto/known", Albums: known},
 		{Folder: "auto/since", Searched: time.Unix(9, 0)},
 	} {
@@ -27,7 +27,7 @@ func TestSetAlbums(t *testing.T) {
 
 	groups := []model.Group{{Name: "A", Tracks: 2}, {Name: "B", Tracks: 1}}
 	for _, before := range []model.Found{
-		{Folder: "auto/old", Problem: "preview: failed", Searched: time.Unix(5, 0)},
+		{Folder: "auto/old", Problem: model.FolderProblem{Kind: model.ProblemPreview, Text: "failed"}, Searched: time.Unix(5, 0)},
 		{Folder: "auto/known"},
 		{Folder: "auto/since", Searched: time.Unix(8, 0)},
 		{Folder: "auto/gone"},
@@ -42,7 +42,7 @@ func TestSetAlbums(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := all["auto/old"]
-	if len(old.Albums) != 2 || old.Sound.Tracks != 3 || old.Problem != "preview: failed" || len(old.Candidates) != 1 || !old.Searched.Equal(time.Unix(5, 0)) {
+	if len(old.Albums) != 2 || old.Sound.Tracks != 3 || old.Problem.String() != "preview: failed" || len(old.Candidates) != 1 || !old.Searched.Equal(time.Unix(5, 0)) {
 		t.Errorf("auto/old %+v: want the albums set and the rest kept", old)
 	}
 	if len(all["auto/known"].Albums) != 1 {

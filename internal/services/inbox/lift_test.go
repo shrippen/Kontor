@@ -143,7 +143,7 @@ func TestBootlegPipeReadAgain(t *testing.T) {
 	takeOut()
 	testkit.Within(t, func() { w.pass(t, quietNow()) })
 	read, _ := w.asRead(w.row(t, "bootleg/A"))
-	if row := w.row(t, "bootleg/A"); row.Problem != "" || read.names.Title == "" {
+	if row := w.row(t, "bootleg/A"); row.Problem.Any() || read.names.Title == "" {
 		t.Errorf("after: problem %q, names %+v", row.Problem, read.names)
 	}
 }

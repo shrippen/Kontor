@@ -679,7 +679,7 @@ func TestRefreshUnreadable(t *testing.T) {
 	if err := a.inbox.Pass(context.Background(), time.Now().Add(2*time.Minute), inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
-	if found := stored(t, matches)["auto/bad"]; found.Problem == "" {
+	if found := stored(t, matches)["auto/bad"]; !found.Problem.Any() {
 		t.Errorf("no reason stored: %+v", found)
 	}
 }
@@ -712,7 +712,7 @@ func TestRefreshRefused(t *testing.T) {
 	if err := a.inbox.Pass(context.Background(), later, inbox.OnlySearch); err != nil {
 		t.Fatal(err)
 	}
-	if found := stored(t, matches)["auto/new album"]; len(found.Candidates) != 1 || found.Problem != "" {
+	if found := stored(t, matches)["auto/new album"]; len(found.Candidates) != 1 || found.Problem.Any() {
 		t.Errorf("not searched again: %+v", found)
 	}
 }
@@ -753,7 +753,7 @@ func TestRefreshScoreRefused(t *testing.T) {
 // listedOnly checks that a bootleg is listed, not searched (E-03).
 func listedOnly(t *testing.T, b model.Found) {
 	t.Helper()
-	if len(b.Candidates) != 0 || b.Problem != "" {
+	if len(b.Candidates) != 0 || b.Problem.Any() {
 		t.Errorf("bootleg searched: %+v", b)
 	}
 }

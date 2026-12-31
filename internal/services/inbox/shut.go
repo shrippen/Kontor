@@ -5,23 +5,15 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
 
-// shutProblem begins the problem of a folder nobody may look into; its path follows.
-const shutProblem = "no right to look into "
-
 // Shut is the folder in it nobody may look into, or "".
 func (r Result) Shut() string {
-	folder, ok := strings.CutPrefix(r.Problem, shutProblem)
-	if !ok {
-		return ""
-	}
-	return folder
+	return r.Problem.Names(model.ProblemShut)
 }
 
 // seeing is holding with the folders of music in it nobody may look into. An album
@@ -85,7 +77,7 @@ func (s *Service) keepShut(shut model.Shut, stored map[string]model.Found, now t
 			continue
 		}
 		f := stored[name]
-		f.Folder, f.Problem, f.Existing, f.Changed = name, shutProblem+folder, "", time.Unix(0, 0)
+		f.Folder, f.Problem, f.Existing, f.Changed = name, model.FolderProblem{Kind: model.ProblemShut, File: folder}, "", time.Unix(0, 0)
 		if f.Searched.IsZero() {
 			f.Searched = now
 		}

@@ -13,6 +13,9 @@ import (
 	"kontor/internal/testkit"
 )
 
+// shutWords begin the problem of a folder nobody may look into.
+const shutWords = "no right to look into "
+
 // told are the folders with their problems.
 func (w mixWorld) told(t *testing.T) map[string]string {
 	t.Helper()
@@ -22,7 +25,7 @@ func (w mixWorld) told(t *testing.T) map[string]string {
 	}
 	out := map[string]string{}
 	for _, r := range found {
-		out[r.Folder] = r.Problem
+		out[r.Folder] = r.Problem.String()
 	}
 	return out
 }
@@ -50,11 +53,11 @@ func TestPassShut(t *testing.T) {
 		for range 2 {
 			got := pass()
 			for folder, shut := range map[string]string{mix: mix + "/CD2", "preview/New": "preview/New", "bootleg/Live": "bootleg/Live"} {
-				if got[folder] != shutProblem+shut {
+				if got[folder] != shutWords+shut {
 					t.Errorf("%s: %q", folder, got[folder])
 				}
 			}
-			if other, there := got["preview/Other"]; !there || strings.HasPrefix(other, shutProblem) {
+			if other, there := got["preview/Other"]; !there || strings.HasPrefix(other, shutWords) {
 				t.Errorf("the other: %v", got)
 			}
 		}
@@ -68,7 +71,7 @@ func TestPassShut(t *testing.T) {
 			}
 		}
 		for folder, problem := range pass() {
-			if strings.HasPrefix(problem, shutProblem) {
+			if strings.HasPrefix(problem, shutWords) {
 				t.Errorf("still %s: %s", folder, problem)
 			}
 		}
@@ -77,7 +80,7 @@ func TestPassShut(t *testing.T) {
 		testkit.Close(t, dir(mix+"/CD2"))
 		pass()
 		testkit.Close(t, dir(mix))
-		if got := pass()[mix]; got != shutProblem+mix {
+		if got := pass()[mix]; got != shutWords+mix {
 			t.Errorf("told: %q", got)
 		}
 	})

@@ -73,7 +73,7 @@ func turns() []turn {
 		return f
 	}
 	tries := func(n int) func(*model.Found) { return func(f *model.Found) { f.Tries = n } }
-	problem := func(why string) func(*model.Found) { return func(f *model.Found) { f.Problem = why } }
+	problem := func(why model.FolderProblem) func(*model.Found) { return func(f *model.Found) { f.Problem = why } }
 	matches := func(percent ...float64) func(*model.Found) {
 		return func(f *model.Found) {
 			for _, p := range percent {
@@ -111,19 +111,19 @@ func turns() []turn {
 		{name: "prepare, the last wait repeats from here", row: found("prepare/x", tries(2)), says: saysOpen, has: []string{"Nichts gefunden", hint}},
 		{name: "prepare, two unsure", row: found("prepare/x", matches(80, 70)), says: saysOpen, has: []string{">wählen</span>"}},
 		{name: "prepare, several albums", row: found("prepare/x", mixed), says: saysOpen, has: []string{"Mehrere Alben", ">Teilen</button>"}},
-		{name: "prepare, no names", row: found("prepare/x", tries(2), problem("the tags name no album or no artist")), says: saysOpen, has: []string{">Problem</span>"}},
+		{name: "prepare, no names", row: found("prepare/x", tries(2), problem(model.FolderProblem{Kind: model.ProblemNameless})), says: saysOpen, has: []string{">Problem</span>"}},
 		{name: "prepare, damaged", row: found("prepare/x", damaged), says: saysOpen, has: []string{"1.flac"}},
 		{name: "prepare, sure", row: found("prepare/x", matches(99)), says: saysOpen, has: []string{">sicher</span>"}},
 		{name: "prepare, moved here", row: found("prepare/x", tries(0)), says: saysWorking},
 		{name: "prepare, first search after unsure ones", row: found("prepare/x", tries(0), matches(80)), says: saysOpen},
 
 		{name: "bootleg", row: found("bootleg/x", tries(0)), says: saysOpen, has: []string{"Bootleg"}},
-		{name: "shut folder", row: found("preview/x", problem("no right to look into preview/x")), says: saysOpen, has: []string{"nicht hineinsehen"}},
-		{name: "pipe in the folder", row: found("preview/x", problem("no ordinary file: 02.flac")), says: saysOpen, has: []string{"02.flac ist keine gewöhnliche Datei"}},
+		{name: "shut folder", row: found("preview/x", problem(model.FolderProblem{Kind: model.ProblemShut, File: "preview/x"})), says: saysOpen, has: []string{"nicht hineinsehen"}},
+		{name: "pipe in the folder", row: found("preview/x", problem(model.FolderProblem{Kind: model.ProblemOdd, File: "02.flac"})), says: saysOpen, has: []string{"02.flac ist keine gewöhnliche Datei"}},
 
 		{name: "import running, nobody at it", row: found("auto/x", matches(99)), says: saysOpen,
 			set: func(s turnSides) { s.change("auto/x", model.StateRunning) }, has: []string{">in Arbeit</span>", hung}},
-		{name: "taking back failed on the disk", row: found("auto/x", matches(99), problem("import: input/output error")), says: saysOpen,
+		{name: "taking back failed on the disk", row: found("auto/x", matches(99), problem(model.FolderProblem{Kind: model.ProblemImport, Text: "input/output error"})), says: saysOpen,
 			set: func(s turnSides) { s.change("auto/x", model.StateReverting) }, has: []string{"input/output error", hung}},
 		{name: "import stuck", row: found("auto/x", matches(99)), says: saysOpen,
 			set: func(s turnSides) { s.change("auto/x", model.StateStuck) }, has: []string{"hängt, siehe Verlauf"}},

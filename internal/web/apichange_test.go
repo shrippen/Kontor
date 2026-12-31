@@ -144,7 +144,7 @@ func TestAPIWarnings(t *testing.T) {
 	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/Sea", Damaged: []model.Damaged{{File: "1.flac", What: model.Cut}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/Tea", Problem: "stands here since no try"}); err != nil {
+	if err := repos.NewMatches(d).Set(model.Found{Folder: "auto/Tea", Problem: model.FolderProblem{Kind: model.ProblemOther, Text: "stands here since no try"}}); err != nil {
 		t.Fatal(err)
 	}
 	server, _ := serveInbox(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t)), folders, nil)

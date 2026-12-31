@@ -36,7 +36,7 @@ func newSource(t *testing.T) *waitWorld {
 // the tags (W-02).
 func TestSource(t *testing.T) {
 	w := newSource(t)
-	if row := w.row(t, "prepare/Fog"); row.Problem == "" || w.searches != 0 {
+	if row := w.row(t, "prepare/Fog"); !row.Problem.Any() || w.searches != 0 {
 		t.Fatalf("before: %+v, %d searches", row, w.searches)
 	}
 	if err := w.SetSource("prepare/Fog", " "+fogPage+" "); err != nil {
@@ -49,7 +49,7 @@ func TestSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := w.row(t, "prepare/Fog")
-	if row.Problem != "" || len(row.Candidates) != 1 {
+	if row.Problem.Any() || len(row.Candidates) != 1 {
 		t.Fatalf("after: %+v", row)
 	}
 	if c := row.Candidates[0]; c.ReleaseID != linkedRelease || c.Artist != "Ann" || c.Tracks != 1 || c.Year != 2001 || c.Match == 0 {

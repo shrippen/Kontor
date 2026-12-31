@@ -249,7 +249,7 @@ func TestPreviewProblem(t *testing.T) {
 	if err := a.inbox.AskPreview("preview/new album", freeRelease, prepare.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the problem", func() bool { return stored(t, matches)["preview/new album"].Problem != "" })
+	waitFor(t, "the problem", func() bool { return stored(t, matches)["preview/new album"].Problem.Any() })
 	if r := resultOf(t, a, "preview/new album"); !r.Askable || r.PlanID != 0 {
 		t.Errorf("askable %v, plan %d after a failed preview, want a form and no plan", r.Askable, r.PlanID)
 	}
@@ -262,7 +262,7 @@ func TestPreviewProblem(t *testing.T) {
 
 	// The plan is kept before the problem is lifted: wait for both.
 	waitFor(t, "the problem lifted after a plan that works", func() bool {
-		return stored(t, matches)["preview/new album"].Problem == ""
+		return !stored(t, matches)["preview/new album"].Problem.Any()
 	})
 	if r := resultOf(t, a, "preview/new album"); r.PlanID == 0 || len(r.Plan) == 0 {
 		t.Error("no plan shown after the second preview")
@@ -335,7 +335,7 @@ func TestPreviewHoldsAuto(t *testing.T) {
 	later := searchAll(t, a)
 	makeSure(t, matches, map[string]float64{"auto/new album": 100})
 	f := stored(t, matches)["auto/new album"]
-	f.Problem = "import: library folder taken"
+	f.Problem = model.FolderProblem{Kind: model.ProblemImport, Text: "library folder taken"}
 	if err := matches.Set(f); err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestPreviewHoldsAuto(t *testing.T) {
 		t.Fatal(err)
 	}
 	planned(t, a, "auto/new album", 0)
-	waitFor(t, "the problem lifted", func() bool { return stored(t, matches)["auto/new album"].Problem == "" })
+	waitFor(t, "the problem lifted", func() bool { return !stored(t, matches)["auto/new album"].Problem.Any() })
 	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +388,7 @@ func TestPreviewOutsideFails(t *testing.T) {
 	if err := a.inbox.AskPreview("preview/new album", freeRelease, prepare.PreviewAdd, ""); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the problem", func() bool { return stored(t, matches)["preview/new album"].Problem != "" })
+	waitFor(t, "the problem", func() bool { return stored(t, matches)["preview/new album"].Problem.Any() })
 }
 
 // While a preview waits or runs, the row says so, and the old preview

@@ -199,7 +199,7 @@ func (s *server) apiInbox(w http.ResponseWriter, r *http.Request) {
 
 func inboxOf(r inbox.Result) apiFolder {
 	out := apiFolder{Folder: r.Folder, Match: r.Percent, Sure: r.Sure, Import: string(r.Import), Preview: r.PlanID, Queued: r.Queued,
-		Computing: r.Computing, Searching: r.Searching, Problem: r.Problem, Warnings: warningsOf(r), Searched: r.Searched, Next: r.Next, Releases: []apiRelease{}}
+		Computing: r.Computing, Searching: r.Searching, Problem: r.Problem.String(), Warnings: warningsOf(r), Searched: r.Searched, Next: r.Next, Releases: []apiRelease{}}
 	if r.Retry != nil {
 		out.Retry = r.Retry.At
 	}

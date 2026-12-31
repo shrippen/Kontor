@@ -113,11 +113,11 @@ type Found struct {
 	Searched   time.Time
 	Tries      int // searches by itself since the folder changed (W-01)
 	Candidates []Candidate
-	Problem    string    // e.g. "no audio files"; "" when searched
-	Sound      Sound     // what the folder holds, as searched
-	Existing   string    // the library folder its import ran into (E-10), or ""
-	Albums     []Group   // the albums its files belong to (E-12); nil: not known (searched before they were kept)
-	Damaged    []Damaged // its files that are not whole (E-13); nil: not known
+	Problem    FolderProblem // none when searched
+	Sound      Sound         // what the folder holds, as searched
+	Existing   string        // the library folder its import ran into (E-10), or ""
+	Albums     []Group       // the albums its files belong to (E-12); nil: not known (searched before they were kept)
+	Damaged    []Damaged     // its files that are not whole (E-13); nil: not known
 	// Misnamed are its files whose extension does not fit their content;
 	// nil: not looked at.
 	Misnamed  []Misnamed

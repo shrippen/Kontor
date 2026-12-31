@@ -24,7 +24,7 @@ const (
 func (r inboxRow) Next() previewStep {
 	m := r.Music
 	switch {
-	case r.Current(), m.Problem != "", m.There != nil, !m.Bootleg && len(m.Candidates) == 0:
+	case r.Current(), m.Problem.Any(), m.There != nil, !m.Bootleg && len(m.Candidates) == 0:
 		return stepAside
 	case !m.Bootleg && !m.Sure && len(m.Choices) > 1:
 		return stepChoose

@@ -139,7 +139,7 @@ func TestAutoLeavesLeftovers(t *testing.T) {
 	if err := a.inbox.AskStore(folder, planned(t, a, folder, 0)); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the leftovers noted", func() bool { return stored(t, matches)[folder].Problem != "" })
+	waitFor(t, "the leftovers noted", func() bool { return stored(t, matches)[folder].Problem.Any() })
 
 	left := stored(t, matches)[folder]
 	joinSure(t, matches, folder, 100)

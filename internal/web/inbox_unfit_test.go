@@ -13,7 +13,7 @@ import (
 // A folder held for a tag that would be lost names file and tag in the words
 // of an edit.
 func TestInboxNamesUnfit(t *testing.T) {
-	r := inbox.Result{Found: model.Found{Folder: "auto/Fog", Problem: "a tag would be lost: 01.m4a/MOOD:2"}}
+	r := inbox.Result{Found: model.Found{Folder: "auto/Fog", Problem: model.FolderProblem{Kind: model.ProblemUnfit, File: "01.m4a", Text: "MOOD:2"}}}
 	var page bytes.Buffer
 	if err := parse()["eingang"].Execute(&page, view{Page: "eingang", Lang: i18n.Lang("de"), Data: inboxView{Results: []inbox.Result{r}}}); err != nil {
 		t.Fatal(err)

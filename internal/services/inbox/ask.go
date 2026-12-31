@@ -267,7 +267,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, a ask) error
 	if last := s.changes.Known(); !last.Asked || last.Err != nil {
 		s.recheck() // else the new preview is not ready to be stored
 	}
-	if err != nil || f.Problem == "" {
+	if err != nil || !f.Problem.Any() {
 		failed := s.outcome(ctx, f, workPreview, err, retryNever)
 		if failed != nil || !errors.Is(err, musicbrainz.ErrBusy) {
 			return failed
@@ -276,7 +276,7 @@ func (s *Service) previewLocked(ctx context.Context, f model.Found, a ask) error
 	}
 
 	// A plan that works lifts the problem an earlier try left.
-	f.Problem, f.Existing = "", ""
+	f.Problem, f.Existing = model.FolderProblem{}, ""
 	if err := s.matches.Set(f); err != nil {
 		return err
 	}
@@ -329,24 +329,9 @@ func (s *Service) refusedStore(ctx context.Context, f model.Found, planned model
 	if err := s.voidPreviews(f.Folder); err != nil {
 		return err
 	}
-	f.Problem, f.Existing = namesakeProblem, taken.Folder
+	f.Problem, f.Existing = model.FolderProblem{Kind: model.ProblemNamesake}, taken.Folder
 	return s.matches.Set(f)
 }
-
-// leftProblem marks a folder that holds only what an import left behind.
-const leftProblem = "import: these files stayed behind, the library has them already"
-
-// leftOutProblem marks a folder that holds what the owner said does not
-// belong to the album he imported (E-08).
-const leftOutProblem = "import: these files stayed behind, you left them out of the album"
-
-// leftJoinProblem is leftOutProblem after completing an album: what it has
-// stayed too.
-const leftJoinProblem = "import: these files stayed behind, you left them out or the library has them"
-
-// namesakeProblem marks a preview refused as another album of the name came
-// into its folder since it was made: a new one gets what tells them apart.
-const namesakeProblem = "import: another album took this folder meanwhile; a new preview adds what tells them apart"
 
 // leftovers notes what an import left of its folder. The tracks joining
 // left on purpose, or the owner, wait for him until the folder is written to
@@ -375,11 +360,11 @@ func (s *Service) leftovers(ctx context.Context, f model.Found, done model.Chang
 	}
 
 	f.Changed, f.Files, f.Bytes = unit.Changed, unit.Files, unit.Bytes
-	f.Problem, f.Existing = leftProblem, ""
+	f.Problem, f.Existing = model.FolderProblem{Kind: model.ProblemLeft}, ""
 	if out {
-		f.Problem = leftOutProblem
+		f.Problem.Kind = model.ProblemLeftOut
 		if len(done.Joins) > 0 {
-			f.Problem = leftJoinProblem
+			f.Problem.Kind = model.ProblemLeftJoin
 		}
 		if err := s.matches.DropPairing(f.Folder); err != nil {
 			return err

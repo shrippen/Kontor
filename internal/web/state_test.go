@@ -53,7 +53,7 @@ func TestShelfStages(t *testing.T) {
 		{Folder: "prepare/later", Searched: now, Tries: 1}, // searched again by itself
 		{Folder: "preview/moved", Searched: now},           // not searched since its move
 		{Folder: "preview/none", Searched: now, Tries: 1},
-		{Folder: "preview/shut", Searched: now, Problem: "no right to look into preview/shut"},
+		{Folder: "preview/shut", Searched: now, Problem: model.FolderProblem{Kind: model.ProblemShut, File: "preview/shut"}},
 		{Folder: "auto/sure", Searched: now, Tries: 1, Candidates: []model.Candidate{{Match: 100}}, Damaged: []model.Damaged{}, Misnamed: []model.Misnamed{}}, // imported by itself
 	} {
 		if err := repos.NewMatches(d).Set(found); err != nil {

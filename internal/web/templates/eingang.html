@@ -322,7 +322,7 @@
     {{if gt (len .Found.Albums) 1}}{{template "do-mixed" (list $l .)}}{{end}}
     {{if .There}}{{template "inbox-there" (list $l .)}}{{end}}
     {{template "inbox-plan" (list $v $row .)}}
-    {{if and (not .Found.Candidates) (not .Found.Problem) (not .Bootleg) (not .Plan) .Askable (eq .Stage "yours") -}}
+    {{if and (not .Found.Candidates) (not .Found.Problem.Any) (not .Bootleg) (not .Plan) .Askable (eq .Stage "yours") -}}
     {{template "inbox-nothing" (list $v $row .)}}
     {{else}}{{template "do-acts" (list $v $row .)}}{{end}}{{end}}{{end}}
 
@@ -330,7 +330,7 @@
 {{define "do-problems"}}{{$l := index . 0}}{{$row := index . 1}}{{with index . 2 -}}
 {{if .GivenUp}}<p class="callout callout-warn">{{t $l "job.givenup"}}</p>{{end}}
     {{if .Bootleg}}<p>{{t $l "inbox.bootleg"}}</p>{{end}}
-    {{if and .Found.Problem (not .Shut) (not .Odd) (not .Unfit) (not .Kept) (not .OldPreview) -}}
+    {{if and .Found.Problem.Any (not .Shut) (not .Odd) (not .Unfit) (not .Kept) (not .OldPreview) -}}
     {{template "do-problem" (list $l .)}}{{end}}
     {{if .Dropped}}<p class="callout callout-warn">{{t $l "inbox.dropped"}}</p>{{end}}
     {{with .Odd}}<p class="callout callout-warn">{{t $l "inbox.odd" .}}</p>{{end}}
@@ -342,19 +342,19 @@
 
 {{/* do-problem is the failure of the search, with the next try if there is one: (language, result). */}}
 {{define "do-problem"}}{{$l := index . 0}}{{with index . 1 -}}
-{{if .Retry}}{{template "problem" (list $l (retrySaid $l .Retry .Found.Problem))}}{{else -}}
+{{if .Retry}}{{template "problem" (list $l (retrySaid $l .Retry .Found.Problem.String))}}{{else -}}
   {{with .ProblemKey}}<p class="callout callout-warn">{{t $l .}}</p>{{else -}}
-  {{template "problem" (list $l (plainText $l .Found.Problem))}}{{end}}{{end}}{{end}}{{end}}
+  {{template "problem" (list $l (plainText $l .Found.Problem.String))}}{{end}}{{end}}{{end}}{{end}}
 
 {{/* do-match says how sure the best release is and why, then what lowers its percent: (language, row, result). */}}
 {{define "do-match"}}{{$l := index . 0}}{{$row := index . 1}}{{with index . 2 -}}
-{{if and .Found.Candidates (not .Found.Problem) (not .Bootleg)}}{{$best := index .Found.Candidates 0 -}}
+{{if and .Found.Candidates (not .Found.Problem.Any) (not .Bootleg)}}{{$best := index .Found.Candidates 0 -}}
   {{$match := $row.Matched}}{{$more := 0}}{{if .Askable}}{{$more = add (len .Found.Candidates) -1}}{{end -}}
   {{if or $match.Key $best.ByFingerprint $best.Wide .Tied $more -}}
   <p class="sub">{{if $match.Key}}<span class="pill" data-state="{{$match.State}}">{{t $l $match.Key}}</span> {{end -}}
     {{if $best.ByFingerprint}}{{t $l "inbox.byfingerprint"}} {{end}}{{if $best.Wide}}{{t $l "inbox.bywide"}} {{end -}}
     {{if .Tied}}{{t $l "inbox.tied"}} {{end}}{{if $more}}{{many $l "inbox.others" $more}}{{end}}</p>{{end}}{{end}}
-    {{if and .Found.Candidates (not .Found.Problem) (not .Bootleg)}}{{$best := index .Found.Candidates 0 -}}
+    {{if and .Found.Candidates (not .Found.Problem.Any) (not .Bootleg)}}{{$best := index .Found.Candidates 0 -}}
     {{if and (not $best.Unscored) (lt .Percent 100)}}{{template "inbox-percent" (list $l .Percent $best)}}{{end}}{{end}}{{end}}{{end}}
 
 {{/* do-state is what the folder waits for: a pairing, a reading, an import or the next search: (view, result). */}}

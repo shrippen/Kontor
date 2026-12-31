@@ -27,7 +27,7 @@ func (w *waitWorld) since(t *testing.T, folder string) (stamp, searched, problem
 	at, err := json.Marshal(f.Searched)
 	must(t, err)
 	return fmt.Sprintf(`{"changed":%s,"files":%d,"bytes":%d}`, changed, f.Files, f.Bytes),
-		string(at), base64.StdEncoding.EncodeToString([]byte(f.Problem))
+		string(at), base64.StdEncoding.EncodeToString([]byte(f.Problem.String()))
 }
 
 func TestOldRowOfAsk(t *testing.T) {

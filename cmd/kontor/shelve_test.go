@@ -182,7 +182,7 @@ func TestShelveNotNow(t *testing.T) {
 	if !onDisk(folders, model.RootInbox, "preview/twin/track 1.flac") {
 		t.Error("a folder was moved onto its namesake")
 	}
-	if p := stored(t, matches)["preview/twin"].Problem; !strings.Contains(p, "exists already") {
+	if p := stored(t, matches)["preview/twin"].Problem; !strings.Contains(p.String(), "exists already") {
 		t.Errorf("problem of the twin: %q", p)
 	}
 }

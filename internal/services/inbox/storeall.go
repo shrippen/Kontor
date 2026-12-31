@@ -212,7 +212,7 @@ func (s *Service) storeClean(ctx context.Context, p Plan) error {
 
 	// A failure on the album is kept with its search.
 	after, err := s.known(f.Folder)
-	if err == nil && after.Problem != "" {
+	if err == nil && after.Problem.Any() {
 		s.orders.leave(f.Folder)
 	}
 	if errors.Is(err, ErrNoFolder) {

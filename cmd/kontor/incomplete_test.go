@@ -146,7 +146,7 @@ func TestImportOldSearchWaits(t *testing.T) {
 	if n := carried(t, a); n != 0 {
 		t.Errorf("%d imports of 2 files for 3 titles, want 0", n)
 	}
-	if p := stored(t, matches)["auto/new album"].Problem; !strings.Contains(p, "lack") {
+	if p := stored(t, matches)["auto/new album"].Problem; !strings.Contains(p.String(), "lack") {
 		t.Errorf("problem %q, want one that says tracks lack", p)
 	}
 }

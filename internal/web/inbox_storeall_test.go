@@ -351,7 +351,7 @@ func TestInboxShutYields(t *testing.T) {
 		t.Fatal(err)
 	}
 	failed := rows["preview/A"]
-	failed.Problem = "import: input/output error"
+	failed.Problem = model.FolderProblem{Kind: model.ProblemImport, Text: "input/output error"}
 	if err := matches.Set(failed); err != nil {
 		t.Fatal(err)
 	}

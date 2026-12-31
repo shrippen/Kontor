@@ -194,7 +194,7 @@ func TestRetryThrice(t *testing.T) {
 
 	r.over(t, fog)
 	got := r.result(t, fog)
-	if !strings.HasPrefix(got.Problem, "preview: ") || !strings.Contains(got.Problem, musicbrainz.ErrBusy.Error()) || got.Stage() != model.StageYours {
+	if got.Problem.Kind != model.ProblemPreview || !strings.Contains(got.Problem.Text, musicbrainz.ErrBusy.Error()) || got.Stage() != model.StageYours {
 		t.Errorf("%q, stage %v", got.Problem, got.Stage())
 	}
 }
@@ -208,7 +208,7 @@ func TestRetrySucceeds(t *testing.T) {
 	r.pass(t, 15*time.Minute)
 
 	r.over(t, fog)
-	if r.planned(t, fog).ID == 0 || r.result(t, fog).Problem != "" || r.w.audioIn(t) != 0 {
+	if r.planned(t, fog).ID == 0 || r.result(t, fog).Problem.Any() || r.w.audioIn(t) != 0 {
 		t.Errorf("planned %d, problem %q", r.planned(t, fog).ID, r.result(t, fog).Problem)
 	}
 }
@@ -331,7 +331,7 @@ func TestRetryNotOthers(t *testing.T) {
 			must(t, r.AskPreview(fog, release, prepare.PreviewAdd, ""))
 			r.settle(t)
 
-			if r.result(t, fog).Problem == "" {
+			if !r.result(t, fog).Problem.Any() {
 				t.Fatal("it did not fail")
 			}
 			r.over(t, fog)

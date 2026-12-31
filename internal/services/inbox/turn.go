@@ -222,7 +222,7 @@ func (s *Service) onward(r Result) bool {
 		return true
 	}
 	unsure := len(r.Candidates) > 0 && !r.Sure
-	if !askable(r.Import) || r.Problem != "" || unsure || mixed(r.Found) || len(r.Damaged) > 0 || r.Bootleg || s.barred(r.Folder) || s.Stalled() != "" {
+	if !askable(r.Import) || r.Problem.Any() || unsure || mixed(r.Found) || len(r.Damaged) > 0 || r.Bootleg || s.barred(r.Folder) || s.Stalled() != "" {
 		return false
 	}
 	if r.Auto || r.Tries == unsearched {

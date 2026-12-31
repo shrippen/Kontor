@@ -194,7 +194,7 @@ func (s *Service) shelveLocked(ctx context.Context, f model.Found, a ask) error 
 	if err != nil {
 		return s.outcome(ctx, f, what, err, retryNever)
 	}
-	slog.Info("album "+what+" done", "folder", f.Folder)
+	slog.Info("album "+string(what)+" done", "folder", f.Folder)
 	if a.kind == askMove {
 		if err := s.carry(ctx, f, to.Rel); err != nil {
 			return err
@@ -223,7 +223,7 @@ func (s *Service) carry(ctx context.Context, f model.Found, to string) error {
 	}
 	f.Folder, f.Changed, f.Tries = to, current[to].Changed, unsearched
 	f.Searched = time.Now() // a preview of an earlier folder of this name is stale
-	f.Problem, f.Existing = "", ""
+	f.Problem, f.Existing = model.FolderProblem{}, ""
 	// The row shows at once: a bootleg warns of the library with it.
 	if prepare.IsBootleg(to) {
 		_ = s.readBootleg(f) // said there

@@ -41,7 +41,7 @@ func TestAutoLeavesUnfit(t *testing.T) {
 	w.pass(t, now.Add(time.Hour))
 
 	row := w.row(t, "auto/Fer")
-	if !strings.HasSuffix(row.Problem, "01.m4a/MOOD:2") || (Result{Found: row}).Attempted() {
+	if !strings.HasSuffix(row.Problem.String(), "01.m4a/MOOD:2") || row.Problem.Attempted() {
 		t.Errorf("problem %q", row.Problem)
 	}
 	if id, state, err := w.changes.Tried("auto/Fer"); err != nil || id != 0 {
