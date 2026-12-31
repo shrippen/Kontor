@@ -74,7 +74,7 @@ Behoben: #447
 - **Beleg:** `internal/services/inbox/parked.go:28-30`, `:41-44` und Funktion `requeue`; `internal/services/inbox/retry.go` (`retries`, `journalOfRetries`); zweites Anlaufen `internal/services/inbox/restart.go:93-107`.
 
 ### 9. „Nach dem Formular weiter“ ist noch 19-mal ausgeschrieben.
-Behoben: #451
+Behoben: #451. Die Fassung der Buchdaten (`toData`) bleibt: Ein unbekannter Fehler führt dort zum Buch zurück, und die Adresse hat einen Anker.
 
 - **Was ist:** Rest des alten Funds 15. „Bei einem Fehler melden, sonst zur Seite führen“ gibt es als gemeinsame Funktion, viele Stellen nutzen sie. 19 weitere schreiben denselben Block von Hand. Auch „bekannter Grund: auf der Seite erklären“ hat eine gemeinsame Funktion und daneben zwei eigene Fassungen.
 - **Was es kostet:** Jede Änderung an diesem Schritt trifft nur einen Teil der Formulare, und neue Seiten übernehmen die lange Form.
