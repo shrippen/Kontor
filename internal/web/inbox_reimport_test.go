@@ -4,12 +4,14 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"kontor/internal/db"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -43,18 +45,29 @@ func TestInboxReimportShown(t *testing.T) {
 
 	// The search found a sure release.
 	matches := repos.NewMatches(d)
-	all, err := matches.All()
-	if err != nil {
-		t.Fatal(err)
+	found := func() {
+		t.Helper()
+		all, err := matches.All()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sure := all["auto/Fog"]
+		sure.Candidates = []model.Candidate{{ReleaseID: "11111111-2222-3333-4444-555555555555", Title: "Fog", Artist: "Ann", Match: 99}}
+		if err := matches.Set(sure); err != nil {
+			t.Fatal(err)
+		}
 	}
-	sure := all["auto/Fog"]
-	sure.Candidates = []model.Candidate{{ReleaseID: "11111111-2222-3333-4444-555555555555", Title: "Fog", Artist: "Ann", Match: 99}}
-	if err := matches.Set(sure); err != nil {
-		t.Fatal(err)
-	}
+	found()
 	watching(t, in)
 	if body := pageHas(t, server, "Fog"); strings.Contains(body, "Einlagern ging gerade nicht") {
 		t.Errorf("said before any try:\n%s", body)
+	}
+
+	gone := func(when string) {
+		t.Helper()
+		if _, body := get(t, server, "/eingang", "de"); strings.Contains(body, "Einlagern ging gerade nicht") {
+			t.Errorf("said %s:\n%s", when, body)
+		}
 	}
 
 	busy.Store(true)
@@ -69,4 +82,21 @@ func TestInboxReimportShown(t *testing.T) {
 			t.Errorf("%q missing:\n%s", want, page)
 		}
 	}
+
+	// After a database copy was put back nothing is imported.
+	if _, err := d.Exec("INSERT INTO meta (name, value) VALUES (?, '1')", db.MetaResting); err != nil {
+		t.Fatal(err)
+	}
+	gone("at rest")
+	if _, err := d.Exec("DELETE FROM meta WHERE name = ?", db.MetaResting); err != nil {
+		t.Fatal(err)
+	}
+	pageHas(t, server, "Einlagern ging gerade nicht")
+
+	// The folder changed and was searched anew: nothing was tried on it yet.
+	busy.Store(false)
+	testkit.Audio(t, filepath.Join(folders[model.RootInbox], "auto/Fog/late.flac"), nil)
+	pass(inbox.OnlySearch)
+	found()
+	gone("after a change")
 }

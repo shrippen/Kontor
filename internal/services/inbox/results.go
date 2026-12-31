@@ -169,7 +169,7 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 		out[i].short = out[i].Seen() != 0 && len(row.planned.Joins) == 0 && short(row.planned, checkOf(row.r.Candidates, out[i].release))
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
-	return out, nil
+	return out, s.sayReimports(out)
 }
 
 // covered gives a row the cover kept for the files it holds.
@@ -209,9 +209,6 @@ func (s *Service) stand(r *Result, planned model.Preview) {
 	}
 	if r.Askable && !r.Computing {
 		r.Retry = s.retryOf(r.Found)
-	}
-	if r.Auto && !r.Computing && !r.Queued && !r.Importing {
-		r.Reimport = s.reimportOf(r.Found)
 	}
 	r.onward = s.onward(*r)
 }

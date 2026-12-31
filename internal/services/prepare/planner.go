@@ -163,6 +163,7 @@ func (p *Planner) PreviewPaired(ctx context.Context, folder, releaseID string, o
 	if err != nil {
 		return Preview{}, err
 	}
+	noGenres = p.missed(noGenres, wishes)
 	if err := p.listen(ctx, wishes, album.gains()); err != nil {
 		return Preview{}, err
 	}

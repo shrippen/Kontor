@@ -36,7 +36,7 @@ func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshn
 	}
 	var lacking []int
 	for i, wish := range wishes {
-		if wrkit.Get(plan.Merge(wish.Track.Tags, wish.Tags), model.TagGenre) == "" && p.mayFill(wish) {
+		if p.lacksGenre(wish) {
 			lacking = append(lacking, i)
 		}
 	}
@@ -83,6 +83,20 @@ type genresError struct{ err error }
 func (e *genresError) Error() string { return e.err.Error() }
 
 func (e *genresError) Unwrap() error { return e.err }
+
+// lacksGenre says whether a track ends up without a genre it could have.
+func (p *Planner) lacksGenre(wish plan.Wish) bool {
+	return wrkit.Get(plan.Merge(wish.Track.Tags, wish.Tags), model.TagGenre) == "" && p.mayFill(wish)
+}
+
+// missed keeps why asking failed only if a track that comes lacks a genre:
+// all of the folder were asked for, an album joined takes but some.
+func (p *Planner) missed(why string, wishes []plan.Wish) string {
+	if !slices.ContainsFunc(wishes, p.lacksGenre) {
+		return ""
+	}
+	return why
+}
 
 // mayFill says whether the owner's rules let a genre into the file.
 func (p *Planner) mayFill(wish plan.Wish) bool {
