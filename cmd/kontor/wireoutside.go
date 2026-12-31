@@ -178,7 +178,7 @@ func (a *app) wireDiscover(b *base) {
 }
 
 // wireFinds wires what looks outside for music, concerts and volumes the owner
-// may want.
+// may want. The concerts read the plays of what finds music, so it comes first.
 func (a *app) wireFinds(b *base) {
 	a.wireDiscover(b)
 	a.wireConcerts(b)
