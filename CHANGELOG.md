@@ -36,6 +36,7 @@ Text ihres Releases auf Gitea und GitHub.
 - After Kontor writes tags into a fragmented MP4 file, players that use its seek table (GStreamer) find the sound again after a jump.
 - Signed out, the search from anywhere says so. A list of tracks or chapters that does not come is given up after two minutes, and its button is free again.
 - A file whose tags are far too large no longer fills the memory: Kontor names it as unreadable and goes on.
+- The damage check and the writing of tags no longer load a whole file into the memory.
 - Kontor now refuses a `kontor.yaml` in which `backup` and `artist_images` are the same folder or one lies in the other: pictures and originals would mix.
 
 ### Deutsch
@@ -69,6 +70,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Schreibt Kontor Tags in eine fragmentierte MP4-Datei, finden Player, die deren Sprungtabelle nutzen (GStreamer), nach einem Sprung den Ton wieder.
 - Abgemeldet sagt die Suche über alles das jetzt. Eine Liste mit Titeln oder Kapiteln, die nicht kommt, wird nach zwei Minuten aufgegeben, und ihr Knopf ist wieder frei.
 - Eine Datei mit viel zu großen Tags füllt nicht mehr den Arbeitsspeicher: Kontor meldet sie als unlesbar und macht weiter.
+- Die Schadensprüfung und das Schreiben von Tags laden keine ganze Datei mehr in den Speicher.
 - Kontor lehnt jetzt eine `kontor.yaml` ab, in der `backup` und `artist_images` derselbe Ordner sind oder einer im anderen liegt: Bilder und Originale würden sich vermischen.
 
 ## [0.1.2] — 2026-12-31
