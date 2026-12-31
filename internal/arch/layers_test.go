@@ -60,6 +60,8 @@ var allowed = map[string][]string{
 	// The same as watch, whose tables of discographies it shares.
 	"internal/services/discover": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks", "internal/wrkit"},
 
+	"internal/services/concerts": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks", "internal/wrkit"},
+
 	"internal/services/watch": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks"},
 
 	"internal/services/fetch": {"internal/services/change", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/crypto"},

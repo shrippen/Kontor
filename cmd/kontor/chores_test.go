@@ -84,6 +84,7 @@ var runs = map[string]struct {
 	"a.books.Watch":    {chores: []string{"ChoreBooks"}},
 	"a.artists.Run":    {chores: []string{"ChoreArtists"}},
 	"a.suggest":        {why: "it queues a job"},
+	"a.findConcerts":   {why: "it queues a job"},
 	"a.askMachine":     {why: "once at the start, for the report"},
 	"a.report":         {chores: []string{"ChoreReport"}},
 	"a.repairFirst":    {chores: []string{"ChoreRepair"}},

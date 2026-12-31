@@ -169,6 +169,15 @@ func (a *app) suggest(ctx context.Context) {
 	})
 }
 
+// findConcerts asks for concerts of the artists due, each night (#378).
+func (a *app) findConcerts(ctx context.Context) {
+	a.quietly(ctx, func(context.Context) {
+		if err := a.concerts.Ask(); err != nil {
+			slog.Error("look for concerts", "err", err)
+		}
+	})
+}
+
 // renewVolumes asks again about series asked over a week ago, in the quiet
 // hours (#372).
 func (a *app) renewVolumes(ctx context.Context) {

@@ -119,6 +119,7 @@ var jobTexts = map[jobs.Kind]jobText{
 	"watch.search":    {"watch.search", watchedPath, keyNone, nil},
 	"watch.releases":  {"watch.releases", watchedPath, keyNone, nil},
 	"discover.search": {"discover", discoverPath, keyNone, nil},
+	"concerts.search": {"concerts", concertsPath, keyNone, nil},
 
 	"volumes.one": {"volumes", booksPath, keySeries, nil},
 	"volumes.all": {"volumes", booksPath, keySeries, nil},

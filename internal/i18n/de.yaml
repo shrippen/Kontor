@@ -2296,6 +2296,7 @@ discover.show: "Wieder zeigen"
 discover.trouble.key: "%s lehnt den Schlüssel ab. Die anderen Quellen tragen weiter."
 discover.trouble.answer: "%s hat nicht geantwortet. Es gilt, was zuletzt kam."
 health.service.listenbrainz: ListenBrainz
+health.service.ticketmaster: Ticketmaster
 ending.title: Dateiendungen berichtigen
 ending.content: Inhalt
 ending.becomes: Neuer Name
@@ -2586,6 +2587,7 @@ activity.job.lyrics.write: "Liedtexte schreiben"
 activity.job.watch.search: "Künstler suchen"
 activity.job.watch.releases: "Neues abfragen"
 activity.job.discover: "Vorschläge suchen"
+activity.job.concerts: "Konzerte suchen"
 activity.chore.sound: "Dateien auf Schäden prüfen"
 activity.chore.doubles: "Doppelte Aufnahmen suchen"
 activity.chore.fakes: "Verlustbehaftete Quellen messen"

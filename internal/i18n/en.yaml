@@ -2296,6 +2296,7 @@ discover.show: "Show again"
 discover.trouble.key: "%s refuses the key. The other sources go on."
 discover.trouble.answer: "%s did not answer. What came last still counts."
 health.service.listenbrainz: ListenBrainz
+health.service.ticketmaster: Ticketmaster
 ending.title: Correct file endings
 ending.content: Content
 ending.becomes: New name
@@ -2586,6 +2587,7 @@ activity.job.lyrics.write: "Writing lyrics"
 activity.job.watch.search: "Searching an artist"
 activity.job.watch.releases: "Asking for releases"
 activity.job.discover: "Looking for suggestions"
+activity.job.concerts: "Looking for concerts"
 activity.chore.sound: "Checking files for damage"
 activity.chore.doubles: "Looking for double recordings"
 activity.chore.fakes: "Measuring lossy sources"

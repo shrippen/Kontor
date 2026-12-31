@@ -33,6 +33,7 @@ import (
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/books"
 	"kontor/internal/services/change"
+	"kontor/internal/services/concerts"
 	"kontor/internal/services/discover"
 	"kontor/internal/services/fetch"
 	"kontor/internal/services/health"
@@ -61,6 +62,8 @@ const (
 	acoustidKeyEnv  = "KONTOR_ACOUSTID_KEY"
 	acoustidUserEnv = "KONTOR_ACOUSTID_USER_KEY"
 	discogsEnv      = "KONTOR_DISCOGS_TOKEN"
+
+	ticketmasterKeyEnv = "KONTOR_TICKETMASTER_KEY"
 
 	// notifyEnv is where messages go (B-04), an Apprise or webhook address.
 	notifyEnv = "KONTOR_NOTIFY_URL"
@@ -130,10 +133,13 @@ type app struct {
 	// follows takes the owner's requests about those watched.
 	follows *jobs.Queue
 	bookQueues
-	due     map[string]chan struct{} // has a library of them read again
-	artists *watch.Service
-	finds   *discover.Service
-	volumes *volumes.Service // of the series of audiobooks
+	due      map[string]chan struct{} // has a library of them read again
+	artists  *watch.Service
+	finds    *discover.Service
+	concerts *concerts.Service
+	// concertAsks asks for concerts; it only reads, also while read-only.
+	concertAsks *jobs.Queue
+	volumes     *volumes.Service // of the series of audiobooks
 	// volumeAsks asks Audible about series; it only reads, also while
 	// read-only.
 	volumeAsks *jobs.Queue
@@ -263,6 +269,7 @@ func open() (*app, error) {
 	// Before the jobs are restored: a run of lyrics needs it to come back.
 	care.UseTasks(albumcare.ForWords, lyricsTasks(out.lyrics))
 	out.wireDiscover(d, mb, covers.DeezerPace(), fm)
+	out.wireConcerts(d, mb)
 	out.wireVolumes(d, audiobooks) // before the reports, which watch every queue
 	out.wireReports(d, dir, changeLog)
 	return out, nil

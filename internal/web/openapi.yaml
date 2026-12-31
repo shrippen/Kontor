@@ -579,7 +579,8 @@ components:
         kind:
           type: string
           enum: [
-            audible, discover.search, edit, edit.write, example, fix,
+            audible, concerts.search, discover.search, edit, edit.write,
+            example, fix,
             history.retry, history.trash, history.undo, inbox.move, inbox.pair,
             inbox.preview, inbox.recheck, inbox.search, inbox.split,
             inbox.store, inbox.storeall, inbox.trash, inbox.void, lane, length,

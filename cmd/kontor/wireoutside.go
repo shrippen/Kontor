@@ -16,9 +16,11 @@ import (
 	"kontor/internal/drivers/navidrome"
 	"kontor/internal/drivers/notify"
 	"kontor/internal/drivers/oidc"
+	"kontor/internal/drivers/ticketmaster"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/auth"
+	"kontor/internal/services/concerts"
 	"kontor/internal/services/discover"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
@@ -60,7 +62,7 @@ func (o *outsideServices) useWrong(name model.OutsideService) {
 func (o *outsideServices) names() []model.OutsideService {
 	order := []model.OutsideService{model.ServiceMusicBrainz, model.ServiceCoverArt, model.ServiceDeezer, model.ServiceLyrics,
 		model.ServiceListenBrainz, model.ServiceLastfm, model.ServiceAcoustID, model.ServiceDiscogs, model.ServiceAudible,
-		model.ServiceNavidrome, model.ServiceNotify}
+		model.ServiceTicketmaster, model.ServiceNavidrome, model.ServiceNotify}
 	return slices.DeleteFunc(order, func(name model.OutsideService) bool {
 		_, used := o.at[name]
 		return !used
@@ -104,6 +106,9 @@ func (a *app) noteKeys() {
 	if a.set.Genres && os.Getenv(lastfmKeyEnv) == "" {
 		slog.Info("importing without genres: " + lastfmKeyEnv + " is not set")
 	}
+	if a.set.Concerts != nil && os.Getenv(ticketmasterKeyEnv) == "" {
+		slog.Info("concerts from MusicBrainz alone: " + ticketmasterKeyEnv + " is not set")
+	}
 	keys := os.Getenv(acoustidKeyEnv) != "" && os.Getenv(acoustidUserEnv) != ""
 	if a.set.Fingerprint && !keys {
 		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " and " + acoustidUserEnv + " are not both set")
@@ -135,6 +140,19 @@ func (a *app) wireDiscover(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.L
 		}
 	}
 	a.finds = discover.New(parts)
+}
+
+// wireConcerts wires what finds concerts of artists (#378), with a queue of its
+// own. Without a place in the settings it asks nobody.
+func (a *app) wireConcerts(d *sql.DB, mb *musicbrainz.Client) {
+	a.concertAsks = jobs.New()
+	parts := concerts.Parts{Store: repos.NewConcerts(d), Watched: repos.NewWatched(d), Plays: repos.NewDiscover(d),
+		Albums: repos.NewAlbums(d), MusicBrainz: mb, Where: a.set.Concerts, Queue: a.concertAsks}
+	if key := os.Getenv(ticketmasterKeyEnv); key != "" && a.set.Concerts != nil {
+		parts.Tickets = ticketmaster.New(nil, version, key)
+		a.outside.use(model.ServiceTicketmaster, "")
+	}
+	a.concerts = concerts.New(parts)
 }
 
 // newLastfm is the one client of Last.fm, so all share its limit; nil without

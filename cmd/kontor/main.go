@@ -100,7 +100,7 @@ func (a *app) serve(ctx context.Context) error {
 	tell := a.tellNavidrome(ctx)
 	for _, work := range []func(context.Context){
 		a.fetch.Serve, a.noteCut, a.backup, a.measure, a.rescan, a.checkSound, a.findDoubles, a.findFakes, a.checkTags, a.checkRevised,
-		a.watchInbox, a.books.Watch, a.artists.Run, a.suggest, a.renewVolumes, a.askMachine, a.report,
+		a.watchInbox, a.books.Watch, a.artists.Run, a.suggest, a.findConcerts, a.renewVolumes, a.askMachine, a.report,
 	} {
 		a.start(ctx, work)
 	}
@@ -196,6 +196,10 @@ func (a *app) backup(ctx context.Context) {
 		// Before the copy, so that it holds no pictures whose time is over.
 		if err := a.library.ExpirePictures(); err != nil {
 			slog.Error("delete expired pictures", "err", err)
+		}
+		// Ticketmaster's rows expire, also when no search runs.
+		if err := a.concerts.Expire(time.Now()); err != nil {
+			slog.Error("delete expired concerts", "err", err)
 		}
 		if err := db.Backup(a.db, a.backups, time.Now()); err != nil {
 			slog.Error("backup kontor.db", "dir", a.backups, "err", err)
