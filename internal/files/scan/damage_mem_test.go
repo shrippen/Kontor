@@ -1,6 +1,9 @@
 package scan_test
 
 import (
+	"bytes"
+	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -55,5 +58,29 @@ func TestCoverHugeFile(t *testing.T) {
 	}
 	if took := after.TotalAlloc - before.TotalAlloc; took > most {
 		t.Errorf("took %d MB", took>>20)
+	}
+}
+
+// A large scan of a cover is still one, for the catalogue of the music too.
+func TestAlbumCoverLarge(t *testing.T) {
+	folders := testkit.Folders(t)
+	place := model.Place{Root: model.RootInbox, Rel: "cover.jpg"}
+	path := filepath.Join(folders[model.RootInbox], place.Rel)
+	var data bytes.Buffer
+	if err := jpeg.Encode(&data, image.NewGray(image.Rect(0, 0, 300, 300)), nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for size, want := range map[int64]bool{90 << 20: true, 101 << 20: false} {
+		if err := os.Truncate(path, size); err != nil {
+			t.Fatal(err)
+		}
+		cover, err := scan.AlbumCover(folders, model.Entry{Album: model.Album{Cover: model.CoverFile}, Picture: place})
+		if err != nil || len(cover.Thumb) > 0 != want {
+			t.Errorf("%d MB: %v, want a cover: %v", size>>20, err, want)
+		}
 	}
 }

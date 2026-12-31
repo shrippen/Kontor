@@ -19,12 +19,21 @@ func ReadPicture(folders files.Folders, place model.Place) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	info, err := os.Stat(abs)
-	if err != nil {
+	data, err := pictureUpTo(abs, maxPicture)
+	if errors.Is(err, files.ErrOdd) {
+		return nil, nil
+	}
+	return data, err
+}
+
+// pictureUpTo reads a picture file; nil for one of more than limit bytes.
+func pictureUpTo(abs string, limit int64) ([]byte, error) {
+	if err := files.Ordinary(abs); err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Size() > maxPicture {
-		return nil, nil
+	info, err := os.Stat(abs)
+	if err != nil || info.Size() > limit {
+		return nil, err
 	}
 	return files.ReadFile(abs)
 }
