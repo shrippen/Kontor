@@ -143,13 +143,15 @@ func TestPickOvertaken(t *testing.T) {
 }
 
 // holdWall keeps back, or fails, the wall as it is asked for anew after two
-// picks: the third time a script gets it.
-func holdWall(server *httptest.Server, fails bool) (asked chan struct{}, release func()) {
+// picks: the third time a script gets it, counted from arm on. It is set before a
+// browser comes, as the server may not get another handler while it answers.
+func holdWall(server *httptest.Server, fails bool) (arm func(), asked chan struct{}, release func()) {
 	inner := server.Config.Handler
+	var armed atomic.Bool
 	var got atomic.Int32
 	asked, gate := make(chan struct{}), make(chan struct{})
 	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/bibliothek" || r.Header.Get("Sec-Fetch-Dest") != "empty" || got.Add(1) != 3 {
+		if !armed.Load() || r.URL.Path != "/bibliothek" || r.Header.Get("Sec-Fetch-Dest") != "empty" || got.Add(1) != 3 {
 			inner.ServeHTTP(w, r)
 			return
 		}
@@ -166,7 +168,7 @@ func holdWall(server *httptest.Server, fails bool) (asked chan struct{}, release
 		w.WriteHeader(late.Code)
 		w.Write(late.Body.Bytes())
 	})
-	return asked, sync.OnceFunc(func() { close(gate) })
+	return func() { armed.Store(true) }, asked, sync.OnceFunc(func() { close(gate) })
 }
 
 // Two clicks at once, and the wall asked for after them comes late or not at
@@ -175,10 +177,11 @@ func TestPickLateWall(t *testing.T) {
 	demand(t)
 	for _, fails := range []bool{false, true} {
 		server, d := wallSite(t, 12)
+		arm, asked, release := holdWall(server, fails)
 		b := signedIn(t, server, "/bibliothek?auswahl=1")
 		b.focusSearch()
-		asked, release := holdWall(server, fails)
 		t.Cleanup(release)
+		arm()
 		b.eval(coverButtons + `.slice(0, 2).forEach((c) => c.click())`)
 		awaited(t, asked)
 		if fails {
