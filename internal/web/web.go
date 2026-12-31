@@ -280,7 +280,7 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Vary", "Accept-Encoding")
-	if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+	if !takesGzip(r) {
 		w.WriteHeader(status)
 		io.WriteString(w, out.String())
 		return

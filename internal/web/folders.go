@@ -32,18 +32,20 @@ type crumb struct{ Name, Folder string }
 
 type foldersData struct {
 	library.Tree
-	Odd     []model.Branch // of Branches: those that stand out
+	Odd     []model.Branch // of Branches: those that stand out, on this page
 	Plain   []model.Branch // and the others
-	Crumbs  []crumb        // from the library down
-	Show    string         // showForeign, showEmpty or ""
-	Strange int            // foreign files in the library
-	Bare    int            // empty folders in the library
+	Odds    int            // how many stand out in all
+	Plains  int
+	Crumbs  []crumb // from the library down
+	Show    string  // showForeign, showEmpty or ""
+	Strange int     // foreign files in the library
+	Bare    int     // empty folders in the library
 
 	Kinds       []kind // of the foreign files, the most first
 	Kind        string // the ending picked with ?art=, or ""
 	StrangeList []model.AlbumFile
 	EmptyList   []string
-	Listed      cut  // the page of either list
+	Listed      cut  // the page of the branches or of either list
 	Known       bool // all files and folders are known: a list may say it has none
 }
 
@@ -77,20 +79,23 @@ func (s *server) foldersPage(w http.ResponseWriter, r *http.Request) {
 		data.EmptyList, data.Listed = cutList(empty, upkeepRows, pageAddress(r.URL.Query(), pageField, ""))
 	default:
 		data.Show, data.Crumbs = "", crumbs(tree.Folder)
-		data.sort()
+		data.sort(pageAddress(r.URL.Query(), pageField, ""))
 	}
 	s.render(w, r, "ordner", "folders.title", data)
 }
 
-// sort puts what stands out first, else it would be lost in a long list.
-func (d *foldersData) sort() {
-	for _, b := range d.Branches {
-		if b.Empty || b.Foreign > 0 || b.Unread {
-			d.Odd = append(d.Odd, b)
-			continue
-		}
-		d.Plain = append(d.Plain, b)
-	}
+// sort puts what stands out first, else it would be lost in a long list, and
+// cuts out the page of the branches asked for.
+func (d *foldersData) sort(at address) {
+	odd := func(b model.Branch) bool { return b.Empty || b.Foreign > 0 || b.Unread }
+	first := slices.DeleteFunc(slices.Clone(d.Branches), func(b model.Branch) bool { return !odd(b) })
+	d.Odds, d.Plains = len(first), len(d.Branches)-len(first)
+
+	var shown []model.Branch
+	shown, d.Listed = cutList(append(first, slices.DeleteFunc(slices.Clone(d.Branches), odd)...), upkeepRows, at)
+	split := min(max(d.Odds-(d.Listed.From-1), 0), len(shown))
+	d.Odd, d.Plain = shown[:split], shown[split:]
+
 	files := d.Files
 	strange := func(f model.AlbumFile) bool { return d.Foreign[f.Name] }
 	d.Files = append(slices.DeleteFunc(slices.Clone(files), func(f model.AlbumFile) bool { return !strange(f) }),
