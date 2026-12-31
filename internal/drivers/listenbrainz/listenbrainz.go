@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -30,9 +29,6 @@ const (
 	// kept is how many of the closest artists count.
 	kept = 50
 )
-
-// ErrBusy means the service wants fewer requests for now.
-var ErrBusy = errors.New("too many requests")
 
 // Client asks ListenBrainz.
 type Client struct {
@@ -65,7 +61,7 @@ func (c *Client) get(ctx context.Context, at string) ([]byte, error) {
 	case err != nil:
 		return nil, err
 	case status == http.StatusTooManyRequests:
-		return nil, ErrBusy
+		return nil, model.ErrTooMany
 	case status != http.StatusOK:
 		return nil, fmt.Errorf("status %d", status)
 	}

@@ -216,7 +216,7 @@ func TestAudibleKeepsPreview(t *testing.T) {
 func TestAudibleFails(t *testing.T) {
 	w, answers := asking(t)
 	for want, err := range map[Reason]error{
-		reasonBusy:    fmt.Errorf("x: %w", audible.ErrBusy),
+		reasonBusy:    fmt.Errorf("x: %w", model.ErrTooMany),
 		reasonAnswer:  audible.ErrAnswer,
 		reasonUnknown: audnexus.ErrUnknown,
 		reasonAway:    context.DeadlineExceeded,

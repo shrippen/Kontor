@@ -39,10 +39,6 @@ const (
 	codeNoAccess     = 33 // the method asks for a Pro subscription
 )
 
-var (
-	errBusy = errors.New("too many requests")
-)
-
 // Client asks Last.fm.
 type Client struct {
 	ask *outside.Client
@@ -180,7 +176,7 @@ func parse(data []byte, status int, into any) (known bool, err error) {
 	case refusesKey(failed.Error):
 		return false, model.ErrKeyRefused
 	case failed.Error == codeTooMany:
-		return false, errBusy
+		return false, model.ErrTooMany
 	case failed.Error != 0:
 		return false, fmt.Errorf("error %d", failed.Error)
 	case status != http.StatusOK:

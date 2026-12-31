@@ -90,6 +90,10 @@ type Edition struct {
 // again helps only with others.
 var ErrKeyRefused = errors.New("the key is refused")
 
+// ErrTooMany means a service wants fewer requests for now. MusicBrainz has an
+// error of its own, which covers more.
+var ErrTooMany = errors.New("too many requests")
+
 // Heard is what AcoustID knows of the sound of one file (E-16).
 type Heard struct {
 	Releases   []HeardRelease // each once

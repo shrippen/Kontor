@@ -228,7 +228,7 @@ var doubts = map[string]doubt{
 	"unknown there":       {set: said(func(s *shop) { s.err = audnexus.ErrUnknown }), held: model.HeldUnknown, tries: 1},
 	"another ASIN there":  {set: said(func(s *shop) { s.book.ASIN = "B000000009" }), held: model.HeldAnswer, tries: 1, again: 1},
 	"an odd answer":       {set: said(func(s *shop) { s.err = audnexus.ErrAnswer }), held: model.HeldAnswer, tries: 1, again: 1},
-	"too many questions":  {set: said(func(s *shop) { s.err = audnexus.ErrBusy }), held: model.HeldBusy, tries: 1, again: 1},
+	"too many questions":  {set: said(func(s *shop) { s.err = model.ErrTooMany }), held: model.HeldBusy, tries: 1, again: 1},
 	"Audible not reached": {set: said(func(s *shop) { s.err = context.DeadlineExceeded }), held: model.HeldAway, tries: 1, again: 1},
 
 	// What its files say.
@@ -361,7 +361,7 @@ func TestAutoAsksRarely(t *testing.T) {
 	w, answers := newAuto(t)
 	testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
 	testkit.Audio(t, w.path(second+"/1.mp3"), model.Tags{"ALBUM": {"Sea"}, "ARTIST": {"Bob"}, "ASIN": {"B000000002"}})
-	answers.err = audnexus.ErrBusy
+	answers.err = model.ErrTooMany
 	w.watched(t)
 	w.watched(t)
 	w.restart(t)

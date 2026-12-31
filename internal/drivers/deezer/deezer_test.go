@@ -88,7 +88,7 @@ func TestSimilarFails(t *testing.T) {
 		"status":   "",
 	} {
 		got, err := client(&server{at: map[string]string{"/search/artist": body}}).Similar(context.Background(), ann)
-		if err == nil || got != nil || (name == "quota") != errors.Is(err, ErrBusy) {
+		if err == nil || got != nil || (name == "quota") != errors.Is(err, model.ErrTooMany) {
 			t.Errorf("%s: %v %v", name, got, err)
 		}
 	}
@@ -98,5 +98,13 @@ func TestSimilarFails(t *testing.T) {
 func TestLimit(t *testing.T) {
 	if pace, end := New(nil, "1").service.Limits(); pace != 1 || end != timeout {
 		t.Error(pace, end)
+	}
+}
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	quota := &server{at: map[string]string{"/search/artist": `{"error":{"code":4}}`}}
+	if _, err := client(quota).Similar(context.Background(), ann); err == nil || err.Error() != "deezer search: too many requests" {
+		t.Error(err)
 	}
 }

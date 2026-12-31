@@ -57,7 +57,7 @@ func TestSimilarFails(t *testing.T) {
 		"too long": {status: 200, body: strings.Repeat(" ", maxAnswer+1)},
 	} {
 		got, err := client(a).Similar(context.Background(), ann)
-		if err == nil || got != nil || (name == "busy") != errors.Is(err, ErrBusy) {
+		if err == nil || got != nil || (name == "busy") != errors.Is(err, model.ErrTooMany) {
 			t.Errorf("%s: %v %v", name, got, err)
 		}
 	}
@@ -69,5 +69,12 @@ func TestSimilarFails(t *testing.T) {
 func TestLimit(t *testing.T) {
 	if pace, end := New(nil, "1").service.Limits(); pace != perSecond || end != timeout {
 		t.Error(pace, end)
+	}
+}
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	if _, err := client(&answer{status: http.StatusTooManyRequests}).Similar(context.Background(), ann); err == nil || err.Error() != "listenbrainz: too many requests" {
+		t.Error(err)
 	}
 }

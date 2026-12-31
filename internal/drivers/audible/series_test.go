@@ -125,7 +125,7 @@ func TestSeriesFails(t *testing.T) {
 		{http.StatusOK, `{"product":{"asin":"S000000001"}}`, ErrNoSeries},
 		{http.StatusOK, `{}`, ErrAnswer},
 		{http.StatusOK, `<html>`, ErrAnswer},
-		{http.StatusTooManyRequests, ``, ErrBusy},
+		{http.StatusTooManyRequests, ``, model.ErrTooMany},
 	} {
 		client := New(&http.Client{Transport: answers(func(*http.Request) (int, string) { return c.status, c.body })})
 		if _, err := client.Volumes(context.Background(), "S000000001", "de"); !errors.Is(err, c.want) || !strings.HasPrefix(err.Error(), "audible series: ") {

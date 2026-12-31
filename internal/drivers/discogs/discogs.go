@@ -35,7 +35,6 @@ var (
 
 	errToken   = errors.New("token refused")
 	errUnknown = errors.New("no such release")
-	errBusy    = errors.New("too many requests")
 )
 
 // Client asks Discogs.
@@ -95,7 +94,7 @@ func (c *Client) get(ctx context.Context, address string) ([]byte, error) {
 	case http.StatusNotFound:
 		return nil, errUnknown
 	case http.StatusTooManyRequests:
-		return nil, errBusy
+		return nil, model.ErrTooMany
 	}
 	return nil, fmt.Errorf("status %d", status)
 }

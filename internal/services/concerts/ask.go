@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"kontor/internal/drivers/ticketmaster"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/rounds"
@@ -34,7 +33,7 @@ func (s *Service) failed(source model.OutsideService, artists []artist, err erro
 	case errors.Is(err, model.ErrKeyRefused):
 		*why = model.TroubleKey
 		return rounds.Halt, nil
-	case errors.Is(err, ticketmaster.ErrBusy):
+	case errors.Is(err, model.ErrTooMany):
 		*why = model.TroubleBusy
 		return rounds.Halt, nil
 	}

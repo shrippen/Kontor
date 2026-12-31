@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/drivers/audnexus"
 	"kontor/internal/model"
 	"kontor/internal/testkit"
 )
@@ -160,7 +159,7 @@ func TestAutoOwner(t *testing.T) {
 			w, answers := newAuto(t)
 			testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
 			w.pass(t)
-			answers.err = audnexus.ErrBusy
+			answers.err = model.ErrTooMany
 			if err := begin(w); err != nil {
 				t.Fatal(err)
 			}

@@ -63,7 +63,7 @@ func artists(data []byte) ([]model.Artist, error) {
 
 // Name returns the name of an artist.
 func (c *Client) Name(ctx context.Context, artistID string) (string, error) {
-	if !idFormat.MatchString(artistID) {
+	if !model.ValidMBID(artistID) {
 		return "", fmt.Errorf("%w: %q", ErrID, artistID)
 	}
 	data, err := c.get(ctx, c.base+"/artist/"+artistID+"?fmt=json")
@@ -82,7 +82,7 @@ func (c *Client) Name(ctx context.Context, artistID string) (string, error) {
 // Discography lists all release groups of an artist, page by page. Of more
 // than maxPages the first come with ErrCut.
 func (c *Client) Discography(ctx context.Context, artistID string) ([]model.ReleaseGroup, error) {
-	if !idFormat.MatchString(artistID) {
+	if !model.ValidMBID(artistID) {
 		return nil, fmt.Errorf("%w: %q", ErrID, artistID)
 	}
 

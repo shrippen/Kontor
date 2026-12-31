@@ -102,6 +102,8 @@ Behoben: #451
 - **Beleg:** `internal/web/inbox.go:68` und `internal/web/twice.go:25` (beide „change“), als Text `internal/web/edit.go:109`, `internal/web/many.go:192`, `internal/web/pictures.go:355`; `internal/web/entry.go:23`, als Text `internal/web/inbox.go:217` und `:361`; „confirm“ `internal/web/arrival.go:174`, `internal/web/history.go:240`; „war.“ `internal/web/many.go:26`, `internal/web/bookform.go:21`; Eingang `internal/web/activitytexts.go:48-68`.
 
 ### 11. „Zu viele Anfragen“ meldet jede Anbindung mit einem eigenen Fehler.
+Behoben: #459
+
 - **Was ist:** Acht Anbindungen an fremde Dienste legen denselben Fehler je selbst an. Wer mehrere Dienste nutzt, muss sie einzeln aufzählen. Audible und Audnexus haben außerdem dieselbe Funktion zum Säubern von Personennamen, und das Muster einer MusicBrainz-Nummer steht zweimal da.
 - **Was es kostet:** Bei einem neuen Dienst wird die Aufzählung leicht vergessen. Dann nennt die Seite einen falschen Grund, ohne dass etwas fehlschlägt.
 - **Vorschlag:** Ein gemeinsamer Fehler neben dem vorhandenen für abgelehnte Schlüssel; die Dienste fragen nur noch danach. MusicBrainz behält seinen eigenen, weil dieser auch „kaputt“ und „nicht erreichbar“ umfasst.

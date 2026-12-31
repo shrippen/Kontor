@@ -90,3 +90,11 @@ func TestMedia(t *testing.T) {
 		}
 	}
 }
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	c := New(&http.Client{Transport: answer(func(*http.Request) (int, string) { return http.StatusTooManyRequests, "" })}, "token")
+	if _, _, err := c.Release(context.Background(), 12); err == nil || err.Error() != "discogs release 12: too many requests" {
+		t.Error(err)
+	}
+}
