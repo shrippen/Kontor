@@ -203,7 +203,8 @@ func TestInboxLiveScroll(t *testing.T) {
 	b.noErrors()
 }
 
-// The announcement moves nothing under the pointer.
+// The announcement moves nothing. Measured in the page, not in the window: that
+// scrolls to keep a row in place when a block comes above it (inplace.js).
 func TestInboxLiveNoShift(t *testing.T) {
 	demand(t)
 	server, in := inboxWith(t)
@@ -211,7 +212,7 @@ func TestInboxLiveNoShift(t *testing.T) {
 	b := signedIn(t, server, "/eingang")
 	b.ready()
 
-	const top = `document.querySelector(".page-title").getBoundingClientRect().top`
+	const top = `document.querySelector(".page-title").getBoundingClientRect().top + scrollY`
 	from := b.eval(top)
 	post(t, server, "/eingang/vorschau", url.Values{"folder": {"bootleg/Live"}}, "same-origin")
 	pageHas(t, server, storeForm)
