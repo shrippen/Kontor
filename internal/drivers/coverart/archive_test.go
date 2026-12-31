@@ -149,3 +149,11 @@ func TestFrontDeadline(t *testing.T) {
 		t.Errorf("%d bytes, %v, asked %d times", len(got), err, s.asked)
 	}
 }
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	s := &served{status: map[string]int{releaseAt: http.StatusTooManyRequests}}
+	if _, err := fetch(s, "g"); err == nil || err.Error() != "cover of release r: too many requests" {
+		t.Error(err)
+	}
+}

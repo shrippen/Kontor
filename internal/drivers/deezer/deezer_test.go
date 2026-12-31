@@ -100,3 +100,11 @@ func TestLimit(t *testing.T) {
 		t.Error(pace, end)
 	}
 }
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	quota := &server{at: map[string]string{"/search/artist": `{"error":{"code":4}}`}}
+	if _, err := client(quota).Similar(context.Background(), ann); err == nil || err.Error() != "deezer search: too many requests" {
+		t.Error(err)
+	}
+}

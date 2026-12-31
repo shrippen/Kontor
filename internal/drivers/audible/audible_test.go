@@ -150,3 +150,14 @@ func TestCutAnswer(t *testing.T) {
 		}
 	}
 }
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	c := New(&http.Client{Transport: answers(func(*http.Request) (int, string) { return http.StatusTooManyRequests, "" })})
+	if _, err := c.Search(context.Background(), "Ann", "Fog", "de"); err == nil || err.Error() != `audible search "Ann" "Fog": too many requests` {
+		t.Error(err)
+	}
+	if _, err := c.Volumes(context.Background(), "S000000001", "de"); err == nil || err.Error() != "audible series: too many requests" {
+		t.Error(err)
+	}
+}

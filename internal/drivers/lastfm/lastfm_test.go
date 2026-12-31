@@ -206,3 +206,10 @@ func TestProRequired(t *testing.T) {
 		t.Error("a wrong key asks for Pro:", err)
 	}
 }
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	if _, err := answering(t, 429, `{"error":29}`).Artist(context.Background(), "a"); err == nil || err.Error() != "last.fm artist.gettoptags: too many requests" {
+		t.Error(err)
+	}
+}

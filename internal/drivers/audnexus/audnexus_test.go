@@ -129,3 +129,14 @@ func TestCutAnswer(t *testing.T) {
 		}
 	}
 }
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	c := New(&http.Client{Transport: answer(func(*http.Request) (int, string) { return http.StatusTooManyRequests, "" })})
+	if _, err := c.Book(context.Background(), "B000000001", "us"); err == nil || err.Error() != `audnexus book "B000000001": too many requests` {
+		t.Error(err)
+	}
+	if _, _, err := c.Chapters(context.Background(), "B000000001", "us"); err == nil || err.Error() != `audnexus chapters "B000000001": too many requests` {
+		t.Error(err)
+	}
+}

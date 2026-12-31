@@ -71,3 +71,10 @@ func TestLimit(t *testing.T) {
 		t.Error(pace, end)
 	}
 }
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	if _, err := client(&answer{status: http.StatusTooManyRequests}).Similar(context.Background(), ann); err == nil || err.Error() != "listenbrainz: too many requests" {
+		t.Error(err)
+	}
+}
