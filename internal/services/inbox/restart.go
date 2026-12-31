@@ -98,13 +98,10 @@ func (s *Service) revive(kind jobs.Kind, folder string, data []byte) (job jobs.J
 		return jobs.Job{}, nil, err
 	}
 
-	// Only what was set here is taken back: another retry may end meanwhile.
 	refused = func() {}
 	if w.Try > 0 {
-		if !s.isQueued() {
-			refused = func() { s.setQueued(false) }
-		}
-		s.setQueued(true)
+		s.retryQueued()
+		refused = s.retryOver
 	}
 	job = jobs.Job{Kind: kind, Key: folder, Data: data, Run: s.runOf(ask{kind: kind, folder: folder, wish: w})}
 	return job, refused, nil

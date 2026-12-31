@@ -142,7 +142,9 @@ func (s *Service) loudTasks(kept keptRun, before made) []task {
 	var out []task
 	for _, disc := range kept.Discs {
 		whole := wholes[disc.Whole]
-		out = append(out, task{folder: string(disc.Folder), do: func() error { return s.writeLoud(whole, disc.Planned, kept.Run) }})
+		out = append(out, task{folder: string(disc.Folder),
+			do:    func() error { return s.writeLoud(whole, disc.Planned, kept.Run) },
+			begun: func() bool { return whole.done != nil }})
 	}
 	return out
 }
