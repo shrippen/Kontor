@@ -65,7 +65,7 @@ type retries struct {
 	mu     sync.Mutex // guards what follows; never held for the disk
 	by     map[string]*pending
 	stop   func() // ends the timer
-	queued bool   // a retry is in the queue
+	queued int    // retries in the queue
 }
 
 // holds says whether f is still the row the preview failed on: any new search
@@ -219,7 +219,7 @@ func (s *Service) wake() {
 		s.retries.stop()
 		s.retries.stop = nil
 	}
-	if s.retries.queued || len(s.retries.by) == 0 {
+	if s.retries.queued > 0 || len(s.retries.by) == 0 {
 		return
 	}
 	wait := retryBeat
@@ -244,7 +244,7 @@ func (s *Service) due1st() (folder string) {
 	s.retries.mu.Lock()
 	defer s.retries.mu.Unlock()
 
-	if s.retries.queued {
+	if s.retries.queued > 0 {
 		return ""
 	}
 	now := s.now()
@@ -280,9 +280,11 @@ func (s *Service) retryNow(folder string) (done bool) {
 		return false
 	}
 	if err = errors.Join(err, failed); err == nil {
-		s.setQueued(true) // before the job can end
+		s.retryQueued() // before the job can end
 		w := wish{previewWish: p.previewWish, Try: p.Try}
-		err = s.add(ask{kind: askPreview, folder: folder, wish: w})
+		if err = s.add(ask{kind: askPreview, folder: folder, wish: w}); err != nil {
+			s.retryOver()
+		}
 	}
 	if err == nil {
 		s.unkeep(p)
@@ -293,21 +295,24 @@ func (s *Service) retryNow(folder string) (done bool) {
 	slog.Warn("queue a preview again", "folder", folder, "err", err)
 	later := *p
 	later.At = s.now().Add(retryFull).Round(0)
-	s.setQueued(false)
 	s.putBack(folder, &later)
 	return true
 }
 
-func (s *Service) isQueued() bool {
+// retryQueued counts a retry that goes into the queue.
+func (s *Service) retryQueued() {
 	s.retries.mu.Lock()
 	defer s.retries.mu.Unlock()
-	return s.retries.queued
+	s.retries.queued++
 }
 
-func (s *Service) setQueued(queued bool) {
+// retryOver counts one that ended, or that the queue did not take: the next one
+// may come.
+func (s *Service) retryOver() {
 	s.retries.mu.Lock()
-	defer s.retries.mu.Unlock()
-	s.retries.queued = queued
+	s.retries.queued--
+	s.retries.mu.Unlock()
+	s.wake()
 }
 
 // retried is called when the job of a retry is over: the next one may come.
@@ -316,8 +321,7 @@ func (s *Service) retried(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
-	s.setQueued(false)
-	s.wake()
+	s.retryOver()
 }
 
 // retryOf is the next try of the row f, nil if none waits.

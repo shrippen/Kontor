@@ -11,6 +11,7 @@ import (
 	"go.senan.xyz/taglib"
 
 	"kontor/internal/checks"
+	"kontor/internal/files/apply"
 	"kontor/internal/model"
 	"kontor/internal/services/albumcare"
 	"kontor/internal/services/library"
@@ -199,4 +200,68 @@ func (w world) loudSettledMany(t *testing.T) {
 		}
 	}
 	t.Fatal("the run does not end")
+}
+
+// The discs of an album are written together: a run stopped, or without its
+// library, once they are counts each of them.
+func TestLoudnessDiscsStopped(t *testing.T) {
+	for name, one := range map[string]struct {
+		act  func(t *testing.T, w world)
+		told string
+	}{
+		"stopped":     {func(_ *testing.T, w world) { w.library.StopRun() }, "1 of 1"},
+		"not mounted": {func(t *testing.T, w world) { w.unmount(t) }, "1 of 1, ended"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := twoDiscs(t)
+			w.measured(t, "Ann/Fog/CD1")
+			w.atChange(2, func() error { one.act(t, w); return nil })
+			w.loudWritten(t)
+			w.loudSettledMany(t)
+			for _, disc := range []string{disc1, disc2} {
+				if got := w.tagsAt(t, disc); len(got[albumGain]) != 1 {
+					t.Errorf("%s is not written: %v", disc, got)
+				}
+			}
+			if got := told(w.library.Many()); got != one.told {
+				t.Errorf("told as %s, want %s", got, one.told)
+			}
+		})
+	}
+}
+
+// leaving is a writer after whose last step the library goes.
+type leaving struct {
+	*apply.Writer
+	left *int // steps
+	gone func()
+}
+
+// Sum is the last a change asks of a step.
+func (l leaving) Sum(at model.Place) (string, error) {
+	sum, err := l.Writer.Sum(at)
+	if *l.left--; *l.left == 0 {
+		l.gone()
+	}
+	return sum, err
+}
+
+// A library that goes before the last disc is read again leaves the album
+// written all the same.
+func TestLoudnessDiscsGoneUnread(t *testing.T) {
+	w := twoDiscs(t)
+	at, left := w.folders[model.RootLibrary], 4 // two steps for each disc
+	w.useWriter(leaving{apply.New(w.folders, apply.Writable), &left, func() {
+		if err := os.Rename(at, at+"-away"); err != nil {
+			t.Error(err)
+		}
+	}})
+	w.library.UseChanges(w.changes, served(t))
+	cuttable(t, w.runs(t))
+	w.measured(t, "Ann/Fog/CD1")
+	w.loudWritten(t)
+	w.loudSettledMany(t)
+	if got := told(w.library.Many()); got != "1 of 1, ended" || left != 0 {
+		t.Errorf("told as %s, %d steps left", got, left)
+	}
 }
