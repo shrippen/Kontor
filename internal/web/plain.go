@@ -106,6 +106,7 @@ var storedWordings = []wording{
 	says("problem.numbered", `cannot tell which file is which track: (?P<file>.+) has (?P<tag>[A-Z]+) (\d+), the release (\d+)`),
 	says("problem.unsettled", `nothing settles (?P<file>.+): neither its number`),
 	says("problem.empty", `no audio files`),
+	says("problem.tags.large", `(?:the )?tags (?:are )?too large`),
 	says("problem.books", `this folder of the inbox is for audiobooks`),
 	says("problem.nonames", `the tags name no album or no artist`),
 
