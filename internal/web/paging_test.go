@@ -193,4 +193,19 @@ func TestFolderTreePaging(t *testing.T) {
 	if _, body := get(t, server, page, "de"); strings.Contains(body, "Artist 200/") {
 		t.Error("the first page lists all")
 	}
+
+	// More that stand out than one page holds: the second begins with the last.
+	empty := map[string][]model.File{}
+	for i := range pageRows + 1 {
+		empty[fmt.Sprintf("Bare %03d", i)] = []model.File{}
+	}
+	if err := albums.SetTree(empty, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	_, body := get(t, server, page+"?seite=1", "de")
+	odd, plain := strings.Index(body, "Auffällig: 201"), strings.Index(body, "Ohne Befund: 201")
+	last, first := strings.Index(body, "Bare 200/"), strings.Index(body, "Artist 000/")
+	if odd < 0 || last < odd || plain < last || first < plain {
+		t.Errorf("order of the second page: %d %d %d %d", odd, last, plain, first)
+	}
 }

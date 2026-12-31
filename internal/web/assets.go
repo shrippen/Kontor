@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -42,7 +43,7 @@ func (f versionedFS) ReadFile(name string) ([]byte, error) {
 	return assetAddress.ReplaceAll(text, []byte(`="$1?`+versionKey+`=`+build()+`"`)), err
 }
 
-// packed are the style sheets and scripts, by name, a fifth of their size.
+// packed are the style sheets and scripts, by name, about a quarter of their size.
 // Fonts are packed already.
 var packed = sync.OnceValue(func() map[string][]byte {
 	out := map[string][]byte{}
@@ -66,6 +67,11 @@ func assets() http.Handler {
 	files, _ := fs.Sub(static, "static")
 	serve := http.StripPrefix("/static/", http.FileServerFS(files))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/") { // no lists of files
+			http.NotFound(w, r)
+			return
+		}
+
 		age := staticAge
 		switch r.URL.Query().Get(versionKey) {
 		case "":
@@ -82,11 +88,26 @@ func assets() http.Handler {
 			return
 		}
 		w.Header().Set("Vary", "Accept-Encoding")
-		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		if !takesGzip(r) {
 			serve.ServeHTTP(w, r)
 			return
 		}
 		w.Header().Set("Content-Encoding", "gzip")
 		http.ServeContent(w, r, r.URL.Path, time.Time{}, bytes.NewReader(small))
 	})
+}
+
+// takesGzip says whether the browser can read a packed answer: "gzip;q=0"
+// refuses it.
+func takesGzip(r *http.Request) bool {
+	for _, one := range strings.Split(r.Header.Get("Accept-Encoding"), ",") {
+		name, weight, _ := strings.Cut(strings.TrimSpace(one), ";")
+		if strings.TrimSpace(name) != "gzip" {
+			continue
+		}
+		_, q, given := strings.Cut(weight, "q=")
+		value, err := strconv.ParseFloat(strings.TrimSpace(q), 64)
+		return !given || err != nil || value > 0
+	}
+	return false
 }

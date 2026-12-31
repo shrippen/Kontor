@@ -78,6 +78,30 @@ func TestAssetsKept(t *testing.T) {
 	}
 }
 
+// A folder is no asset: its list of files is nobody's business.
+func TestAssetsNoList(t *testing.T) {
+	for _, path := range []string{"/static/", "/static/kante/"} {
+		w := httptest.NewRecorder()
+		assets().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", path, w.Code)
+		}
+	}
+}
+
+// Who refuses gzip, or names it not, gets the file as it is.
+func TestTakesGzip(t *testing.T) {
+	for accept, want := range map[string]bool{
+		"": false, "br": false, "gzip": true, "br, gzip;q=0.5": true, "gzip;q=0": false, "gzip; q=0.0, br": false,
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("Accept-Encoding", accept)
+		if got := takesGzip(r); got != want {
+			t.Errorf("%q: %v", accept, got)
+		}
+	}
+}
+
 // Style sheets and scripts go out packed to who can read that, fonts as they are.
 func TestAssetsPacked(t *testing.T) {
 	for path, packs := range map[string]bool{"kante/shrippen.css": true, "swap.js": true, "kante/fonts/Rajdhani-600.woff2": false} {
