@@ -268,11 +268,14 @@ func (r Result) Attempted() bool {
 	return slices.Contains([]string{workImport, workPreview, workMove, workDelete, workSplit}, what)
 }
 
-// outcome handles the end of the work "what" on one album. ctx ending and
-// a library that cannot be written stop the pass. A failure to reach
+// outcome handles the end of the work "what" on one album. ctx ending, an
+// inbox that went and a library that cannot be written stop the pass. A failure to reach
 // MusicBrainz is tried again later (retryLater). What else fails on the
 // album is stored as its problem.
 func (s *Service) outcome(ctx context.Context, f model.Found, what string, err error, again retry) error {
+	if away := s.wentAway(ctx, err); away != nil {
+		return away
+	}
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
@@ -309,6 +312,15 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 		f.Existing = taken.Folder
 	}
 	return s.matches.Set(f)
+}
+
+// wentAway is why work failed with err if the disk of the inbox went during it:
+// then the album did not fail.
+func (s *Service) wentAway(ctx context.Context, err error) error {
+	if err == nil || ctx.Err() != nil {
+		return nil
+	}
+	return s.inboxThere()
 }
 
 // importAs plans the import of a folder as a release and carries it out.

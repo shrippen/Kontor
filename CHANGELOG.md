@@ -22,6 +22,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Audiobooks: an import a restart finishes is no longer logged as failed.
 - A change that cannot be taken back because of a link says so.
 - What you ask for in the inbox is no longer dropped if the inbox is not mounted when its turn comes: it runs once the inbox is back.
+- If the disk of the inbox goes while Kontor works on it, no album gets the blame for it.
 
 ### Deutsch
 
@@ -40,6 +41,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Hörbücher: Ein Einlagern, das der Neustart zu Ende führt, steht nicht mehr als Fehler im Log.
 - Lässt sich eine Änderung wegen einer Verknüpfung nicht zurücknehmen, sagt Kontor das.
 - Ein Auftrag im Eingang geht nicht mehr verloren, wenn der Eingang nicht eingehängt ist, sobald er an die Reihe kommt: Er läuft, wenn der Eingang wieder da ist.
+- Verschwindet die Platte des Eingangs, während Kontor darin arbeitet, bekommt kein Album mehr die Schuld dafür.
 
 ## [0.1.2] — 2026-12-31
 
