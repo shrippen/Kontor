@@ -26,7 +26,7 @@
 {{if ne .Page "anmelden"}}<p class="sr-only" role="status" data-renewed data-done="{{t .Lang "await.done"}}"></p>
 {{end}}{{if and (ne .Page "anmelden") (ne .Page "laeuft")}}{{template "scan" .}}{{end}}
 <main id="view">{{template "page" .}}</main>
-{{if ne .Page "anmelden"}}<footer class="foot"><div class="foot-meta"><p><a href="/ueber">Kontor {{.Version}}</a></p></div></footer>
+{{if ne .Page "anmelden"}}<footer class="foot"><div class="foot-meta"><p><a href="/ueber">Kontor {{.Version}}</a></p>{{template "appearance" .Lang}}</div></footer>
 {{end}}{{if ne .Page "anmelden"}}<dialog class="dialog quick" id="quick" aria-label="{{t .Lang "quick.label"}}" data-lost="{{t .Lang "quick.lost"}}">
   <div class="palette">
     <div class="q"><input class="input" id="quick-q" type="text" role="combobox" aria-label="{{t .Lang "quick.label"}}" placeholder="{{t .Lang "quick.label"}}" aria-expanded="false" aria-controls="quick-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="200"></div>
@@ -47,4 +47,37 @@
 {{if ne .Page "anmelden"}}{{template "player" .Lang}}{{end}}
 </body>
 </html>
-{{define "theme"}}<script>if(matchMedia("(prefers-color-scheme: light)").matches)document.documentElement.dataset.theme="light"</script>{{end}}
+{{/*
+theme sets the look before the first paint: the one chosen in this browser
+(localStorage), else the device's, which it follows at once. It also shows the
+switch of the foot and marks its button; "pageshow" after a load or a swap.
+
+  click [data-look] ─► localStorage ─► paint ◄─ device, other tab, pageshow
+
+No comment in the script: html/template would drop it and break its hash.
+*/}}{{define "theme"}}<script>(() => {
+const KEY = "kontor.theme", light = matchMedia("(prefers-color-scheme: light)");
+let chosen = "";
+const read = () => {
+  let kept = "";
+  try { kept = localStorage.getItem(KEY); } catch { return; }
+  chosen = ["light", "dark"].includes(kept) ? kept : "";
+};
+const paint = () => {
+  document.documentElement.dataset.theme = chosen || (light.matches ? "light" : "dark");
+  for (const button of document.querySelectorAll("[data-look]")) button.setAttribute("aria-pressed", button.dataset.look === chosen);
+  for (const box of document.querySelectorAll("[data-looks]")) box.hidden = false;
+};
+const renew = () => { read(); paint(); };
+renew();
+light.addEventListener("change", paint);
+for (const on of ["DOMContentLoaded", "pageshow", "storage"]) addEventListener(on, renew);
+addEventListener("click", (event) => {
+  const button = event.target.closest?.("[data-look]");
+  if (!button) return;
+  chosen = button.dataset.look;
+  try { chosen ? localStorage.setItem(KEY, chosen) : localStorage.removeItem(KEY); } catch {}
+  paint();
+});
+})()</script>{{end}}
+{{define "appearance"}}<span data-looks hidden><span class="seg" role="group" aria-label="{{t . "look.label"}}"><button type="button" data-look="">{{t . "look.device"}}</button><button type="button" data-look="light">{{t . "look.light"}}</button><button type="button" data-look="dark">{{t . "look.dark"}}</button></span></span>{{end}}

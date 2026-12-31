@@ -9,8 +9,7 @@
 // this script the form goes its usual way.
 (function () {
   const PICK = "dazu", DROP = "weg";
-  const SETTLE_MS = 300;
-  const KEPT_BYTES = 60_000; // a browser sends no more once the page is left
+  const ONLY = "nur"; // in the address: only the picked show
 
   const forms = (page) => [...page.querySelectorAll('[data-part="list"] form:has([name=album])')];
   const album = (form) => form.elements.album.value;
@@ -48,6 +47,25 @@
     }
   }
 
+  // ended is true once the last of the picked is gone, and with it their view:
+  // it goes on to the wall as a link does, so that what plays plays on (swap.js).
+  function ended(view, page) {
+    const wall = new URL(location.href);
+    if (!wall.searchParams.has(ONLY) || page.querySelector("#filter [data-untyped]")) return false;
+    wall.searchParams.delete(ONLY);
+    const link = Object.assign(document.createElement("a"), { href: wall.href, hidden: true });
+    view.append(link);
+    link.click();
+    return true;
+  }
+
+  window.kontorPick = { DROP, forms, album, reach, show, take, ended };
+})();
+
+(function () {
+  const SETTLE_MS = 300;
+  const KEPT_BYTES = 60_000; // a browser sends no more once the page is left
+
   // post keeps the pick, also if the page is left meanwhile; what comes back is
   // the wall, or the sign-in.
   let under = 0; // bytes on their way
@@ -82,22 +100,15 @@
   // pause is the time until the next look whether the search is over.
   const pause = () => new Promise((done) => setTimeout(done, SETTLE_MS));
 
-  // leave goes on as a link does, so that what plays plays on (swap.js).
-  function leave(view, at) {
-    const link = Object.assign(document.createElement("a"), { href: at.href, hidden: true });
-    view.append(link);
-    link.click();
-  }
-
-  window.kontorPick = { DROP, forms, album, reach, show, take, send, sending, pause, leave };
+  window.kontorSend = { send, sending, pause };
 })();
 
 (function () {
-  const ONLY = "nur"; // in the address: only the picked show
   const view = document.getElementById("view");
   const search = view.querySelector("form[data-typing]");
   const { told, settled, fetched } = window.kontorTyped;
-  const { DROP, forms, album, reach, show, take, send, sending, pause, leave } = window.kontorPick;
+  const { DROP, forms, album, reach, show, take, ended } = window.kontorPick;
+  const { send, sending, pause } = window.kontorSend;
 
   let last = ""; // the album clicked last
   let round = 0; // counts clicks and looks: an answer to an older one is late
@@ -126,13 +137,7 @@
     }
     if (!page) return forms(view).forEach((one) => kept.has(album(one)) && show(one, kept.get(album(one))));
 
-    // The last of the picked is gone, and with it their view.
-    const wall = new URL(at);
-    if (wall.searchParams.has(ONLY) && !page.querySelector("#filter [data-untyped]")) {
-      wall.searchParams.delete(ONLY);
-      return leave(view, wall);
-    }
-    take(view, search, page);
+    if (!ended(view, page)) take(view, search, page);
   }
 
   async function keep(form, how, albums) {
