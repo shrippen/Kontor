@@ -39,11 +39,12 @@ func TestWeighUnlike(t *testing.T) {
 	}{
 		"one of two, whole":       {[]model.Track{file(0)}, model.Unlike{}},
 		"the second alone":        {[]model.Track{file(1)}, model.Unlike{}},
-		"one of two, no title":    {[]model.Track{file(0, model.TagTitle)}, model.Unlike{Lacking: 1}},
-		"no tags":                 {[]model.Track{{}, {}}, model.Unlike{Lacking: 2}},
-		"no tags, one of two":     {[]model.Track{{}}, model.Unlike{Lacking: 1}},
-		"one more, a bonus first": {[]model.Track{bonus, file(0), file(1)}, model.Unlike{Tracks: 1}},
-		"one more, one unnamed":   {[]model.Track{file(0), file(1), file(1, model.TagTitle)}, model.Unlike{Lacking: 1}},
+		"one of two, no title":    {[]model.Track{file(0, model.TagTitle)}, model.Unlike{Lacking: 1, Order: true}},
+		"no tags":                 {[]model.Track{{}, {}}, model.Unlike{Lacking: 2, Order: true}},
+		"no tags, one of two":     {[]model.Track{{}}, model.Unlike{Lacking: 1, Order: true}},
+		"one twice":               {[]model.Track{file(0), file(0)}, model.Unlike{Order: true}},
+		"one more, a bonus first": {[]model.Track{bonus, file(0), file(1)}, model.Unlike{Tracks: 1, Order: true}},
+		"one more, one unnamed":   {[]model.Track{file(0), file(1), file(1, model.TagTitle)}, model.Unlike{Lacking: 1, Order: true}},
 	} {
 		var got model.Candidate
 		weigh(&got, c.files, release)

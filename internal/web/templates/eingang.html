@@ -438,6 +438,7 @@
     {{if $u.Catalog}}<li>{{t $l "inbox.unlike.catalog"}}</li>{{end -}}
     {{if $u.Barcode}}<li>{{t $l "inbox.unlike.barcode"}}</li>{{end -}}
     {{if $u.Format}}<li>{{t $l "inbox.unlike.format"}}</li>{{end -}}
+    {{if $u.Order}}<li>{{t $l "inbox.unlike.order"}}</li>{{end -}}
     {{if .Missing}}<li>{{many $l "inbox.unlike.missing" .Missing}}</li>{{end}}</ul></div>{{end}}{{end}}
 
 {{/* inbox-plan is the preview of a folder: what speaks against storing it and
