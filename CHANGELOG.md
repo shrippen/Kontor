@@ -12,6 +12,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Concerts: a new tab under Discover lists announced concerts near you of watched and, by the plays of Navidrome, often played artists, from MusicBrainz and, with a key, Ticketmaster.
 - Each page names the version of Kontor at its foot. It leads to a new page “About Kontor” with what is new, the source code, where to report bugs, and what Kontor builds on.
 - With a token that may write, the API can watch an artist and hide a suggestion.
+- Shelf on the start page: in large collections a decade goes on over further boards, so every album can be seen and clicked.
 
 #### Fixed
 - Albums of several discs list their tracks under a head for each disc, with its name if it has one, instead of numbers like “2.1”.
@@ -62,6 +63,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Konzerte: Ein neuer Reiter unter „Entdecken“ zeigt angekündigte Konzerte in deiner Nähe von beobachteten und, nach den Hörzahlen aus Navidrome, viel gehörten Künstlern, aus MusicBrainz und, mit Schlüssel, Ticketmaster.
 - Jede Seite nennt unten die Version von Kontor. Sie führt zur neuen Seite „Über Kontor“: was neu ist, Quelltext, wo man Fehler meldet und worauf Kontor aufbaut.
 - Mit einem Token, das schreiben darf, kann die API einen Künstler beobachten und einen Vorschlag ausblenden.
+- Regal auf der Startseite: Bei großen Sammlungen läuft ein Jahrzehnt über weitere Bretter, jedes Album ist sichtbar und anklickbar.
 
 #### Behoben
 - Alben mit mehreren CDs zeigen ihre Titel unter einer Überschrift je CD, mit deren Namen, wenn sie einen hat, statt mit Nummern wie „2.1“.

@@ -4,8 +4,8 @@ Klickbare Skizze: [skizzen/index.html](skizzen/index.html), Daten erfunden.
 
 ## Idee
 
-**Das Regal.** Die Sammlung steht als Plattenregal da: ein Brett je Jahrzehnt, ein Rücken je
-Album, so breit wie seine Titelzahl, in der Farbe seines Covers. Umgefärbt nach Qualität oder
+**Das Regal.** Die Sammlung steht als Plattenregal da: ein Brett je Jahrzehnt (ist es voll,
+weitere), ein Rücken je Album, breiter mit mehr Titeln, wo Platz ist, in der Farbe seines Covers. Umgefärbt nach Qualität oder
 Lyrics wird dasselbe Bild zur Zustandskarte: Man sieht sofort, wo etwas fehlt.
 
 **Die Cover bringen die Farbe.** Die Oberfläche selbst bleibt in Kante, dunkel und kantig. Auf
@@ -74,7 +74,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 
 | Ansicht | Inhalt |
 |---|---|
-| **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal |
+| **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal (ein Rücken mindestens 5 px; was nicht auf das Brett eines Jahrzehnts passt, läuft auf Brettern darunter weiter) |
 | **Musik** | Coverwand oder Liste mit kleinem Cover, Filter mit Anzahl, Suche beim Tippen, Sortieren sofort, Auswahl mit Sammelaktionen und eigener Ansicht „Ausgewählt“ |
 | **Album** | „Album abspielen“ im Kopf, je Titel ein Abspielknopf; Titel (Künstler nur bei Samplern, bei mehreren CDs eine Überschrift je CD) · Lyrics (Zeilen mit Zeiten, ein Klick spielt ab dort, die laufende ist markiert) · Tags (gemeinsame einmal, abweichende je Titel) · Dateien · Verlauf; „Tags ändern“ im Kopf |
 | **Tags ändern** | Ganzes Album, darunter eine Zeile je Titel. Vorschau: was bei allen gleich ist, einmal; der Rest je Titel |

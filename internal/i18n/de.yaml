@@ -37,7 +37,7 @@ shelf.tint: Färben nach
 shelf.decade: "%s: %s Alben zeigen"
 shelf.decade.one: "%s: 1 Album zeigen"
 shelf.noyear: ohne Jahr
-shelf.howto: Ein Rücken ist ein Album, so breit wie seine Titelzahl, in der Farbe seines Covers. Grau heißt ohne Cover.
+shelf.howto: Ein Rücken ist ein Album, breiter mit mehr Titeln, wo Platz ist, in der Farbe seines Covers. Grau heißt ohne Cover.
 stats.health: Zustand der Sammlung
 shelf.recent: Zuletzt eingelagert
 shelf.album: 1 Album
