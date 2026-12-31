@@ -37,7 +37,7 @@ shelf.tint: Colour by
 shelf.decade: "%s: show %s albums"
 shelf.decade.one: "%s: show 1 album"
 shelf.noyear: no year
-shelf.howto: A spine is an album, as wide as its number of tracks, in the colour of its cover. Grey means no cover.
+shelf.howto: A spine is an album, wider with more tracks where there is room, in the colour of its cover. Grey means no cover.
 stats.health: State of the collection
 shelf.recent: Added lately
 shelf.album: 1 album

@@ -51,7 +51,7 @@ func TestShelfBoardsInBrowser(t *testing.T) {
 	server := serve(t, d, library.New(albums, repos.NewMark(d), testkit.Folders(t), rules(t)))
 	b := signedIn(t, server, "/")
 
-	for width, lines := range map[int]int{1280: 4, 390: 12} {
+	for width, lines := range map[int]int{1280: 4, 390: 9} {
 		b.window(width, 800)
 		b.wait(`document.readyState === "complete" && window.innerWidth === ` + fmt.Sprint(width))
 		var small, lined, narrow, missed, many int

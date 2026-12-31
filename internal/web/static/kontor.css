@@ -24,7 +24,9 @@ background:repeating-linear-gradient(transparent 0 var(--row),var(--bg2) 0 calc(
 .shelf-board>.spines>a{width:var(--w,5px);min-width:5px;height:calc(var(--row) * var(--h));max-height:none;margin-top:calc(var(--row) * (1 - var(--h)))}
 /* Kante's two inner shadows would darken a narrow spine all over: one edge parts it. */
 .shelf-board>.spines>a:not([style*="--w"]){box-shadow:inset -1px 0 0 var(--scrim)}
-@media(max-width:640px){.shelf-board>.spines{contain-intrinsic-height:auto max(3.5rem,calc(var(--n) * 1.2px))}}
+/* On the phone the decade and its count stand above, so the boards have the whole width. */
+@media(max-width:640px){.shelf-board{grid-template-columns:1fr auto;row-gap:.3rem}.shelf-board>.spines{grid-area:2/1/auto/-1;contain-intrinsic-height:auto max(3.5rem,calc(var(--n) * .8px))}
+.shelf-board>:is(a,.num){height:auto}.shelf-board+.shelf-board{margin-top:1.1rem}}
 .next-tiles+.empty{margin-top:1.8rem}
 .next-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin-top:1.2rem}
 /* The head with the button is empty beside the filters and takes no room. */
