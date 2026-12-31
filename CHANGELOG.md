@@ -9,6 +9,7 @@ Text ihres Releases auf Gitea und GitHub.
 
 #### New
 - The history can be searched by album, book, artist or folder, and filtered by kind and state.
+- Right after storing, the inbox row of an album offers “Undo”.
 - Concerts: a new tab under Discover lists announced concerts near you of watched and, by the plays of Navidrome, often played artists, from MusicBrainz and, with a key, Ticketmaster.
 - Each page names the version of Kontor at its foot. It leads to a new page “About Kontor” with what is new, the source code, where to report bugs, and what Kontor builds on.
 - With a token that may write, the API can watch an artist and hide a suggestion.
@@ -59,6 +60,7 @@ Text ihres Releases auf Gitea und GitHub.
 
 #### Neu
 - Der Verlauf lässt sich nach Album, Buch, Künstler oder Ordner durchsuchen und nach Art und Zustand filtern.
+- Gleich nach dem Einlagern bietet die Zeile im Eingang „Rückgängig“ an.
 - Konzerte: Ein neuer Reiter unter „Entdecken“ zeigt angekündigte Konzerte in deiner Nähe von beobachteten und, nach den Hörzahlen aus Navidrome, viel gehörten Künstlern, aus MusicBrainz und, mit Schlüssel, Ticketmaster.
 - Jede Seite nennt unten die Version von Kontor. Sie führt zur neuen Seite „Über Kontor“: was neu ist, Quelltext, wo man Fehler meldet und worauf Kontor aufbaut.
 - Mit einem Token, das schreiben darf, kann die API einen Künstler beobachten und einen Vorschlag ausblenden.

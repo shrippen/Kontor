@@ -26,6 +26,10 @@ const (
 	// The filter of the list; its text is in searchField.
 	sortField  = "art"
 	standField = "zustand"
+
+	// fromField names the page a question was asked from, if it leads back there.
+	fromField = "von"
+	fromInbox = "eingang"
 )
 
 // historyData is the list of changes: one page of it.
@@ -231,6 +235,9 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 			return
 		}
 	}
+	if r.PostFormValue(fromField) == fromInbox {
+		ask.Leave, ask.Fields = inboxPath, []formValue{{Name: fromField, Value: fromInbox}}
+	}
 	data := changeData{historyRow: *row, Digest: askedDigest(row.Change, row.View), Ask: &ask}
 	s.render(w, r, "aenderung", "nav.history", data)
 }
@@ -278,7 +285,11 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 	if !ok {
 		return
 	}
-	s.goOn(w, r, changePath(id), ask(id))
+	back := changePath(id)
+	if r.PostFormValue(fromField) == fromInbox {
+		back = inboxPath
+	}
+	s.goOn(w, r, back, ask(id))
 }
 
 // changeID reads the number in the address; anything else is no change.
