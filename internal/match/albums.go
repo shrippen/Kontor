@@ -13,21 +13,15 @@ type albumTags struct {
 	release string
 }
 
-// Albums sorts the tracks of a folder into the albums they belong to, in
-// the order of their first track (E-12). Tracks are one album when they
+// members sorts the tracks of a folder into the albums they belong to, in
+// the order of their first track (E-12), and says which group each track
+// is in, -1 for a track that is not counted. Tracks are one album when they
 // share a MusicBrainz release, or the name of the album (case, inner
 // spaces and a disc mark aside) unless releases tell it twice. The album artist, the artist of the
 // track and the disc do not tell albums apart: a false alarm is worse
 // than a missed special case. An empty tag joins nothing, and a track
 // without name and release is not counted. The result does not depend on
 // the order of the tracks.
-func Albums(tracks []model.Track) []model.Group {
-	groups, _ := members(tracks)
-	return groups
-}
-
-// members is Albums that also says which group each track is in, -1 for a
-// track that is not counted.
 func members(tracks []model.Track) ([]model.Group, []int) {
 	var tags []albumTags
 	var counted []int // the track of each entry of tags

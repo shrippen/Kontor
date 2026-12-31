@@ -43,6 +43,8 @@ Behoben: #449
 - **Beleg:** `internal/web/static/quick.js:64`, `internal/web/static/player.js:311` und `:393`, `internal/web/static/typing.js:121` und `:156`; gemeinsam `internal/web/static/live.js:11-20`.
 
 ### 4. „Einen fremden Dienst der Reihe nach fragen“ ist sechsmal gebaut.
+Behoben: #452. Mit eigener Schleife bleiben der Abgleich mit MusicBrainz (`library/revised.go`) und die Suche des Eingangs (`inbox/waiting.go`): Ihre Grenzen und Meldungen bräuchten im Baustein eigene Schalter.
+
 - **Was ist:** Einen nach dem anderen fragen, nach mehreren Fehlschlägen hintereinander aufhören, Fehlschläge später wiederholen: Das steht je eigens in Entdecken, Konzerten, Hörbuchreihen, Beobachten, beim Abgleich mit MusicBrainz und im Eingang. Entdecken und Konzerte haben auch die Auswahl der Fälligen fast wortgleich. Sie weichen schon voneinander ab: Antwortet eine Quelle und scheitert danach nur die letzte Frage, gilt sie bei Entdecken als in Ordnung, bei Konzerten als gestört.
 - **Was es kostet:** Jede neue Quelle bringt eine weitere Kopie. Eine Verbesserung bei Störungen muss an sechs Stellen geschehen.
 - **Vorschlag:** Ein gemeinsamer Baustein für Auswahl, Schleife und Abbruch. Zuerst ziehen Entdecken und Konzerte um, die anderen nur, wo es ohne Verrenkung passt. Vorher entscheiden, wann eine Quelle als gestört gilt.
@@ -119,6 +121,8 @@ Behoben: #445
 - **Beleg:** `internal/settings/settings.go:209-237`, `internal/settings/artists.go:139-152`; Ordner `internal/settings/backup.go:46-51` und `:128-137`.
 
 ### 14. Einige kleine Doppelungen.
+Behoben: #453
+
 - **Was es kostet:** Jede Stelle ist klein, wird aber zur Vorlage für die nächste Kopie.
 - **Vorschlag:** Mitnehmen, wenn die Stelle ohnehin geändert wird. **Aufwand:** je klein. **Risiko:** gering.
 - **API-Suche:** Sie liest ihre Anfrage selbst statt über die gemeinsame Funktion und hat eine andere Größengrenze, die erhalten bleiben muss. `internal/web/apidata.go:218-223`, gemeinsam `internal/web/apichange.go:205`.
@@ -127,6 +131,8 @@ Behoben: #445
 - **Wartungshinweise:** dreimal derselbe Durchgang. `internal/checks/hints.go:63-83`, `internal/checks/sound.go:252-260`.
 
 ### 15. Vier Funktionen benutzt nur noch der Test.
+Behoben: #453, außer dem Einlesen (`library.Scan`), das viele Tests anderer Pakete brauchen.
+
 - **Was ist:** Alben eines Ordners zählen, geschützte Felder lesen, die Bibliothek einlesen und eine Einzelvorschau planen haben je eine Funktion, die das Programm nicht mehr aufruft. Es benutzt jeweils eine andere. Außerdem liefert die Suche nach Neuem zwei Ergebnisse, die niemand liest.
 - **Was es kostet:** Wer den Code liest, hält sie für benutzt.
 - **Vorschlag:** „Geschützte Felder lesen“ streichen und die zwei Tests umstellen, ebenso die zwei Ergebnisse. Die anderen drei sind kurze Hüllen und können als Testhilfen umziehen. Beim Einlesen hängen viele Tests daran, dort lohnt es am wenigsten.

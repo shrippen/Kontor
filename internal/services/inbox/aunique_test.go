@@ -101,7 +101,7 @@ func TestPreviewAuniqueReplace(t *testing.T) {
 	testkit.Audio(t, filepath.Join(w.folders[model.RootLibrary], plain, "a.flac"), nil)
 	w.inLibrary(t, plain, "other")
 
-	p, err := w.prep.Preview(context.Background(), "preview/One", ferry, model.OriginOwner, prepare.PreviewReplace, plain)
+	p, err := w.prep.PreviewPaired(context.Background(), "preview/One", ferry, model.OriginOwner, prepare.PreviewReplace, plain, nil, nil)
 	must(t, err)
 	if p.Change.Folder != plain || p.Change.Replaces != plain {
 		t.Errorf("folder %q replaces %q", p.Change.Folder, p.Change.Replaces)

@@ -44,7 +44,7 @@ func Subtitle(path string) ([]string, error) {
 		if total += end - start; total > MaxTags {
 			return ErrTags
 		}
-		return src.item(kind, start, end, out)
+		return src.item(kind, start, end, src.text, out)
 	})
 	if errors.Is(err, ErrTags) {
 		return nil, err

@@ -2,6 +2,7 @@ package audio
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
 	"maps"
@@ -34,8 +35,14 @@ const (
 	versionBytes = 4
 	// dataHead is the type and the locale of a value.
 	dataHead = 8
+	// typeBytes come first in it.
+	typeBytes = 4
 	// pairBytes hold a number and a total; what follows is empty.
 	pairBytes = 6
+	// longValue is the size from which only the checksum of a value is kept.
+	longValue = 4 << 10
+	// longName is more than the name of an item may have.
+	longName = 64 << 10
 )
 
 // itemNames are the items TagLib keeps a tag in, where that is not an own
@@ -188,7 +195,7 @@ func drop(path string, unwanted func(item string) bool) ([]string, error) {
 	src := source{file: file, size: info.Size()}
 	err = src.items(0, src.size, itemPath, func(kind string, start, end int64) error {
 		item := map[string][]string{}
-		if err := src.item(kind, start, end, item); err != nil {
+		if err := src.item(kind, start, end, src.mark, item); err != nil {
 			return err
 		}
 		for name := range item {
@@ -240,8 +247,8 @@ func twin(item string, tags model.Tags) bool {
 	return asked
 }
 
-// items returns the values of each tag of an MP4 file by the name of its
-// item; other formats have none.
+// items returns the marks of the values of each tag of an MP4 file by the name
+// of its item; other formats have none.
 func items(path string) (map[string][]string, error) {
 	if !HasItems(path) {
 		return nil, nil
@@ -258,7 +265,7 @@ func items(path string) (map[string][]string, error) {
 	}
 	src, out := source{file: file, size: info.Size()}, map[string][]string{}
 	err = src.items(0, src.size, itemPath, func(kind string, start, end int64) error {
-		return src.item(kind, start, end, out)
+		return src.item(kind, start, end, src.mark, out)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
@@ -291,23 +298,23 @@ func (s source) bare(start int64) bool {
 	return err == nil && string(head[versionBytes:]) == "hdlr"
 }
 
-// item adds the values of one tag that are not empty.
-func (s source) item(kind string, start, end int64, out map[string][]string) error {
+// item adds the values of one tag that are not empty, as value reads them.
+func (s source) item(kind string, start, end int64, value func(kind string, start, end int64) (string, error), out map[string][]string) error {
 	var mean, name string
 	var values []string
 	err := s.boxes(start, end, func(part string, start, end int64) error {
-		content, err := s.at(start, int(end-start))
+		var err error
 		switch {
-		case err != nil:
-			return err
-		case part == "mean" && len(content) >= versionBytes:
-			mean = string(content[versionBytes:])
-		case part == "name" && len(content) >= versionBytes:
-			name = string(content[versionBytes:])
-		case part == "data" && len(content) > dataHead:
-			values = append(values, itemValue(kind, content))
+		case part == "mean" && end-start >= versionBytes:
+			mean, err = s.name(start+versionBytes, end)
+		case part == "name" && end-start >= versionBytes:
+			name, err = s.name(start+versionBytes, end)
+		case part == "data" && end-start > dataHead:
+			var one string
+			one, err = value(kind, start, end)
+			values = append(values, one)
 		}
-		return nil
+		return err
 	})
 	// DropTwins leaves the name in the box it empties.
 	if kind == ownItem || kind == freeBox && name != "" {
@@ -317,6 +324,70 @@ func (s source) item(kind string, start, end int64, out map[string][]string) err
 		out[kind] = append(out[kind], values...)
 	}
 	return err
+}
+
+func (s source) name(start, end int64) (string, error) {
+	if end-start > longName {
+		return "", ErrTags
+	}
+	name, err := s.at(start, int(end-start))
+	return string(name), err
+}
+
+// text is the value of an item as itemValue gives it.
+func (s source) text(kind string, start, end int64) (string, error) {
+	content, err := s.at(start, int(end-start))
+	if err != nil {
+		return "", err
+	}
+	return itemValue(kind, content), nil
+}
+
+// mark is what two values are compared by: the text, or its checksum if it is
+// long, as a file may hold more than the memory.
+func (s source) mark(kind string, start, end int64) (string, error) {
+	if end-start <= longValue || kind == "trkn" || kind == "disk" {
+		return s.text(kind, start, min(end, start+longValue))
+	}
+	head, err := s.at(start, typeBytes)
+	if err != nil {
+		return "", err
+	}
+
+	// As itemValue: an own item counts with its type but not its locale,
+	// others without the zeros in front.
+	from := start + dataHead
+	if kind != ownItem {
+		if from, err = s.filled(from, end); err != nil {
+			return "", err
+		}
+		if end-from <= longValue {
+			rest, err := s.at(from, int(end-from))
+			return string(rest), err
+		}
+		head = nil
+	}
+	sum := sha256.New()
+	sum.Write(head)
+	if err := s.add(sum, from, end); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%d bytes, %x", end-from, sum.Sum(nil)), nil
+}
+
+// filled is the place of the first byte from start to end that is not zero.
+func (s source) filled(start, end int64) (int64, error) {
+	for start < end {
+		part, err := s.at(start, int(min(end-start, longValue)))
+		if err != nil {
+			return 0, err
+		}
+		if rest := bytes.TrimLeft(part, "\x00"); len(rest) > 0 {
+			return start + int64(len(part)-len(rest)), nil
+		}
+		start += int64(len(part))
+	}
+	return end, nil
 }
 
 // itemValue is a value in a form that stays when TagLib writes it anew. It

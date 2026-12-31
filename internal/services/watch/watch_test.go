@@ -23,6 +23,9 @@ import (
 	"kontor/internal/testkit"
 )
 
+// giveUp is after how many failures in a row rounds leaves a source.
+const giveUp = 3
+
 const (
 	ann = "aaaaaaaa-0000-0000-0000-000000000001"
 	bo  = "aaaaaaaa-0000-0000-0000-000000000002"
