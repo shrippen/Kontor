@@ -33,3 +33,27 @@ func TestCheckMemory(t *testing.T) {
 		}
 	}
 }
+
+// A picture file far too large is none, and not read.
+func TestCoverHugeFile(t *testing.T) {
+	const huge, most = 200 << 20, 1 << 20
+	folders := testkit.Folders(t)
+	path := filepath.Join(folders[model.RootInbox], "cover.jpg")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, huge); err != nil {
+		t.Fatal(err)
+	}
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	cover, err := scan.Cover(folders, model.Place{Root: model.RootInbox, Rel: "cover.jpg"})
+	runtime.ReadMemStats(&after)
+	if err != nil || len(cover.Thumb) > 0 {
+		t.Errorf("cover of %d bytes, %v", len(cover.Thumb), err)
+	}
+	if took := after.TotalAlloc - before.TotalAlloc; took > most {
+		t.Errorf("took %d MB", took>>20)
+	}
+}

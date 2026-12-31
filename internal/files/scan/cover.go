@@ -28,9 +28,9 @@ const thumbSide = 240
 const thumbQuality = 75
 
 // Cover reads the picture at place, a picture file or a track, and makes
-// the small copy. A picture that cannot be decoded or needs too much memory
-// gives an empty Cover; an error means the file could not be read and is worth
-// another try.
+// the small copy. A picture that cannot be decoded, a file over maxPicture and
+// one that needs too much memory give an empty Cover; an error means the file
+// could not be read and is worth another try.
 func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 	abs, err := folders.Abs(place)
 	if err != nil {
@@ -48,7 +48,7 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 			err = errNoPicture
 		}
 	} else {
-		data, err = files.ReadFile(abs)
+		data, err = readPicture(abs)
 	}
 	if errors.Is(err, taglib.ErrMemory) {
 		return model.Cover{}, nil
@@ -57,6 +57,18 @@ func Cover(folders files.Folders, place model.Place) (model.Cover, error) {
 		return model.Cover{}, fmt.Errorf("read cover: %w", err)
 	}
 	return thumb(data), nil
+}
+
+// readPicture reads a picture file; one over maxPicture is empty.
+func readPicture(abs string) ([]byte, error) {
+	info, err := os.Stat(abs)
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode().IsRegular() && info.Size() > maxPicture {
+		return nil, nil
+	}
+	return files.ReadFile(abs)
 }
 
 // readImage is the first picture of a track.

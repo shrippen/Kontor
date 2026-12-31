@@ -37,6 +37,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Signed out, the search from anywhere says so. A list of tracks or chapters that does not come is given up after two minutes, and its button is free again.
 - A file whose tags are far too large no longer fills the memory: Kontor names it as unreadable and goes on.
 - The damage check and the writing of tags no longer load a whole file into the memory.
+- Audiobooks: a picture file over 20 MB no longer counts as a cover, as for the music; reading it took twice its size in memory.
 - Kontor now refuses a `kontor.yaml` in which `backup` and `artist_images` are the same folder or one lies in the other: pictures and originals would mix.
 
 ### Deutsch
@@ -71,6 +72,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Abgemeldet sagt die Suche über alles das jetzt. Eine Liste mit Titeln oder Kapiteln, die nicht kommt, wird nach zwei Minuten aufgegeben, und ihr Knopf ist wieder frei.
 - Eine Datei mit viel zu großen Tags füllt nicht mehr den Arbeitsspeicher: Kontor meldet sie als unlesbar und macht weiter.
 - Die Schadensprüfung und das Schreiben von Tags laden keine ganze Datei mehr in den Speicher.
+- Hörbücher: Eine Bilddatei über 20 MB gilt nicht mehr als Cover, wie schon bei der Musik; sie zu lesen brauchte doppelt so viel Arbeitsspeicher.
 - Kontor lehnt jetzt eine `kontor.yaml` ab, in der `backup` und `artist_images` derselbe Ordner sind oder einer im anderen liegt: Bilder und Originale würden sich vermischen.
 
 ## [0.1.2] — 2026-12-31
