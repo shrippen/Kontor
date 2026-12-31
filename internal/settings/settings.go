@@ -132,6 +132,9 @@ type Settings struct {
 	// Discover suggests music the library lacks (#285): it asks ListenBrainz,
 	// Deezer, Last.fm with a key, and MusicBrainz for artists of the library.
 	Discover bool `yaml:"discover"`
+	// Concerts shows concerts near a place of artists of the owner (#378); nil:
+	// none are asked for.
+	Concerts *Concerts `yaml:"concerts,omitempty"`
 	// LoudnessTarget is what ReplayGain leads to, in LUFS. The whole library
 	// must share it, or new albums play louder than old ones.
 	LoudnessTarget float64 `yaml:"loudness_target"`
@@ -392,7 +395,7 @@ func (s Settings) check() error {
 	if err := checkAgain(s.SearchAgain); err != nil {
 		return err
 	}
-	for _, part := range []interface{ check() error }{s.ArtistLanguage, s.PreferRelease, s.MusicBrainz, s.OIDC} {
+	for _, part := range []interface{ check() error }{s.ArtistLanguage, s.PreferRelease, s.MusicBrainz, s.OIDC, s.Concerts} {
 		if err := part.check(); err != nil {
 			return err
 		}
