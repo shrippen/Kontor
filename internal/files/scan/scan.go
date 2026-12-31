@@ -168,7 +168,7 @@ func AsFound(folders files.Folders, place model.Place) (model.Folder, error) {
 		if special(abs, entry) {
 			return &OddError{File: filepath.ToSlash(rel)}
 		}
-		file, err := describe(place.Root, rel, abs, entry)
+		file, err := describe(libraryOf(dir, place), rel, abs, entry)
 		names = append(names, file)
 		return err
 	})
@@ -295,7 +295,7 @@ func here(dir string, place model.Place, list lister) (model.Folder, error) {
 		if entry.IsDir() || isTemp(entry) {
 			continue
 		}
-		file, err := describe(place.Root, entry.Name(), filepath.Join(dir, entry.Name()), entry)
+		file, err := describe(libraryOf(dir, place), entry.Name(), filepath.Join(dir, entry.Name()), entry)
 		if errors.Is(err, fs.ErrNotExist) {
 			return model.Folder{}, plain(entry.Name(), errGone)
 		}
@@ -436,16 +436,15 @@ func readTrack(abs string) (model.Track, error) {
 	}, nil
 }
 
-// describe names a file by size and time. For a link to a file in the library
-// those of the file behind it count, else a change there is not seen; a link
-// that leads nowhere or to a folder counts as itself, as do the inbox's.
-func describe(root model.Root, name, abs string, entry fs.DirEntry) (model.File, error) {
+// describe names a file by size and time; for a link into library, "" for
+// none, those of the file behind it (see behind).
+func describe(library, name, abs string, entry fs.DirEntry) (model.File, error) {
 	info, err := entry.Info()
 	if err != nil {
 		return model.File{}, err
 	}
-	if root == model.RootLibrary && info.Mode()&fs.ModeSymlink != 0 {
-		if target, err := os.Stat(abs); err == nil && target.Mode().IsRegular() {
+	if library != "" && info.Mode()&fs.ModeSymlink != 0 {
+		if target, ok := behind(library, abs); ok {
 			info = target
 		}
 	}

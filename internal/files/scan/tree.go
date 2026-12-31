@@ -41,7 +41,7 @@ func Level(folders files.Folders, place model.Place) (dirs []string, list []mode
 		case !entry.Type().IsRegular():
 			odd = append(odd, entry.Name())
 		default:
-			file, err := describe(place.Root, entry.Name(), filepath.Join(dir, entry.Name()), entry)
+			file, err := describe(libraryOf(dir, place), entry.Name(), filepath.Join(dir, entry.Name()), entry)
 			if errors.Is(err, fs.ErrNotExist) {
 				continue // gone since
 			}
@@ -81,7 +81,7 @@ func Tree(ctx context.Context, folders files.Folders, place model.Place) (list [
 			hidden = append(hidden, rel)
 			return nil
 		}
-		file, err := describe(place.Root, rel, abs, entry)
+		file, err := describe(libraryOf(dir, place), rel, abs, entry)
 		if err != nil {
 			first = cmp.Or(first, plain(rel, err))
 			return nil

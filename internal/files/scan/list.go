@@ -53,7 +53,7 @@ func list(ctx context.Context, folders files.Folders, root model.Root, walk walk
 			}
 			return nil
 		}
-		file, err := describe(root, entry.Name(), abs, entry)
+		file, err := describe(libraryOf(base, model.Place{Root: root, Rel: "."}), entry.Name(), abs, entry)
 		if err != nil {
 			return skipShut(base, filepath.Dir(abs), err, &shut)
 		}
