@@ -16,9 +16,6 @@ import (
 //	/kuenstler?name=Ann         by the name alone; leads to the ID if it has one
 const artistField = "name"
 
-// missingAnchor is the place of what is missing on the page.
-const missingAnchor = "#fehlt"
-
 type artistData struct {
 	watch.Discography // its Name is that of the page; without an ID nothing else is set
 
