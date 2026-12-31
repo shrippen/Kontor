@@ -12,7 +12,8 @@ import (
 type backlog struct {
 	// asking is held from looking for a newer ask until the own one is queued or
 	// kept: by a click, a tick, a job that parks and a returning inbox. So
-	// nothing older lands behind a click. Take it before any other lock here.
+	// nothing older lands behind a click. Of the locks here it comes after
+	// storing, which a failed preview holds, and before all others.
 	asking sync.Mutex
 
 	mu      sync.Mutex   // guards journal; never held for the disk
