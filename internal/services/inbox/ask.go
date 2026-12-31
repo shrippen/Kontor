@@ -175,8 +175,8 @@ func (s *Service) enqueue(a ask) error {
 	if a.kind == askPair {
 		return s.add(a)
 	}
-	s.retries.asking.Lock()
-	defer s.retries.asking.Unlock()
+	s.backlog.asking.Lock()
+	defer s.backlog.asking.Unlock()
 
 	waiting := s.claim(a.folder)
 	if err := s.add(a); err != nil {

@@ -89,18 +89,33 @@ func (s *Service) runOf(a ask) func(context.Context) error {
 	}
 }
 
+// revive makes the job of a kept ask anew: after a restart, or when the inbox is
+// back. A retry counts as queued from now, before its job can end; refused takes
+// that back if the queue does not take the job.
+func (s *Service) revive(kind jobs.Kind, folder string, data []byte) (job jobs.Job, refused func(), err error) {
+	var w wish
+	if err := json.Unmarshal(data, &w); err != nil {
+		return jobs.Job{}, nil, err
+	}
+
+	// Only what was set here is taken back: another retry may end meanwhile.
+	refused = func() {}
+	if w.Try > 0 {
+		if !s.isQueued() {
+			refused = func() { s.setQueued(false) }
+		}
+		s.setQueued(true)
+	}
+	job = jobs.Job{Kind: kind, Key: folder, Data: data, Run: s.runOf(ask{kind: kind, folder: folder, wish: w})}
+	return job, refused, nil
+}
+
 // resumes tells the queue how the asks come back after a restart.
 func (s *Service) resumes() {
 	for _, kind := range keptAsks {
 		s.queue.Resume(kind, func(folder string, data []byte) (func(context.Context) error, error) {
-			var w wish
-			if err := json.Unmarshal(data, &w); err != nil {
-				return nil, err
-			}
-			if w.Try > 0 {
-				s.setQueued(true)
-			}
-			return s.runOf(ask{kind: kind, folder: folder, wish: w}), nil
+			job, _, err := s.revive(kind, folder, data)
+			return job.Run, err
 		})
 	}
 	s.queue.Resume(askStoreAll, s.resumeStores)
@@ -173,12 +188,17 @@ func plansFrom(data []byte) ([]Plan, error) {
 	return plans, nil
 }
 
-// resumeStores is an order that comes back: its albums wait again.
+// reviveOrder has the albums of a kept order wait again, under one name.
+func (s *Service) reviveOrder(plans []Plan) (name string, run func(context.Context) error) {
+	return s.orders.begin(plans, nil), s.storeAllRun(plans)
+}
+
+// resumeStores is an order that comes back after a restart.
 func (s *Service) resumeStores(_ string, data []byte) (func(context.Context) error, error) {
 	plans, err := plansFrom(data)
 	if err != nil {
 		return nil, err
 	}
-	s.orders.begin(plans, nil)
-	return s.storeAllRun(plans), nil
+	_, run := s.reviveOrder(plans)
+	return run, nil
 }

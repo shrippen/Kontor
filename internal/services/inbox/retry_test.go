@@ -707,7 +707,7 @@ func TestRetryFullKeepsRow(t *testing.T) {
 	next := r.w.starting(t, r.clock.now())
 	rows := repos.NewJobs(r.w.db)
 	// Set directly: taking the rows up again would drop them itself.
-	next.retries.journal = spied{Journal: rows, dropped: func() {
+	next.backlog.journal = spied{Journal: rows, dropped: func() {
 		left, err := rows.List(retryQueue)
 		must(t, err)
 		if len(left) == 0 {

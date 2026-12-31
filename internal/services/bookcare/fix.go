@@ -352,7 +352,7 @@ func (s *Care) awaitWhole(ctx context.Context, lib *tended) error {
 	}
 	// It may have changed while the run waited.
 	if err := lib.Changes.Writable(); err != nil {
-		return books.EndsRun{Err: err}
+		return change.EndsRun{Err: err}
 	}
 	return nil
 }
@@ -362,28 +362,14 @@ func (l *tended) fixAll(ctx context.Context, tasks []task) {
 	l.fixing.all(ctx, func(task) *tended { return l }, tasks)
 }
 
-// all is the job of a run; of says in which library a task is. What fails for
-// one does not hold up the others, unless it ends the run: then nothing of the
-// library can be changed.
+// all is the job of a run (change.RunAll); of says in which library a task is.
 func (f *fixing) all(ctx context.Context, of func(task) *tended, tasks []task) {
+	pieces := make([]change.Piece, 0, len(tasks))
 	for _, one := range tasks {
-		if ctx.Err() != nil {
-			return
-		}
-		// Before the change is stored: it would stay planned for ever.
-		if err := of(one).Changes.Writable(); err != nil {
-			f.fail(err)
-			return
-		}
-		err := one.do(ctx)
-		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
-			return // stopped before anything was done to it
-		}
-		if _, ends := errors.AsType[books.EndsRun](err); ends || change.Unwritable(err) {
-			f.fail(err)
-			return
-		}
-		f.count(one, err)
+		pieces = append(pieces, change.Piece{Library: of(one).Changes, Do: one.do, Count: func(err error) { f.count(one, err) }})
+	}
+	if err := change.RunAll(ctx, pieces); err != nil {
+		f.fail(err)
 	}
 }
 

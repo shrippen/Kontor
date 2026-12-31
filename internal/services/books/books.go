@@ -40,14 +40,6 @@ var (
 	errEmpty = errors.New("no books in the library; is it mounted?")
 )
 
-// EndsRun is a failure that is not of the one thing a run is at: it ends the run.
-type EndsRun struct{ Err error }
-
-func (e EndsRun) Error() string { return e.Err.Error() }
-
-// Unwrap returns the failure itself.
-func (e EndsRun) Unwrap() error { return e.Err }
-
 // FixPause is how often bookcare.Care.AwaitFix and a run of checks look.
 const FixPause = 500 * time.Millisecond
 
