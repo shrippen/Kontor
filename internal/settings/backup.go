@@ -44,11 +44,8 @@ func (s Settings) CheckBackup(configDir string) error {
 
 // apart is CheckBackup however long the disks take.
 func (s Settings) apart(configDir string) error {
-	others := map[string]string{"the config folder": configDir, "inbox": s.Inbox, "library": s.Library, "trash": s.Trash}
-	for _, library := range s.Libraries {
-		others["libraries: "+library.Name+": library"] = library.Library
-		others["libraries: "+library.Name+": trash"] = library.Trash
-	}
+	others := s.workFolders()
+	others["the config folder"] = configDir
 	// A folder such as work/ may be a link to another place.
 	entries, err := os.ReadDir(configDir)
 	if err != nil {
@@ -126,7 +123,18 @@ func (s Settings) checkDatabaseCopy(configDir string) error {
 // notForCopies are the folders the second copy must not lie in, by what the
 // messages call them.
 func (s Settings) notForCopies() map[string]string {
-	out := map[string]string{"inbox": s.Inbox, "library": s.Library, "trash": s.Trash, backupKey: s.Backup, "artist_images": s.ArtistImages}
+	out := s.workFolders()
+	if s.Backup != "" {
+		out[backupKey] = s.Backup
+	}
+	return out
+}
+
+// workFolders are the folders of music and books, their trashes and the artist
+// pictures, those that are set, by what the messages call them: what neither
+// backup nor the second copy may lie in.
+func (s Settings) workFolders() map[string]string {
+	out := map[string]string{"inbox": s.Inbox, "library": s.Library, "trash": s.Trash, "artist_images": s.ArtistImages}
 	for _, library := range s.Libraries {
 		out["libraries: "+library.Name+": library"] = library.Library
 		out["libraries: "+library.Name+": trash"] = library.Trash
