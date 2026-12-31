@@ -286,7 +286,7 @@ func (w world) unmount(t *testing.T) {
 	}
 }
 
-// The library goes away, or turns read-only, under the second change: the run
+// The library goes away, or turns read-only, under a change: the run
 // ends there and no album is blamed. Seen before the next change, none is left
 // behind; told by the change itself, that one stays planned.
 func TestRunUnwritable(t *testing.T) {
