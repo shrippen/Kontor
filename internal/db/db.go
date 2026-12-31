@@ -13,7 +13,7 @@ import (
 	"os"
 	"slices"
 
-	_ "github.com/ncruces/go-sqlite3/driver"
+	"github.com/ncruces/go-sqlite3/driver"
 )
 
 //go:embed migrations/*.sql
@@ -26,7 +26,7 @@ const pragmas = "_pragma=busy_timeout(60000)&_pragma=journal_mode(wal)&_pragma=s
 // Open opens the database, creating it if needed, and brings it up to date.
 func Open(path string) (*sql.DB, error) {
 	dsn := (&url.URL{Scheme: "file", OmitHost: true, Path: path, RawQuery: pragmas}).String()
-	d, err := sql.Open("sqlite3", dsn)
+	d, err := driver.Open(dsn, functions)
 	if err != nil {
 		return nil, err
 	}

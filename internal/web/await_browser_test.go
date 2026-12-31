@@ -88,6 +88,7 @@ func TestAwaitKeepsTypedInBrowser(t *testing.T) {
 	b := signedIn(t, server, "/entdecken")
 	b.wait(waitShown + ` && window.kontorLive`)
 	b.eval(`document.getElementById("view").insertAdjacentHTML("beforeend", "<input id=typed>"); document.getElementById("typed").value = "half a wo"`)
+	b.eval(`history.replaceState(null, "", "?q=half")`) // as a search does while typed in
 
 	close(gate)
 	b.wait(`!document.querySelector("[data-await-stale]").hidden`)
@@ -100,6 +101,7 @@ func TestAwaitKeepsTypedInBrowser(t *testing.T) {
 		t.Errorf("still asked: %d, then %d", before, after)
 	}
 
+	b.wait(`document.querySelector("[data-await-stale] a").search === "?q=half"`)
 	b.eval(`document.querySelector("[data-await-stale] a").click()`)
 	b.wait(`!document.getElementById("typed") && !` + waitShown)
 	b.noErrors()

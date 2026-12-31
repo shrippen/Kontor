@@ -131,6 +131,9 @@ func setOf(folders []string, groups []model.DoubleGroup, faces map[string]model.
 			set.Albums[at] = doubleAlbum{By: file.AlbumArtist,
 				Card: model.Card{Folder: file.Folder, Title: cmp.Or(file.Album, copyName(file)), Color: faces[file.Folder].Color}}
 			track := versionOf(group.Key, file)
+			if faces[file.Folder].Color != "" {
+				track.Cover = coverPath(file.Folder)
+			}
 			row.Copies[at] = append(row.Copies[at], doubleCopy{DoubleTrack: file, At: len(list.Tracks), Heard: cmp.Or(file.Title, file.Name) + " (" + copyName(file) + ")"})
 			list.Tracks = append(list.Tracks, track)
 		}
@@ -182,7 +185,7 @@ func nameColumns(albums []doubleAlbum) {
 // versionOf has a file of a group as one version of its title, so that switching
 // among them keeps the place.
 func versionOf(key string, file model.DoubleTrack) queued {
-	row := model.TrackRow{Track: model.Track{Audio: model.Audio{Codec: file.Codec}, Length: file.Length}, Name: file.Name, Title: file.Title}
+	row := model.TrackRow{Track: model.Track{Audio: model.Audio{Codec: file.Codec}, Length: file.Length}, Name: file.Name, Title: file.Title, Artist: file.Artist}
 	track := soundOf(musicTonePath, url.Values{folderParam: {file.Folder}}, row)
 	track.Group, track.Version = key, copyName(file)
 	return track

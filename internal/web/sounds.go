@@ -22,6 +22,10 @@ type queued struct {
 	// Seconds is the length; a converted track does not tell its own.
 	Seconds   float64 `json:"length"`
 	Converted bool    `json:"converted"`
+	// Artist and Cover are those of this track where they are not, or not
+	// only, the queue's: copies of a title, folders of the inbox.
+	Artist string `json:"artist,omitempty"`
+	Cover  string `json:"cover,omitempty"`
 	// Group names versions of one title: switching among them keeps the
 	// place. Version is the one this is.
 	Group   string `json:"group,omitempty"`
@@ -53,7 +57,7 @@ func soundOf(path string, query url.Values, track model.TrackRow) queued {
 		title = track.Name
 	}
 	query.Set(fileParam, track.Name)
-	return queued{Title: title, Source: path + "?" + query.Encode(), Seconds: track.Length.Seconds(), Converted: !library.PlaysAsItIs(track)}
+	return queued{Title: title, Artist: track.Artist, Source: path + "?" + query.Encode(), Seconds: track.Length.Seconds(), Converted: !library.PlaysAsItIs(track)}
 }
 
 // JSON is what data-queue holds; "" without tracks.

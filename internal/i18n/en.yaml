@@ -37,7 +37,7 @@ shelf.tint: Colour by
 shelf.decade: "%s: show %s albums"
 shelf.decade.one: "%s: show 1 album"
 shelf.noyear: no year
-shelf.howto: A spine is an album, as wide as its number of tracks, in the colour of its cover. Grey means no cover.
+shelf.howto: A spine is an album, wider with more tracks where there is room, in the colour of its cover. Grey means no cover.
 stats.health: State of the collection
 shelf.recent: Added lately
 shelf.album: 1 album
@@ -964,6 +964,21 @@ tab.verlauf: History
 album.nohistory: There is no change of this album.
 history.about: "What Kontor changed about your files, newest first."
 history.none: "No change yet. Everything Kontor changes about your files shows up here."
+history.search: Name or folder
+history.sort: Kind
+history.sort.any: All kinds
+history.sort.store: Added
+history.sort.tags: Tags
+history.sort.pictures: Pictures
+history.sort.lyrics: Lyrics
+history.sort.move: Moved
+history.sort.removed: Removed
+history.sort.inbox: Moved in the inbox
+history.stand.any: All states
+history.found: "%s lines on this page"
+history.found.one: "1 line on this page"
+history.nomatch: No change matches.
+history.run.hits: "Matching: %s of %s"
 history.state: State
 history.change: Change %s
 history.replaced: "“%s” went to the trash for it."
@@ -2325,6 +2340,7 @@ ending.navidrome: "Navidrome may lose play counts, ratings and playlist entries 
 ending.cue: "There is a .cue file in the folder. It is not changed and may still name the old files."
 album.play: "Play album"
 keys.play: "play, pause"
+keys.mute: "mute, unmute"
 player.label: "Playback"
 player.of: "%s of %s"
 player.play: "Play"
@@ -2335,6 +2351,8 @@ player.back: "Back"
 player.next: "Next"
 player.place: "Place in the track"
 player.close: "Close playback"
+player.mute: "Mute"
+player.volume: "Volume"
 player.gone: "The file is missing: moved, stored or changed. Reload the page."
 player.busy: "Not possible now: two tracks are being converted already, or the drive does not answer."
 player.failed: "This track cannot be played."
@@ -2852,3 +2870,7 @@ concerts.status.rescheduled: "new date"
 concerts.trouble.key: "%s rejects the key. Check KONTOR_TICKETMASTER_KEY."
 concerts.trouble.answer: "%s did not answer. What came last still counts."
 concerts.trouble.busy: "%s takes no requests right now. Kontor asks again later."
+look.label: Appearance
+look.device: As the device
+look.light: Light
+look.dark: Dark

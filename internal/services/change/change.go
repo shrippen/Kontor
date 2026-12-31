@@ -234,14 +234,14 @@ func (s *Service) Anew(folder string, from int64, searched time.Time) (bool, err
 }
 
 // Left says what took an inbox folder away by a change numbered from or above,
-// and for an import the library folder it went to.
-func (s *Service) Left(folder string, from int64) (model.Left, string, error) {
+// and for an import the library folder it went to and its number.
+func (s *Service) Left(folder string, from int64) (model.Left, string, int64, error) {
 	left, id, err := s.changes.Left(folder, from)
 	if err != nil || left != model.LeftStored {
-		return left, "", err
+		return left, "", 0, err
 	}
 	done, err := s.changes.Head(id)
-	return left, done.Folder, err
+	return left, done.Folder, id, err
 }
 
 // TriedStates returns the state Tried gives for many folders at once; a

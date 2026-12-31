@@ -40,7 +40,7 @@ func TestOtherLibrary(t *testing.T) {
 	if got, err := music.history.Of("Artist/Album"); err != nil || len(got) != 1 || got[0].ID != album.ID {
 		t.Errorf("changes of the album: %+v %v", got, err)
 	}
-	if got, _, err := music.history.Page(1); err != nil || len(got) != 2 {
+	if got, _, err := music.history.Page(model.ChangeFilter{}, 1); err != nil || len(got) != 2 {
 		t.Errorf("history: %d %v", len(got), err)
 	}
 

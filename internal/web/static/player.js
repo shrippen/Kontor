@@ -4,11 +4,14 @@
 // time in the track data-track (a lyric line, a chapter). A list of its own
 // (data-sounds) has its own queue; data-load fetches one. Tracks of one "group"
 // are versions of a title: from one to another the place is kept. Without
-// scripts the buttons stay hidden. Nothing is told to Navidrome.
+// scripts the buttons stay hidden. Nothing is told to Navidrome. The loudness is
+// kept in this browser, past the end of what played.
 const bar = document.getElementById("player");
 const audio = new Audio();
 const STORED = "kontor-player"; // what a reload shows again, paused
 const DRAFTS = "kontor-lyrics:"; // unsaved lyrics of liedtext.js
+const LOUDNESS = "kontor-volume"; // {level: 1 to 100, muted}
+const FULL = 100; // of the slider; audio.volume goes to 1
 const RESTART_S = 3; // "back" later than this starts the track anew
 const CUT_S = 5; // a converted track that ends this much early broke off
 const CUE_SLACK_S = 0.05; // a seek lands this close before its cue
@@ -18,18 +21,27 @@ const UNAVAILABLE = "503"; // as get() of live.js names it
 // The inside of the bar; the labels come from the frame in the page.
 const icon = (name) => `<span class="media-icon" data-icon="${name}"></span>`;
 bar.innerHTML = `
-  <a class="player-title" data-title href="/"></a>
+  <a class="player-now" data-now href="/"><span class="cover-art is-row" data-cover hidden><img alt=""></span><span><b data-title></b><small data-artist></small></span></a>
   <div class="btn-row">
     <button type="button" class="btn btn-sm btn-icon" data-do="back">${icon("back")}</button>
     <button type="button" class="btn btn-accent btn-sm btn-icon" data-do="toggle" aria-keyshortcuts="p" title="P">${icon("play")}<span class="media-icon" data-icon="pause" hidden></span></button>
     <button type="button" class="btn btn-sm btn-icon" data-do="next">${icon("next")}</button>
   </div>
   <div class="range"><div class="range-row"><input type="range" min="0" step="1" value="0"><output class="range-out" aria-live="off"></output></div></div>
+  <div class="player-volume">
+    <button type="button" class="btn btn-quiet btn-sm btn-icon" data-do="mute" aria-pressed="false" aria-keyshortcuts="m" title="M">${icon("volume")}<span class="media-icon" data-icon="muted" hidden></span></button>
+    <div class="range"><input type="range" min="0" max="${FULL}" step="1" data-volume></div>
+  </div>
   <button type="button" class="btn btn-quiet btn-sm btn-icon player-close" data-do="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <span class="sub" role="status" data-status></span>
   <span class="sr-only" role="status" data-said></span>`;
 
 const title = bar.querySelector("[data-title]");
+const artist = bar.querySelector("[data-artist]");
+const link = bar.querySelector("[data-now]");
+const cover = bar.querySelector("[data-cover]");
+const picture = cover.querySelector("img");
+const knob = bar.querySelector("[data-volume]");
 const slider = bar.querySelector("input[type=range]");
 const time = bar.querySelector("output");
 const status = bar.querySelector("[data-status]");
@@ -40,6 +52,8 @@ button("back").setAttribute("aria-label", bar.dataset.sayBack);
 button("toggle").setAttribute("aria-label", bar.dataset.sayPlay);
 button("next").setAttribute("aria-label", bar.dataset.sayNext);
 button("close").setAttribute("aria-label", bar.dataset.sayClose);
+button("mute").setAttribute("aria-label", bar.dataset.sayMute);
+knob.setAttribute("aria-label", bar.dataset.sayVolume);
 
 let queue = null; // see web/sounds.go
 let at = 0; // the track of the queue
@@ -269,17 +283,59 @@ let described = null; // what the bar was last given
 // describe names what is heard in the bar and to the system's media keys.
 function describe() {
   const name = heading();
-  const now = JSON.stringify([name, queue.link, queue.album, queue.artist, queue.cover]);
+  const by = track().artist || queue.artist;
+  const art = track().cover || queue.cover;
+  const now = JSON.stringify([name, queue.link, queue.album, queue.artist, queue.cover, by, art]);
   if (now === described) return;
   described = now;
   title.textContent = name;
-  title.href = queue.link;
-  title.title = track().chapters ? name : `${name} · ${queue.album}`;
+  artist.textContent = by;
+  face(art);
+  link.href = queue.link;
+  link.title = track().chapters ? name : `${name} · ${queue.album}`;
   if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: name, artist: queue.artist, album: queue.album,
-    artwork: queue.cover ? [{ src: new URL(queue.cover, location.href).href }] : [],
+    title: name, artist: by, album: queue.album,
+    artwork: art ? [{ src: new URL(art, location.href).href }] : [],
   });
+}
+
+// face shows a cover once it has come: without one nothing stands there.
+function face(address) {
+  if (address === (picture.getAttribute("src") ?? "")) return;
+  cover.hidden = true;
+  if (address) picture.src = address;
+  else picture.removeAttribute("src");
+}
+
+// The loudness: muted it keeps the level it had. A phone sets it itself and
+// shows no control: what was kept on a wider page does not count there. A narrow
+// window of a computer goes on as loud as it was.
+const phone = matchMedia("(max-width: 640px) and (pointer: coarse)");
+const HEARD = 10; // the level at least that a sound turned down to nothing comes back to
+let loudness = keptLoudness();
+
+function keptLoudness() {
+  try {
+    const { level, muted } = JSON.parse(localStorage.getItem(LOUDNESS));
+    if (level >= 1 && level <= FULL) return { level, muted: muted === true };
+  } catch {} // none kept, not readable, or no storage
+  return { level: FULL, muted: false };
+}
+
+function tune({ level, muted } = loudness) {
+  audio.volume = phone.matches ? 1 : level / FULL;
+  audio.muted = muted && !phone.matches;
+  knob.value = muted ? 0 : level;
+  button("mute").setAttribute("aria-pressed", muted);
+  button("mute").querySelector("[data-icon=volume]").hidden = muted;
+  button("mute").querySelector("[data-icon=muted]").hidden = !muted;
+}
+
+function keepLoudness(level, muted) {
+  loudness = { level, muted };
+  tune();
+  try { localStorage.setItem(LOUDNESS, JSON.stringify(loudness)); } catch {} // it holds until the page goes
 }
 
 function open(list, n, run, from = 0) {
@@ -361,6 +417,22 @@ audio.addEventListener("ended", () => {
   paint();
 });
 
+picture.addEventListener("load", () => { cover.hidden = false; });
+picture.addEventListener("error", () => { cover.hidden = true; });
+// Heard while it is dragged, kept once let go.
+knob.addEventListener("input", () => {
+  const level = Number(knob.value);
+  tune({ level, muted: level === 0 });
+});
+knob.addEventListener("change", () => {
+  const level = Number(knob.value);
+  keepLoudness(level || Math.max(loudness.level, HEARD), level === 0);
+});
+phone.addEventListener("change", () => tune());
+button("mute").addEventListener("click", () => {
+  if (!phone.matches) keepLoudness(loudness.level, !loudness.muted);
+});
+tune();
 slider.addEventListener("input", () => { sliding = true; paint(); });
 slider.addEventListener("change", () => { sliding = false; seek(Number(slider.value)); });
 button("toggle").addEventListener("click", toggle);

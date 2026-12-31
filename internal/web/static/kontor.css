@@ -186,7 +186,7 @@ main:has(input[name=pick]:checked) .inbox-many{display:flex}
 /* A row of the inbox keeps its button where it is when opened: what it opens
    is beside the details, below the row. The buttons stand on one line. */
 .hint-card.is-row>.actions{gap:0}
-.hint-card.is-row>.actions>:is(.btn,summary){width:9.5rem;justify-content:center;color:var(--fg1)}
+.hint-card.is-row>.actions>:is(.btn,summary),.hint-card.is-row>.actions>form>.btn{width:9.5rem;justify-content:center;color:var(--fg1)}
 .hint-card.is-row>details.actions[open]>summary{--bc:var(--fg1);background-color:var(--bg2)}
 .hint-card.is-row>.inbox-do{display:none}
 .hint-card.is-row>details.actions[open]~.inbox-do{display:flex;flex:1 1 100%;min-width:0}
@@ -227,3 +227,5 @@ dialog.quick{margin-block:4vh auto}
 .inbox-acts [data-loaded]{order:1}.inbox-acts [data-loaded]:empty{display:none}
 /* The columns of the upload form are wide enough for the longest lane, which Kante's 200 px cut off. */
 .panel-grid[data-upload]{grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
+/* On the phone the two filters of the history share a row. */
+@media(max-width:640px){.history-filter>.search{flex:1 0 100%}.history-filter>label:has(>.select){flex:1 1 0;min-width:0}.history-filter .select{width:100%}}

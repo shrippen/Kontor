@@ -11,6 +11,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
+	"kontor/internal/services/history"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/prepare"
@@ -182,11 +183,15 @@ func (s *server) heldOf(q url.Values, results []inbox.Result) (map[string]heldRo
 			held[folder] = row
 			continue
 		}
-		if row.left, row.into, err = s.Inbox.Left(folder, row.change); err != nil {
+		var by int64
+		if row.left, row.into, by, err = s.Inbox.Left(folder, row.change); err != nil {
 			return nil, err
 		}
 		if row.into != "" {
 			stored = append(stored, row.into)
+		}
+		if row.undo, err = s.undoable(by); err != nil {
+			return nil, err
 		}
 		held[folder] = row
 	}
@@ -200,6 +205,18 @@ func (s *server) heldOf(q url.Values, results []inbox.Result) (map[string]heldRo
 		held[folder] = row
 	}
 	return held, nil
+}
+
+// undoable is id if that change can be taken back now, else 0.
+func (s *server) undoable(id int64) (int64, error) {
+	if id == 0 {
+		return 0, nil
+	}
+	entry, err := s.History.Entry(id)
+	if err != nil || entry.Action != history.ActionUndo {
+		return 0, err
+	}
+	return id, nil
 }
 
 // replaceKey is the field of the form that asks for a preview that also

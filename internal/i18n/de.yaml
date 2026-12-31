@@ -37,7 +37,7 @@ shelf.tint: Färben nach
 shelf.decade: "%s: %s Alben zeigen"
 shelf.decade.one: "%s: 1 Album zeigen"
 shelf.noyear: ohne Jahr
-shelf.howto: Ein Rücken ist ein Album, so breit wie seine Titelzahl, in der Farbe seines Covers. Grau heißt ohne Cover.
+shelf.howto: Ein Rücken ist ein Album, breiter mit mehr Titeln, wo Platz ist, in der Farbe seines Covers. Grau heißt ohne Cover.
 stats.health: Zustand der Sammlung
 shelf.recent: Zuletzt eingelagert
 shelf.album: 1 Album
@@ -964,6 +964,21 @@ tab.verlauf: Verlauf
 album.nohistory: Zu diesem Album gibt es keine Änderung.
 history.about: "Was Kontor an deinen Dateien geändert hat, das Neueste zuerst."
 history.none: "Noch keine Änderung. Hier erscheint alles, was Kontor an deinen Dateien ändert."
+history.search: Name oder Ordner
+history.sort: Art
+history.sort.any: Alle Arten
+history.sort.store: Eingelagert
+history.sort.tags: Tags
+history.sort.pictures: Bilder
+history.sort.lyrics: Liedtexte
+history.sort.move: Umgezogen
+history.sort.removed: Entfernt
+history.sort.inbox: Im Eingang verschoben
+history.stand.any: Alle Zustände
+history.found: "%s Zeilen auf dieser Seite"
+history.found.one: "1 Zeile auf dieser Seite"
+history.nomatch: Keine Änderung passt dazu.
+history.run.hits: "Treffer: %s von %s"
 history.state: Zustand
 history.change: Änderung %s
 history.replaced: "„%s“ kam dafür in den Papierkorb."
@@ -2325,6 +2340,7 @@ ending.navidrome: "Navidrome kann dabei Wiedergabezahlen, Wertungen und Einträg
 ending.cue: "Im Ordner liegt eine .cue-Datei. Sie wird nicht geändert und kann noch die alten Namen nennen."
 album.play: "Album abspielen"
 keys.play: "abspielen, anhalten"
+keys.mute: "stumm, laut"
 player.label: "Wiedergabe"
 player.of: "%s von %s"
 player.play: "Abspielen"
@@ -2335,6 +2351,8 @@ player.back: "Zurück"
 player.next: "Weiter"
 player.place: "Stelle im Titel"
 player.close: "Wiedergabe schließen"
+player.mute: "Stumm"
+player.volume: "Lautstärke"
 player.gone: "Die Datei fehlt: verschoben, eingelagert oder geändert. Lade die Seite neu."
 player.busy: "Gerade nicht möglich: zwei Titel werden schon umgewandelt, oder das Laufwerk antwortet nicht."
 player.failed: "Dieser Titel lässt sich nicht abspielen."
@@ -2852,3 +2870,7 @@ concerts.status.rescheduled: "neuer Termin"
 concerts.trouble.key: "%s lehnt den Schlüssel ab. Prüfe KONTOR_TICKETMASTER_KEY."
 concerts.trouble.answer: "%s hat nicht geantwortet. Es gilt, was zuletzt kam."
 concerts.trouble.busy: "%s nimmt gerade keine Anfragen an. Kontor fragt später erneut."
+look.label: Aussehen
+look.device: Wie das Gerät
+look.light: Hell
+look.dark: Dunkel
