@@ -13,6 +13,7 @@ Text ihres Releases auf Gitea und GitHub.
 - With a token that may write, the API can watch an artist and hide a suggestion.
 
 #### Fixed
+- Changed MusicBrainz entries, New and Announced releases, foreign files and empty folders: lists longer than 200 are now paged; the rest could not be reached.
 - Audiobooks: Kontor reads the subtitle other programs write into M4A/M4B files (`©st3`), and removes it when it writes or empties the subtitle.
 - With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
 - The health page says when Navidrome lacks user or password, and when Last.fm rejects the key.
@@ -42,6 +43,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Mit einem Token, das schreiben darf, kann die API einen Künstler beobachten und einen Vorschlag ausblenden.
 
 #### Behoben
+- Geänderte MusicBrainz-Einträge, „Neues“ und „Angekündigt“, fremde Dateien und leere Ordner: Listen mit mehr als 200 Einträgen blättern jetzt; der Rest war nicht erreichbar.
 - Hörbücher: Kontor liest den Untertitel, den andere Programme in M4A/M4B-Dateien schreiben (`©st3`), und entfernt ihn, wenn es den Untertitel schreibt oder leert.
 - Mit `read_only: true` bieten die Seiten nicht mehr an, Alben umzuziehen, Liedtexte zu schreiben oder eine Vorschau zu erstellen; Kontor würde das ablehnen.
 - Die Seite „Gesundheit“ sagt, wenn für Navidrome Benutzer oder Passwort fehlt und wenn Last.fm den Schlüssel ablehnt.

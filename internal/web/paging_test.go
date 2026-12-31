@@ -146,3 +146,26 @@ func TestNewsPaging(t *testing.T) {
 		t.Errorf("fetching leads to %q, want %q", to, want)
 	}
 }
+
+// As above, among the foreign files and the empty folders.
+func TestFoldersPaging(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	bare := map[string][]model.File{}
+	var foreign []model.AlbumFile
+	for i := range pageRows + 1 {
+		bare[fmt.Sprintf("Bare %03d", i)] = []model.File{}
+		foreign = append(foreign, model.AlbumFile{Folder: "Ann/Fog", File: model.File{Name: fmt.Sprintf("%03d.exe", i)}})
+	}
+	if err := albums.SetTree(bare, nil, foreign); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+
+	const page = "/wartung/ordner?zeige="
+	has(t, server, page+"fremde", `href="?seite=1&amp;zeige=fremde">Weiter`)
+	has(t, server, page+"fremde&seite=1", "200.exe", `href="?seite=0&amp;zeige=fremde">Zurück<`)
+	has(t, server, page+"fremde&art=.exe", `href="?art=.exe&amp;seite=1&amp;zeige=fremde">Weiter`)
+	has(t, server, page+"leere", `href="?seite=1&amp;zeige=leere">Weiter`)
+	has(t, server, page+"leere&seite=1", "Bare 200/", `href="?seite=0&amp;zeige=leere">Zurück<`)
+}
