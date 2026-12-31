@@ -7,7 +7,7 @@
 {{if .Shared}}<p class="callout callout-warn" role="status">{{t $l "loud.shared"}} <a href="/wartung/lautheit">{{t $l "loud.title"}}</a></p>{{end}}
 {{if .Unread}}<p class="callout">{{t $l "edit.unread"}}</p>
 {{else if .Edit.Failed}}<div class="callout callout-warn">{{template "problem-lines" (list $l (led "problem.failed" (plainErr $l .Edit.Failed)))}}{{if wrongEnding .Edit.Failed}} {{template "fix-ending" (list $l .Album.Folder)}}{{end}}</div>{{end}}
-{{if .Edit.Waiting}}{{template "await" (list $l (t $l "edit.waiting") (editURL .Album.Folder))}}
+{{if .Edit.Waiting}}{{template "await" (list $l (t $l "edit.waiting") .Self)}}
 {{else if not .Edit.Can}}<p class="callout">{{t $l "edit.off"}}</p>
 {{else if and .Edit.Planned (not .Fresh)}}
 <p class="sub">{{t $l "edit.preview"}}</p>
@@ -38,7 +38,7 @@
   {{range $i, $t := $f.Tracks}}<tr>{{range $t.Fields}}<td data-label="{{tagLabel $l .Name}}"><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off" aria-label="{{tagLabel $l .Name}}, {{$t.File}}" placeholder="{{tagLabel $l .Name}}"></td>{{else}}<td colspan="{{len $.Data.Heads}}"><span class="pill" data-state="bad">{{t $l "album.broken"}}</span></td>{{end}}<td class="edit-file">{{$t.File}}</td></tr>
   {{end}}</tbody></table>
   {{if .Odd}}<details class="fold"><summary>{{t $l "edit.own"}}</summary>{{range $i, $t := $f.Tracks}}{{if $t.More}}<fieldset class="edit-track"><legend>{{$t.File}}</legend><div class="edit-grid">{{range $t.More}}<label class="field"><span>{{.Name}}</span><input class="input" name="t.{{$i}}.{{.Name}}" value="{{.Value}}" autocomplete="off"></label>{{end}}</div></fieldset>{{end}}{{end}}</details>{{end}}
-  <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "edit.ask"}}</button></div>
+  <div class="btn-row"><button class="btn {{if and $.Data.Care $.Data.Care.Done}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "edit.ask"}}</button></div>
 </form>
 {{end}}
 </div>

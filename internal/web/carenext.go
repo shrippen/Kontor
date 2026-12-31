@@ -23,6 +23,9 @@ type careAct struct {
 // acting says what can be done now.
 type acting struct{ loud, rename bool }
 
+// tagHints are the findings dealt with by the tags.
+var tagHints = []model.HintKind{model.HintYear, model.HintNoPath}
+
 // careActs are the findings whose first step the list offers; nil for a row
 // with none.
 var careActs = map[model.HintKind]func(*model.Hint, acting) *careAct{

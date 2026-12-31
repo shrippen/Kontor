@@ -74,7 +74,7 @@ func (s *server) comparePage(w http.ResponseWriter, r *http.Request) {
 		data.Pickable = data.Pickable || !row.Kept
 	}
 	if !found.Waiting {
-		if data.Care, err = s.nextCare(folder, false, model.HintYear, model.HintNoPath); err != nil {
+		if data.Care, err = s.nextCare(folder, false, tagHints...); err != nil {
 			s.fail(w, r, err)
 			return
 		}

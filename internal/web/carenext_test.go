@@ -220,3 +220,28 @@ func TestUpkeepActPlain(t *testing.T) {
 	}
 	has(t, serve(t, d, lib), "/wartung?art=plain", `href="/wartung/liedtexte?album=Ann%2FFog">In .lrc umwandeln<span`)
 }
+
+// The year written, the page of the tags goes on to the next album without one.
+func TestCareNextAfterTags(t *testing.T) {
+	server, in, _ := editServer(t, func(dir string) {
+		testkit.Audio(t, filepath.Join(dir, "../../Zoe/Tide/1.flac"), model.Tags{"ALBUM": {"Tide"}, "ALBUMARTIST": {"Zoe"}, "TITLE": {"One"}})
+	})
+	watching(t, in)
+	until(t, queues[in].Serving)
+
+	_, body := get(t, server, editPath, "de")
+	form := editForm(body)
+	form.Set("a.DATE", "1999")
+	postLocation(t, server, editPath, form)
+	body = editShows(t, server, "In die Dateien schreiben")
+	_, at := postLocation(t, server, "/tags-schreiben/Ann%20B/Fog%20%231", editForm(body))
+	body = settled(t, server, at)
+
+	line := html.UnescapeString(careLine.FindString(body))
+	if !strings.Contains(line, "noch 1. Nächstes:") || !strings.Contains(line, `class="btn btn-accent btn-sm" href="/tags/Zoe/Tide"`) {
+		t.Errorf("done: %q at %s", line, at)
+	}
+	if n := strings.Count(body, "btn-accent"); n != 1 {
+		t.Errorf("%d yellow buttons", n)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -51,6 +52,7 @@ type editData struct {
 	Heads []string // the tags each track has a field for
 	Odd   bool     // some track has further tags of its own
 	Care  *careNext
+	Self  string // the address of the page that keeps saying what follows
 }
 
 // editPage shows the tags of an album to change, or the preview (T-01).
@@ -84,11 +86,9 @@ func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 			data.Heads = append(data.Heads, field.Name)
 		}
 	}
-	if !edit.Waiting {
-		if data.Care, err = s.nextCare(folder, false, model.HintYear, model.HintNoPath); err != nil {
-			s.fail(w, r, err)
-			return
-		}
+	if err := s.nextEdit(&data, model.HintKind(params.Get(savedField))); err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	s.render(w, r, "tags", "edit.title", data)
 }
@@ -113,6 +113,8 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
+	// Asked before the write takes the album off the list.
+	after := s.afterWrite(folder)
 	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	err := s.Library.AskWrite(folder, id)
 	if errors.Is(err, library.ErrNoEdit) {
@@ -122,7 +124,39 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, editURL(folder)+"?"+sharedKey, http.StatusSeeOther)
 		return
 	}
-	s.toEdit(w, r, folder, err)
+	s.goOn(w, r, after, err)
+}
+
+// nextEdit tells what follows on the page of the tags; written is the finding
+// the album was in when its tags were written, as the address says.
+func (s *server) nextEdit(data *editData, written model.HintKind) (err error) {
+	kinds := tagHints
+	data.Self = editURL(data.Album.Folder)
+	if slices.Contains(tagHints, written) {
+		data.Self += "?" + url.Values{savedField: {string(written)}}.Encode()
+		kinds = []model.HintKind{written}
+	}
+	if data.Edit.Waiting {
+		return nil
+	}
+	done := len(kinds) == 1 && data.Edit.Failed == nil && data.Edit.Planned == 0
+	data.Care, err = s.nextCare(data.Album.Folder, done, kinds...)
+	return err
+}
+
+// afterWrite is the page of the tags, which says what follows if the album is
+// in a finding now.
+func (s *server) afterWrite(folder string) string {
+	hints, err := s.Library.Hints()
+	if err != nil {
+		return editURL(folder) // without what follows
+	}
+	for _, kind := range tagHints {
+		if _, holds := followers(hints, kind, folder); holds {
+			return editURL(folder) + "?" + url.Values{savedField: {string(kind)}}.Encode()
+		}
+	}
+	return editURL(folder)
 }
 
 func (s *server) toEdit(w http.ResponseWriter, r *http.Request, folder string, err error) {
