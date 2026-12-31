@@ -65,7 +65,8 @@ func TestFoldersPage(t *testing.T) {
 
 	all := fmt.Sprint(folderRows + over)
 	for path, want := range map[string][]string{
-		"/wartung/ordner":                       {`href="/wartung/ordner/Artist%200"`, "Fremde Dateien (" + all + ")", "Leere Ordner (1)", "leer</span>"},
+		"/wartung/ordner":                       {`href="/wartung/ordner/Artist%200"`, "Fremde Dateien (" + all + ")", "Leere Ordner (1)"},
+		"/wartung/ordner?seite=1":               {"leer</span>"},
 		"/wartung/ordner/Artist%200/Album%200":  {`href="/album/Artist%200/Album%200"`, "12,3 MB", "Scans/"},
 		"/wartung/ordner/Artist%201":            {"nicht gelesen"},
 		"/wartung/ordner?zeige=fremde":          {"&lt;b&gt;.exe", "999 B", `href="?seite=1&amp;zeige=fremde">Weiter<`},

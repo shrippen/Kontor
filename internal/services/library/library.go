@@ -44,6 +44,7 @@ type Service struct {
 	wanting   wanting
 	proposed  proposed
 	renamable renamable
+	inTags    inTags
 	printer   Printer    // nil: no fingerprints for doubles (Z-06)
 	spectrum  Spectrum   // nil: no highs are measured (Z-10)
 	sound     sound      // checking tags against it (#290)
