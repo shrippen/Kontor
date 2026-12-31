@@ -49,14 +49,14 @@ func TestInboxRowStays(t *testing.T) {
 	b.wait(`window.loadedOnce`)
 
 	// Stored, both rows keep their places; the stored one leads to its album,
-	// has nothing left to press and is not counted.
+	// has nothing left to press but the undo, and is not counted.
 	const order = `[...document.querySelectorAll("#deins [data-row]")].map((li) => li.dataset.row).join()`
 	before := b.eval(order).(string)
 	b.eval(liveRow + `.querySelector('` + store + ` button').click()`)
 	b.wait(said + `.includes("Eingelagert: Live")`)
 	b.wait(liveRow + `?.dataset.doing === "stored" && ` + liveRow + `.closest("#deins")`)
 	b.wait(liveRow + `.textContent.includes("eingelagert") && ` + liveRow + `.querySelector('a[href^="/album/"]')`)
-	b.wait(`!` + liveRow + `.querySelector("button, input, details")`)
+	b.wait(liveRow + `.querySelectorAll("button").length === 1 && !` + liveRow + `.querySelector("input:not([type=hidden]), details")`)
 	b.wait(inboxCounts + ` === "1,1"`)
 	says("Eines ist bereit.")
 	b.wait(order + ` === "` + before + `"`)

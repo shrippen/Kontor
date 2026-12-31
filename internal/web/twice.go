@@ -66,6 +66,7 @@ func (p pairRow) Hear(lang i18n.Lang) hearTwice {
 		}{{title.Gone, gone}, {title.Stays, stays}} {
 			track := soundOf(musicTonePath, url.Values{folderParam: {version.Folder}}, version.Track)
 			track.Group, track.Version = strconv.Itoa(n), i18n.T(lang, version.side)
+			track.Cover = coverPath(version.Folder) // the bar shows none that is not there
 			list.Tracks = append(list.Tracks, track)
 		}
 		row.Stays = row.Gone + 1

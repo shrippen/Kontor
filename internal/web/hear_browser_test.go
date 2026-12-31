@@ -113,6 +113,7 @@ func TestVersionsInBrowser(t *testing.T) {
 	b.press("[data-play='0']")
 	b.plays()
 	b.wait(barTitle + `.startsWith("Gull · Geht")`)
+	b.wait(barArtist + ` !== ""`) // each version has its own, the queue has none
 	b.seekTo(20)
 	b.wait(seconds + " >= 20")
 
@@ -266,6 +267,9 @@ func (b *chromeTab) hearChapters() {
 	// The bar names the chapter, a new one as it begins.
 	b.press("[data-cue='0.000'][data-track='0']")
 	b.wait(barTitle + ` === "Fog · Tones"`)
+	// A book has its author there, and without a cover nothing in its place.
+	b.wait(barArtist + ` === "Cy"`)
+	b.wait(noCover)
 	b.seekTo(31)
 	b.wait(barTitle + ` === "Sea · Tones"`)
 	b.press("[data-cue='0.000'][data-track='0']")

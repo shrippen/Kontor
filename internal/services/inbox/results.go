@@ -77,8 +77,8 @@ func (r Result) Hit() bool {
 }
 
 // Left says what took a folder out of the inbox since the change numbered from,
-// and where it was stored.
-func (s *Service) Left(folder string, from int64) (model.Left, string, error) {
+// where it was stored and by which change.
+func (s *Service) Left(folder string, from int64) (model.Left, string, int64, error) {
 	return s.changes.Left(folder, from)
 }
 
