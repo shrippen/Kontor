@@ -25,6 +25,7 @@ var allowed = map[string][]string{
 	"internal/web": {"internal/services/..."},
 
 	"internal/services/jobs":    {},
+	"internal/services/rounds":  {"internal/repos"},
 	"internal/services/history": {"internal/services/change", "internal/services/jobs", "internal/repos"},
 
 	"internal/services/change": {"internal/repos", "internal/files", "internal/files/scan", "internal/files/apply", "internal/checks", "internal/plan"},
@@ -58,7 +59,7 @@ var allowed = map[string][]string{
 	"internal/services/volumes": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks", "internal/wrkit"},
 
 	// The same as watch, whose tables of discographies it shares.
-	"internal/services/discover": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks", "internal/wrkit"},
+	"internal/services/discover": {"internal/services/jobs", "internal/services/rounds", "internal/repos", "internal/drivers/...", "internal/checks", "internal/wrkit"},
 
 	"internal/services/concerts": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/checks", "internal/wrkit"},
 

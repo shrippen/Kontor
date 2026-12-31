@@ -16,6 +16,9 @@ import (
 	"kontor/internal/wrkit"
 )
 
+// giveUp is after how many failures in a row rounds leaves a source.
+const giveUp = 3
+
 func id(n int) string    { return fmt.Sprintf("aaaaaaaa-0000-0000-0000-%012d", n) }
 func group(n int) string { return fmt.Sprintf("bbbbbbbb-0000-0000-0000-%012d", n) }
 
