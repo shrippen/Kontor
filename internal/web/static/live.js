@@ -18,7 +18,7 @@
     return res;
   }
 
-  window.kontorLive = { get, SIGNED_OUT, GONE };
+  window.kontorLive = { get, SIGNED_OUT, GONE, ANSWER_MS };
 })();
 
 (function () {
