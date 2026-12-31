@@ -54,9 +54,9 @@ func (r *Mark) Get() (string, error) {
 type Identity int
 
 const (
-	LibraryKnown    Identity = iota
-	LibraryUnmarked          // Kontor has no mark stored; from Compare: nor has the folder one
-	LibraryOther             // another one, or an empty mount point
+	MarkKnown Identity = iota
+	MarkNone           // Kontor has no mark stored; from Compare: nor has the folder one
+	MarkOther          // another one, or an empty mount point
 )
 
 // Check holds the mark a folder carries, "" for none, against the stored one.
@@ -65,27 +65,27 @@ func (r *Mark) Check(found string) (Identity, error) {
 	known, err := r.Get()
 	switch {
 	case err != nil:
-		return LibraryOther, err
+		return MarkOther, err
 	case known == "":
-		return LibraryUnmarked, nil
+		return MarkNone, nil
 	case known != found:
-		return LibraryOther, nil
+		return MarkOther, nil
 	}
-	return LibraryKnown, nil
+	return MarkKnown, nil
 }
 
 // Compare is Check that stores the first mark that is found, unless it is known
 // as that of another library: then both names lead to one folder.
 func (r *Mark) Compare(found string) (Identity, error) {
 	is, err := r.Check(found)
-	if err != nil || is != LibraryUnmarked || found == "" {
+	if err != nil || is != MarkNone || found == "" {
 		return is, err
 	}
 	others, err := r.Holders(found)
 	if err != nil || len(others) > 0 {
-		return LibraryOther, err
+		return MarkOther, err
 	}
-	return LibraryKnown, r.Set(found)
+	return MarkKnown, r.Set(found)
 }
 
 // Holders returns the other libraries this mark is stored for, also those
