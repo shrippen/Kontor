@@ -364,7 +364,7 @@ func TestEntryListing(t *testing.T) {
 	draft := fullDraft()
 	draft.Discs[1].Tracks[0].Length = 0
 	server := drafted(t, draft)
-	holds(t, server, fogEntry, "!0:00", `<span>Tide<small>Cy</small></span><span>–</span>`, `<span class="sub">–</span>`, `<p class="sub">3 Titel, 2 Discs</p>`)
+	holds(t, server, fogEntry, "!<span>0:00</span>", `<span>Tide<small>Cy</small></span><span>–</span>`, `<span class="sub">–</span>`, `<p class="sub">3 Titel, 2 Discs</p>`)
 
 	draft.Discs = []model.DraftDisc{{Tracks: []model.DraftTrack{{Title: "Mist", Length: time.Second}}}}
 	holds(t, drafted(t, draft), fogEntry, `<p class="sub">1 Titel, 1 Disc</p>`)
