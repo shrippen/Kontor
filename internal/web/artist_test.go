@@ -45,6 +45,33 @@ func TestArtistByName(t *testing.T) {
 	}
 }
 
+// Spellings of one artist are one, and what is there by its title alone is not
+// missing; an album without an artist is nobody's.
+func TestArtistSpellings(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	noGroup := func(folder, artist, id, title string) model.Entry {
+		e := credit(folder, artist, id, "")
+		e.Album.Title = title
+		return e
+	}
+	entries := []model.Entry{credit("A/None", "", annID, groupID(1)), credit("B/One", "Guns N’ Roses", annID, groupID(2)), credit("B/Two", "Guns N' Roses", annID, groupID(3)),
+		noGroup("C/Three", "Guns N' Roses", "", "Old Fog (Remastered)"), credit("F/None", "", "", ""),
+		credit("V/A", "Verschiedene", model.VariousArtistsID, "")}
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	if err := repos.NewWatched(d).SetGroups(annID, []model.ReleaseGroup{{ID: groupID(4), Title: "Old Fog", Type: "Album", FirstDate: "1999"},
+		{ID: groupID(5), Title: "Open Sea", Type: "Album", FirstDate: "2001"}}, model.ListWhole, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+
+	holds(t, server, "/kuenstler/"+annID, "4 Alben", `href="/album/C/Three"`, "!/album/F/None", "1 von 2 vorhanden", "Open Sea", "!>Old Fog<")
+	holds(t, server, "/kuenstler?name=Verschiedene", `href="/album/V/A"`, "!Was fehlt")
+	holds(t, server, "/kuenstler/"+model.VariousArtistsID, "Verschiedene</h1>", `href="/album/V/A"`, "!Was fehlt", "!Beobachten")
+}
+
 // The page of an artist lists its concerts.
 func TestArtistConcerts(t *testing.T) {
 	w, store, _ := concertWorld(t)

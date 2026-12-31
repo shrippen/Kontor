@@ -478,7 +478,7 @@ watch.more: "Weitere: %s"
 artist.own: In deiner Sammlung
 artist.missing: Was fehlt
 artist.unasked: "Kontor hat MusicBrainz noch nicht nach den Alben gefragt. „Diskografie laden“ zeigt, was fehlt."
-artist.unknown: "In den Tags dieser Alben fehlt die MusicBrainz-Nummer des Künstlers. Such ihn dort, dann zeigt Kontor, was fehlt."
+artist.unknown: "Die Tags dieser Alben nennen keine eigene MusicBrainz-Nummer für diesen Namen. Such ihn dort, dann zeigt Kontor, was fehlt."
 artist.search: Bei MusicBrainz suchen
 artist.several: "Bei MusicBrainz tragen mehrere Künstler diesen Namen:"
 artist.namesake: "%s, von dem „%s“ ist"

@@ -49,7 +49,7 @@ var allowed = map[string][]string{
 	// It counts through functions cmd/kontor hands in and uses no other service.
 	"internal/services/menu":    {"internal/repos"},
 	"internal/services/auth":    {"internal/repos", "internal/drivers/oidc"},
-	"internal/services/library": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/match", "internal/paths", "internal/plan"},
+	"internal/services/library": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/wrkit", "internal/match", "internal/paths", "internal/plan"},
 
 	// The runs over many albums: it uses library, never the other way round.
 	"internal/services/albumcare": {"internal/services/library", "internal/services/change", "internal/services/jobs", "internal/repos", "internal/files", "internal/files/scan", "internal/checks", "internal/paths", "internal/plan"},
