@@ -53,6 +53,7 @@ type heldRow struct {
 	change int64
 	left   model.Left
 	into   string
+	undo   int64      // the change that stored it, if it can be taken back, or 0
 	face   model.Face // of the album it became
 	anew   bool       // it is there, but another album than the row showed
 }
@@ -109,6 +110,7 @@ type inboxRow struct {
 	// that is there; Into is the library folder a stored one leads to.
 	Left model.Left
 	Into string
+	Undo int64      // the change the row can take back, or 0
 	Face model.Face // of the album there
 	Anew bool       // another album than the held row showed
 }
@@ -159,7 +161,7 @@ func (l inboxList) Theirs() int { return l.Turns.All - l.Turns.Ready - l.Turns.W
 func listOf(results []inbox.Result, arrivals []books.Arrival, art inboxArt, held map[string]heldRow) inboxList {
 	out := inboxList{Art: art}
 	for _, r := range results {
-		row := inboxRow{Music: &r, Left: held[r.Folder].left, Into: held[r.Folder].into, Face: held[r.Folder].face, Anew: held[r.Folder].anew}
+		row := inboxRow{Music: &r, Left: held[r.Folder].left, Into: held[r.Folder].into, Undo: held[r.Folder].undo, Face: held[r.Folder].face, Anew: held[r.Folder].anew}
 		if r.Import == model.StateApplied || row.Left != "" {
 			if art != artBooks {
 				out.put(cmp.Or(held[r.Folder].block, blockStored), row)

@@ -26,4 +26,5 @@ type BatchSum struct {
 	Stuck  int
 	Cut    int // interrupted
 	Busy   int // run now
+	Hits   int // that fit the filter asked with, else Total
 }

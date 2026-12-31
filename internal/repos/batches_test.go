@@ -32,7 +32,7 @@ func runsAmong(t *testing.T) (*Changes, []model.BatchSum) {
 	add("Novels", model.ChangeUndo, 0, one, model.StateApplied)                                                         // 8
 	add("Novels", model.ChangeUndo, 0, add("Novels", model.ChangeMove, 1, 0, model.StateApplied), model.StateReverting) // 9, 10
 
-	list, err := log.Batches(10, 0)
+	list, err := log.Batches(model.ChangeFilter{}, 10, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestBatches(t *testing.T) {
 	if got != want {
 		t.Errorf("got\n%swant\n%s", got, want)
 	}
-	if page, err := log.Batches(2, 1); err != nil || len(page) != 2 || page[0].Newest != 9 || page[1].Newest != 7 {
+	if page, err := log.Batches(model.ChangeFilter{}, 2, 1); err != nil || len(page) != 2 || page[0].Newest != 9 || page[1].Newest != 7 {
 		t.Errorf("a page: %v %+v", err, page)
 	}
 }
@@ -71,7 +71,7 @@ func TestOfBatch(t *testing.T) {
 	if ids, err := log.OfBatch(list[0].Batch, 9, 0); err != nil || fmt.Sprint(ids) != "[10 8]" {
 		t.Errorf("of what went back: %v %v", ids, err)
 	}
-	some, err := log.Samples([]model.Batch{run, list[0].Batch}, 3)
+	some, err := log.Samples(model.ChangeFilter{}, []model.Batch{run, list[0].Batch}, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestSampleOrder(t *testing.T) {
 		}
 	}
 	run := model.Batch{Run: 1}
-	some, err := log.Samples([]model.Batch{run}, 5)
+	some, err := log.Samples(model.ChangeFilter{}, []model.Batch{run}, 5)
 	got := ""
 	for _, c := range some[run] {
 		got += c.Folder

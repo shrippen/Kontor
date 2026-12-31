@@ -69,7 +69,7 @@ func TestChangesOfLibrary(t *testing.T) {
 	want(t, "later than the album", int64(0))(music.Later(first))
 
 	// The history is one for all.
-	want(t, "history", []int64{applied.ID, running.ID, first.ID})(newest(music.Batches(9, 0)))
+	want(t, "history", []int64{applied.ID, running.ID, first.ID})(newest(music.Batches(model.ChangeFilter{}, 9, 0)))
 	for id, library := range map[int64]string{first.ID: model.MusicLibrary, applied.ID: "books"} {
 		if got, err := music.Get(id); err != nil || got.Library != library {
 			t.Errorf("change %d is of %q %v, want %q", id, got.Library, err, library)

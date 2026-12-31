@@ -957,6 +957,21 @@ tab.verlauf: History
 album.nohistory: There is no change of this album.
 history.about: "What Kontor changed about your files, newest first."
 history.none: "No change yet. Everything Kontor changes about your files shows up here."
+history.search: Name or folder
+history.sort: Kind
+history.sort.any: All kinds
+history.sort.store: Added
+history.sort.tags: Tags
+history.sort.pictures: Pictures
+history.sort.lyrics: Lyrics
+history.sort.move: Moved
+history.sort.removed: Removed
+history.sort.inbox: Moved in the inbox
+history.stand.any: All states
+history.found: "%s lines on this page"
+history.found.one: "1 line on this page"
+history.nomatch: No change matches.
+history.run.hits: "Matching: %s of %s"
 history.state: State
 history.change: Change %s
 history.replaced: "“%s” went to the trash for it."

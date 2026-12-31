@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"go.senan.xyz/natcmp"
-	"golang.org/x/text/unicode/norm"
 
 	"kontor/internal/model"
 )
@@ -155,7 +154,7 @@ func compare(a, b keyed, order Order) int {
 
 // fold is a name as it is searched and sorted: "Mo\u0308we", typed as two signs,
 // is "möwe".
-func fold(name string) string { return strings.ToLower(norm.NFC.String(name)) }
+func fold(name string) string { return model.Folded(name) }
 
 // leading is the number a part starts with: "1.25" of "1.25-2".
 var leading = regexp.MustCompile(`^\d+(\.\d+)?`)

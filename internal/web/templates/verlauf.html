@@ -1,11 +1,23 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{if .Of}}{{t $l "history.run.title"}}{{else}}{{t $l "nav.history"}}{{end}}</h1>
 <p class="sub">{{if .Of}}{{with .Of.Library}}{{t $l "history.library" .}} · {{end}}<a href="/verlauf">{{t $l "history.all"}}</a>{{else if .Days}}{{t $l "history.about"}}{{end}}</p></div></div>
+{{if and (not .Of) (or .Days .Filter.Narrows)}}
+<form class="btn-row history-filter" data-now data-typing method="get" action="/verlauf">
+  <label class="search"><span class="sr-only">{{t $l "history.search"}}</span><input class="input" type="search" name="q" placeholder="{{t $l "history.search"}}" value="{{.Filter.Text}}"><kbd aria-hidden="true">/</kbd></label>
+  <label><span class="sr-only">{{t $l "history.sort"}}</span><select class="select" name="art" autocomplete="off"><option value="">{{t $l "history.sort.any"}}</option>{{range .Sorts}}<option value="{{.}}"{{if eq . $.Data.Filter.Sort}} selected{{end}}>{{t $l (print "history.sort." .)}}</option>{{end}}</select></label>
+  <label><span class="sr-only">{{t $l "history.state"}}</span><select class="select" name="zustand" autocomplete="off"><option value="">{{t $l "history.stand.any"}}</option>{{range .Stands}}<option value="{{.}}"{{if eq . $.Data.Filter.Stand}} selected{{end}}>{{t $l (print "history.state." .)}}</option>{{end}}</select></label>
+  {{template "send" $l}}
+</form>
+{{template "typing" $l}}
+{{end}}
+<p class="sr-only" data-part="found" aria-live="polite">{{if .Filter.Narrows}}{{many $l "history.found" .Lines}}{{end}}</p>
+<div class="stack" data-part="list">
 {{if .Awaits}}{{template "await-js" $l}}{{end}}
 {{if and .ReadOnly .Days}}<p class="callout" role="status">{{t $l "history.readonly"}}</p>{{end}}
-{{if .Days}}{{template "changes" (list $l .Days)}}{{else}}{{template "empty" (list (t $l "history.none") "/eingang" (t $l "block.toinbox"))}}{{end}}
+{{if .Days}}{{template "changes" (list $l .Days)}}{{else if .Filter.Narrows}}{{template "empty" (list (t $l "history.nomatch") "/verlauf" (t $l "wall.reset"))}}{{else}}{{template "empty" (list (t $l "history.none") "/eingang" (t $l "block.toinbox"))}}{{end}}
 {{if or .Newer .Older}}<nav class="btn-row" aria-label="{{t $l "wall.pages"}}">
   {{with .Newer}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.back"}}</a>{{end}}
   {{with .Older}}<a class="btn btn-outline btn-sm" href="{{.}}">{{t $l "wall.more"}}</a>{{end}}
 </nav>{{end}}
+</div>
 {{end}}{{end}}

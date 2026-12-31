@@ -236,7 +236,7 @@ func (s *server) apiHistory(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	lines, more, err := s.History.Page(page)
+	lines, more, err := s.History.Page(model.ChangeFilter{}, page)
 	if err != nil {
 		apiFail(w, err)
 		return

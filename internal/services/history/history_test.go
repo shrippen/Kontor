@@ -166,7 +166,7 @@ func TestList(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	entries, more, err := w.history.Page(1)
+	entries, more, err := w.history.Page(model.ChangeFilter{}, 1)
 	if err != nil || more || len(entries) != 2 || entries[0].Kind != model.ChangeUndo || entries[0].Why != "undo" {
 		t.Errorf("page: %v %v %+v", err, more, entries)
 	}
@@ -194,7 +194,7 @@ func TestUndoRefused(t *testing.T) {
 	if now := w.library(t); !maps.Equal(now, before) {
 		t.Errorf("library differs: %v", now)
 	}
-	if entries, _, err := w.history.Page(1); err != nil || len(entries) != 1 {
+	if entries, _, err := w.history.Page(model.ChangeFilter{}, 1); err != nil || len(entries) != 1 {
 		t.Errorf("a refused undo left an entry: %v %d", err, len(entries))
 	}
 
@@ -225,7 +225,7 @@ func (w world) refused(t *testing.T, id int64, why history.Why, other int64) {
 func TestNoPreviews(t *testing.T) {
 	w := newWorld(t).serving(t)
 	c := w.planned(t)
-	page, more, err := w.history.Page(1)
+	page, more, err := w.history.Page(model.ChangeFilter{}, 1)
 	if err != nil || more || len(page) != 0 {
 		t.Errorf("page %v, more %v, %v, want none", page, more, err)
 	}
@@ -281,7 +281,7 @@ func TestLaterByTurn(t *testing.T) {
 	if got := w.entry(t, old); got.Action != history.ActionUndo {
 		t.Errorf("the later one: %+v", got)
 	}
-	lines, _, err := w.history.Page(1)
+	lines, _, err := w.history.Page(model.ChangeFilter{}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
