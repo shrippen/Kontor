@@ -65,7 +65,7 @@
       bar.style.setProperty("--p", p + "%");
       text.textContent = p < 100 ? p + " %" : form.dataset.landing;
     };
-    send.onload = () => (send.status === 200 ? location.assign(send.responseURL) : stop(form.dataset.lost));
+    send.onload = () => (send.status === 200 ? window.kontorGo(new URL(send.responseURL)) : stop(form.dataset.lost));
     send.onerror = () => stop(form.dataset.lost);
     send.open("POST", form.action);
     send.send(body);
