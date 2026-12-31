@@ -32,6 +32,7 @@
     <div class="l" id="quick-list" role="listbox" aria-label="{{t .Lang "quick.hits"}}" tabindex="-1"></div>
   </div>
   <p class="field-hint" id="quick-said" role="status"></p>
+  <p class="field-hint" role="status" data-quick-out hidden>{{t .Lang "player.signedout"}} <a href="/anmelden">{{t .Lang "signin.title"}}</a></p>
   <div class="dialog-actions"><button type="button" class="btn btn-quiet btn-sm" data-quick-close>{{t .Lang "quick.close"}}</button></div>
 </dialog>{{end}}
 {{if ne .Page "anmelden"}}<dialog class="dialog" id="keys" aria-labelledby="keys-title">
