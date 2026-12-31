@@ -312,7 +312,7 @@ func (s *server) fetchRelease(w http.ResponseWriter, r *http.Request) {
 // askReleases goes back to the artist's page, which shows how it went.
 func (s *server) askReleases(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue(idField)
-	s.goOn(w, r, artistsPath+"/"+url.PathEscape(id), s.Artists.AskReleases(id))
+	s.goOn(w, r, artistsPath+"/"+url.PathEscape(id)+missingAnchor, s.Artists.AskReleases(id))
 }
 
 func (s *server) unwatch(w http.ResponseWriter, r *http.Request) {

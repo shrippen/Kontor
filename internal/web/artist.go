@@ -16,6 +16,9 @@ import (
 //	/kuenstler?name=Ann         by the name alone; leads to the ID if it has one
 const artistField = "name"
 
+// missingAnchor is the place of what is missing on the page.
+const missingAnchor = "#fehlt"
+
 type artistData struct {
 	watch.Discography // its Name is that of the page; without an ID nothing else is set
 
@@ -55,6 +58,10 @@ func (s *server) showArtist(w http.ResponseWriter, r *http.Request, found watch.
 		s.fail(w, r, err)
 		return
 	}
+	if found.ID == model.VariousArtistsID {
+		s.renderArtist(w, r, artistData{Discography: watch.Discography{Name: own.Name}, Own: own})
+		return
+	}
 	concerts, err := s.concertsOf(found.ID)
 	if err != nil {
 		s.fail(w, r, err)
@@ -66,7 +73,8 @@ func (s *server) showArtist(w http.ResponseWriter, r *http.Request, found watch.
 		return
 	}
 
-	found.Sections = missing(found.Sections)
+	sections, more := own.Fill(found.Sections)
+	found.Sections, found.Have = missing(sections), found.Have+more
 	s.renderArtist(w, r, artistData{Discography: found, Own: own, Concerts: concerts, Portrait: portrait})
 }
 
@@ -87,7 +95,7 @@ func (s *server) artistByName(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, artistURL(own.IDs[0], own.Name), http.StatusFound)
 		return
 	}
-	nobody := model.SameAnyCase(own.Name, model.VariousArtists)
+	nobody := own.Various || model.SameAnyCase(own.Name, model.VariousArtists)
 	s.renderArtist(w, r, artistData{Discography: watch.Discography{Name: own.Name}, Own: own, Searchable: len(own.IDs) == 0 && !nobody})
 }
 
