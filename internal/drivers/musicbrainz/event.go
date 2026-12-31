@@ -156,7 +156,7 @@ func (c *Client) Places(ctx context.Context, ids []string) ([]model.Venue, error
 func fieldTerms(field string, ids []string) (string, error) {
 	terms := make([]string, len(ids))
 	for i, id := range ids {
-		if !ValidID(id) {
+		if !model.ValidMBID(id) {
 			return "", fmt.Errorf("%w: %q", ErrID, id)
 		}
 		terms[i] = field + ":" + id

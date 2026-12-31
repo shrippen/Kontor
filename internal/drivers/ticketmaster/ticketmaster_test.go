@@ -194,7 +194,7 @@ func TestBadValues(t *testing.T) {
 	}
 }
 
-// The pages know this error by its words (web/plain.go).
+// The log says it in these words; no page shows it.
 func TestBusyWords(t *testing.T) {
 	c := client(says(http.StatusTooManyRequests, ""))
 	if _, err := c.Attraction(context.Background(), model.Artist{ID: annID, Name: "Ann"}); err == nil || err.Error() != "ticketmaster search: too many requests" {

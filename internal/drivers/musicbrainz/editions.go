@@ -53,7 +53,7 @@ func (r releaseFacts) edition() model.Edition {
 
 // Editions lists the releases of a release group.
 func (c *Client) Editions(ctx context.Context, groupID string) ([]model.Edition, error) {
-	if !ValidID(groupID) {
+	if !model.ValidMBID(groupID) {
 		return nil, fmt.Errorf("%w: %q", ErrID, groupID)
 	}
 	values := url.Values{"release-group": {groupID}, "inc": {"media labels"}, "limit": {strconv.Itoa(editionsAsked)}, "fmt": {"json"}}

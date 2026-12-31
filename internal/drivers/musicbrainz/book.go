@@ -254,7 +254,7 @@ func (c *Client) Book(ctx context.Context, id string) (model.Book, model.BookCha
 	book.Narrators, book.Series, book.Length = release.narrators(book.Narrators), release.series(), chapters.Length
 
 	group := release.Group.ID
-	if !ValidID(group) {
+	if !model.ValidMBID(group) {
 		group = ""
 	}
 	return book, chapters, group, nil

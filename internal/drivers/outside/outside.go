@@ -1,7 +1,7 @@
 // Package outside asks the services of others by HTTP: one request at a time
 // at their pace, an answer of bounded size, no redirect to another host and no
 // error that names the address, as both may carry a key. What an answer means
-// is up to the driver.
+// is up to the driver; only what several answers share is read here (Person).
 package outside
 
 import (
