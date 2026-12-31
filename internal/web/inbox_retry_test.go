@@ -41,6 +41,15 @@ func TestInboxRetryShown(t *testing.T) {
 	}
 	searchedNow(t, d)
 	watching(t, in)
+	token := tokenOf(t, server)
+	nextPreview := func() any {
+		t.Helper()
+		_, list := call(t, server, http.MethodGet, "/api/v1/inbox", token, "")
+		return list["items"].([]any)[0].(map[string]any)["next_preview"]
+	}
+	if got := nextPreview(); got != nil {
+		t.Errorf("next_preview %v before any failure", got)
+	}
 
 	busy.Store(true)
 	form := url.Values{"folder": {"preview/Fog"}, "other": {"11111111-2222-3333-4444-555555555555"}}
@@ -48,6 +57,12 @@ func TestInboxRetryShown(t *testing.T) {
 		t.Fatalf("preview: %d, want 303", got)
 	}
 	body := pageHas(t, server, "Neuer Versuch um ")
+
+	// The API names the time the page says.
+	said, _ := nextPreview().(string)
+	if at, err := time.Parse(time.RFC3339Nano, said); err != nil || !strings.Contains(body, "Neuer Versuch um "+at.Local().Format("15:04")) {
+		t.Errorf("next_preview %q: %v", said, err)
+	}
 
 	_, english := get(t, server, "/eingang", "en")
 	for lang, page := range map[string]struct {

@@ -399,7 +399,7 @@ var coverSaid = map[model.ArchiveAnswer]string{
 	model.ArchiveBlocked: "no usable cover: a broken file of the album has the name",
 }
 
-// show prints a change and what its report says of the cover.
+// show prints a change and what its report says of cover and genres.
 func (a *app) show(out io.Writer, c model.Change) error {
 	report, err := a.changes.Report(c.ID)
 	if err != nil {
@@ -408,6 +408,9 @@ func (a *app) show(out io.Writer, c model.Change) error {
 	printChange(out, c)
 	if report != nil && report.Archive != "" {
 		fmt.Fprintf(out, "  %s\n", coverSaid[report.Archive])
+	}
+	if report != nil && report.NoGenres != "" {
+		fmt.Fprintf(out, "  no genres from Last.fm: %s\n", oneLine(report.NoGenres))
 	}
 	return nil
 }

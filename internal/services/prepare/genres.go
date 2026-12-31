@@ -28,15 +28,15 @@ var manyArtists = []string{"various artists", "various", soundtrack}
 
 // classify adds genres to the wishes of the tracks without one, as the
 // owner's rules allow: one question for the album, the same answer for all.
-// A failure other than a cancel is only logged: genres are not worth holding
-// an album up.
+// A failure other than a cancel is a *genresError: genres are not worth
+// holding an album up, the preview only says that they are missing.
 func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshness) error {
 	if p.genres == nil {
 		return nil
 	}
 	var lacking []int
 	for i, wish := range wishes {
-		if wrkit.Get(plan.Merge(wish.Track.Tags, wish.Tags), model.TagGenre) == "" && p.mayFill(wish) {
+		if p.lacksGenre(wish) {
 			lacking = append(lacking, i)
 		}
 	}
@@ -60,7 +60,7 @@ func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshn
 	}
 	if err != nil {
 		slog.Warn("importing without genres", "artist", artist, "album", album, "err", err)
-		return nil
+		return &genresError{err}
 	}
 	// Before one is picked for a format that takes only one.
 	genres = p.rules.Tags.Genres(genres)
@@ -75,6 +75,27 @@ func (p *Planner) classify(ctx context.Context, wishes []plan.Wish, fresh Freshn
 		maps.Copy(wishes[i].Tags, p.rules.Tags.Only(wishes[i].Track.Tags, model.Tags{model.TagGenre: found}))
 	}
 	return nil
+}
+
+// genresError is a failed question for genres.
+type genresError struct{ err error }
+
+func (e *genresError) Error() string { return e.err.Error() }
+
+func (e *genresError) Unwrap() error { return e.err }
+
+// lacksGenre says whether a track ends up without a genre it could have.
+func (p *Planner) lacksGenre(wish plan.Wish) bool {
+	return wrkit.Get(plan.Merge(wish.Track.Tags, wish.Tags), model.TagGenre) == "" && p.mayFill(wish)
+}
+
+// missed keeps why asking failed only if a track that comes lacks a genre:
+// all of the folder were asked for, an album joined takes but some.
+func (p *Planner) missed(why string, wishes []plan.Wish) string {
+	if !slices.ContainsFunc(wishes, p.lacksGenre) {
+		return ""
+	}
+	return why
 }
 
 // mayFill says whether the owner's rules let a genre into the file.

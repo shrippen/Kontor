@@ -522,6 +522,7 @@ components:
         warnings: { type: array, items: { type: string }, description: 'What the page warns of, such as damaged, lacking or there; the most serious first' }
         searched: { type: string, format: date-time }
         next_search: { type: string, format: date-time }
+        next_preview: { type: string, format: date-time, description: 'Next try of a preview that failed at MusicBrainz; missing without one' }
         releases: { type: array, items: { $ref: "#/components/schemas/Release" } }
     Release:
       type: object
