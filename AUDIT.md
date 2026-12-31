@@ -151,6 +151,9 @@ Sicherheitsaudit am 29.12.2026, Stand eb23b8c9. Geprüft wurden alle Eingänge u
 ## Nachschau vor 0.1.1
 30.12.2026, Stand 9be2d412: Seit 0.1.0 kamen nur #424 (drei Zeilen in einem Test) und #429 (nächtliche Prüfungen sperrten sich gegenseitig aus der Datenbank). Kein eigener Durchgang: beide sind klein, #429 wurde in drei Runden geprüft, ohne offenes **Wichtig**. Keine neue Eingabe, Berechtigung oder Verbindung nach außen. Offen und in #428 notiert: das Aufräumen lässt sich beim Beenden nicht abbrechen.
 
+## Nachschau vor 0.1.2
+31.12.2026, Stand 9214a2ee: Seit 0.1.1 kam nur #431 (Warten auf die Datenbank, wenn die Platte hängt; Aufräumen ohne lange Sperre und beim Beenden abbrechbar). Kein eigener Durchgang: der PR ist klein und einzeln geprüft, ohne offenes **Wichtig**. Keine neue Eingabe, Berechtigung oder Verbindung nach außen. Das zu 0.1.1 genannte Aufräumen beim Beenden ist damit behoben.
+
 ## Seit dem letzten Audit
 Nummern des Berichts vom 28.12.2026. Abgelehnt wurde keiner der Funde.
 
