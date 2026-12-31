@@ -238,6 +238,9 @@ edit, cover, lyrics, moving folders, undo):
   (`sample.go`); what is left of it waits in memory, as the preview does. A move that was started is stored
   (`repos/moves.go`), so what is left of it survives a restart. The limit of requests to
   MusicBrainz (`musicbrainz.per_second`) holds per process.
+- Two ask a service about many things in turn without `services/rounds`: the comparison with MusicBrainz
+  (`services/library/revised.go`: an error only once it gave up) and the search of the inbox
+  (`services/inbox/waiting.go`: a limit per pass and one of its own for failures).
 - Of the books on the shelf `bookcare` puts right many at once only `desc.txt` and folders; fields and cover change one book at a time. A new cover takes the pictures out of the audio files: no step puts one in.
 - Editing tags in the library has no step of its own: the file moves to the trash and a copy with the
   new tags takes its place (`plan.Edit`), so undo brings the very file back. The trash grows by the

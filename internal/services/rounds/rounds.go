@@ -27,8 +27,8 @@ const (
 
 // Each asks about the items in turn, until a Halt, giveUp failures in a row or
 // an error of ask. The service is disturbed if the round was cut short, or
-// something failed and nothing was answered; one failed ask among answers is
-// none.
+// something failed and nothing was answered; fewer than giveUp failures in a
+// row among answers are none.
 func Each[T any](items []T, ask func(T) (Reply, error)) (disturbed bool, _ error) {
 	answered, failed, inRow := false, false, 0
 	for _, item := range items {
