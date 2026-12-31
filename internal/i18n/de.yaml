@@ -31,6 +31,7 @@ entry.sources.links: "Jede Quelle hier steht auch als Link im Eintrag. Entferne 
 entry.send.about: "Der Weg über MusicBrainz und Harmony"
 entry.send.more: "Kontor füllt das Formular mit den gespeicherten Angaben aus. Nach dem Absenden führt MusicBrainz hierher zurück."
 vgmdb.about: "Warum ein Lesezeichen"
+shelf.years: "%ser"
 shelf.label: Alben je Jahrzehnt
 shelf.tint: Färben nach
 shelf.decade: "%s: %s Alben zeigen"
@@ -112,6 +113,7 @@ stats.unknown: unbekannt
 stats.tip: "%s Alben (%s %%)"
 stats.month: "%s Alben"
 stats.undated: "Ohne Aufnahmedatum: %s Alben"
+stats.nogrowth: Im gezeigten Zeitraum kam nichts dazu.
 stats.nogenre: Kein Album nennt ein Genre.
 stats.empty: Hier erscheinen deine Alben, sobald das erste eingelagert oder eingelesen ist.
 sort.added: Neu eingelagert
@@ -475,7 +477,7 @@ watch.hide: Ausblenden
 watch.more: "Weitere: %s"
 watch.asked: "gefragt am %s"
 watch.load: Diskografie laden
-watch.have: "vorhanden %s von %s"
+watch.have: "%s von %s vorhanden"
 watch.noreleases: MusicBrainz kennt hier keine Veröffentlichung.
 watch.here: vorhanden
 watch.lacks: fehlt

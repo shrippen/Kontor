@@ -31,7 +31,7 @@
 {{define "news-wall"}}{{$l := index . 0}}{{with index . 1}}{{$list := .}}<div class="cover-wall has-two-lines news-wall">{{range .Rows}}<div class="cover-cell" id="{{.Group.ID}}">
   <a class="cover" href="{{mbURL "release-group" .Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<b>{{.Group.Title}}</b><small>{{people .Artists}}</small>{{range .Through}}<small>{{.}}</small>{{end}}<small>{{kindName $l .Group.Type}}{{range .Group.Secondary}} · {{kindName $l .}}{{end}} · {{day $l .Group.FirstDate}}</small></a>
   {{if .Got}}{{template "got" (list $l .Got)}}{{end}}<div class="btn-row">{{if and $list.CanFetch (or (not .Got) (eq .Got "failed")) -}}
-    {{template "release-act" (list $l "btn-accent" "watch.fetch" .Group.Title (print "/kuenstler/" .By.ID "/holen" $list.At) (list "werk" .Group.ID) (list "liste" $list.View)) -}}
+    {{template "release-act" (list $l "btn-outline" "watch.fetch" .Group.Title (print "/kuenstler/" .By.ID "/holen" $list.At) (list "werk" .Group.ID) (list "liste" $list.View)) -}}
   {{end -}}
   {{template "release-act" (list $l "btn-quiet" "watch.hide" .Group.Title "/kuenstler/ausblenden" (list "id" .Group.ID) (list "liste" $list.View)) -}}
   </div></div>{{end}}</div>
@@ -133,3 +133,6 @@
 
 {{/* words are lines of lyrics; a line with a time is a button that plays from it: (sungLines of web/album.go). */}}
 {{define "words"}}{{$at := .At}}<div class="lyrics">{{range .Lines}}{{if and .At (ge $at 0)}}<button type="button" data-cue="{{.At}}" data-track="{{$at}}"><span class="num">{{.Time}}</span><span>{{.Text}}</span></button>{{else}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}{{end}}</div>{{end}}
+
+{{/* disc-head is the row above the tracks of a disc: (language, disc, columns). */}}
+{{define "disc-head"}}{{$l := index . 0}}{{$columns := index . 2}}{{with index . 1}}{{if .Number}}<tr class="group-row"><td colspan="{{$columns}}">{{t $l "pictures.disc" (str .Number)}}{{with .Name}} · {{.}}{{end}}</td></tr>{{end}}{{end}}{{end}}

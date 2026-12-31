@@ -13,6 +13,9 @@ Text ihres Releases auf Gitea und GitHub.
 - With a token that may write, the API can watch an artist and hide a suggestion.
 
 #### Fixed
+- Albums of several discs list their tracks under a head for each disc, with its name if it has one, instead of numbers like “2.1”.
+- Tidier pages: heads of number columns match the others, numbers no longer take a third of a table, rows with a play button are level, headings keep clear of the text above, and each section has one yellow button.
+- “Statistics” shows no empty chart when no album has a date added.
 - Changed MusicBrainz entries, New and Announced releases, foreign files and empty folders: lists longer than 200 are now paged; the rest could not be reached.
 - Audiobooks: Kontor reads the subtitle other programs write into M4A/M4B files (`©st3`), and removes it when it writes or empties the subtitle.
 - With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
@@ -51,6 +54,9 @@ Text ihres Releases auf Gitea und GitHub.
 - Mit einem Token, das schreiben darf, kann die API einen Künstler beobachten und einen Vorschlag ausblenden.
 
 #### Behoben
+- Alben mit mehreren CDs zeigen ihre Titel unter einer Überschrift je CD, mit deren Namen, wenn sie einen hat, statt mit Nummern wie „2.1“.
+- Aufgeräumtere Seiten: Köpfe von Zahlenspalten passen zu den anderen, Nummern nehmen nicht mehr ein Drittel der Tabelle ein, Zeilen mit Abspielknopf stehen gerade, Überschriften halten Abstand, und jeder Abschnitt hat einen gelben Knopf.
+- „Auswertung“ zeigt kein leeres Diagramm mehr, wenn kein Album ein Aufnahmedatum hat.
 - Geänderte MusicBrainz-Einträge, „Neues“ und „Angekündigt“, fremde Dateien und leere Ordner: Listen mit mehr als 200 Einträgen blättern jetzt; der Rest war nicht erreichbar.
 - Hörbücher: Kontor liest den Untertitel, den andere Programme in M4A/M4B-Dateien schreiben (`©st3`), und entfernt ihn, wenn es den Untertitel schreibt oder leert.
 - Mit `read_only: true` bieten die Seiten nicht mehr an, Alben umzuziehen, Liedtexte zu schreiben oder eine Vorschau zu erstellen; Kontor würde das ablehnen.

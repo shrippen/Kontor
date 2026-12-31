@@ -96,8 +96,8 @@
 {{if .Parts}}<details class="fold"><summary>{{many $l "arrival.audio" (len .Parts)}}</summary>
   <h2 class="h-label">{{t $l "arrival.parts"}}</h2>
   {{if not .Problem}}<p class="sub">{{if .Joins}}{{t $l "arrival.joins"}}{{else}}{{t $l "arrival.asis"}}{{end}}</p>{{end}}
-  <div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th></tr></thead><tbody>
-  {{range $i, $f := .Parts}}<tr><td class="num">{{add $i 1}}</td><td>{{$f.Name}}{{if $f.Problem}} <span class="pill" data-state="bad">{{t $l "album.broken"}}</span>{{end}}</td><td class="num">{{size $l $f.Size}}</td></tr>{{end}}
+  <div class="table-wrap"><table class="table"><thead><tr><th class="num is-tight">{{t $l "col.no"}}</th><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th></tr></thead><tbody>
+  {{range $i, $f := .Parts}}<tr><td class="num is-tight">{{add $i 1}}</td><td>{{$f.Name}}{{if $f.Problem}} <span class="pill" data-state="bad">{{t $l "album.broken"}}</span>{{end}}</td><td class="num">{{size $l $f.Size}}</td></tr>{{end}}
   </tbody></table></div></details>{{end}}
 {{if .Audio}}{{template "loader" (list $l (arrivalListURL .Folder) "player.chapters")}}{{end}}
 {{if or .Chapters .Chosen}}<section>

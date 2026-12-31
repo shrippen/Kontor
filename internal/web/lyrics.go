@@ -59,6 +59,7 @@ type lyricsData struct {
 	lyrics.Page
 	Found    []lyrics.Row // with a text to say yes to
 	Search   bool         // some track can be searched
+	Heads    []disc       // per row the disc that begins with it
 	Unticked bool         // the yes came without a tick
 }
 
@@ -69,12 +70,15 @@ func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := lyricsData{Page: page, Unticked: r.URL.Query().Has(noneKey)}
-	for _, row := range page.Rows {
+	tracks := make([]model.TrackRow, len(page.Rows))
+	for i, row := range page.Rows {
+		tracks[i] = row.Track
 		if row.Found != nil && row.Found.Lyric.Text != "" {
 			data.Found = append(data.Found, row)
 		}
 		data.Search = data.Search || searchable(row)
 	}
+	data.Heads = discHeads(tracks)
 	s.render(w, r, "liedtexte", "lyrics.title", data)
 }
 

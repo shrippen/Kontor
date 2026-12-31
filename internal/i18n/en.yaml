@@ -31,6 +31,7 @@ entry.sources.links: "Each source here is also a link in the entry. Remove one t
 entry.send.about: "The way through MusicBrainz and Harmony"
 entry.send.more: "Kontor fills in the form with the saved details. After you submit it, MusicBrainz leads back here."
 vgmdb.about: "Why a bookmarklet"
+shelf.years: "%ss"
 shelf.label: Albums by decade
 shelf.tint: Colour by
 shelf.decade: "%s: show %s albums"
@@ -112,6 +113,7 @@ stats.unknown: unknown
 stats.tip: "%s albums (%s %%)"
 stats.month: "%s albums"
 stats.undated: "Without a date added: %s albums"
+stats.nogrowth: Nothing was added in the months shown.
 stats.nogenre: No album names a genre.
 stats.empty: Your albums show up here as soon as the first one is stored or read.
 sort.added: Newly added

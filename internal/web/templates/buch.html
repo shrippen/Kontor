@@ -33,6 +33,6 @@
 {{end}}{{end}}
 
 {{/* chapters is the table of the chapters: (language, rows). */}}
-{{define "chapters"}}{{$l := index . 0}}<div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "book.chapter"}}</th><th class="num">{{t $l "book.start"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead><tbody>
-  {{range $i, $c := index . 1}}<tr><td class="num">{{add $i 1}}</td><td>{{$c.Title}}</td><td class="num">{{clock $c.Start}}</td><td class="num">{{clock $c.Length}}</td></tr>{{end}}
+{{define "chapters"}}{{$l := index . 0}}<div class="table-wrap"><table class="table"><thead><tr><th class="num is-tight">{{t $l "col.no"}}</th><th>{{t $l "book.chapter"}}</th><th class="num">{{t $l "book.start"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead><tbody>
+  {{range $i, $c := index . 1}}<tr><td class="num is-tight">{{add $i 1}}</td><td>{{$c.Title}}</td><td class="num">{{clock $c.Start}}</td><td class="num">{{clock $c.Length}}</td></tr>{{end}}
   </tbody></table></div>{{end}}

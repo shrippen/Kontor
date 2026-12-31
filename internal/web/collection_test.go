@@ -235,3 +235,36 @@ func TestFiltersFold(t *testing.T) {
 		t.Errorf("no %q", want)
 	}
 }
+
+// Each CD of an album has a head of its own, with its name if it has one; the
+// tracks keep the number they have on it. An album of one CD needs none.
+func TestAlbumDiscs(t *testing.T) {
+	first, second := track(1, "Tide", "Ann", nil), track(1, "Ebb", "Ann", model.Tags{model.TagDiscSubtitle: {"Low <Water>"}})
+	first.Disc, second.Disc, second.Name = 1, 2, "201.flac"
+	for _, page := range []string{"/album/Ann/Fog", "/liedtexte/Ann/Fog"} {
+		body := holds(t, albumOf(t, "Ann", first, second), page, "CD 1</td>", "CD 2 · Low &lt;Water&gt;</td>", "!2.1")
+		inOrder(t, body, "CD 1</td>", "Tide", "CD 2 ·", "Ebb")
+		holds(t, albumOf(t, "Ann", first), page, "Tide", "!CD 1")
+	}
+}
+
+// The type of an album is said as a reader would, not as the tag has it.
+func TestAlbumType(t *testing.T) {
+	for tag, want := range map[string]string{"album": "Album ·", "album; live": "Album · Live ·", "ep": "EP ·", "odd <one>": "odd &lt;one&gt; ·"} {
+		if got := kindOf(t, tag); !strings.Contains(got, want) {
+			t.Errorf("%q: no %q", tag, want)
+		}
+	}
+}
+
+// kindOf is the page of an album whose tags name this type.
+func kindOf(t *testing.T, tag string) string {
+	t.Helper()
+	d := testkit.Database(t)
+	entry := model.Entry{Album: model.Album{Folder: "Ann/Fog", Title: "Fog", Type: tag}, Tracks: []model.TrackRow{track(1, "Tide", "Ann", nil)}}
+	if err := repos.NewAlbums(d).Put([]model.Entry{entry}); err != nil {
+		t.Fatal(err)
+	}
+	_, body := get(t, serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t))), "/album/Ann/Fog", "de")
+	return body
+}

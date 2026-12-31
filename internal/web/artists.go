@@ -9,6 +9,7 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
+	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
 )
 
@@ -333,6 +334,25 @@ func kindName(lang i18n.Lang, kind string) string {
 		key := "watch.kind." + part
 		if name := i18n.T(lang, key); name != key {
 			parts[i] = name
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+// typeKinds are the kinds MusicBrainz has, as the texts are named.
+var typeKinds = slices.Concat(waiting.Kinds, waiting.Secondary)
+
+// typeName writes the type of an album as its tag has it, "album; live", as
+// "Album · Live"; a word without a text stays.
+func typeName(lang i18n.Lang, tag string) string {
+	parts := strings.Split(tag, ";")
+	for i, part := range parts {
+		part = strings.TrimSpace(part)
+		parts[i] = part
+		for _, kind := range typeKinds {
+			if strings.EqualFold(kind, part) {
+				parts[i] = kindName(lang, kind)
+			}
 		}
 	}
 	return strings.Join(parts, " · ")

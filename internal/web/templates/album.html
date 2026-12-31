@@ -3,7 +3,7 @@
   <div class="hero-glow" aria-hidden="true">{{template "art" .Art}}</div>
   <div class="hero-body">{{template "art" .Art}}
     <div><h1>{{$a.Title}}</h1><p>{{if .Artist}}<a href="/kuenstler/{{.Artist}}">{{$a.Artist}}</a>{{else}}{{$a.Artist}}{{end}}</p>
-    <p class="num">{{if $a.Year}}{{$a.Year}} · {{end}}{{if $a.Type}}{{$a.Type}} · {{end}}{{t $l "album.tracks" (str $a.Tracks)}} · {{clock $a.Length}} · {{format $l $a.Codec}}</p>
+    <p class="num">{{if $a.Year}}{{$a.Year}} · {{end}}{{with $a.Type}}{{typeName $l .}} · {{end}}{{t $l "album.tracks" (str $a.Tracks)}} · {{clock $a.Length}} · {{format $l $a.Codec}}</p>
     {{if $a.Label}}<p>{{$a.Label}}{{if $a.Country}} · {{$a.Country}}{{end}}</p>{{end}}
     <div class="btn-row">{{if .Queue.JSON -}}
       <button type="button" class="btn btn-accent btn-sm" data-queue="{{.Queue.JSON}}" hidden>{{t $l "album.play"}}</button>{{end -}}
@@ -26,8 +26,8 @@
   <div class="tabs" role="tablist">{{range .Tabs}}<a role="tab" href="?reiter={{.}}&amp;titel={{$.Data.Track}}" aria-selected="{{eq . $.Data.Tab}}">{{t $l (print "tab." .)}}</a>{{end}}</div>
 
   {{if eq .Tab "titel"}}
-  <div class="table-wrap"><table class="table"><thead><tr><th class="num">{{t $l "col.no"}}</th><th>{{t $l "col.title"}}</th>{{if .Mixed}}<th>{{t $l "col.artist"}}</th>{{end}}<th>{{t $l "wall.words"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead><tbody>
-  {{range $i, $tr := .Entry.Tracks}}<tr><td class="num"><span data-number>{{if gt $tr.Disc 1}}{{$tr.Disc}}.{{end}}{{$tr.Number}}</span>{{if not $tr.Problem}}{{$at := index $.Data.Queue.At $i -}}
+  <div class="table-wrap"><table class="table"><thead><tr><th class="num is-tight">{{t $l "col.no"}}</th><th>{{t $l "col.title"}}</th>{{if .Mixed}}<th>{{t $l "col.artist"}}</th>{{end}}<th>{{t $l "wall.words"}}</th><th class="num">{{t $l "col.length"}}</th></tr></thead><tbody>
+  {{range $i, $tr := .Entry.Tracks}}{{template "disc-head" (list $l (index $.Data.Heads $i) (or (and $.Data.Mixed 5) 4))}}<tr><td class="num is-tight"><span data-number>{{$tr.Number}}</span>{{if not $tr.Problem}}{{$at := index $.Data.Queue.At $i -}}
     {{if ge $at 0 -}}
     <button type="button" class="btn btn-quiet btn-sm btn-icon" data-play="{{$at}}" data-title="{{or $tr.Title $tr.Name}}"
     aria-label="{{t $l "player.play.of" (or $tr.Title $tr.Name)}}" hidden><span class="media-icon" data-icon="play"></span><span class="media-icon" data-icon="pause" hidden></span></button>{{end}}{{end -}}
