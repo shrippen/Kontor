@@ -88,7 +88,7 @@ func TestDiscoverPage(t *testing.T) {
 	}
 
 	holds(t, w, "/entdecken", "Bo &lt;b&gt;", `href="/kuenstler/`+boID+`"`, "ähnlich wie Ann, Cy und Di", "Beobachten",
-		"Nameless &amp; Co", `action="/kuenstler/suchen"`, "Old &lt;Fog&gt;", `href="/kuenstler/`+annID+`?ansicht=fehlt"`,
+		"Nameless &amp; Co", `action="/kuenstler/suchen"`, "Old &lt;Fog&gt;", `href="/kuenstler/`+annID+`?ansicht=fehlt#fehlt"`,
 		"!<b>Bo", `!action="/kuenstler/`+annID+`/holen"`)
 	if _, body := get(t, w, "/entdecken", "en"); !strings.Contains(body, "similar to Ann, Cy and Di") {
 		t.Error("no English")

@@ -41,6 +41,9 @@ const DateFormat = "2006-01-02"
 // VariousArtistsID is MusicBrainz' artist for compilations.
 const VariousArtistsID = "89ad4ac3-39f7-470e-963a-56509c546377"
 
+// VariousArtists is its name, and that of the album artist of a compilation.
+const VariousArtists = "Various Artists"
+
 // WatchKind says what is watched (B-05).
 type WatchKind string
 

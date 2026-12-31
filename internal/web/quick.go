@@ -11,7 +11,6 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/books"
 	"kontor/internal/services/library"
-	"kontor/internal/services/watch"
 )
 
 // The search from anywhere (#289): a page of its own without script, and the
@@ -141,15 +140,11 @@ func albumGroup(music library.Hits, text string) quickGroup {
 	return group
 }
 
-// artistGroup leads to an artist's page, or to the wall where no ID names one.
+// artistGroup leads to the pages of artists.
 func artistGroup(music library.Hits, text string) quickGroup {
 	group := quickGroup{Key: "quick.artists", Count: music.ArtistCount}
 	for _, a := range music.Artists {
-		link := searched(wallPath, a.Name)
-		if a.ID != model.VariousArtistsID && watch.ValidID(a.ID) {
-			link = artistsPath + "/" + url.PathEscape(a.ID)
-		}
-		group.Hits = append(group.Hits, quickHit{Name: a.Name, Link: link})
+		group.Hits = append(group.Hits, quickHit{Name: a.Name, Link: artistURL(a.ID, a.Name)})
 	}
 	if group.Count > len(group.Hits) {
 		group.Rest = []quickRest{{Key: "quick.rest.artists", Link: searched(wallPath, text)}}

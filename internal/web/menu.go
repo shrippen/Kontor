@@ -32,6 +32,7 @@ var menuOf = map[string]menuEntry{
 	"regal":         menuShelf,
 	"bibliothek":    menuMusic,
 	"album":         menuMusic,
+	"kuenstler":     menuMusic,
 	"tags":          menuMusic,
 	"bilder":        menuMusic,
 	"abgleich":      menuMusic,

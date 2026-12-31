@@ -53,7 +53,7 @@ func Invented(kind model.ExampleKind) model.Tags {
 		tags[model.TagDiscTotal] = []string{"2"}
 	case model.ExampleSampler:
 		tags[model.TagAlbum] = []string{"Küstenfunk"}
-		tags[model.TagAlbumArtist] = []string{variousArtists}
+		tags[model.TagAlbumArtist] = []string{model.VariousArtists}
 		tags[model.TagReleaseType] = []string{"album", "compilation"}
 	case model.ExampleSoundtrack:
 		tags[model.TagAlbum] = []string{"Der Leuchtturm"}

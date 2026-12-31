@@ -475,6 +475,13 @@ watch.type: Type
 watch.date: Date
 watch.hide: Hide
 watch.more: "More: %s"
+artist.own: In your collection
+artist.missing: What is missing
+artist.unasked: "Kontor has not asked MusicBrainz for the albums yet. “Load discography” shows what is missing."
+artist.unknown: "The tags of these albums give no MusicBrainz number of its own for this name. Search for it there, then Kontor shows what is missing."
+artist.search: Search MusicBrainz
+artist.several: "At MusicBrainz several artists have this name:"
+artist.namesake: "%s, who made “%s”"
 watch.asked: "asked %s"
 watch.load: Load discography
 watch.have: "%s of %s in the library"

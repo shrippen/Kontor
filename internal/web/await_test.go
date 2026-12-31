@@ -31,6 +31,7 @@ func TestAwaitOnlyWhileRunning(t *testing.T) {
 		{"beobachtet", 1, watchedData{Search: watch.Search{Waiting: true}}, watchedData{}},
 		{"beobachtet", 1, watchedData{Watched: []watchedRow{{Profile: watch.Profile{Asking: true}}}}, watchedData{Watched: []watchedRow{{}}}},
 		{"diskografie", 1, discographyData{Discography: watch.Discography{Asking: true}}, discographyData{}},
+		{"kuenstler", 1, artistData{Discography: watch.Discography{ID: "a", Asking: true}}, artistData{Discography: watch.Discography{ID: "a"}}},
 		{"abgleich", 1, compareData{Comparison: library.Comparison{Waiting: true}}, compareData{}},
 		{"tags", 1, editData{Edit: library.Edit{Waiting: true}}, editData{}},
 		{"auswahltags", 1, manyFormData{Can: true, Reading: true}, manyFormData{Can: true}},

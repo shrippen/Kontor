@@ -10,8 +10,6 @@ import (
 	"kontor/internal/wrkit"
 )
 
-const variousArtists = "Various Artists"
-
 // vocabulary is what a rule may name.
 type vocabulary struct {
 	fields    map[string]func(model.Tags) string
@@ -67,7 +65,7 @@ func year(name string) func(model.Tags) string {
 
 // Various says whether an album is by many artists.
 func Various(tags model.Tags) bool {
-	return wrkit.Get(tags, "MUSICBRAINZ_ALBUMARTISTID") == model.VariousArtistsID || wrkit.Get(tags, model.TagAlbumArtist) == variousArtists
+	return wrkit.Get(tags, "MUSICBRAINZ_ALBUMARTISTID") == model.VariousArtistsID || wrkit.Get(tags, model.TagAlbumArtist) == model.VariousArtists
 }
 
 func various(tags model.Tags) string {

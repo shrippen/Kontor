@@ -86,7 +86,8 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Neues** | Erschienen und Angekündigt als Cover · Beobachtet: Suche oben, dann die Künstler, dann Vorschläge · Holen: Warteschlange, Durchgefallenes, Plugins |
 | **Entdecken** | Ähnliche Künstler als Tabelle mit Grund, „Beobachten“ und „Ausblenden“; fehlende Alben als Cover mit „Holen“; Ausgeblendetes eingeklappt |
 | **Konzerte** | Reiter unter „Entdecken“ (neben „Musik“). Tabelle nach Datum: Künstler, Saal, Stadt, Entfernung, warum, Quellen als Links; abgesagt und verschoben als Etikett; darüber Stand und Umkreis, darunter die Zahl ohne bekannten Ort |
-| **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
+| **Künstler** | Unter „Musik“: eigene Alben als Cover, Konzerte in der Nähe, dann nur, was fehlt, nach Art; „Beobachten“ und „Künstlerbild“ im Kopf. Ohne MusicBrainz-Nummer statt des Fehlenden eine Suche danach |
+| **Diskografie** | Für Labels und Reihen: Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
 | **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |
 | **Wartung** | Musik und Hörbücher gleich, oben umschaltbar. Links die Befunde mit Zahl, darunter die Werkzeuge; rechts die Alben oder Bücher des Befunds. Was Kontor aufhält, steht im Kopf beider Seiten |
 | **Gesundheit** | Unter „Wartung“: Warnungen zuerst; Sammlung je Bibliothek, Speicher je Laufwerk und je Papierkorb mit Verlauf (eine Linie, Achse und Tooltip), andere Dienste, Kontor selbst |

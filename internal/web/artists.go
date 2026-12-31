@@ -140,14 +140,13 @@ func watchKind(name string) model.WatchKind {
 	return cmp.Or(model.WatchKind(name), model.WatchArtist)
 }
 
-// discographyData is the page of an artist; Sections hides the field of that
+// discographyData is the page of a label or a series; Sections hides the field of that
 // name while only the missing show.
 type discographyData struct {
 	watch.Discography
 	Sections []model.Section
 	Looks    []look
 	Missing  bool
-	Portrait bool // the library has albums to put a picture on
 }
 
 func (s *server) artistPage(w http.ResponseWriter, r *http.Request) {
@@ -156,17 +155,14 @@ func (s *server) artistPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	if found.Kind == model.WatchArtist {
+		s.showArtist(w, r, found)
+		return
+	}
 	params := r.URL.Query()
 	data := discographyData{Discography: found, Sections: found.Sections, Looks: looks(params, "watch.all", "watch.missing", missingLook), Missing: params.Get(lookParam) == missingLook}
 	if data.Missing {
 		data.Sections = missing(found.Sections)
-	}
-	if found.Kind == model.WatchArtist {
-		data.Portrait, err = s.Library.Portrayable(found.ID)
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
 	}
 	s.render(w, r, "diskografie", "watch.title", data)
 }
@@ -316,7 +312,7 @@ func (s *server) fetchRelease(w http.ResponseWriter, r *http.Request) {
 // askReleases goes back to the artist's page, which shows how it went.
 func (s *server) askReleases(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue(idField)
-	s.goOn(w, r, artistsPath+"/"+url.PathEscape(id), s.Artists.AskReleases(id))
+	s.goOn(w, r, artistsPath+"/"+url.PathEscape(id)+missingAnchor, s.Artists.AskReleases(id))
 }
 
 func (s *server) unwatch(w http.ResponseWriter, r *http.Request) {

@@ -15,14 +15,12 @@
 {{else if not .Rows}}<div class="empty"><p>{{t $l "concerts.none" (num $l .Within)}}</p></div>
 {{else}}<div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "concerts.date"}}</th><th>{{t $l "watch.what.artist"}}</th><th>{{t $l "concerts.venue"}}</th><th>{{t $l "concerts.city"}}</th><th>{{t $l "concerts.distance"}}</th><th>{{t $l "concerts.why"}}</th><th>{{t $l "concerts.source"}}</th></tr></thead>
-  <tbody>{{range .Rows}}{{$c := .}}<tr>
-    <td data-label="{{t $l "concerts.date"}}">{{day $l .Date}}{{with .Time}} {{.}}{{end}}{{with .Status}} <span class="pill" data-state="{{if eq . "cancelled"}}bad{{else}}warn{{end}}">{{t $l (print "concerts.status." .)}}</span>{{end}}</td>
+  <tbody>{{range .Rows}}<tr>
+    {{template "concert-day" (list $l .)}}
     <td data-label="{{t $l "watch.what.artist"}}"><a href="/kuenstler/{{.Artist}}">{{.Name}}</a></td>
-    <td data-label="{{t $l "concerts.venue"}}">{{or .Venue.Name "–"}}</td>
-    <td data-label="{{t $l "concerts.city"}}">{{or .Venue.City "–"}}</td>
-    <td data-label="{{t $l "concerts.distance"}}">{{t $l "concerts.km" (num $l .Km)}}</td>
+    {{template "concert-place" (list $l .)}}
     <td data-label="{{t $l "concerts.why"}}">{{if .Watched}}{{t $l "concerts.watched"}}{{end}}{{if and .Watched .Heard}} · {{end}}{{if .Heard}}{{t $l "concerts.heard"}}{{end}}</td>
-    <td data-label="{{t $l "concerts.source"}}">{{range $i, $link := .Links}}{{if $i}} · {{end}}<a href="{{$link.URL}}" rel="noreferrer">{{t $l (print "health.service." $link.Source)}}<span class="sr-only"> {{$c.Name}} {{day $l $c.Date}}</span></a>{{end}}</td></tr>{{end}}</tbody>
+    {{template "concert-links" (list $l .)}}</tr>{{end}}</tbody>
 </table></div>
 {{template "beside-pages" (list $l .Pages)}}{{end}}
 {{with .Unplaced}}<p class="sub">{{many $l "concerts.unplaced" .}}</p>{{end}}
