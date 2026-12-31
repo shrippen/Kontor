@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -138,6 +139,77 @@ func TestPickOvertaken(t *testing.T) {
 	close(gate)
 	time.Sleep(settle)
 	b.wait(coversOn + ` === 2 && ` + barSays + `.startsWith("2 A")`)
+	b.noErrors()
+}
+
+// holdWall keeps back, or fails, the wall as it is asked for anew after two
+// picks: the third time a script gets it.
+func holdWall(server *httptest.Server, fails bool) (asked chan struct{}, release func()) {
+	inner := server.Config.Handler
+	var got atomic.Int32
+	asked, gate := make(chan struct{}), make(chan struct{})
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/bibliothek" || r.Header.Get("Sec-Fetch-Dest") != "empty" || got.Add(1) != 3 {
+			inner.ServeHTTP(w, r)
+			return
+		}
+		if fails {
+			close(asked)
+			http.Error(w, "gone", http.StatusInternalServerError)
+			return
+		}
+		late := httptest.NewRecorder()
+		inner.ServeHTTP(late, r)
+		close(asked)
+		<-gate
+		maps.Copy(w.Header(), late.Header())
+		w.WriteHeader(late.Code)
+		w.Write(late.Body.Bytes())
+	})
+	return asked, sync.OnceFunc(func() { close(gate) })
+}
+
+// Two clicks at once, and the wall asked for after them comes late or not at
+// all: what is kept shows as kept.
+func TestPickLateWall(t *testing.T) {
+	demand(t)
+	for _, fails := range []bool{false, true} {
+		server, d := wallSite(t, 12)
+		b := signedIn(t, server, "/bibliothek?auswahl=1")
+		b.focusSearch()
+		asked, release := holdWall(server, fails)
+		t.Cleanup(release)
+		b.eval(coverButtons + `.slice(0, 2).forEach((c) => c.click())`)
+		awaited(t, asked)
+		if fails {
+			b.wait(`!document.querySelector("[data-live-lost]").hidden && ` + coversOn + ` === 2`)
+			keptCount(t, d, 2)
+			continue
+		}
+		b.eval(coverButtons + `[2].click()`)
+		b.wait(barSays + `.startsWith("3 A")`)
+		release()
+		time.Sleep(settle)
+		keptCount(t, d, 3)
+		b.wait(coversOn + ` === 3 && ` + barSays + `.startsWith("3 A")`)
+		b.noErrors()
+	}
+}
+
+// What is typed before the last of the picked is gone stays the search.
+func TestPickLeavesWithText(t *testing.T) {
+	demand(t)
+	server, _ := wallSite(t, 12)
+	postLocation(t, server, "/auswahl?auswahl=1", url.Values{"wie": {"dazu"}, "album": {"A/001"}})
+	asked, release := holdFirst(t, server, isPick)
+	b := signedIn(t, server, "/bibliothek?nur=1")
+	b.focusSearch()
+	b.eval(coverButtons + `[0].click()`)
+	awaited(t, asked)
+	b.focusSearch()
+	b.typeText("alpha")
+	release()
+	b.wait(foundNow + ` === "6 Alben" && !location.search.includes("nur=") && document.querySelector("form[data-typing] input[type=search]").value === "alpha"`)
 	b.noErrors()
 }
 
