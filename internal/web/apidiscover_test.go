@@ -166,11 +166,11 @@ func TestAPIDiscoverNotAsked(t *testing.T) {
 	notAsked(artists)
 
 	postLocation(t, w, "/entdecken/suchen", nil)
-	for range 500 {
-		if read(t, w, "/api/v1/discover", secret)["searching"] == false {
-			break
+	// Long enough for a loaded machine.
+	for end := time.Now().Add(time.Minute); read(t, w, "/api/v1/discover", secret)["searching"] != false; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("still searching")
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 	notAsked(artists - perRun)
 }

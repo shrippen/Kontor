@@ -25,6 +25,8 @@ Behoben: #446
 - **Beleg:** Einziges Lesen `internal/services/discover/discover.go:128-145`; kein Lauf ohne Quellen `internal/services/discover/discover.go:88-94`; Navidrome nur bei eingeschaltetem „Entdecken“ `cmd/kontor/wireoutside.go:123-143`; Nutzung `internal/services/concerts/artists.go:59-83`; Hinweis `kontor.example.yaml:273-275`.
 
 ### 2. Lange Listen enden auf drei Seiten nach 200 Einträgen, ohne Weiterblättern.
+Behoben: #447
+
 - **Was ist:** Für lange Listen gibt es einen Baustein zum Blättern, und `ARCHITECTURE.md` schreibt ihn vor. Die geänderten MusicBrainz-Einträge, „Neues“ mit „Angekündigt“ und die Ordneransicht (fremde Dateien, leere Ordner) schneiden stattdessen nach 200 ab und nennen nur die Zahl der übrigen.
 - **Was es kostet:** An den 201. Eintrag kommt man auf diesen Seiten erst, wenn vordere erledigt oder ausgeblendet sind. Wer eine neue Liste baut, findet zwei Vorbilder.
 - **Vorschlag:** Diese Seiten auf den Baustein umstellen. Die Probeläufe der Regeln schneiden ebenso ab, dürfen aber so bleiben: Sie zeigen nur eine Vorschau.
@@ -102,6 +104,8 @@ Behoben: #446
 - **Beleg:** `internal/web/templates/album.html:8` und `:17`; Knöpfe `internal/web/templates/blocks.html:33`, `entdecken.html:31`, `diskografie.html:25`; Adressen `internal/web/inboxnext.go:70`, `internal/web/apidiscover.go:47-48`, `internal/web/templates/album.html:54` und `:61`.
 
 ### 13. Regeln in den Einstellungen lesen ist dreimal gebaut.
+Behoben: #445
+
 - **Was ist:** Pfadregeln, Tag-Regeln und Künstlernamen werden mit demselben Ablauf gelesen, der dreimal ausgeschrieben ist. Welche Ordner einer Sicherung nicht in die Quere kommen dürfen, steht in zwei Listen, und nur eine nennt den Ordner der Künstlerbilder.
 - **Was es kostet:** Ein vierter Abschnitt kopiert den Ablauf erneut. Ein neuer Ordner muss in beide Listen.
 - **Vorschlag:** Eine gemeinsame Lesefunktion und eine gemeinsame Grundliste der Ordner. Dabei klären, ob der Unterschied bei den Künstlerbildern gewollt ist.

@@ -29,7 +29,7 @@
 </table></div>{{end}}
 {{if .Unread}}<p class="sub">{{t $l "folders.unread.long"}}</p>{{else if or .Branches .Files}}{{else if .Known}}{{template "empty" (list (t $l "folders.isempty.long") "/wartung/ordner" (t $l "folders.top"))}}{{else}}{{template "unknown" $l}}{{end}}
 {{end}}
-{{if .Rest}}<p class="sub">{{t $l "watch.more" (num $l .Rest)}}</p>{{end}}
+{{template "beside-pages" (list $l .Listed)}}
 {{if eq .Show "fremde"}}{{template "know" (list $l (t $l "folders.foreign.about") (t $l "folders.foreign.hint") (t $l "folders.sub"))}}{{else}}{{template "know" (list $l (t $l "folders.about") (t $l "folders.sub"))}}{{end}}
 </div>
 {{end}}{{end}}

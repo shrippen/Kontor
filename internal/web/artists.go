@@ -238,6 +238,10 @@ func (s *server) besides(view, id string) (string, error) {
 	for i, n := range list {
 		ids[i] = n.Group.ID
 	}
+	// The page of the one it goes on at, which moves up once id is gone.
+	if at := slices.Index(ids, id); at >= 0 {
+		back += onPage("?", min(at, len(ids)-2)/newsShown)
+	}
 	return besideIn(back, ids, id), nil
 }
 
@@ -303,7 +307,7 @@ func (s *server) fetchRelease(w http.ResponseWriter, r *http.Request) {
 		back += "?" + lookParam + "=" + missingLook
 	}
 	if view := r.PostFormValue(listField); view != "" {
-		back = newsView(view)
+		back = newsView(view) + onPage("?", pageAsked(r.URL.Query()))
 	}
 	s.goOn(w, r, back+"#"+url.PathEscape(group), s.Artists.Fetch(id, group))
 }
