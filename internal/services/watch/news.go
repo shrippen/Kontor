@@ -173,12 +173,12 @@ func (s *Service) Fresh() (model.Count, error) {
 
 // news is what is new as of now by each list's own dates, to tell and fetch,
 // and what became of releases before.
-func (s *Service) news(credits []model.Credit, now time.Time) (watched []model.Watched, fresh, announced []model.News, seen map[string]model.NewsState, err error) {
+func (s *Service) news(credits []model.Credit, now time.Time) (fresh []model.News, seen map[string]model.NewsState, err error) {
 	watched, groups, seen, known, err := s.basis(credits, now)
 	if err != nil {
 		return
 	}
-	fresh, announced = checks.News(watched, groups, known)
+	fresh, _ = checks.News(watched, groups, known)
 	return
 }
 
