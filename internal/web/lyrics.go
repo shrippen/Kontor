@@ -218,8 +218,9 @@ func (s *server) saveText(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
+	from := s.heldIn(folder, "", model.HintNoLyrics)
 	err := s.Lyrics.AskSave(folder, r.PostForm.Get(fileField), r.PostForm.Get(stampField), r.PostForm.Get("text"))
-	s.toLyrics(w, r, folder, err)
+	s.goOn(w, r, withFinding(lyricsURL(folder), from), err)
 }
 
 // plainData is a page of the plain lyrics with the ways to those beside it.

@@ -1,6 +1,6 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}{{$f := .Form}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "edit.title"}}</h1>
-<p class="sub"><a href="{{albumURL .Album.Folder}}?reiter=tags">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a> · <a href="{{compareURL .Album.Folder}}">{{t $l "compare.title"}}</a></p></div></div>
+<p class="sub"><a href="{{albumURL .Album.Folder}}?reiter=tags">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a> · <a href="{{withFinding (compareURL .Album.Folder) .From}}">{{t $l "compare.title"}}</a></p></div></div>
 <div class="stack">
 {{template "care-next" (list $l .Care)}}
 {{if .Same}}<p class="callout">{{t $l "edit.same"}}</p>{{end}}
@@ -20,7 +20,7 @@
 <p class="sub">{{t $l "edit.originals" (num $l .Edit.Originals)}} {{t $l "edit.undo"}}</p>
 <form class="btn-row" method="post" action="/tags-schreiben/{{path .Album.Folder}}"><input type="hidden" name="change" value="{{.Edit.Planned}}">{{with .From}}<input type="hidden" name="fund" value="{{.}}">{{end}}
   <button class="btn btn-accent btn-sm">{{t $l "edit.write"}}</button>
-  <a class="btn btn-outline btn-sm" href="{{editURL .Album.Folder}}?neu">{{t $l "edit.again"}}</a></form>
+  <a class="btn btn-outline btn-sm" href="{{withFinding (print (editURL .Album.Folder) "?neu") .From}}">{{t $l "edit.again"}}</a></form>
 {{else}}
 <p class="sub">{{t $l "edit.hint"}}</p>
 {{template "know" (list $l (t $l "edit.about") (t $l "edit.more.values") (t $l "edit.more.empty"))}}

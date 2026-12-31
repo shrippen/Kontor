@@ -30,7 +30,7 @@
       <td class="now" data-label="{{t $l "edit.will"}}">{{if .Will}}{{.Will}}{{else}}<span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span>{{end}}</td>
       <td>{{if .First}}{{template "compare-guard" (list $l .Tag .Kept $guard)}}{{end}}</td></tr>{{end}}</tbody>
   </table></div>
-  {{if and .Can $.Data.Pickable}}<div class="btn-row"><button class="btn btn-accent">{{t $l "edit.ask"}}</button></div>{{end}}
+  {{if and .Can $.Data.Pickable}}<div class="btn-row"><button class="btn {{if and $.Data.Care $.Data.Care.Done}}btn-outline{{else}}btn-accent{{end}}">{{t $l "edit.ask"}}</button></div>{{end}}
 </form>
 {{else}}<p class="callout">{{t $l "compare.alike"}}</p>{{end}}
 {{if .Same}}<details class="fold"><summary>{{t $l "compare.same" (num $l (len .Same))}}</summary><ul class="reasons">{{range .Same}}<li>{{tagLabel $l .Tag}} {{template "compare-guard" (list $l .Tag .Kept $guard)}}</li>{{end}}</ul></details>{{end}}
@@ -38,7 +38,7 @@
 <details class="fold"{{if .Unfit}} open{{end}}><summary>{{t $l "compare.other"}}</summary><div class="body">{{template "compare-other" (list $l $fetch)}}</div></details>
 {{else}}
 <p class="sub">{{t $l "compare.hint"}}</p>
-{{if .Album.ReleaseID}}<form class="btn-row" method="post" action="{{$fetch}}"><button class="btn btn-accent">{{t $l "compare.ask"}}</button></form>
+{{if .Album.ReleaseID}}<form class="btn-row" method="post" action="{{$fetch}}"><button class="btn {{if and $.Data.Care $.Data.Care.Done}}btn-outline{{else}}btn-accent{{end}}">{{t $l "compare.ask"}}</button></form>
 <details class="fold"><summary>{{t $l "compare.other"}}</summary><div class="body">{{template "compare-other" (list $l $fetch)}}</div></details>
 {{else}}<p>{{t $l "compare.noid"}}</p>{{template "compare-other" (list $l $fetch)}}{{end}}
 {{end}}

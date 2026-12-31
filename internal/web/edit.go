@@ -121,7 +121,7 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 		err = nil // written by a first click, or outdated: the page shows where it stands
 	}
 	if errors.Is(err, library.ErrSharedValue) {
-		http.Redirect(w, r, editURL(folder)+"?"+sharedKey, http.StatusSeeOther)
+		http.Redirect(w, r, withFinding(editURL(folder)+"?"+sharedKey, from), http.StatusSeeOther)
 		return
 	}
 	s.goOn(w, r, withFinding(editURL(folder), from), err)

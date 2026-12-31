@@ -106,7 +106,6 @@ func TestUpkeepActEnding(t *testing.T) {
 	}
 }
 
-// Loudness of one album is asked right in the list.
 // One run measures at a time: a button per album would drop the one before.
 func TestUpkeepActLoudness(t *testing.T) {
 	server, _ := loudSite(t)
