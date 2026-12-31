@@ -56,7 +56,7 @@ type Task struct {
 // AskTasks queues a run of tasks whose preview another page showed. It takes
 // the place of a preview that waits here.
 func (s *Service) AskTasks(why Purpose, tasks []Task) error {
-	if !s.canRun() {
+	if !s.CanRun() {
 		return library.ErrReadOnly
 	}
 	m := s.many
@@ -98,7 +98,7 @@ func (s *Service) AskRun(id int64) error { return s.askShown(id, everyAlbum) }
 func (s *Service) AskSample(id int64) error { return s.askShown(id, sampleOnly) }
 
 func (s *Service) askShown(id int64, how share) error {
-	if !s.canRun() {
+	if !s.CanRun() {
 		return library.ErrReadOnly
 	}
 	m := s.many
@@ -144,7 +144,7 @@ func (s *Service) startAlbums(p toWrite, run int64) error {
 }
 
 // CanBack says whether a run can be taken back now.
-func (s *Service) CanBack() bool { return s.canRun() && !s.many.queue.Busy(askRun, "") }
+func (s *Service) CanBack() bool { return s.CanRun() && !s.many.queue.Busy(askRun, "") }
 
 // Stands returns the changes of a run that can be taken back, newest first.
 func (s *Service) Stands(run int64) ([]model.Change, error) {
@@ -233,7 +233,7 @@ func (s *Service) Newer(changes []model.Change) (int64, error) { return s.many.l
 // NoBack says why a run has nothing to take back.
 func (s *Service) NoBack() error {
 	switch {
-	case !s.canRun():
+	case !s.CanRun():
 		return library.ErrReadOnly
 	case !s.CanBack():
 		return ErrBusy

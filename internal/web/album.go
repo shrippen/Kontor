@@ -107,7 +107,7 @@ func (s *server) album(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Better = s.Fetch.CanImprove(entry)
 	data.Loud = s.AlbumCare.CanLoud()
-	data.Move = s.AlbumCare.CanBack()
+	data.Move = s.AlbumCare.CanRun()
 	track, _ := strconv.Atoi(params.Get("titel"))
 	if track < 0 || track >= len(entry.Tracks) {
 		track = 0

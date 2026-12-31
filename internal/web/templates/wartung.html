@@ -35,8 +35,8 @@
   <details class="fold"><summary>{{t $l "care.explain"}}</summary><p>{{t $l (print "hint." .Kind ".text")}}</p></details>
   {{if and (not .CanLoud) (eq .Kind "loudness")}}<p class="callout" role="status">{{t $l "loud.off"}}</p>{{end}}
   {{if and .CanLoud (eq .Kind "loudness")}}<form class="btn-row" method="post" action="/wartung/lautheit"><input type="hidden" name="alle" value="1"><button class="btn btn-accent btn-sm">{{t $l "loud.all"}}</button></form>{{end}}
-    {{$folders := or (eq .Kind "case") (eq .Kind "folder") (eq .Kind "rule")}}{{$rule := eq .Kind "rule"}}{{$twin := or (eq .Kind "twin") (eq .Kind "clash")}}{{$compare := and (eq .Kind "twin") .CanRun}}{{$move := and $folders .CanRun}}
-  {{if $move}}<form class="stack" method="post" action="/umzug">{{else if $folders}}<p class="callout" role="status">{{t $l "edit.off"}}</p>{{end}}
+    {{$folders := or (eq .Kind "case") (eq .Kind "folder") (eq .Kind "rule")}}{{$rule := eq .Kind "rule"}}{{$twin := or (eq .Kind "twin") (eq .Kind "clash")}}{{$compare := and (eq .Kind "twin") .CanTwice}}{{$move := and $folders .CanMove}}
+  {{if $move}}<form class="stack" method="post" action="/umzug">{{else if $folders}}<p class="callout" role="status">{{t $l "move.off"}}</p>{{end}}
   <div class="table-wrap"><table class="table cards-sm">
   {{if eq .Kind "bare"}}
     <thead><tr><th>{{t $l "upkeep.is"}}</th><th>{{t $l "upkeep.files"}}</th></tr></thead>

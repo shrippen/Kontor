@@ -1956,6 +1956,7 @@ doubles.sub: "The first half minute is compared, at a similar length, across for
 doubles.local: "Nothing leaves this machine."
 move.title: Move
 move.show: See the move
+move.off: "Moving is not possible now: the read-only switch is on, or Kontor is still starting."
 move.ticked: See the ticked
 move.kind: See all of this kind
 move.rules: You can move albums that do not follow the path rules.

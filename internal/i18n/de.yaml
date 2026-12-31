@@ -1956,6 +1956,7 @@ doubles.sub: "Verglichen wird die erste halbe Minute, bei ähnlicher Länge, auc
 doubles.local: "Alles bleibt auf diesem Rechner."
 move.title: Umziehen
 move.show: Umzug ansehen
+move.off: "Umziehen ist gerade nicht möglich: Der Nur-Lesen-Schalter ist an, oder Kontor startet noch."
 move.ticked: Gewählte ansehen
 move.kind: Alle dieser Art ansehen
 move.rules: Alben, die nicht den Pfadregeln folgen, kannst du umziehen.

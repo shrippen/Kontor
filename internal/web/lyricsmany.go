@@ -49,7 +49,7 @@ func (s *server) manyWordsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := manyWordsData{Count: len(picked), Can: s.AlbumCare.CanBack()}
+	data := manyWordsData{Count: len(picked), Can: s.AlbumCare.CanRun()}
 	if data.Many, err = s.Lyrics.Many(); err != nil {
 		s.fail(w, r, err)
 		return

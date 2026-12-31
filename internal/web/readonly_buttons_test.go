@@ -17,7 +17,7 @@ import (
 
 // moveSite serves an album with a move left over, its runs served or not, as
 // read-only they are not.
-func moveSite(t *testing.T, mode writing) *httptest.Server {
+func moveSite(t *testing.T, mode writing) (*httptest.Server, *jobs.Queue) {
 	t.Helper()
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	testkit.Audio(t, folders[model.RootLibrary]+"/Ann/Fog/01.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}})
@@ -34,7 +34,7 @@ func moveSite(t *testing.T, mode writing) *httptest.Server {
 		serveRuns(t, runs)
 	}
 	post(t, server, "/auswahl", url.Values{"album": {"Ann/Fog"}, "wie": {"dazu"}}, "same-origin")
-	return server
+	return server, runs
 }
 
 // serveRuns works off the runs over many albums, as when writing is allowed.
@@ -66,7 +66,7 @@ func TestReadOnlyNoMove(t *testing.T) {
 		"/durchgang":            {`action="/umzug/weiter"`, `action="/umzug/verwerfen"`},
 	}
 	for mode, want := range map[writing]bool{readOnly: false, readWrite: true} {
-		server := moveSite(t, mode)
+		server, _ := moveSite(t, mode)
 		for path, forms := range pages {
 			body := page(t, server, path)
 			for _, form := range forms {
@@ -75,6 +75,29 @@ func TestReadOnlyNoMove(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// While a run goes on no page says that the switch is on.
+func TestRunningNotReadOnly(t *testing.T) {
+	server, runs := moveSite(t, readWrite)
+	wait := func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
+	if err := runs.Add(jobs.Job{Kind: "library.many.run", Run: wait}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/album/Ann/Fog", "/bibliothek?auswahl=1", "/wartung?art=folder", "/wartung/regeln"} {
+		body := page(t, server, path)
+		if strings.Contains(body, "Nur-Lesen-Schalter ist an") || !strings.Contains(body, `action="/umzug"`) {
+			t.Errorf("%s: no move, or called read-only", path)
+		}
+	}
+}
+
+// Read-only the rules can still be tried: only the move is refused.
+func TestReadOnlyRulesSay(t *testing.T) {
+	server, _ := moveSite(t, readOnly)
+	if body := page(t, server, "/wartung/regeln"); !strings.Contains(body, "Umziehen ist gerade nicht möglich") {
+		t.Error("the page does not say what is refused")
 	}
 }
 

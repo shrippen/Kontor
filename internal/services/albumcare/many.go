@@ -153,8 +153,9 @@ func (s *Service) UseRuns(log *repos.Changes, queue *jobs.Queue) {
 	jobs.ResumeData(queue, askRun, s.comeBack)
 }
 
-// canRun says whether files may be written now.
-func (s *Service) canRun() bool {
+// CanRun says whether files may be written now, if by a run that waits for
+// none: while one goes on, a further one is ErrBusy.
+func (s *Service) CanRun() bool {
 	return s.many != nil && s.many.queue.Serving() && s.edits.queue != nil
 }
 
@@ -220,7 +221,7 @@ func (s *Service) askPreview(why Purpose, folders []string, wish wishes) error {
 
 // ask queues working out a preview.
 func (s *Service) ask(why Purpose, work func(context.Context) (Many, error)) error {
-	if !s.canRun() {
+	if !s.CanRun() {
 		return library.ErrReadOnly
 	}
 	m := s.many

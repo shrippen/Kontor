@@ -62,7 +62,7 @@ func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 // renderRules shows the page of the rules of the music, with the move where
 // albums can be moved.
 func (s *server) renderRules(w http.ResponseWriter, r *http.Request, data rulesData) {
-	data.Move = s.AlbumCare.CanBack()
+	data.Move = s.AlbumCare.CanRun()
 	s.render(w, r, "regeln", "rules.title", data)
 }
 

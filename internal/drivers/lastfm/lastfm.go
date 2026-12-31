@@ -177,7 +177,7 @@ func parse(data []byte, status int, into any) (known bool, err error) {
 		return false, nil
 	case failed.Error == codeNoAccess:
 		return false, model.ErrProRequired
-	case refusesKey(failed.Error, status):
+	case refusesKey(failed.Error):
 		return false, model.ErrKeyRefused
 	case failed.Error == codeTooMany:
 		return false, errBusy
@@ -191,11 +191,7 @@ func parse(data []byte, status int, into any) (known bool, err error) {
 	return true, json.Unmarshal(data, into)
 }
 
-// refusesKey: by the code, or by the status alone where there is none.
-func refusesKey(code, status int) bool {
-	switch code {
-	case codeAuthFailed, codeInvalidKey, codeSuspendedKey:
-		return true
-	}
-	return code == 0 && (status == http.StatusUnauthorized || status == http.StatusForbidden)
+// refusesKey goes by the code alone: a bare 403 may be of a proxy between.
+func refusesKey(code int) bool {
+	return code == codeAuthFailed || code == codeInvalidKey || code == codeSuspendedKey
 }

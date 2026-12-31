@@ -217,7 +217,7 @@ func (s *Service) Unfinished() (Unfinished, error) {
 
 // AskContinue queues what is left of the move.
 func (s *Service) AskContinue() error {
-	if !s.canRun() {
+	if !s.CanRun() {
 		return library.ErrReadOnly
 	}
 	left, err := s.Unfinished()
@@ -237,7 +237,7 @@ func (s *Service) AskContinue() error {
 // DropUnfinished forgets what is left of the move; what moved stays in the
 // history.
 func (s *Service) DropUnfinished() error {
-	if !s.canRun() {
+	if !s.CanRun() {
 		return library.ErrReadOnly
 	}
 	left, err := s.Unfinished()
