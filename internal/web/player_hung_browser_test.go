@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -26,12 +27,12 @@ func hangOn(t *testing.T, server *httptest.Server, hung func(*http.Request) bool
 
 // noteWait cuts the limit of an asking short and notes it, so that a test does
 // not wait for it.
-const noteWait = `const real = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => { window.limit = ms; return real(500); }`
+const noteWait = `window.limits = []; const real = AbortSignal.timeout.bind(AbortSignal); AbortSignal.timeout = (ms) => { window.limits.push(ms); return real(500); }`
 
-func (b *chromeTab) limited() {
+func (b *chromeTab) limited(ms int) {
 	b.t.Helper()
-	if got := b.eval(`window.limit`); got != float64(answerLimit) {
-		b.t.Errorf("given up after %v ms", got)
+	if b.eval(fmt.Sprintf(`window.limits.includes(%d)`, ms)) != true {
+		b.t.Errorf("given up after %v ms, not %d", b.eval(`window.limits`), ms)
 	}
 }
 
@@ -39,6 +40,9 @@ func (b *chromeTab) limited() {
 const unlisted = `document.querySelector("[data-note]").textContent === "Die Liste kam nicht. Versuch es noch einmal."`
 
 const listPath = "/ton/hoerbuch/kapitel"
+
+// listLimit is how long a list may take (player.js), in ms.
+const listLimit = 120_000
 
 // A list nobody sends is given up: the button is free again and it is said.
 func TestListHungInBrowser(t *testing.T) {
@@ -53,7 +57,7 @@ func TestListHungInBrowser(t *testing.T) {
 	b.wait(`document.querySelector("[data-load]").disabled`)
 	b.wait(`!document.querySelector("[data-load]").disabled`)
 	b.wait(unlisted)
-	b.limited()
+	b.limited(listLimit)
 	b.noErrors()
 }
 
@@ -93,7 +97,7 @@ func TestWhyHungInBrowser(t *testing.T) {
 
 	b.press("[data-sounds] [data-queue]")
 	b.wait(`document.querySelector("#player [data-status]").textContent === document.querySelector("#player").dataset.failed`)
-	b.limited()
+	b.limited(answerLimit)
 }
 
 // Firefox calls the limit that strikes after the headers "AbortError".

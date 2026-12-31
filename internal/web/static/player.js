@@ -12,6 +12,8 @@ const DRAFTS = "kontor-lyrics:"; // unsaved lyrics of liedtext.js
 const RESTART_S = 3; // "back" later than this starts the track anew
 const CUT_S = 5; // a converted track that ends this much early broke off
 const CUE_SLACK_S = 0.05; // a seek lands this close before its cue
+// The server reads the files of a list one after the other, up to 5 s each.
+const LIST_MS = 120000;
 const UNAVAILABLE = "503"; // as get() of live.js names it
 // The inside of the bar; the labels come from the frame in the page.
 const icon = (name) => `<span class="media-icon" data-icon="${name}"></span>`;
@@ -393,7 +395,7 @@ async function fetchList(from) {
   from.disabled = true;
   let text;
   try {
-    text = await (await live.get(from.dataset.load)).text();
+    text = await (await live.get(from.dataset.load, undefined, LIST_MS)).text();
   } catch (e) {
     into.textContent = note.textContent = refusal(e, live);
     return;

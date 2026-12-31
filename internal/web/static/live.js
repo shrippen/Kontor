@@ -8,8 +8,8 @@
   const GONE = new Error("gone");
 
   // get asks url. A redirect leads to the sign-in: that is no outage.
-  async function get(url, cancel) {
-    const limit = AbortSignal.timeout(ANSWER_MS);
+  async function get(url, cancel, wait = ANSWER_MS) {
+    const limit = AbortSignal.timeout(wait);
     const signal = cancel ? AbortSignal.any([cancel, limit]) : limit;
     const res = await fetch(url, { cache: "no-store", redirect: "manual", signal });
     if (res.type === "opaqueredirect" || res.status === UNAUTHORIZED) throw SIGNED_OUT;
