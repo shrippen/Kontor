@@ -73,6 +73,8 @@ Behoben: #452. Mit eigener Schleife bleiben der Abgleich mit MusicBrainz (`libra
 - **Beleg:** `internal/services/albumcare/many_run.go:313-333`, `internal/services/bookcare/fix.go` (Funktion `all`); Überspringen `internal/services/albumcare/run_kept.go` (`madeBy`, `unless`), `internal/services/bookcare/restart.go` (`unlessPut`).
 
 ### 8. Aufträge, die auf den Eingang warten, leihen sich das Innere der Wiederholungen.
+Behoben: #456
+
 - **Was ist:** Eine Vorschau, die auf MusicBrainz wartet, und ein Auftrag, der auf den nicht eingehängten Eingang wartet, sind zwei Mechanismen. Der zweite benutzt Speicher und Sperre des ersten und setzt dessen Merker „eine Wiederholung läuft“ selbst. Wie ein gespeicherter Auftrag wieder anläuft, steht dadurch zweimal da.
 - **Was es kostet:** Wer an den Wiederholungen arbeitet, muss den anderen Mechanismus kennen. Ein neues Feld am Auftrag braucht an beiden Stellen Aufmerksamkeit.
 - **Vorschlag:** Speicher und Sperre bekommen einen eigenen, neutralen Platz. Das Wiederanlaufen wird eine Funktion für Neustart und Rückkehr des Eingangs.

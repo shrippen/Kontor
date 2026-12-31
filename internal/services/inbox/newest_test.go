@@ -221,3 +221,21 @@ func TestStartDropsOutdatedRow(t *testing.T) {
 		t.Errorf("%d rows left, want that of Hail alone", n)
 	}
 }
+
+// A retry that ends while another ask comes back is not brought back by the
+// refusal of that ask: no other retry would start.
+func TestRefusedKeepsRetryEnded(t *testing.T) {
+	for name, data := range map[string]string{"a move": `{}`, "another retry": `{"try":1}`} {
+		w := parkWorld(t)
+		w.setQueued(true) // one runs
+		_, refused, err := w.revive(askMove, "auto/Fog", []byte(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.setQueued(false) // it ended
+		refused()
+		if w.isQueued() {
+			t.Errorf("%s: a retry counts as queued", name)
+		}
+	}
+}

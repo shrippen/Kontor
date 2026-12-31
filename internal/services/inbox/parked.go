@@ -2,7 +2,6 @@ package inbox
 
 import (
 	"cmp"
-	"encoding/json"
 	"log/slog"
 	"slices"
 
@@ -23,7 +22,7 @@ const awayQueue = "away"
 // park keeps a job for the return of the inbox, instead of what waited for the
 // folder.
 func (s *Service) park(kind jobs.Kind, folder string, data []byte) {
-	journal := s.journalOfRetries()
+	journal := s.backlog.rows()
 	if journal == nil {
 		return
 	}
@@ -35,8 +34,8 @@ func (s *Service) park(kind jobs.Kind, folder string, data []byte) {
 
 // parkAsk is park for an ask of one folder, unless a newer one waits.
 func (s *Service) parkAsk(a ask) {
-	s.retries.asking.Lock()
-	defer s.retries.asking.Unlock()
+	s.backlog.asking.Lock()
+	defer s.backlog.asking.Unlock()
 	if s.asksFor(a.folder) > 1 { // one is the job that failed
 		return
 	}
@@ -52,8 +51,8 @@ func (s *Service) parkAsk(a ask) {
 // parkOrder is park for the albums of an order, but for the folders a newer ask
 // waits for.
 func (s *Service) parkOrder(plans []Plan) {
-	s.retries.asking.Lock()
-	defer s.retries.asking.Unlock()
+	s.backlog.asking.Lock()
+	defer s.backlog.asking.Unlock()
 
 	for _, p := range plans {
 		if s.asksFor(p.Folder) > 0 {
@@ -70,7 +69,7 @@ func (s *Service) parkOrder(plans []Plan) {
 
 // parked are the rows that wait for the inbox.
 func (s *Service) parked() []model.StoredJob {
-	journal := s.journalOfRetries()
+	journal := s.backlog.rows()
 	if journal == nil {
 		return nil
 	}
@@ -96,7 +95,7 @@ func (s *Service) unpark(folder string) {
 }
 
 func (s *Service) dropParked(seq int64) {
-	if err := s.journalOfRetries().Drop(awayQueue, seq); err != nil {
+	if err := s.backlog.rows().Drop(awayQueue, seq); err != nil {
 		slog.Warn("forget a job that waited for the inbox", "err", err)
 	}
 }
@@ -107,8 +106,8 @@ func (s *Service) resumeParked() {
 	if !s.Writes() {
 		return
 	}
-	s.retries.asking.Lock()
-	defer s.retries.asking.Unlock()
+	s.backlog.asking.Lock()
+	defer s.backlog.asking.Unlock()
 
 	var order []Plan
 	var ordered []int64
@@ -135,22 +134,15 @@ func (s *Service) resumeParked() {
 
 // requeue queues the ask of a row.
 func (s *Service) requeue(row model.StoredJob) {
-	var w wish
-	if err := json.Unmarshal(row.Data, &w); err != nil {
+	job, refused, err := s.revive(jobs.Kind(row.Kind), row.Key, row.Data)
+	if err != nil {
 		slog.Warn("a job that waited for the inbox is dropped", "key", row.Key, "err", err)
 		s.dropParked(row.Seq)
 		return
 	}
-
-	// A retry counts before its job can end.
-	was := s.isQueued()
-	if w.Try > 0 {
-		s.setQueued(true)
-	}
-	a := ask{kind: jobs.Kind(row.Kind), folder: row.Key, wish: w}
-	if err := s.queue.Add(jobs.Job{Kind: a.kind, Key: a.folder, Data: row.Data, Run: s.runOf(a)}); err != nil {
-		s.setQueued(was)
-		slog.Warn("queue a job that waited for the inbox", "kind", a.kind, "key", a.folder, "err", err)
+	if err := s.queue.Add(job); err != nil {
+		refused()
+		slog.Warn("queue a job that waited for the inbox", "kind", job.Kind, "key", job.Key, "err", err)
 		return
 	}
 	s.dropParked(row.Seq)
@@ -163,8 +155,8 @@ func (s *Service) requeueOrder(plans []Plan, rows []int64) {
 	}
 	data, err := plansData(plans)
 	if err == nil {
-		name := s.orders.begin(plans, nil)
-		err = s.queue.Add(jobs.Job{Kind: askStoreAll, Key: name, Data: data, Run: s.storeAllRun(plans)})
+		name, run := s.reviveOrder(plans)
+		err = s.queue.Add(jobs.Job{Kind: askStoreAll, Key: name, Data: data, Run: run})
 		if err != nil {
 			for _, p := range plans {
 				s.orders.done(p.Folder)
