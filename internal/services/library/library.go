@@ -305,7 +305,7 @@ func (s *Service) Identify() error {
 	if err != nil {
 		return err
 	}
-	if is == repos.LibraryOther {
+	if is == repos.MarkOther {
 		return ErrNotLibrary
 	}
 	return nil

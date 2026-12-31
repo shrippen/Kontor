@@ -6,8 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"kontor/internal/files/apply"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
+	"kontor/internal/testkit"
 )
 
 // keeping is the program as it starts, its queues keeping their jobs in the
@@ -119,6 +121,29 @@ func TestLaneOutlivesRestart(t *testing.T) {
 	resumed(t, joins)
 	if got := w.arrival(t, to); got.Lane != lane {
 		t.Errorf("%+v", got)
+	}
+	w.noJobs(t)
+}
+
+// An import the program died during is finished by the repair at the start;
+// the kept job then finds it done and fails nothing.
+func TestStoreRepairedAtRestart(t *testing.T) {
+	w, fog := failing(t, fogSteps-1, testkit.FailCrashBefore)
+	joins, _ := w.keeping(t)
+	unbegun(t, joins, func() error { return w.AskStore(fogFolder, fog.Change.ID) })
+	dies(t, func() { _ = w.takeIn(fog, fog.Change.ID) })
+
+	w.use(novels, apply.New(w.folders[novels], apply.Writable))
+	joins, _ = w.keeping(t)
+	if err := w.changes[novels].Repair(); err != nil {
+		t.Fatal(err)
+	}
+	resumed(t, joins)
+	if err := joins.Err(askStore, fogFolder); err != nil {
+		t.Errorf("the job failed: %v", err)
+	}
+	if _, err := w.Arrival(fogFolder); !errors.Is(err, ErrNoBook) {
+		t.Errorf("still waits: %v", err)
 	}
 	w.noJobs(t)
 }

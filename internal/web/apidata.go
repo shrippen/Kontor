@@ -77,6 +77,7 @@ type apiFolder struct {
 	Warnings  []string     `json:"warnings"`
 	Searched  time.Time    `json:"searched,omitzero"`
 	Next      time.Time    `json:"next_search,omitzero"`
+	Retry     time.Time    `json:"next_preview,omitzero"`
 	Releases  []apiRelease `json:"releases"`
 }
 
@@ -199,6 +200,9 @@ func (s *server) apiInbox(w http.ResponseWriter, r *http.Request) {
 func inboxOf(r inbox.Result) apiFolder {
 	out := apiFolder{Folder: r.Folder, Match: r.Percent, Sure: r.Sure, Import: string(r.Import), Preview: r.PlanID, Queued: r.Queued,
 		Computing: r.Computing, Searching: r.Searching, Problem: r.Problem, Warnings: warningsOf(r), Searched: r.Searched, Next: r.Next, Releases: []apiRelease{}}
+	if r.Retry != nil {
+		out.Retry = r.Retry.At
+	}
 	for _, c := range r.Candidates {
 		out.Releases = append(out.Releases, apiRelease{ID: c.ReleaseID, Artist: c.Artist, Title: c.Title, Year: c.Year, Tracks: c.Tracks})
 	}

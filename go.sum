@@ -37,8 +37,8 @@ github.com/rivo/uniseg v0.1.0/go.mod h1:J6wj4VEh+S6ZtnVlnTBMWIodfgj8LQOQFoIToxlJ
 github.com/scylladb/termtables v0.0.0-20191203121021-c4c0b6d42ff4/go.mod h1:C1a7PQSMz9NShzorzCiG2fk9+xuCgLkPeCvMHYR2OWg=
 github.com/sergi/go-diff v1.4.5 h1:3LvhZn2aCAWagLwIhga3BZiEZ82j5+oQ0vKDwkhjHCI=
 github.com/sergi/go-diff v1.4.5/go.mod h1:A0bzQcvG0E7Rwjx0REVgAGH58e96+X0MeOfepqsbeW4=
-github.com/shrippen/go-taglib v0.15.2-0.20261229210237-d2609e4cda57 h1:170FlZfnCskUEwcGspbdXnvAdZay0HSyGYWu8PHDyzI=
-github.com/shrippen/go-taglib v0.15.2-0.20261229210237-d2609e4cda57/go.mod h1:+k5CamBu88xgydgNGJjugYVeafoCCswoGjpw5w5CvD4=
+github.com/shrippen/go-taglib v0.15.2-0.20261231115342-7717bf9a70e5 h1:kL6Ezzjj+jXotZGBntVJHuyy3vhq0lD/Apt5bkq3nYI=
+github.com/shrippen/go-taglib v0.15.2-0.20261231115342-7717bf9a70e5/go.mod h1:+k5CamBu88xgydgNGJjugYVeafoCCswoGjpw5w5CvD4=
 github.com/shrippen/wrtag v0.34.1-0.20261228083816-d1901f0149f3 h1:16GWMGsE54QfT4To9U00PiNIH/eniI+Z07N4T3RlqoQ=
 github.com/shrippen/wrtag v0.34.1-0.20261228083816-d1901f0149f3/go.mod h1:Pq5c6Gdw72gWRaJTAMaSq5qHWhjFaUghaXDJ1khWh7M=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=

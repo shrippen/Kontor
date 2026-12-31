@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -80,6 +82,24 @@ func TestAlbumThereAndBack(t *testing.T) {
 	}
 	if list := kontor(t, "changes"); !strings.Contains(list, "undone") || !strings.Contains(list, "undo\tapplied") {
 		t.Errorf("history:\n%s", list)
+	}
+}
+
+// A fresh install that only reads has no trash yet; a preview needs none and
+// makes none (#422).
+func TestPreviewReadOnlyNoTrash(t *testing.T) {
+	folders := testkit.Folders(t)
+	testkit.Album(t, folders, "new album", ".mp3", 2)
+	if err := os.Remove(folders[model.RootTrash]); err != nil {
+		t.Fatal(err)
+	}
+	config(t, folders, true)
+
+	if preview := kontor(t, "preview", "new album"); !strings.Contains(preview, "01.02 - old title 2.mp3") {
+		t.Errorf("preview:\n%s", preview)
+	}
+	if _, err := os.Stat(folders[model.RootTrash]); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a trash was made: %v", err)
 	}
 }
 

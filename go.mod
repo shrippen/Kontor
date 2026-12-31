@@ -37,4 +37,4 @@ require (
 
 replace go.senan.xyz/wrtag => github.com/shrippen/wrtag v0.34.1-0.20261228083816-d1901f0149f3
 
-replace go.senan.xyz/taglib => github.com/shrippen/go-taglib v0.15.2-0.20261229210237-d2609e4cda57
+replace go.senan.xyz/taglib => github.com/shrippen/go-taglib v0.15.2-0.20261231115342-7717bf9a70e5

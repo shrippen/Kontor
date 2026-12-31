@@ -24,9 +24,9 @@ func (s *Service) Present() error {
 	switch {
 	case err != nil:
 		return err
-	case is == repos.LibraryOther:
+	case is == repos.MarkOther:
 		return absent(ErrLibrary)
-	case is == repos.LibraryKnown:
+	case is == repos.MarkKnown:
 		return nil
 	}
 

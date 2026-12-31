@@ -31,6 +31,7 @@ type Result struct {
 	// was not asked; ArchiveSum names the picture it gave.
 	Archive     model.ArchiveAnswer
 	ArchiveSum  string
+	NoGenres    string          // why the preview has no genres as asking failed, or ""
 	Album       string          // which album the preview is for
 	PlanRelease string          // the release of the preview, "" for none or from own tags
 	Replaces    string          // the library folder the preview puts in the trash (E-10), or ""
@@ -49,6 +50,7 @@ type Result struct {
 	Failed      bool            // the last search failed; it is tried again
 	GivenUp     bool            // what the owner asked for was given up after restarts
 	Retry       *Retry          // the next try of a preview MusicBrainz was too busy for; nil: none
+	Reimport    *Reimport       // the next try of an import of auto that failed; nil: none
 	Importing   bool            // a pass imports it just now
 	Blocked     Block           // why it is not imported by itself, though it is in auto and sure
 	onward      bool            // without a job, Kontor gets on with it by itself
@@ -167,7 +169,7 @@ func (s *Service) resultsOf(found map[string]model.Found) ([]Result, error) {
 		out[i].short = out[i].Seen() != 0 && len(row.planned.Joins) == 0 && short(row.planned, checkOf(row.r.Candidates, out[i].release))
 	}
 	slices.SortFunc(out, func(a, b Result) int { return strings.Compare(a.Folder, b.Folder) })
-	return out, nil
+	return out, s.sayReimports(out)
 }
 
 // covered gives a row the cover kept for the files it holds.
@@ -277,7 +279,7 @@ func (s *Service) reportSaid(r *Result, planned model.Change) {
 	if report.Chosen != nil {
 		r.PlanRelease = report.Chosen.ID
 	}
-	r.Archive = report.Archive
+	r.Archive, r.NoGenres = report.Archive, report.NoGenres
 	for _, step := range planned.Steps {
 		if step.Kind == model.StepWrite && model.IsCover(step.To.Rel) {
 			r.ArchiveSum = step.FromSum

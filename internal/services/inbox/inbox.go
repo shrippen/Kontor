@@ -37,6 +37,7 @@ type Service struct {
 	dropped   sync.Map                   // folders whose kept ask was not done, see replaced
 	player    files.Converting           // nil: what browsers cannot play is not heard
 	retries   retries                    // the previews that are tried again
+	reimports sync.Map                   // failed imports a pass tries again, see reimport
 	now       func() time.Time
 	after     func(time.Duration, func()) (stop func())
 }

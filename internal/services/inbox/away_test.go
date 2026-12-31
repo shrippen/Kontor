@@ -130,3 +130,63 @@ func TestPassAwayForgetsNothing(t *testing.T) {
 		t.Errorf("still said: %s", why)
 	}
 }
+
+// unplug takes the disk of the inbox away, leaving its empty mount point, once
+// MusicBrainz is asked for path; plug brings it back.
+func (w *waitWorld) unplug(t *testing.T, path string) (plug func()) {
+	t.Helper()
+	inbox := w.folders[model.RootInbox]
+	disk := filepath.Join(t.TempDir(), "disk")
+	w.onAsk = func(asked string) {
+		if asked == path {
+			w.onAsk = nil
+			must(t, errors.Join(os.Rename(inbox, disk), os.Mkdir(inbox, 0o755)))
+		}
+	}
+	return func() { must(t, errors.Join(os.Remove(inbox), os.Rename(disk, inbox))) }
+}
+
+// A disk that goes in the middle of a pass is no album's fault (#422).
+func TestInboxGoesDuringSearch(t *testing.T) {
+	w := fogWorld(t, "preview/Fog", true)
+	// Two albums nobody has searched yet.
+	albums := []string{"preview/Gale", "preview/Hail"}
+	for _, folder := range albums {
+		name := filepath.Base(folder)
+		testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], folder, "01.flac"), model.Tags{"ALBUM": {name}, "ARTIST": {"Bob"}, "TITLE": {"One"}})
+	}
+	plug := w.unplug(t, "/release")
+
+	if err := w.Pass(context.Background(), quietNow(), OnlySearch); err == nil {
+		t.Error("no error")
+	}
+	for _, folder := range albums {
+		if problem := w.row(t, folder).Problem; problem != "" {
+			t.Errorf("%s: problem %q", folder, problem)
+		}
+	}
+	if w.Stalled() == "" || !w.unread() {
+		t.Error("nothing said, or not to be looked at again")
+	}
+
+	plug()
+	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
+	for _, folder := range albums {
+		if row := w.row(t, folder); w.Stalled() != "" || row.Folder == "" || row.Problem != "" {
+			t.Errorf("%s: after: %q %+v", folder, w.Stalled(), row)
+		}
+	}
+}
+
+// Nor one that goes while an album is taken in: its files are not there to plan.
+func TestInboxGoesDuringImport(t *testing.T) {
+	w := fogWorld(t, "auto/Fog", true)
+	row := w.row(t, "auto/Fog")
+	w.unplug(t, "")
+	w.onAsk("") // now
+
+	if err := w.importOne(context.Background(), row, foggy); err == nil {
+		t.Error("no error")
+	}
+	w.waits(t, "auto/Fog", "import", 0)
+}

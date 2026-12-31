@@ -48,6 +48,7 @@ type ask struct {
 	kind   jobs.Kind
 	folder string
 	wish
+	at *stamp // of guardedAsks of this run: the folder at the click
 }
 
 // Writes says whether albums can be stored now: the queue is served, which
@@ -183,6 +184,7 @@ func (s *Service) enqueue(a ask) error {
 		return err
 	}
 	s.unkeep(waiting)
+	s.unpark(a.folder)
 	return nil
 }
 
@@ -197,6 +199,7 @@ func (s *Service) add(a ask) error {
 	if err != nil {
 		return err
 	}
+	a.at = since
 	err = s.queue.Add(jobs.Job{Kind: a.kind, Key: a.folder, Data: data, Run: s.runOf(a)})
 	if errors.Is(err, jobs.ErrFull) {
 		return ErrFull
