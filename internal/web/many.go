@@ -23,7 +23,6 @@ const (
 	manyStop     = "/durchgang/stopp"
 	manyBack     = "/durchgang/zurueck"
 	manyState    = "/durchgang/stand"
-	wasField     = "war." // what the form showed in a field
 	wallPath     = "/bibliothek"
 )
 
@@ -65,7 +64,7 @@ func (s *server) askMany(w http.ResponseWriter, r *http.Request) {
 	}
 	var shownAs []library.Field
 	for field := range r.PostForm {
-		name, ok := strings.CutPrefix(field, wasField)
+		name, ok := strings.CutPrefix(field, shownField)
 		if !ok {
 			continue
 		}
