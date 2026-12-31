@@ -309,8 +309,9 @@ function face(address) {
 }
 
 // The loudness: muted it keeps the level it had. A phone sets it itself and
-// shows no control: what was kept on a wider page does not count there.
-const phone = matchMedia("(max-width: 640px)");
+// shows no control: what was kept on a wider page does not count there. A narrow
+// window of a computer goes on as loud as it was.
+const phone = matchMedia("(max-width: 640px) and (pointer: coarse)");
 const HEARD = 10; // the level at least that a sound turned down to nothing comes back to
 let loudness = keptLoudness();
 
@@ -428,7 +429,9 @@ knob.addEventListener("change", () => {
   keepLoudness(level || Math.max(loudness.level, HEARD), level === 0);
 });
 phone.addEventListener("change", () => tune());
-button("mute").addEventListener("click", () => keepLoudness(loudness.level, !loudness.muted));
+button("mute").addEventListener("click", () => {
+  if (!phone.matches) keepLoudness(loudness.level, !loudness.muted);
+});
 tune();
 slider.addEventListener("input", () => { sliding = true; paint(); });
 slider.addEventListener("change", () => { sliding = false; seek(Number(slider.value)); });

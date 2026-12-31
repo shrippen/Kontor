@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -116,12 +117,23 @@ func TestPlayerBarInBrowser(t *testing.T) {
 	b.heardAt("false", "0.3", "30")
 	b.turn("30")
 
-	// A phone sets the loudness itself: what was muted on the wide page is heard.
+	// A narrow window goes on as loud as it was.
+	b.window(600, 800)
+	b.wait(volume + `.getBoundingClientRect().width === 0`)
+	time.Sleep(settle)
+	b.wait(`!heard.muted && Math.abs(heard.volume - 0.3) < 0.001`)
+	b.window(1280, 800)
+
+	// A phone sets the loudness itself: what was muted on the wide page is heard,
+	// and M changes nothing nobody would hear.
 	b.press(mute)
+	b.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": true})
 	b.window(390, 844)
 	b.wait(volume + `.getBoundingClientRect().width === 0`)
 	b.wait(`document.querySelector("` + mute + `").getBoundingClientRect().width === 0`)
 	b.wait(`!heard.muted && heard.volume === 1`)
+	b.stroke("m", 77, "m", false)
+	b.call("Emulation.setTouchEmulationEnabled", map[string]any{"enabled": false})
 	b.window(1280, 800)
 	b.wait(`heard.muted`)
 
