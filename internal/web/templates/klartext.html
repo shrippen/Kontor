@@ -2,6 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "lyrics.plain.title"}}</h1>
 <p class="sub"><a href="/wartung?art=plain#liste">{{t $l "nav.upkeep"}}</a> · {{t $l "lyrics.plain.sub"}}</p></div></div>
 <div class="stack">
+{{template "care-next" (list $l .Care)}}
 {{if .Unticked}}<p class="callout callout-warn">{{t $l "compare.nothing"}}</p>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}
 {{if .Albums}}<form class="stack" method="post" action="/wartung/liedtexte?{{.Query}}">

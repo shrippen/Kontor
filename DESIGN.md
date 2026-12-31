@@ -89,7 +89,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Künstler** | Unter „Musik“: eigene Alben als Cover, Konzerte in der Nähe, dann nur, was fehlt, nach Art; „Beobachten“ und „Künstlerbild“ im Kopf. Ohne MusicBrainz-Nummer statt des Fehlenden eine Suche danach |
 | **Diskografie** | Für Labels und Reihen: Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
 | **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |
-| **Wartung** | Musik und Hörbücher gleich, oben umschaltbar. Links die Befunde mit Zahl, darunter die Werkzeuge; rechts die Alben oder Bücher des Befunds. Was Kontor aufhält, steht im Kopf beider Seiten |
+| **Wartung** | Musik und Hörbücher gleich, oben umschaltbar. Links die Befunde mit Zahl, darunter die Werkzeuge; rechts die Alben oder Bücher des Befunds; Alben mit einem Knopf für den ersten Schritt (nie gelb), dessen Zielseite zum nächsten Album führt (danach gelb). Was Kontor aufhält, steht im Kopf beider Seiten |
 | **Gesundheit** | Unter „Wartung“: Warnungen zuerst; Sammlung je Bibliothek, Speicher je Laufwerk und je Papierkorb mit Verlauf (eine Linie, Achse und Tooltip), andere Dienste, Kontor selbst |
 | **Ordner der Bibliothek** | Auffällige Ordner und Dateien zuerst, mit Etikett; darunter der Rest ohne |
 | **Pfadregeln** | Oben je Art ein Album, echt oder als erfunden gekennzeichnet: Ordner heute, mit diesen Regeln, und welche greift; dann Regeln, die nie greifen. Der Text der Regeln ist eingeklappt; Ausprobieren zeigt alt → neu |

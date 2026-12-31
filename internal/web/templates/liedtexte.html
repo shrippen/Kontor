@@ -2,8 +2,9 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "lyrics.title"}}</h1>
 <p class="sub"><a href="{{albumURL $a.Folder}}">{{$a.Title}}{{if $a.Artist}} – {{$a.Artist}}{{end}}</a></p></div></div>
 <div class="stack">
+{{template "care-next" (list $l .Care)}}
 {{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
-{{if .Waiting}}{{template "await" (list $l (t $l "lyrics.waiting") (lyricsURL $a.Folder))}}{{end}}
+{{if .Waiting}}{{template "await" (list $l (t $l "lyrics.waiting") .Self)}}{{end}}
 {{if .Unticked}}<p class="callout callout-warn">{{t $l "compare.nothing"}}</p>{{end}}
 {{if not .Can}}<p class="callout">{{t $l "lyrics.readonly"}}</p>{{end}}
 
@@ -12,7 +13,7 @@
   {{range .Found}}<div data-row="{{.Track.Name}}">{{if $.Data.Can}}{{template "check" (list "ja" .Track.Name .Found.Sure (or .Track.Title .Track.Name))}}<input type="hidden" name="s.{{.Track.Name}}" value="{{.Found.Stamp}}">{{else}}<strong>{{or .Track.Title .Track.Name}}</strong>{{end}}
     <p class="sub">{{if .Found.Sure}}<span class="pill" data-state="ok">{{t $l "lyrics.sure"}}</span>{{else}}<span class="pill" data-state="warn">{{t $l "lyrics.unsure"}}</span>{{end}} {{.Found.Lyric.Source}} · {{if .Found.Lyric.Album}}{{.Found.Lyric.Album}}{{else}}{{t $l "lyrics.noalbum"}}{{end}} · {{if .Found.Lyric.Length}}{{clock .Found.Lyric.Length}}{{else}}{{t $l "lyrics.nolength"}}{{end}} ({{clock .Track.Length}}) · {{.Found.Ext}}</p>
     <details class="fold"><summary>{{t $l "lyrics.look"}}</summary><div class="lyrics">{{range lyricLines .Found.Lyric.Text}}<p><span class="num">{{.Time}}</span><span>{{.Text}}</span></p>{{end}}</div></details></div>{{end}}
-  {{if .Can}}<div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "lyrics.write"}}</button></div>{{end}}
+  {{if .Can}}<div class="btn-row"><button class="btn {{if and $.Data.Care $.Data.Care.Done}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "lyrics.write"}}</button></div>{{end}}
 </form></section>{{end}}
 
 {{if .Search}}<form class="btn-row" method="post" action="/liedtexte-suchen/{{path $a.Folder}}"><button class="btn {{if .Found}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "lyrics.search"}}</button></form>{{end}}

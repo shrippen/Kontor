@@ -1,14 +1,15 @@
-{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$fetch := print "/abgleich-holen/" (path .Album.Folder)}}{{$guard := print "/abgleich-schutz/" (path .Album.Folder)}}
+{{define "page"}}{{$l := .Lang}}{{with .Data}}{{$fetch := withFinding (print "/abgleich-holen/" (path .Album.Folder)) .From}}{{$guard := withFinding (print "/abgleich-schutz/" (path .Album.Folder)) .From}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "compare.title"}}</h1>
 <p class="sub"><a href="{{albumURL .Album.Folder}}">{{.Album.Title}}{{if .Album.Artist}} – {{.Album.Artist}}{{end}}</a></p></div></div>
 <div class="stack">
+{{template "care-next" (list $l .Care)}}
 {{if .Failed}}{{template "problem" (list $l (compareError $l .Failed))}}{{end}}
 {{/* Enter in the table asks for the preview, not for the first switch. While
      read-only the boxes are locked, and without the stamp a switch leaves them. */}}
 {{if and .Differ .Pickable .Can}}<button class="sr-only" form="wahl" tabindex="-1" aria-hidden="true">{{t $l "edit.ask"}}</button>{{end}}
 {{if .Kept}}<section><h2 class="h-label">{{t $l "compare.kept.title"}}</h2><div class="btn-row">{{range .Kept}}<span>{{tagLabel $l .}} {{template "compare-guard" (list $l . true $guard)}}</span>{{end}}</div></section>{{end}}
 {{if not (and .Differ (not .Waiting) .ReleaseID (not .Unfit))}}<form id="wahl" method="post" action="{{$guard}}"></form>{{end}}
-{{if .Waiting}}{{template "await" (list $l (t $l "compare.waiting") (compareURL .Album.Folder))}}
+{{if .Waiting}}{{template "await" (list $l (t $l "compare.waiting") .Self)}}
 {{else if .ReleaseID}}
 <p class="sub"><a href="{{mbURL "release" .ReleaseID}}" rel="noreferrer">{{t $l "compare.entry"}}</a> · {{t $l "watch.asked" (when $l .Asked)}}</p>
 {{if .Unfit}}<p class="callout callout-warn">{{t $l "compare.unfit"}}</p>
@@ -16,7 +17,7 @@
 {{if .Empty}}<p class="callout">{{t $l "compare.nothing"}}</p>{{end}}
 {{if .Lacking}}<p class="sub">{{t $l "compare.lacking" (num $l .Lacking)}}</p>{{end}}
 {{if .Differ}}{{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{end}}
-<form id="wahl" class="stack" method="post" action="{{compareURL .Album.Folder}}">{{if .Can}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
+<form id="wahl" class="stack" method="post" action="{{compareURL .Album.Folder}}">{{with .From}}<input type="hidden" name="fund" value="{{.}}">{{end}}{{if .Can}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
   <div class="table-wrap"><table class="table diff cards-sm">
     <thead><tr><th>{{t $l "compare.take"}}</th><th>{{t $l "col.tag"}}</th><th>{{t $l "edit.was"}}</th><th>{{t $l "edit.will"}}</th><th><span class="sr-only">{{t $l "compare.guard"}}</span></th></tr></thead>
     <tbody>{{range .Differ}}<tr><td data-label="{{t $l "compare.take"}}">{{if .Kept -}}
@@ -29,7 +30,7 @@
       <td class="now" data-label="{{t $l "edit.will"}}">{{if .Will}}{{.Will}}{{else}}<span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span>{{end}}</td>
       <td>{{if .First}}{{template "compare-guard" (list $l .Tag .Kept $guard)}}{{end}}</td></tr>{{end}}</tbody>
   </table></div>
-  {{if and .Can $.Data.Pickable}}<div class="btn-row"><button class="btn btn-accent">{{t $l "edit.ask"}}</button></div>{{end}}
+  {{if and .Can $.Data.Pickable}}<div class="btn-row"><button class="btn {{if and $.Data.Care $.Data.Care.Done}}btn-outline{{else}}btn-accent{{end}}">{{t $l "edit.ask"}}</button></div>{{end}}
 </form>
 {{else}}<p class="callout">{{t $l "compare.alike"}}</p>{{end}}
 {{if .Same}}<details class="fold"><summary>{{t $l "compare.same" (num $l (len .Same))}}</summary><ul class="reasons">{{range .Same}}<li>{{tagLabel $l .Tag}} {{template "compare-guard" (list $l .Tag .Kept $guard)}}</li>{{end}}</ul></details>{{end}}
@@ -37,7 +38,7 @@
 <details class="fold"{{if .Unfit}} open{{end}}><summary>{{t $l "compare.other"}}</summary><div class="body">{{template "compare-other" (list $l $fetch)}}</div></details>
 {{else}}
 <p class="sub">{{t $l "compare.hint"}}</p>
-{{if .Album.ReleaseID}}<form class="btn-row" method="post" action="{{$fetch}}"><button class="btn btn-accent">{{t $l "compare.ask"}}</button></form>
+{{if .Album.ReleaseID}}<form class="btn-row" method="post" action="{{$fetch}}"><button class="btn {{if and $.Data.Care $.Data.Care.Done}}btn-outline{{else}}btn-accent{{end}}">{{t $l "compare.ask"}}</button></form>
 <details class="fold"><summary>{{t $l "compare.other"}}</summary><div class="body">{{template "compare-other" (list $l $fetch)}}</div></details>
 {{else}}<p>{{t $l "compare.noid"}}</p>{{template "compare-other" (list $l $fetch)}}{{end}}
 {{end}}

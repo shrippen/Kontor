@@ -59,6 +59,7 @@ type pictureData struct {
 	Place  string // where the picture of an artist goes, or ""
 	Saved  bool   // what was just written is in the files
 	Self   string // the address that keeps saying so
+	Care   *careNext
 }
 
 // Only is the one picture found, to be chosen already; "" if there are several,
@@ -198,12 +199,26 @@ func (s *server) pictures(w http.ResponseWriter, r *http.Request, folder string,
 		}
 	}
 	data.sayWritten(params.Get(savedField))
+	var err error
+	if data.Care, err = s.nextCover(&data, findingOf(params, model.HintCover)); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	data.Deezer = data.Album != nil && slices.Contains(data.Missed, model.SourceArchive) && !slices.Contains(data.Missed, model.DeezerEmpty) && !slices.Contains(data.Missed, model.DeezerBlind)
 	title := "pictures.cover"
 	if data.Artist != nil {
 		title = "pictures.artist"
 	}
 	s.render(w, r, "bilder", title, data)
+}
+
+// nextCover is what follows on the page of an album's cover.
+func (s *server) nextCover(data *pictureData, from model.HintKind) (*careNext, error) {
+	data.Self = withFinding(data.Self, from)
+	if data.Album == nil || data.Looking || data.Writing {
+		return nil, nil
+	}
+	return s.nextCare(data.Album.Folder, from, model.HintCover)
 }
 
 // sayWritten says "saved" of the one write the address names: one that failed
@@ -353,7 +368,8 @@ func (s *server) writeCover(w http.ResponseWriter, r *http.Request) {
 	}
 	folder := folderOf(r)
 	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
-	s.written(w, r, coverPageURL(folder), id, s.Library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
+	from := s.heldIn(folder, "", model.HintCover) // before the write takes it out
+	s.written(w, r, savedURL(coverPageURL(folder), id, from), coverPageURL(folder), s.Library.AskPictureWrite(library.AlbumOwner(folder), folder, id))
 }
 
 func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
@@ -367,13 +383,19 @@ func (s *server) writePortrait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	change, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
-	s.written(w, r, portraitURL(id), change, s.Library.AskPictureWrite(found.Owner(), found.Key(), change))
+	s.written(w, r, savedURL(portraitURL(id), change, ""), portraitURL(id), s.Library.AskPictureWrite(found.Owner(), found.Key(), change))
+}
+
+// savedURL is the page that says the change is written, and what follows in the
+// finding it took the album out of.
+func savedURL(page string, change int64, from model.HintKind) string {
+	return withFinding(page+"?"+savedField+"="+strconv.FormatInt(change, 10), from)
 }
 
 // written is back after the write of a change: the page says when it is done.
-func (s *server) written(w http.ResponseWriter, r *http.Request, page string, change int64, err error) {
+func (s *server) written(w http.ResponseWriter, r *http.Request, saved, page string, err error) {
 	if err == nil {
-		page += "?" + savedField + "=" + strconv.FormatInt(change, 10)
+		page = saved
 	}
 	s.back(w, r, page, err)
 }

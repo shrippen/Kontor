@@ -803,6 +803,12 @@ upkeep.lyrics: Liedtexte
 upkeep.taken: Schon vorhanden
 upkeep.convert: Wird .lrc
 upkeep.spare: Überflüssig
+upkeep.act: Aktion
+upkeep.act.ending: Endung berichtigen
+upkeep.act.plain: In .lrc umwandeln
+care.next: "%s: noch %s. Nächstes:"
+care.next.last: "Kein weiteres Album: %s"
+care.list: Zur Liste
 hint.case: Ordner nur anders geschrieben
 hint.case.text: "Der Ordner weicht von den Pfadregeln nur in Groß- und Kleinschreibung ab. Vorschlag: umbenennen, so wie die Tags es schreiben."
 hint.folder: Ordner passt nicht zu den Regeln

@@ -50,6 +50,9 @@ type editData struct {
 
 	Heads []string // the tags each track has a field for
 	Odd   bool     // some track has further tags of its own
+	Care  *careNext
+	From  model.HintKind // the finding it leads on in, or ""
+	Self  string         // the address of the page that keeps saying what follows
 }
 
 // editPage shows the tags of an album to change, or the preview (T-01).
@@ -83,6 +86,10 @@ func (s *server) editPage(w http.ResponseWriter, r *http.Request) {
 			data.Heads = append(data.Heads, field.Name)
 		}
 	}
+	if err := s.nextEdit(&data, params); err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	s.render(w, r, "tags", "edit.title", data)
 }
 
@@ -94,7 +101,7 @@ func (s *server) edit(w http.ResponseWriter, r *http.Request) {
 	folder := folderOf(r)
 	err := s.Library.AskEdit(folder, wantedFrom(r.PostForm))
 	if errors.Is(err, library.ErrSame) {
-		http.Redirect(w, r, editURL(folder)+"?"+sameKey, http.StatusSeeOther)
+		http.Redirect(w, r, withFinding(editURL(folder)+"?"+sameKey, findingOf(r.PostForm, tagHints...)), http.StatusSeeOther)
 		return
 	}
 	s.toEdit(w, r, folder, err)
@@ -106,20 +113,36 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
+	// Asked before the write takes the album off the list.
+	from := s.heldIn(folder, findingOf(r.PostForm, tagHints...), tagHints...)
 	id, _ := strconv.ParseInt(r.PostFormValue(changeField), 10, 64)
 	err := s.Library.AskWrite(folder, id)
 	if errors.Is(err, library.ErrNoEdit) {
 		err = nil // written by a first click, or outdated: the page shows where it stands
 	}
 	if errors.Is(err, library.ErrSharedValue) {
-		http.Redirect(w, r, editURL(folder)+"?"+sharedKey, http.StatusSeeOther)
+		http.Redirect(w, r, withFinding(editURL(folder)+"?"+sharedKey, from), http.StatusSeeOther)
 		return
 	}
-	s.toEdit(w, r, folder, err)
+	s.goOn(w, r, withFinding(editURL(folder), from), err)
+}
+
+// nextEdit tells what follows on the page of the tags.
+func (s *server) nextEdit(data *editData, params url.Values) (err error) {
+	data.From = findingOf(params, tagHints...)
+	data.Self = withFinding(editURL(data.Album.Folder), data.From)
+	if data.Edit.Waiting {
+		return nil
+	}
+	data.Care, err = s.nextCare(data.Album.Folder, data.From, tagHints...)
+	if data.Care != nil && data.Care.Done && (data.Edit.Failed != nil || data.Edit.Planned != 0) {
+		data.Care = nil // the next step is here
+	}
+	return err
 }
 
 func (s *server) toEdit(w http.ResponseWriter, r *http.Request, folder string, err error) {
-	s.goOn(w, r, editURL(folder), err)
+	s.goOn(w, r, withFinding(editURL(folder), findingOf(r.PostForm, tagHints...)), err)
 }
 
 // wantedFrom reads the fields of the form.

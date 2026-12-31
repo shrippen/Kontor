@@ -71,6 +71,7 @@ var funcs = template.FuncMap{
 	"actionURL":    actionURL,
 	"i64":          func(n int) int64 { return int64(n) },
 	"compareURL":   compareURL,
+	"withFinding":  withFinding,
 	"lyricsURL":    lyricsURL,
 	"textURL":      textURL,
 	"lyricLines":   lines,

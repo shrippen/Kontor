@@ -9,6 +9,7 @@
 {{with .LeftOut}}<p class="callout">{{t $l "pictures.left" (num $l .)}}</p>{{end}}
 {{if .Saved}}<p class="callout" role="status">{{t $l "pictures.saved"}}</p>{{with .Album}}<div class="arrival-cover"><span class="cover-art"><img src="{{coverURL .Folder}}?v={{$d.Undo}}" alt="{{t $l "pictures.cover"}}"></span></div>{{end}}{{end}}
 {{if .Undo}}<form class="btn-row" method="post" action="/verlauf/{{.Undo}}/zuruecknehmen"><span>{{t $l "pictures.done"}}</span> <button class="btn btn-outline btn-sm">{{t $l "history.undo"}}</button></form>{{end}}
+{{template "care-next" (list $l .Care)}}
 
 {{if .Looking}}{{template "await" (list $l (t $l "pictures.looking") .Base)}}
 {{else if .Writing}}{{template "await" (list $l (t $l "edit.waiting") .Self)}}
@@ -31,11 +32,11 @@
       {{if not .Suggest}}<p class="sub">{{t $l "pictures.disc.choose"}}</p>{{end}}<div class="entry-options">
       <label class="entry-option"><span class="entry-from"><input type="radio" name="disc.{{.Disc}}" value=""{{if not .Suggest}} checked{{end}}> {{t $l "pictures.keep"}}</span></label>
       {{range $d.Media}}<label class="entry-option"><span class="entry-from"><input type="radio" name="disc.{{$disc.Disc}}" value="{{.Sum}}"{{if eq .Sum $disc.Suggest}} checked{{end}}> {{t $l (print "pictures.source." .Source)}}</span>{{template "offer" (list $l $d.Owner .)}}</label>{{end}}</div></fieldset>{{end}}
-    <div class="btn-row"><button class="btn btn-accent btn-sm">{{t $l "pictures.ask"}}</button></div>
+    <div class="btn-row"><button class="btn {{if and .Care .Care.Done}}btn-outline{{else}}btn-accent{{end}} btn-sm">{{t $l "pictures.ask"}}</button></div>
   </form>
   {{else if .Offers}}{{if not .Can}}<p class="callout">{{t $l "edit.off"}}</p>{{end}}<div class="entry-options">{{range .Offers}}<figure class="entry-option"><figcaption class="entry-from">{{t $l (print "pictures.source." .Source)}}</figcaption>{{template "offer" (list $l $d.Owner .)}}</figure>{{end}}</div>
   {{else if .Looked}}<p>{{t $l "pictures.none"}}</p>{{end}}
-  <form class="btn-row" method="post" action="{{actionURL .Base "suchen"}}"><button class="btn btn-sm {{if or .Looked .Offers}}btn-outline{{else}}btn-accent{{end}}">{{if .Artist}}{{t $l "pictures.look.artist"}}{{else}}{{t $l "pictures.look"}}{{end}}</button></form>
+  <form class="btn-row" method="post" action="{{actionURL .Base "suchen"}}"><button class="btn btn-sm {{if or .Looked .Offers (and .Care .Care.Done)}}btn-outline{{else}}btn-accent{{end}}">{{if .Artist}}{{t $l "pictures.look.artist"}}{{else}}{{t $l "pictures.look"}}{{end}}</button></form>
   {{if .Deezer}}<form class="btn-row" method="post" action="{{actionURL .Base "deezer"}}"><button class="btn btn-outline btn-sm">{{t $l "pictures.deezer"}}</button></form>{{end}}
   {{if or .Album .Place}}<form class="btn-row" method="post" action="{{actionURL .Base "hochladen"}}" enctype="multipart/form-data">
     <label class="field"><span class="field-label">{{t $l "pictures.own"}}</span><input class="input" type="file" name="bild" accept="image/jpeg,image/png,image/webp" required></label>

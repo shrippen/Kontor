@@ -61,6 +61,8 @@ type lyricsData struct {
 	Search   bool         // some track can be searched
 	Heads    []disc       // per row the disc that begins with it
 	Unticked bool         // the yes came without a tick
+	Care     *careNext
+	Self     string // the address of the page that keeps saying what follows
 }
 
 func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
@@ -69,7 +71,8 @@ func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data := lyricsData{Page: page, Unticked: r.URL.Query().Has(noneKey)}
+	from := findingOf(r.URL.Query(), model.HintNoLyrics)
+	data := lyricsData{Page: page, Self: withFinding(lyricsURL(page.Album.Folder), from), Unticked: r.URL.Query().Has(noneKey)}
 	tracks := make([]model.TrackRow, len(page.Rows))
 	for i, row := range page.Rows {
 		tracks[i] = row.Track
@@ -79,6 +82,12 @@ func (s *server) lyricsPage(w http.ResponseWriter, r *http.Request) {
 		data.Search = data.Search || searchable(row)
 	}
 	data.Heads = discHeads(tracks)
+	if !page.Waiting {
+		if data.Care, err = s.nextCare(page.Album.Folder, from, model.HintNoLyrics); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
 	s.render(w, r, "liedtexte", "lyrics.title", data)
 }
 
@@ -106,7 +115,8 @@ func (s *server) writeLyrics(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, lyricsURL(folder)+"?"+noneKey+"=", http.StatusSeeOther)
 		return
 	}
-	s.toLyrics(w, r, folder, s.Lyrics.AskWrite(folder, chosen))
+	from := s.heldIn(folder, "", model.HintNoLyrics) // before the write takes it out
+	s.goOn(w, r, withFinding(lyricsURL(folder), from), s.Lyrics.AskWrite(folder, chosen))
 }
 
 // ticked is what a form says yes to, each with the stamp of what it showed.
@@ -127,7 +137,8 @@ func (s *server) markLyrics(w http.ResponseWriter, r *http.Request) {
 	if r.PostForm.Get(markField) == markOn {
 		singing = model.Instrumental
 	}
-	s.toLyrics(w, r, folder, s.Lyrics.Mark(folder, r.PostForm.Get(fileField), singing))
+	from := s.heldIn(folder, "", model.HintNoLyrics)
+	s.goOn(w, r, withFinding(lyricsURL(folder), from), s.Lyrics.Mark(folder, r.PostForm.Get(fileField), singing))
 }
 
 func (s *server) toLyrics(w http.ResponseWriter, r *http.Request, folder string, err error) {
@@ -207,8 +218,9 @@ func (s *server) saveText(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := folderOf(r)
+	from := s.heldIn(folder, "", model.HintNoLyrics)
 	err := s.Lyrics.AskSave(folder, r.PostForm.Get(fileField), r.PostForm.Get(stampField), r.PostForm.Get("text"))
-	s.toLyrics(w, r, folder, err)
+	s.goOn(w, r, withFinding(lyricsURL(folder), from), err)
 }
 
 // plainData is a page of the plain lyrics with the ways to those beside it.
@@ -218,6 +230,7 @@ type plainData struct {
 	Query         template.URL // which plain lyrics are listed, sent with the yes
 	Pickable      bool         // some album has something to tick
 	Unticked      bool         // the yes came without a tick
+	Care          *careNext    // on the page of one album
 }
 
 func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
@@ -232,6 +245,12 @@ func (s *server) plainPage(w http.ResponseWriter, r *http.Request) {
 	data.Query = template.URL(query.Encode())
 	data.Pickable = slices.ContainsFunc(plains.Albums, func(a lyrics.PlainAlbum) bool { return len(a.Convert)+len(a.Spare) > 0 })
 	_, data.Before, data.After = turn(query, pageField, pagesOf(plains.Total, lyrics.PlainsShown))
+	if album := query.Get("album"); album != "" {
+		if data.Care, err = s.nextCare(album, left(len(plains.Albums), model.HintPlain), model.HintPlain); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
 	s.render(w, r, "klartext", "lyrics.plain.title", data)
 }
 

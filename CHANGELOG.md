@@ -8,6 +8,7 @@ Text ihres Releases auf Gitea und GitHub.
 ### English
 
 #### New
+- “Maintenance” starts the first step right in the list (cover, lyrics, ending, comparing, tags), and that page leads on to the next album.
 - The history can be searched by album, book, artist or folder, and filtered by kind and state.
 - Right after storing, the inbox row of an album offers “Undo”.
 - Appearance: at the foot of each page choose light, dark, or as the device. The choice is kept in the browser.
@@ -65,6 +66,7 @@ Text ihres Releases auf Gitea und GitHub.
 ### Deutsch
 
 #### Neu
+- „Wartung“ tut den ersten Schritt gleich in der Liste (Cover, Liedtexte, Endung, Abgleich, Tags), und die Seite führt zum nächsten Album.
 - Der Verlauf lässt sich nach Album, Buch, Künstler oder Ordner durchsuchen und nach Art und Zustand filtern.
 - Gleich nach dem Einlagern bietet die Zeile im Eingang „Rückgängig“ an.
 - Aussehen: Am Fuß jeder Seite lässt sich hell, dunkel oder wie das Gerät wählen. Die Wahl bleibt im Browser.

@@ -23,6 +23,7 @@ type endingData struct {
 	Taken string // the name in the way, "" for another failure or none
 	Long  string // the file whose new name is too long, or ""
 	Some  bool   // a file can be renamed
+	Care  *careNext
 }
 
 // wrongEnding says whether writing was refused for a wrong ending.
@@ -63,6 +64,12 @@ func (s *server) endingPage(w http.ResponseWriter, r *http.Request) {
 		data.Long = long.Name
 	}
 	data.Some = slices.ContainsFunc(ending.Files, func(f model.Misnamed) bool { return f.Format.Renamable() })
+	if !ending.Waiting {
+		if data.Care, err = s.nextCare(folder, left(len(ending.Files), model.HintEnding), model.HintEnding); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+	}
 	s.render(w, r, "endungen", "ending.title", data)
 }
 

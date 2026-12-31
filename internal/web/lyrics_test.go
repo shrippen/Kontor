@@ -159,8 +159,9 @@ func TestLyricsEditor(t *testing.T) {
 	}
 
 	form.Set("text", "[00:00.00]a\r\n[00:03.00]b")
-	if code := post(t, server, "/liedtext-speichern/Ann/Sea", form, "same-origin"); code != http.StatusSeeOther {
-		t.Fatalf("save: %d", code)
+	// The album lacks lyrics still, so the page can lead on from there.
+	if code, to := postLocation(t, server, "/liedtext-speichern/Ann/Sea", form); code != http.StatusSeeOther || to != "/liedtexte/Ann/Sea?fund=nolyrics" {
+		t.Fatalf("save: %d to %s", code, to)
 	}
 	fileIs(t, filepath.Join(dir, "Harbour.lrc"), "[00:00.00]a\n[00:03.00]b\n")
 }
