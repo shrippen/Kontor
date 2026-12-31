@@ -15,7 +15,7 @@ Text ihres Releases auf Gitea und GitHub.
 #### Fixed
 - Pages open faster on the first visit: style sheets and scripts go out packed, a fifth of their size.
 - The folders of the library are shown 200 at a time; with thousands of artists the page was endless.
-- The page of the tag rules opens and tries rules faster with a large library.
+- With a large library, tag rules are tried faster.
 - Changed MusicBrainz entries, New and Announced releases, foreign files and empty folders: lists longer than 200 are now paged; the rest could not be reached.
 - Audiobooks: Kontor reads the subtitle other programs write into M4A/M4B files (`©st3`), and removes it when it writes or empties the subtitle.
 - With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
@@ -56,7 +56,7 @@ Text ihres Releases auf Gitea und GitHub.
 #### Behoben
 - Beim ersten Besuch öffnen sich Seiten schneller: Gestaltung und Skripte gehen gepackt raus, ein Fünftel so groß.
 - Die Ordner der Bibliothek erscheinen in Seiten zu 200; bei Tausenden Künstlern war die Seite endlos.
-- Die Seite der Tag-Regeln öffnet sich bei großer Bibliothek schneller und probiert Regeln schneller aus.
+- Tag-Regeln lassen sich bei großer Bibliothek schneller ausprobieren.
 - Geänderte MusicBrainz-Einträge, „Neues“ und „Angekündigt“, fremde Dateien und leere Ordner: Listen mit mehr als 200 Einträgen blättern jetzt; der Rest war nicht erreichbar.
 - Hörbücher: Kontor liest den Untertitel, den andere Programme in M4A/M4B-Dateien schreiben (`©st3`), und entfernt ihn, wenn es den Untertitel schreibt oder leert.
 - Mit `read_only: true` bieten die Seiten nicht mehr an, Alben umzuziehen, Liedtexte zu schreiben oder eine Vorschau zu erstellen; Kontor würde das ablehnen.
