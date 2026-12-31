@@ -94,11 +94,11 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 .series-shelf .cover-cell{width:10.5rem}.series-shelf .cover-cell>.cover{width:auto}
 @media(max-width:640px){
   .series-shelf .cover-cell{width:calc(50% - .5rem)}
-  :is(.news-wall,.work-acts) .btn-accent{padding-inline:.6rem}:is(.news-wall,.work-acts) .btn-quiet{padding-inline:.1rem;letter-spacing:.04em}
+  :is(.news-wall,.work-acts) .btn:not(.btn-quiet){padding-inline:.6rem}:is(.news-wall,.work-acts) .btn-quiet{padding-inline:.1rem;letter-spacing:.04em}
 }
 .h-label+:is(.cover-wall,.stack,.empty){margin-top:.9rem}.h-label+.chart-wrap{margin-top:.5rem}
 /* What follows a text or a table keeps clear of it, a section of the one before. */
-:not(.stack)>p+:is(.table-wrap,.btn),.entry-options+.field{margin-top:.8rem}
+:not(.stack,.btn-row,.empty)>p+:is(.table-wrap,.btn),.entry-options+.field{margin-top:.8rem}
 .cols+.h-label{margin-top:2rem}:not(.stack)>:is(.fold+section,section+.fold){margin-top:1.6rem}
 :is(#bereit,#deins){margin-block:1.6rem}
 legend.h-label{width:100%;margin-bottom:.7rem}

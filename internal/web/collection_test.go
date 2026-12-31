@@ -248,6 +248,18 @@ func TestAlbumDiscs(t *testing.T) {
 	}
 }
 
+// A file Kontor cannot read is of no known disc: it stands above the first one,
+// which keeps its name. So does a disc of which only a later track names it.
+func TestAlbumDiscsUnread(t *testing.T) {
+	broken := model.TrackRow{Name: "205.flac", Problem: "unreadable"}
+	first, named, last := track(1, "Tide", "Ann", nil), track(2, "Foam", "Ann", model.Tags{model.TagDiscSubtitle: {"Low Water"}}), track(1, "Ebb", "Ann", nil)
+	first.Disc, named.Disc, last.Disc, named.Name, last.Name = 1, 1, 2, "102.flac", "201.flac"
+	for _, page := range []string{"/album/Ann/Fog", "/liedtexte/Ann/Fog"} {
+		body := holds(t, albumOf(t, "Ann", broken, first, named, last), page, "CD 1 · Low Water</td>")
+		inOrder(t, body, "205.flac", "CD 1 ·", "Tide", "CD 2</td>", "Ebb")
+	}
+}
+
 // The type of an album is said as a reader would, not as the tag has it.
 func TestAlbumType(t *testing.T) {
 	for tag, want := range map[string]string{"album": "Album ·", "album; live": "Album · Live ·", "ep": "EP ·", "odd <one>": "odd &lt;one&gt; ·"} {

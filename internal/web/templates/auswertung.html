@@ -28,7 +28,7 @@
       {{$g := .}}{{range .Bars}}<g data-tip="{{day $l .Name}} · {{t $l "stats.month" (num $l .Count)}}"><rect x="{{.Slot}}" y="0" width="{{$g.SlotWidth}}" height="{{$g.Height}}" fill-opacity="0"></rect><rect class="bar s1" x="{{.X}}" y="{{.Y}}" width="{{$g.BarWidth}}" height="{{.Height}}"></rect></g>{{end}}
     </svg><div class="readout"></div></div>
     <div class="detail-ticks"><span>{{day $l .First}}</span><span>{{day $l .Middle}}</span><span>{{day $l .Last}}</span></div>
-  </div>{{end}}{{else if not .Undated}}<p class="sub">{{t $l "stats.nogrowth"}}</p>{{end}}
+  </div>{{end}}{{else if ne .Undated .Albums}}<p class="sub">{{t $l "stats.nogrowth"}}</p>{{end}}
   {{if .Undated}}<p class="sub">{{t $l "stats.undated" (num $l .Undated)}}</p>{{end}}
 </div></section>
 {{end}}

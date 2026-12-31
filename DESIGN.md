@@ -22,7 +22,7 @@ der Albumseite leuchtet das Cover den Kopf aus.
 
 1. **Ein Satz pro Abschnitt.** Alles Weitere klappt unter „Gut zu wissen“ auf. Was vor Schaden
    schützt, steht zusätzlich in der Rückfrage.
-2. **Oben steht, was du tun kannst,** mit einem gelben Knopf je Abschnitt; was sich je Zeile oder Cover wiederholt, ist nie gelb. Seltenes liegt unter „Mehr“.
+2. **Oben steht, was du tun kannst,** mit einem gelben Knopf je Abschnitt; was sich je Zeile oder Cover wiederholt, ist nie gelb. Eine aufgeklappte Zeile zählt als Abschnitt. Seltenes liegt unter „Mehr“.
 3. **Zustände sind kurze Etiketten** („Autor fehlt“), die Erklärung steht erst beim Eintrag.
 4. **Alt → neu statt technischer Pfade,** der neue Teil hervorgehoben: `Eingang/…`, nie `inbox:…`.
 5. **Leere Seiten** sagen in einem Satz, was hier erscheinen wird, und bieten den nächsten Schritt an.
