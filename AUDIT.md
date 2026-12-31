@@ -117,9 +117,9 @@ Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 ### 15. Vier Funktionen benutzt nur noch der Test.
 - **Was ist:** Alben eines Ordners zählen, geschützte Felder lesen, die Bibliothek einlesen und eine Einzelvorschau planen haben je eine Funktion, die das Programm nicht mehr aufruft. Es benutzt jeweils eine andere. Außerdem liefert die Suche nach Neuem zwei Ergebnisse, die niemand liest.
 - **Was es kostet:** Wer den Code liest, hält sie für benutzt.
-- **Vorschlag:** „Geschützte Felder lesen“ streichen und den einen Test umstellen, ebenso die zwei Ergebnisse. Die anderen drei sind kurze Hüllen und können als Testhilfen umziehen. Beim Einlesen hängen viele Tests daran, dort lohnt es am wenigsten.
+- **Vorschlag:** „Geschützte Felder lesen“ streichen und die zwei Tests umstellen, ebenso die zwei Ergebnisse. Die anderen drei sind kurze Hüllen und können als Testhilfen umziehen. Beim Einlesen hängen viele Tests daran, dort lohnt es am wenigsten.
 - **Aufwand:** klein. **Risiko:** sehr gering.
-- **Beleg:** `internal/match/albums.go:24`, `internal/services/library/kept.go:25` (nur `internal/services/library/compare_test.go:274`), `internal/services/library/library.go:73`, `internal/services/prepare/planner.go:124`; ungelesene Ergebnisse `internal/services/watch/news.go:176`.
+- **Beleg:** `internal/match/albums.go:24`, `internal/services/library/kept.go:25` (nur `internal/services/library/compare_test.go:274` und `internal/services/library/kept_test.go:32`), `internal/services/library/library.go:73`, `internal/services/prepare/planner.go:124`; ungelesene Ergebnisse `internal/services/watch/news.go:176`.
 
 ### 16. Die Themenliste in `ARCHITECTURE.md` nennt „Konzerte“ nicht.
 Behoben: mit diesem Bericht
