@@ -142,20 +142,24 @@ func setOf(folders []string, groups []model.DoubleGroup, faces map[string]model.
 	return set
 }
 
-// tell has each copy say what tells it from its row: another title or artist, or
-// its file, if the album holds several.
+// tell has each copy say what tells it from its row: another title or artist,
+// and its file, if the album holds several.
 func (r *doubleRow) tell() {
 	for _, copies := range r.Copies {
 		for i, c := range copies {
+			var said []string
 			title := cmp.Or(c.Title, c.Name)
-			switch {
-			case c.Artist != r.Artist && c.Artist != "":
-				copies[i].Said = title + " · " + c.Artist
-			case title != r.Title:
-				copies[i].Said = title
-			case len(copies) > 1:
-				copies[i].Said = c.Name
+			others := c.Artist != r.Artist && c.Artist != ""
+			if others || title != r.Title {
+				said = append(said, title)
 			}
+			if others {
+				said = append(said, c.Artist)
+			}
+			if len(copies) > 1 && title != c.Name {
+				said = append(said, c.Name)
+			}
+			copies[i].Said = strings.Join(said, " · ")
 		}
 	}
 }

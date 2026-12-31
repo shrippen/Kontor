@@ -299,7 +299,7 @@ func TestDoublesByAlbum(t *testing.T) {
 		{"<th>Fog</th><th>Fog (MP3)</th>", "Gull 1.flac", "Gull 2.flac", `value="a"`, `value="c"`, `data-play="3"`},
 		{"<th>Fog</th><th>Fog (MP3)</th><th>Sea</th>", `value="e"`},
 		{"<th>Fog</th><th>Sea</th>", `value="b"`, `value="d"`},
-		{"<th>Hits</th>", ">Gull 1.flac<", ">Gull 2.flac</small>"},
+		{"<th>Hits</th>", ">Gull 1.flac<", ">1.flac</small>", ">Gull 2.flac · 2.flac</small>"},
 	} {
 		for _, part := range parts {
 			if !strings.Contains(sets[i], part) {
