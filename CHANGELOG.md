@@ -19,6 +19,7 @@ Text ihres Releases auf Gitea und GitHub.
 - The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
+- After Kontor writes tags into a fragmented MP4 file, players that use its seek table (GStreamer) find the sound again after a jump.
 
 ### Deutsch
 
@@ -34,6 +35,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
+- Schreibt Kontor Tags in eine fragmentierte MP4-Datei, finden Player, die deren Sprungtabelle nutzen (GStreamer), nach einem Sprung den Ton wieder.
 
 ## [0.1.2] — 2026-12-31
 
