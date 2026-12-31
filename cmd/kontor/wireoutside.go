@@ -146,6 +146,7 @@ func newLastfm() *lastfm.Client {
 	}
 	client := lastfm.New(nil, key)
 	client.OnPro(heardPro)
+	client.OnKeyRefused(heardRefused)
 	return client
 }
 

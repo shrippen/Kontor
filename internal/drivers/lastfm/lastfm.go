@@ -47,12 +47,16 @@ var (
 type Client struct {
 	ask *outside.Client
 	key string // secret: never part of an error
-	// pro hears that the account of the key lacks the paid plan; may be nil.
-	pro func()
+	// pro hears that the account of the key lacks the paid plan, refused that
+	// the key itself is not taken; either may be nil.
+	pro, refused func()
 }
 
 // OnPro has heard called when Last.fm asks for a Pro account.
 func (c *Client) OnPro(heard func()) { c.pro = heard }
+
+// OnKeyRefused has heard called when Last.fm does not take the key.
+func (c *Client) OnKeyRefused(heard func()) { c.refused = heard }
 
 // New returns a client with the API key. A nil http is a plain one with a
 // timeout.
@@ -85,9 +89,18 @@ func (c *Client) topTags(ctx context.Context, method string, query url.Values) (
 	return genresOf(tags), nil
 }
 
+// note tells who asked to hear why Last.fm refused. A missing plan is a
+// refused key too, so it is asked first.
 func (c *Client) note(err error) {
-	if c.pro != nil && errors.Is(err, model.ErrProRequired) {
-		c.pro()
+	heard := c.refused
+	switch {
+	case errors.Is(err, model.ErrProRequired):
+		heard = c.pro
+	case !errors.Is(err, model.ErrKeyRefused):
+		return
+	}
+	if heard != nil {
+		heard()
 	}
 }
 

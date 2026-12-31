@@ -2713,6 +2713,7 @@ error.hidden: "Das hat nicht geklappt. Was genau, steht im Protokoll von Kontor.
 error.home: "Zur Startseite"
 scan.failed.lead: "Einlesen gescheitert:"
 health.problem.pro: "Last.fm verlangt dafür ein Pro-Konto."
+health.problem.key: "Last.fm hat den Schlüssel abgelehnt."
 discover.trouble.pro: "%s verlangt dafür ein Pro-Konto. Die anderen Quellen tragen weiter."
 problem.token.name: "Gib dem Token einen Namen, nicht zu lang."
 problem.navidrome.failed: "Navidrome ist nicht erreichbar. Prüf die Adresse in kontor.yaml."
