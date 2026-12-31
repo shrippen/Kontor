@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="/static/kante/shrippen.css">
 <link rel="stylesheet" href="/static/kontor.css">
 {{if .Folds}}<script src="/static/kante/shrippen.js"></script>{{end}}
-{{if ne .Page "anmelden"}}<script src="/static/player.js" type="module"></script>
+{{if ne .Page "anmelden"}}<script src="/static/live.js" defer></script>
+<script src="/static/player.js" type="module"></script>
 <script src="/static/swap.js" type="module"></script>
 <script src="/static/quick.js" type="module"></script>
 <script src="/static/help.js" type="module"></script>
@@ -32,6 +33,7 @@
     <div class="l" id="quick-list" role="listbox" aria-label="{{t .Lang "quick.hits"}}" tabindex="-1"></div>
   </div>
   <p class="field-hint" id="quick-said" role="status"></p>
+  <p class="field-hint" role="status" data-quick-out hidden>{{t .Lang "player.signedout"}} <a href="/anmelden">{{t .Lang "signin.title"}}</a></p>
   <div class="dialog-actions"><button type="button" class="btn btn-quiet btn-sm" data-quick-close>{{t .Lang "quick.close"}}</button></div>
 </dialog>{{end}}
 {{if ne .Page "anmelden"}}<dialog class="dialog" id="keys" aria-labelledby="keys-title">
@@ -40,7 +42,7 @@
   <div class="dialog-actions"><button type="button" class="btn btn-quiet btn-sm" data-help-close>{{t .Lang "quick.close"}}</button></div>
 </dialog>{{end}}
 {{if ne .Page "anmelden"}}<script src="/static/keys.js" defer></script>{{end}}
-{{if ne .Page "anmelden"}}<script src="/static/live.js" defer></script><script src="/static/activity.js" defer></script>{{end}}
+{{if ne .Page "anmelden"}}<script src="/static/activity.js" defer></script>{{end}}
 {{if ne .Page "anmelden"}}<nav class="bottom-nav" aria-label="{{t .Lang "nav.label"}}">{{range .BarItems}}{{template "menu-item" (list $.Lang .)}}{{end}}<details class="dropdown"><summary{{if .MoreOn}} aria-current="true"{{end}}>{{t .Lang "nav.more"}}</summary><div class="menu">{{range .MoreItems}}{{template "menu-item" (list $.Lang .)}}{{end}}<form method="post" action="/abmelden"><button>{{t .Lang "signin.out"}}</button></form></div></details></nav>{{end}}
 {{if ne .Page "anmelden"}}{{template "player" .Lang}}{{end}}
 </body>

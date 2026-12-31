@@ -34,6 +34,8 @@ Behoben: #447
 - **Beleg:** `internal/web/revised.go:49`, `internal/web/news.go:19` und `:63-66`, `internal/web/folders.go:75-79`; Baustein `internal/web/paging.go:57`, Regel `ARCHITECTURE.md:171`; Probeläufe `internal/web/rules.go:168`, `internal/web/artistrules.go:25`.
 
 ### 3. Schnellsuche und Player fragen den Server noch auf eigene Weise.
+Behoben: #449
+
 - **Was ist:** Rest des alten Funds 1. Der gemeinsame Abruf bricht nach 20 Sekunden ab und erkennt eine Abmeldung. Die Schnellsuche und zwei Stellen im Player rufen selbst ab, ohne Zeitgrenze. Ist man abgemeldet, sagt die Schnellsuche „Die Suche antwortet nicht“. Antwortet der Server nicht, bleibt der Knopf zum Laden einer Titelliste gesperrt, bis der Browser selbst aufgibt. Die Suche beim Tippen nutzt den gemeinsamen Abruf, hat aber eigene Wartezeiten.
 - **Was es kostet:** Eine neue Regel für Störungen muss an mehreren Stellen eingebaut werden.
 - **Vorschlag:** Schnellsuche und Titelliste auf den gemeinsamen Abruf stellen. Die Nachfrage, warum ein Titel nicht spielt, braucht nur die Zeitgrenze.
