@@ -2,8 +2,10 @@ package web_test
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -78,4 +80,33 @@ func TestSuggestionsPaging(t *testing.T) {
 	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
 
 	has(t, server, "/neues/beobachtet?seite=99", `value="Artist 099"`, `href="?seite=0#vorschlaege">Zurück<`)
+}
+
+// pageRows is how many entries the long lists show at once (upkeepRows, newsShown).
+const pageRows = 200
+
+// As above, among the changed entries.
+func TestRevisedPaging(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	for i := range pageRows + 1 {
+		folder := fmt.Sprintf("Ann/Fog %03d", i)
+		if err := albums.Put([]model.Entry{{Album: model.Album{Folder: folder, ReleaseID: groupID(1)}}}); err != nil {
+			t.Fatal(err)
+		}
+		changes := []model.Revision{{Tag: "LABEL", Is: "a", Now: "b"}}
+		if err := albums.SetRevised(folder, groupID(1), changes, time.Now(), time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+
+	has(t, server, "/wartung/eintraege", `href="?seite=1">Weiter`)
+	has(t, server, "/wartung/eintraege?seite=1", "Fog%20200", `href="?seite=0">Zurück<`, `action="/wartung/eintraege/ausblenden?seite=1"`)
+
+	// Hiding stays on the page it was asked for on.
+	_, to := postLocation(t, server, "/wartung/eintraege/ausblenden?seite=1", url.Values{"folder": {"Ann/Fog 000"}})
+	if to != "/wartung/eintraege?seite=1" {
+		t.Error("hiding leads to", to)
+	}
 }
