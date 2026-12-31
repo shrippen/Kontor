@@ -95,3 +95,16 @@ func TestWhyHungInBrowser(t *testing.T) {
 	b.wait(`document.querySelector("#player [data-status]").textContent === document.querySelector("#player").dataset.failed`)
 	b.limited()
 }
+
+// Firefox calls the limit that strikes after the headers "AbortError".
+func TestListCutShortInBrowser(t *testing.T) {
+	demand(t)
+	server, _, _ := chapterSite(t)
+	b := signedIn(t, server, "/hoerbuecher/Novels/buch/Ann/Fog")
+	b.wait(`document.querySelector("[data-load]")?.hidden === false && window.kontorLive`)
+	b.eval(`Response.prototype.text = () => Promise.reject(new DOMException("", "AbortError"))`)
+
+	b.press("[data-load]")
+	b.wait(unlisted)
+	b.noErrors()
+}

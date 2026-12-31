@@ -415,8 +415,9 @@ async function fetchList(from) {
 function refusal(error, { SIGNED_OUT, GONE }) {
   if (error === SIGNED_OUT) return bar.dataset.signedout;
   if (error === GONE) return bar.dataset.gone;
-  // No answer at all: the time limit, or fetch's error for a broken line.
-  if (error.name === "TimeoutError" || error instanceof TypeError) return bar.dataset.unlisted;
+  // No answer, or half of one: the time limit (Firefox calls it AbortError
+  // once the headers are there), or fetch's error for a broken line.
+  if (["TimeoutError", "AbortError"].includes(error.name) || error instanceof TypeError) return bar.dataset.unlisted;
   return error.message === UNAVAILABLE ? bar.dataset.busy : bar.dataset.failed;
 }
 
