@@ -22,6 +22,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
+	"kontor/internal/services/rounds"
 )
 
 const (
@@ -33,10 +34,8 @@ const (
 	firstRun = time.Minute
 	beat     = time.Hour
 	maxAge   = 24 * time.Hour
-	// retryAfter is when an artist that failed is asked again; after giveUp
-	// failures in a row a pass takes the service for gone.
+	// retryAfter is when an artist that failed is asked again.
 	retryAfter = 6 * time.Hour
-	giveUp     = 3
 )
 
 var (
@@ -200,7 +199,7 @@ func (s *Service) readLikes(ctx context.Context) {
 
 // Pass asks for the releases of the artists that are due, has new ones
 // fetched where the owner wants that, then sends what no message named yet.
-// An artist that fails holds up no other, but once giveUp failed in a row
+// An artist that fails holds up no other, but once several failed in a row
 // the rest waits for the next pass, not the messages.
 func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	watched, err := s.store.All()
@@ -211,25 +210,24 @@ func (s *Service) Pass(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	inRow := 0
-	for _, artist := range watched {
+	_, err = rounds.Each(watched, func(artist model.Watched) (rounds.Reply, error) {
 		if now.Sub(asked[artist.ID]) < maxAge || now.Sub(s.failure(artist.ID).at) < retryAfter {
-			continue
+			return rounds.Skipped, nil
 		}
 		err := s.releases(ctx, artist.ID, now)
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return rounds.Failed, ctx.Err()
 		}
 		if err != nil {
 			slog.Warn("ask for the releases of an artist", "artist", artist.Name, "id", artist.ID, "err", err)
 		}
 		if err == nil || errors.Is(err, musicbrainz.ErrCut) {
-			inRow = 0
-			continue
+			return rounds.Answered, nil
 		}
-		if inRow++; inRow == giveUp {
-			break
-		}
+		return rounds.Failed, nil
+	})
+	if err != nil {
+		return err
 	}
 	return errors.Join(s.fetchNew(now), s.tell(ctx, now))
 }
