@@ -43,7 +43,7 @@
     for (const el of view.querySelectorAll("[data-await]")) el.hidden = over.includes(el.dataset.await);
     const stale = view.querySelector("[data-await-stale]");
     const link = stale.querySelector("a");
-    if (link) link.href = url.href;
+    if (link) link.href = wait.dataset.url || location.href; // a search changes the address (typing.js)
     stale.hidden = false;
   }
 })();

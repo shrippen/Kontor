@@ -20,7 +20,7 @@ func hitBy(f model.ChangeFilter) (string, []any) {
 	if f.Text != "" {
 		add(`instr(folded(c.title || char(10) || c.folder || char(10) || c.replaces
 			|| coalesce(char(10) || u.title || char(10) || u.folder || char(10) || u.replaces, '')), ?) > 0`,
-			strings.ToLower(f.Text))
+			model.Folded(f.Text))
 	}
 	if f.Sort != "" {
 		where, of := sortedAs(f.Sort)

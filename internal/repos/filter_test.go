@@ -33,7 +33,7 @@ func filtered(t *testing.T) *Changes {
 		return []model.Step{{Kind: model.StepWrite, From: at, To: at, After: after}}
 	}
 
-	add("", model.Change{Kind: model.ChangeImport, Title: "Ärger – Bob", Folder: "Bob/Ärger"})                                   // 1
+	add("", model.Change{Kind: model.ChangeImport, Title: "Ärger – Bob", Folder: "Bob/A\u0308rger"})                             // 1
 	add("", model.Change{Kind: model.ChangeEdit, Folder: "Ann/100%_sure", Steps: step(model.RootLibrary, "ALBUM")})              // 2
 	add("", model.Change{Kind: model.ChangeEdit, Folder: "Ann/100 sure", Steps: step(model.RootLibrary, "LYRICS")})              // 3
 	add("", model.Change{Kind: model.ChangeText, Folder: "Ann/Fog"})                                                             // 4
@@ -57,6 +57,7 @@ func TestBatchesFiltered(t *testing.T) {
 	}{
 		{model.ChangeFilter{}, []int64{13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}},
 		{model.ChangeFilter{Text: "äRGER"}, []int64{1}},
+		{model.ChangeFilter{Text: "bob/ÄR"}, []int64{1}}, // one sign finds A with two dots
 		{model.ChangeFilter{Text: "100%_"}, []int64{2}},
 		{model.ChangeFilter{Text: "%"}, []int64{2}},
 		{model.ChangeFilter{Text: "bad"}, []int64{6}},

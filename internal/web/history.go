@@ -23,7 +23,7 @@ const (
 	ofBackField    = "zurueck"
 	pageField      = "seite"
 
-	// The filter of the list; its text is in searchField.
+	// The filter of the list; its text is in "q".
 	sortField  = "art"
 	standField = "zustand"
 
@@ -285,11 +285,8 @@ func (s *server) askChange(w http.ResponseWriter, r *http.Request, action histor
 	if !ok {
 		return
 	}
-	back := changePath(id)
-	if r.PostFormValue(fromField) == fromInbox {
-		back = inboxPath
-	}
-	s.goOn(w, r, back, ask(id))
+	// To the change, from the inbox too: only its page says if it failed.
+	s.goOn(w, r, changePath(id), ask(id))
 }
 
 // changeID reads the number in the address; anything else is no change.

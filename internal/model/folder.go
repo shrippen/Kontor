@@ -12,6 +12,10 @@ import (
 // two, as macOS writes it, and looks and means the same.
 func FolderForm(folder string) string { return norm.NFC.String(folder) }
 
+// Folded is a text as a search compares it: without case, and "Ä" the same
+// whether it is one sign or A with two dots, as a Mac writes folders.
+func Folded(text string) string { return strings.ToLower(norm.NFC.String(text)) }
+
 // SameFolder says whether two paths name the same folder.
 func SameFolder(a, b string) bool { return FolderForm(a) == FolderForm(b) }
 

@@ -19,7 +19,7 @@ import (
 )
 
 // The row of a stored album leads to the question that takes it back, and that
-// question back to the inbox; not while read-only, nor once it is taken back.
+// question back to the inbox, or on to the change; not while read-only, nor once it is taken back.
 func TestInboxHeldUndo(t *testing.T) {
 	d := testkit.Database(t)
 	folders := testkit.Folders(t)
@@ -55,7 +55,7 @@ func TestInboxHeldUndo(t *testing.T) {
 	asked(t, server, undo, from).check(t, undo, "/eingang", "confirm=1&von=eingang")
 
 	from.Set("confirm", "1")
-	if got := sentTo(t, server, undo, from); got != "/eingang" {
+	if got := sentTo(t, server, undo, from); got != "/verlauf/"+id {
 		t.Errorf("after the yes: %q", got)
 	}
 	until(t, func() bool {
