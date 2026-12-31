@@ -15,6 +15,14 @@ func Named(release model.Release, rules settings.ArtistLanguage) model.Release {
 	return wrkit.NamedArtists(release, rules)
 }
 
+// ArtistNamings are the artists of a release that some rules rename.
+func ArtistNamings(release model.Release) []model.ArtistNaming { return wrkit.ArtistNamings(release) }
+
+// NamedBy is what these rules say of one of them.
+func NamedBy(one model.ArtistNaming, rules settings.ArtistLanguage) model.ArtistChoice {
+	return wrkit.NamedBy(one, rules)
+}
+
 // ArtistChoices is what the rules say of the artists of a release, by their
 // MusicBrainz ID.
 func ArtistChoices(release model.Release, rules settings.ArtistLanguage) map[string]model.ArtistChoice {

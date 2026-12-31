@@ -72,7 +72,7 @@ var allowed = map[string][]string{
 	"internal/db":    {},
 
 	"internal/files":       {},
-	"internal/files/scan":  {"internal/files"},
+	"internal/files/scan":  {"internal/files", "internal/files/audio"},
 	"internal/files/audio": {},
 	"internal/files/watch": {},
 	"internal/files/unzip": {},

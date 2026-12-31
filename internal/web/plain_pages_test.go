@@ -301,6 +301,7 @@ func restCases() []saidAs {
 		"no files to join":                                                                "Fehler in Kontor",
 		"the m4b is wrong: 2 audio streams":                                               "nicht wie geplant",
 		"path outside the configured folders by a link: library:Test Duo/Night":           "Verknüpfung",
+		"files changed since: path outside the configured folders by a link: inbox:a":     "Kontor kann die Änderung nicht zurückdrehen",
 		"chapter at 1h0m0s: the book ends at 30s":                                         "die der Dateien",
 		"acoustid: unreadable answer":                                                     "AcoustID",
 		"last.fm x: error 1":                                                              "Last.fm",

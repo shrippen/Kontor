@@ -13,6 +13,7 @@ import (
 	"kontor/internal/files/scan"
 	"kontor/internal/files/watch"
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 	"kontor/internal/services/prepare"
 )
 
@@ -37,9 +38,13 @@ func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 		return ctx.Err()
 	}
 	s.stall(err)
+	if errors.Is(err, change.ErrInbox) {
+		s.stall(unreadable(err)) // gone mid-pass: AskRecheck reads the inbox again
+	}
 	if err != nil {
 		return err
 	}
+	s.resumeParked() // the inbox was just read
 	// What fails on the library holds up no search.
 	var imported error
 	if mode == AlsoImport {
@@ -169,6 +174,9 @@ func (s *Service) keepAlbums(f model.Found) error {
 		slog.Warn("tell the albums of an inbox folder", "folder", f.Folder, "err", err)
 		if f.Albums != nil {
 			return nil // known, but for the files of each
+		}
+		if err := s.inboxThere(); err != nil {
+			return err
 		}
 		failed := f
 		failed.Problem = problemOf(err) // so it is not read on every pass
@@ -369,6 +377,10 @@ func (s *Service) keepFound(ctx context.Context, found model.Found) error {
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	// What failed as the disk went is not the folder's fault: keep nothing.
+	if err := s.inboxThere(); err != nil {
+		return err
 	}
 	// Reported first, as in searchAgain.
 	if err := s.report(found); err != nil {

@@ -65,6 +65,11 @@ func (s *Service) storeWork(folder string, kept keptStore) func(context.Context)
 			return err
 		}
 		if found.Change == nil {
+			// The repair at the start may have finished an import cut short.
+			planned, err := s.shelves[found.Library].Changes.Get(kept.ID)
+			if err == nil && planned.State == model.StateApplied {
+				return s.entered(found)
+			}
 			return ErrNoPreview
 		}
 		if found.Change.ID != kept.ID {

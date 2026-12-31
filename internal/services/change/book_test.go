@@ -49,6 +49,12 @@ func newShelf(t *testing.T) world {
 // and plans it; not stored.
 func (w world) bookOf(t *testing.T, ready model.Place) model.Change {
 	t.Helper()
+	return w.bookWith(t, ready, func(string) {})
+}
+
+// bookWith is bookOf, with the m4b altered before the book is planned.
+func (w world) bookWith(t *testing.T, ready model.Place, alter func(path string)) model.Change {
+	t.Helper()
 	inbox := model.Place{Root: model.RootInbox, Rel: bookFrom}
 	for _, name := range []string{"CD1/01.mp3", "CD2/01.mp3"} {
 		testkit.Audio(t, filepath.Join(w.path(inbox), name), model.Tags{"TITLE": {name}})
@@ -57,6 +63,7 @@ func (w world) bookOf(t *testing.T, ready model.Place) model.Change {
 		w.write(t, bookFrom+"/"+name, name)
 	}
 	testkit.Audio(t, w.path(ready), model.Tags{"TITLE": {"part"}, "SERIES": {"Old"}, "MOOD": {"mine"}})
+	alter(w.path(ready))
 
 	at := model.Place{Root: ready.Root, Rel: path.Dir(ready.Rel)}
 	found, err := scan.Folder(w.folders, at)

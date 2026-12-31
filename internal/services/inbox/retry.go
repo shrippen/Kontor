@@ -104,6 +104,7 @@ func (s *Service) KeepRetries(journal jobs.Journal) error {
 		}
 		s.await(row.Key, p)
 	}
+	s.unparkAsked()
 	return nil
 }
 
@@ -308,6 +309,12 @@ func (s *Service) retryNow(folder string) (done bool) {
 	s.setQueued(false)
 	s.putBack(folder, &later)
 	return true
+}
+
+func (s *Service) isQueued() bool {
+	s.retries.mu.Lock()
+	defer s.retries.mu.Unlock()
+	return s.retries.queued
 }
 
 func (s *Service) setQueued(queued bool) {

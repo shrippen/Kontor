@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/prepare"
 )
@@ -80,7 +81,11 @@ func (s *Service) runOf(a ask) func(context.Context) error {
 		if a.Try > 0 {
 			defer s.retried(ctx)
 		}
-		return s.takeAsked(ctx, a)
+		err := s.takeAsked(ctx, a)
+		if errors.Is(err, change.ErrInbox) {
+			s.parkAsk(a)
+		}
+		return err
 	}
 }
 
@@ -145,11 +150,18 @@ func plansData(plans []Plan) ([]byte, error) {
 
 // storeAllRun stores the plans of an order, given now or before a restart.
 func (s *Service) storeAllRun(plans []Plan) func(context.Context) error {
-	return func(ctx context.Context) error { return s.storeAll(ctx, plans) }
+	return func(ctx context.Context) error {
+		err := s.storeAll(ctx, plans)
+		if errors.Is(err, change.ErrInbox) {
+			// What it stored already is skipped when it comes back.
+			s.parkOrder(plans)
+		}
+		return err
+	}
 }
 
-// resumeStores is an order that comes back: its albums wait again.
-func (s *Service) resumeStores(_ string, data []byte) (func(context.Context) error, error) {
+// plansFrom reads what plansData wrote.
+func plansFrom(data []byte) ([]Plan, error) {
 	var stored []keptPlan
 	if err := json.Unmarshal(data, &stored); err != nil {
 		return nil, err
@@ -157,6 +169,15 @@ func (s *Service) resumeStores(_ string, data []byte) (func(context.Context) err
 	plans := make([]Plan, len(stored))
 	for i, p := range stored {
 		plans[i] = Plan{Folder: string(p.Folder), ID: p.ID}
+	}
+	return plans, nil
+}
+
+// resumeStores is an order that comes back: its albums wait again.
+func (s *Service) resumeStores(_ string, data []byte) (func(context.Context) error, error) {
+	plans, err := plansFrom(data)
+	if err != nil {
+		return nil, err
 	}
 	s.orders.begin(plans, nil)
 	return s.storeAllRun(plans), nil
