@@ -85,13 +85,11 @@ func (c *Client) Events(ctx context.Context, artistIDs []string, from time.Time)
 
 // concerts is the event once for each of the asked who performs there.
 func (e foundEvent) concerts(asked []string) []model.Concert {
-	if len(e.LifeSpan.Begin) != len(model.DateFormat) {
+	if !model.IsDay(e.LifeSpan.Begin) {
 		return nil
 	}
 	one := model.Concert{Source: model.ServiceMusicBrainz, ID: e.ID, Title: e.Name, Date: e.LifeSpan.Begin, URL: eventURL + e.ID}
-	if len(e.Time) >= len("20:00") {
-		one.Time = e.Time[:len("20:00")]
-	}
+	one.Time = model.ClockOf(e.Time)
 	if e.Cancelled {
 		one.Status = model.ConcertCancelled
 	}
@@ -128,9 +126,10 @@ func (c *Client) Places(ctx context.Context, ids []string) ([]model.Venue, error
 				ID          string `json:"id"`
 				Name        string `json:"name"`
 				Coordinates *struct {
-					// Text in a search, numbers elsewhere.
-					Lat json.Number `json:"latitude"`
-					Lon json.Number `json:"longitude"`
+					// Text in a search, numbers elsewhere; taken as sent, so
+					// that one that is neither costs this place alone.
+					Lat json.RawMessage `json:"latitude"`
+					Lon json.RawMessage `json:"longitude"`
 				} `json:"coordinates"`
 				Area struct {
 					Name string `json:"name"`
@@ -144,11 +143,8 @@ func (c *Client) Places(ctx context.Context, ids []string) ([]model.Venue, error
 		for _, p := range answer.Places {
 			venue := model.Venue{ID: p.ID, Name: p.Name, City: p.Area.Name}
 			if at := p.Coordinates; at != nil {
-				lat, errLat := at.Lat.Float64()
-				lon, errLon := at.Lon.Float64()
-				if errLat == nil && errLon == nil {
-					venue.At = &model.Point{Lat: lat, Lon: lon}
-				}
+				unquoted := func(raw json.RawMessage) string { return strings.Trim(string(raw), `"`) }
+				venue.At = model.PointOf(unquoted(at.Lat), unquoted(at.Lon))
 			}
 			out = append(out, venue)
 		}

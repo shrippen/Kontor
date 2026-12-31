@@ -19,20 +19,24 @@ const (
 	bundled = 20
 )
 
-// due are the artists a source is to be asked about now.
+// due are the artists a source is to be asked about now: those never asked
+// first, then those asked longest ago, so that some that always fail do not
+// keep the others from their turn.
 func (s *Service) due(source model.OutsideService, artists []artist, now time.Time) ([]artist, error) {
 	asked, err := s.parts.Store.Asked(source)
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(slices.Clone(artists), func(a artist) bool {
+	out := slices.DeleteFunc(slices.Clone(artists), func(a artist) bool {
 		last, ever := asked[a.ID]
 		wait := renewAfter
 		if !last.OK {
 			wait = retryAfter
 		}
 		return ever && now.Sub(last.At) < wait
-	}), nil
+	})
+	slices.SortStableFunc(out, func(a, b artist) int { return asked[a.ID].At.Compare(asked[b.ID].At) })
+	return out, nil
 }
 
 // outcome is what a run has heard of one source.
@@ -81,6 +85,8 @@ func (s *Service) askTickets(ctx context.Context, artists []artist, now time.Tim
 	if err != nil {
 		return err
 	}
+	// Watched by ID alone there is no name to search for yet: not asked.
+	pending = slices.DeleteFunc(pending, func(a artist) bool { return a.Name == "" || a.Name == a.ID })
 	o := outcome{source: model.ServiceTicketmaster}
 	for _, a := range pending {
 		found, err := s.ticketsOf(ctx, a, now)
@@ -108,10 +114,6 @@ func (s *Service) askTickets(ctx context.Context, artists []artist, now time.Tim
 // ticketsOf are the coming concerts Ticketmaster has of an artist. Whom it
 // knows is kept as long as an answer.
 func (s *Service) ticketsOf(ctx context.Context, a artist, now time.Time) ([]model.Concert, error) {
-	// Watched by ID alone there is no name to search for yet.
-	if a.Name == "" || a.Name == a.ID {
-		return nil, nil
-	}
 	id, asked, err := s.parts.Store.Attraction(a.ID)
 	if err != nil {
 		return nil, err
@@ -152,7 +154,14 @@ func (s *Service) askEvents(ctx context.Context, artists []artist, now time.Time
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
+		var unplaced *placesError
+		if err == nil || errors.As(err, &unplaced) {
+			if err := s.keepEvents(bundle, found, now); err != nil {
+				return err
+			}
+		}
 		if err != nil {
+			// Noted as failed after keeping, so the places are asked for soon.
 			stop, err := s.failed(&o, bundle, err, now)
 			if err != nil {
 				return err
@@ -162,18 +171,29 @@ func (s *Service) askEvents(ctx context.Context, artists []artist, now time.Time
 			}
 			continue
 		}
-		for _, a := range bundle {
-			of := slices.DeleteFunc(slices.Clone(found), func(c model.Concert) bool { return c.Artist != a.ID })
-			if err := s.parts.Store.Replace(o.source, a.ID, of, now); err != nil {
-				return err
-			}
-		}
 		o.inRow, o.trouble = 0, model.TroubleNone
 	}
 	return s.note(o, len(pending), now)
 }
 
-// eventsOf are the coming events of the artists, placed.
+// keepEvents replaces what is kept of each artist of the bundle.
+func (s *Service) keepEvents(bundle []artist, found []model.Concert, now time.Time) error {
+	for _, a := range bundle {
+		of := slices.DeleteFunc(slices.Clone(found), func(c model.Concert) bool { return c.Artist != a.ID })
+		if err := s.parts.Store.Replace(model.ServiceMusicBrainz, a.ID, of, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// placesError is a failed search for places: the events are there all the same.
+type placesError struct{ error }
+
+func (e *placesError) Unwrap() error { return e.error }
+
+// eventsOf are the coming events of the artists, placed. With a placesError
+// those of places not known before have none.
 func (s *Service) eventsOf(ctx context.Context, artists []artist, now time.Time) ([]model.Concert, error) {
 	ids := make([]string, len(artists))
 	for i, a := range artists {
@@ -184,14 +204,11 @@ func (s *Service) eventsOf(ctx context.Context, artists []artist, now time.Time)
 		return nil, err
 	}
 	places, err := s.places(ctx, found, now)
-	if err != nil {
-		return nil, err
-	}
 	for i := range found {
 		p := places[found[i].Venue.ID]
 		found[i].Venue.City, found[i].Venue.At = p.City, p.At
 	}
-	return found, nil
+	return found, err
 }
 
 // places returns where the venues of the events are, asking for those not
@@ -219,7 +236,7 @@ func (s *Service) places(ctx context.Context, found []model.Concert, now time.Ti
 	slices.Sort(ids)
 	answered, err := s.parts.MusicBrainz.Places(ctx, ids)
 	if err != nil {
-		return nil, err
+		return known, &placesError{err}
 	}
 	for _, p := range answered {
 		unknown[p.ID] = p

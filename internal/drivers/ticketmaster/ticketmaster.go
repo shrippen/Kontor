@@ -32,6 +32,7 @@ const (
 	maxAnswer = 8 << 20
 
 	searched = 50  // attractions looked at
+	locales  = "*" // the service gives English alone unless asked
 	pageSize = 200 // events of a page
 	maxPages = 3
 )
@@ -77,14 +78,15 @@ func (a attraction) is(mbid string) bool {
 }
 
 // Attraction is the service's ID of an artist, "" for none. The one that names
-// the MusicBrainz ID counts; else one of the same name that names no ID at all.
+// the MusicBrainz ID counts; else the only one of the same name, if it names no
+// ID at all.
 func (c *Client) Attraction(ctx context.Context, artist model.Artist) (string, error) {
 	var answer struct {
 		Embedded struct {
 			Attractions []attraction `json:"attractions"`
 		} `json:"_embedded"`
 	}
-	query := url.Values{"keyword": {artist.Name}, "classificationName": {"Music"}, "size": {strconv.Itoa(searched)}}
+	query := url.Values{"keyword": {artist.Name}, "classificationName": {"Music"}, "size": {strconv.Itoa(searched)}, "locale": {locales}}
 	if err := c.get(ctx, "attractions.json", query, &answer); err != nil {
 		return "", fmt.Errorf("ticketmaster search: %w", err)
 	}
@@ -93,14 +95,18 @@ func (c *Client) Attraction(ctx context.Context, artist model.Artist) (string, e
 	if i := slices.IndexFunc(found, func(a attraction) bool { return a.is(artist.ID) }); i >= 0 {
 		return found[i].ID, nil
 	}
-	want := wrkit.TitleKey(artist.Name)
-	i := slices.IndexFunc(found, func(a attraction) bool {
-		return want != "" && len(a.Links.MusicBrainz) == 0 && wrkit.TitleKey(a.Name) == want
-	})
-	if i < 0 {
-		return "", nil
+	return namesake(found, artist.Name), nil
+}
+
+// namesake is the ID of the only attraction of this name, "" if several share
+// it or it is known to be another artist.
+func namesake(found []attraction, name string) string {
+	want := wrkit.TitleKey(name)
+	same := slices.DeleteFunc(slices.Clone(found), func(a attraction) bool { return want == "" || wrkit.TitleKey(a.Name) != want })
+	if len(same) != 1 || len(same[0].Links.MusicBrainz) > 0 {
+		return ""
 	}
-	return found[i].ID, nil
+	return same[0].ID
 }
 
 type event struct {
@@ -146,12 +152,12 @@ func (c *Client) Events(ctx context.Context, attractionID string) ([]model.Conce
 				Total int `json:"totalPages"`
 			} `json:"page"`
 		}
-		query := url.Values{"attractionId": {attractionID}, "sort": {"date,asc"}, "size": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)}}
+		query := url.Values{"attractionId": {attractionID}, "sort": {"date,asc"}, "size": {strconv.Itoa(pageSize)}, "page": {strconv.Itoa(page)}, "locale": {locales}}
 		if err := c.get(ctx, "events.json", query, &answer); err != nil {
 			return nil, fmt.Errorf("ticketmaster events: %w", err)
 		}
 		for _, e := range answer.Embedded.Events {
-			if len(e.Dates.Start.Date) == len(model.DateFormat) {
+			if model.IsDay(e.Dates.Start.Date) {
 				out = append(out, e.concert())
 			}
 		}
@@ -164,9 +170,7 @@ func (c *Client) Events(ctx context.Context, attractionID string) ([]model.Conce
 
 func (e event) concert() model.Concert {
 	out := model.Concert{Source: model.ServiceTicketmaster, ID: e.ID, Title: e.Name, Date: e.Dates.Start.Date, URL: e.URL}
-	if at := e.Dates.Start.Time; len(at) >= len("20:00") {
-		out.Time = at[:len("20:00")]
-	}
+	out.Time = model.ClockOf(e.Dates.Start.Time)
 	switch code := model.ConcertStatus(e.Dates.Status.Code); code {
 	case model.ConcertCancelled, model.ConcertPostponed, model.ConcertRescheduled:
 		out.Status = code
@@ -175,19 +179,8 @@ func (e event) concert() model.Concert {
 		return out
 	}
 	v := e.Embedded.Venues[0]
-	out.Venue = model.Venue{Name: v.Name, City: v.City.Name, Country: v.Country.Code, At: point(v.Location.Lat, v.Location.Lon)}
+	out.Venue = model.Venue{Name: v.Name, City: v.City.Name, Country: v.Country.Code, At: model.PointOf(v.Location.Lat, v.Location.Lon)}
 	return out
-}
-
-// point reads coordinates; nil for none. 0/0 lies in the sea: the service
-// sends it for a venue it has not placed.
-func point(lat, lon string) *model.Point {
-	a, errA := strconv.ParseFloat(lat, 64)
-	b, errB := strconv.ParseFloat(lon, 64)
-	if errA != nil || errB != nil || a == 0 && b == 0 {
-		return nil
-	}
-	return &model.Point{Lat: a, Lon: b}
 }
 
 // spend counts a request against the day's quota.

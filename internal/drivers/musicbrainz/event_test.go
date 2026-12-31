@@ -115,3 +115,35 @@ func TestPlaces(t *testing.T) {
 		t.Error(len(*asked), err)
 	}
 }
+
+// What is no day or time does not get in.
+func TestEventBadValues(t *testing.T) {
+	event := func(id, begin, clock string) string {
+		return fmt.Sprintf(`{"id":"%s","time":"%s","life-span":{"begin":"%s"},"relations":[{"type":"main performer","artist":{"id":"%s"}}]}`, id, clock, begin, annMBID)
+	}
+	body := `{"count":2,"events":[` + event("e1", "2027-02-30", "") + "," + event("e2", "2027-03-01", "ab:cd") + `]}`
+	c, _ := asking(t, func(*http.Request) string { return body })
+	got, err := c.Events(context.Background(), []string{annMBID}, time.Now())
+	if err != nil || len(got) != 1 || got[0].ID != "e2" || got[0].Time != "" {
+		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// A coordinate that is none costs that place its position, not the answer.
+func TestPlaceBadValues(t *testing.T) {
+	place := func(name, lat string) string {
+		return `{"id":"` + name + `","name":"` + name + `","coordinates":{"latitude":` + lat + `,"longitude":"1"}}`
+	}
+	body := `{"places":[` + strings.Join([]string{place("empty", `""`), place("word", `"north"`), place("far", `"91"`),
+		place("null", "null"), place("good", `"10"`)}, ",") + `]}`
+	c, _ := asking(t, func(*http.Request) string { return body })
+	got, err := c.Places(context.Background(), []string{hallMBID})
+	if err != nil || len(got) != 5 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for _, p := range got {
+		if (p.At != nil) != (p.Name == "good") {
+			t.Error(p.Name, p.At)
+		}
+	}
+}

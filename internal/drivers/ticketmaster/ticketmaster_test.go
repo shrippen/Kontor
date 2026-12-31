@@ -67,6 +67,8 @@ func TestAttraction(t *testing.T) {
 		"by name without ID":       {"Ann Fog", attractions(entry("A1", "ann-FOG", "")), "A1"},
 		"namesake with another ID": {"Ann Fog", attractions(entry("A1", "Ann Fog", otherID)), ""},
 		"another name":             {"Ann Fog", attractions(entry("A1", "Ann Fog Band", "")), ""},
+		"two of the name":          {"Ann Fog", attractions(entry("A1", "Ann Fog", ""), entry("A2", "Ann Fog", "")), ""},
+		"one of them has an ID":    {"Ann Fog", attractions(entry("A1", "Ann Fog", ""), entry("A2", "ann fog", otherID)), ""},
 		"other script":             {"Туман", attractions(entry("A1", "Дым", ""), entry("A2", "туман", "")), "A2"},
 		"empty name":               {"Ann Fog", attractions(entry("A1", "", "")), ""},
 		"none":                     {"Ann Fog", `{"page":{"totalPages":0}}`, ""},
@@ -78,7 +80,7 @@ func TestAttraction(t *testing.T) {
 		}
 		q := f.asked[0].URL.Query()
 		if f.asked[0].URL.Host != "app.ticketmaster.com" || f.asked[0].URL.Path != "/discovery/v2/attractions.json" ||
-			q.Get("keyword") != c.artist || q.Get("classificationName") != "Music" || q.Get("size") != "50" || q.Get("apikey") != secret {
+			q.Get("keyword") != c.artist || q.Get("classificationName") != "Music" || q.Get("size") != "50" || q.Get("locale") != "*" || q.Get("apikey") != secret {
 			t.Error(name, f.asked[0].URL)
 		}
 	}
@@ -109,7 +111,7 @@ func TestEvents(t *testing.T) {
 		t.Errorf("%+v %v", got, err)
 	}
 	q := f.asked[0].URL.Query()
-	if len(f.asked) != 1 || q.Get("attractionId") != "A1" || q.Get("sort") != "date,asc" || q.Get("size") != "200" || q.Get("page") != "0" {
+	if len(f.asked) != 1 || q.Get("attractionId") != "A1" || q.Get("sort") != "date,asc" || q.Get("size") != "200" || q.Get("page") != "0" || q.Get("locale") != "*" {
 		t.Error(f.asked[0].URL)
 	}
 }
@@ -169,5 +171,25 @@ func TestDailyQuota(t *testing.T) {
 func TestLimit(t *testing.T) {
 	if pace, end := New(nil, "1", secret).service.Limits(); pace != perSecond || end != timeout {
 		t.Error(pace, end)
+	}
+}
+
+// What is no day, time or place on earth does not get in.
+func TestBadValues(t *testing.T) {
+	entry := func(id, date, clock, lat, lon string) string {
+		return `{"id":"` + id + `","dates":{"start":{"localDate":"` + date + `","localTime":"` + clock + `"}},
+			"_embedded":{"venues":[{"location":{"latitude":"` + lat + `","longitude":"` + lon + `"}}]}}`
+	}
+	f := says(200, page(1, entry("E1", "2027-13-01", "", "1", "1"), entry("E2", "soon-or-so", "", "1", "1"),
+		entry("E3", "2027-03-01", "25:99:00", "NaN", "1"), entry("E4", "2027-03-01", "later", "1", "200"),
+		entry("E5", "2027-03-01", "", "91", "1"), entry("E6", "2027-03-01", "", "1", "+Inf")))
+	got, err := client(f).Events(context.Background(), "A1")
+	if err != nil || len(got) != 4 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for _, c := range got {
+		if c.Time != "" || c.Venue.At != nil {
+			t.Errorf("%s: %q %v", c.ID, c.Time, c.Venue.At)
+		}
 	}
 }

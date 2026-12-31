@@ -27,6 +27,7 @@ type events struct {
 	found  []model.Concert
 	places []model.Venue
 	err    error
+	lost   error // of the search for places
 	asked  [][]string
 	placed [][]string
 }
@@ -38,18 +39,22 @@ func (e *events) Events(_ context.Context, ids []string, _ time.Time) ([]model.C
 
 func (e *events) Places(_ context.Context, ids []string) ([]model.Venue, error) {
 	e.placed = append(e.placed, ids)
-	return e.places, nil
+	return e.places, e.lost
 }
 
 type tickets struct {
 	found    []model.Concert
 	err      error
+	broken   []string // names whose search always fails
 	searched []string
 	listed   []string
 }
 
 func (t *tickets) Attraction(_ context.Context, a model.Artist) (string, error) {
 	t.searched = append(t.searched, a.Name)
+	if slices.Contains(t.broken, a.Name) {
+		return "", errors.New("broken")
+	}
 	if a.Name == "Stranger" {
 		return "", t.err
 	}
@@ -293,5 +298,48 @@ func TestNameless(t *testing.T) {
 	w.run(t, start)
 	if len(w.tm.searched) != 0 || len(w.mb.asked) != 1 || strings.TrimSpace(w.mb.asked[0][0]) != id(1) {
 		t.Error(w.tm.searched, w.mb.asked)
+	}
+}
+
+// Artists that fail for good do not keep the others from being asked about.
+func TestBrokenArtists(t *testing.T) {
+	w := collection(t, 5, 5)
+	w.tm.broken = []string{"Artist 1", "Artist 2", "Artist 3"}
+	w.run(t, start)
+	w.run(t, start.Add(24*time.Hour))
+	for _, name := range []string{"Artist 4", "Artist 5"} {
+		if !slices.Contains(w.tm.searched, name) {
+			t.Error("never asked:", name, w.tm.searched)
+		}
+	}
+}
+
+// Without places the concerts are kept, unplaced, and asked again soon.
+func TestPlacesFail(t *testing.T) {
+	w := collection(t, 1, 1)
+	w.mb.found = []model.Concert{{Source: model.ServiceMusicBrainz, ID: "m", Artist: id(1), Date: "2027-07-01", Venue: model.Venue{ID: place(1)}}}
+	w.mb.lost = errors.New("gone")
+	w.run(t, start)
+	got := w.see(t, start)
+	if got.Unplaced != 1 || !slices.Equal(got.Troubles, []Trouble{{model.ServiceMusicBrainz, model.TroubleAnswer}}) {
+		t.Error(got.Unplaced, got.Troubles)
+	}
+
+	w.mb.lost, w.mb.places = nil, []model.Venue{{ID: place(1), At: near()}}
+	later := start.Add(retryAfter)
+	w.run(t, later)
+	if got := w.see(t, later); len(got.Concerts) != 1 || got.Unplaced != 0 || len(got.Troubles) != 0 {
+		t.Error(got.Concerts, got.Unplaced, got.Troubles)
+	}
+}
+
+// Without a name Ticketmaster cannot be asked, so it has not been.
+func TestNamelessNotAsked(t *testing.T) {
+	w := collection(t, 0, 0)
+	w.watch(t, id(1), "", model.WatchArtist)
+	w.run(t, start)
+	asked, err := w.store.Asked(model.ServiceTicketmaster)
+	if err != nil || len(asked) != 0 || len(w.tm.searched) != 0 {
+		t.Error(asked, w.tm.searched, err)
 	}
 }
