@@ -267,11 +267,12 @@ tidy: true
 # the house: the MusicBrainz ID of artists of your library to ListenBrainz and
 # MusicBrainz, their names to Deezer and, with KONTOR_LASTFM_KEY, to Last.fm.
 # With Navidrome below, how often its user heard an artist weighs them; that
-# is sent nowhere. false: nobody is asked.
+# is sent nowhere. false: nobody is asked for suggestions.
 discover: true
 
 # Show announced concerts near a place on the page "Konzerte": of the artists
-# you watch and the 50 most played (as discover reads them from Navidrome).
+# you watch and the 50 most played, by the plays of Navidrome below; without
+# it only the watched. discover need not be on.
 # latitude and longitude are needed, radius_km is 100 unless set. The place
 # stays in Kontor. What leaves the house: MusicBrainz IDs of those artists to
 # MusicBrainz and, with KONTOR_TICKETMASTER_KEY (never in this file), their

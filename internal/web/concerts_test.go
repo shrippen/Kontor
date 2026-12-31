@@ -43,7 +43,7 @@ func concertWorld(t *testing.T) (*httptest.Server, *repos.Concerts, *sql.DB) {
 	}
 	lat, lon := 10.0, 10.0
 	concertsAt[d] = concerts.New(concerts.Parts{Store: repos.NewConcerts(d), Watched: repos.NewWatched(d), Plays: repos.NewDiscover(d),
-		Albums: repos.NewAlbums(d), MusicBrainz: silentEvents{}, Where: &settings.Concerts{Latitude: &lat, Longitude: &lon}, Queue: runQueue(t)})
+		Albums: repos.NewAlbums(d), MusicBrainz: silentEvents{}, ReadPlays: func(context.Context, time.Time) error { return nil }, Where: &settings.Concerts{Latitude: &lat, Longitude: &lon}, Queue: runQueue(t)})
 	t.Cleanup(func() { delete(concertsAt, d) })
 	server := serve(t, d, libraryOf(t, d))
 	return server, repos.NewConcerts(d), d
