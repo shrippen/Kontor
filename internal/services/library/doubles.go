@@ -31,7 +31,7 @@ func (s *Service) PrintSound(ctx context.Context) (printed int, err error) {
 	if err := s.Identify(); err != nil {
 		return 0, err
 	}
-	files, err := s.albums.Unprinted()
+	files, err := s.albums.Unprinted(ctx)
 	if err != nil {
 		return 0, err
 	}

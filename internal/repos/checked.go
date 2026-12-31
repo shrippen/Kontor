@@ -1,6 +1,7 @@
 package repos
 
 import (
+	"context"
 	"time"
 
 	"kontor/internal/model"
@@ -11,8 +12,8 @@ const sameFile = "f.folder = c.folder AND f.name = c.name AND f.size = c.size AN
 
 // Unchecked returns the audio files that were not checked as they are now,
 // or could not be read then (Z-02), by folder, and forgets the checks of files that are gone.
-func (r *Albums) Unchecked() ([]model.AlbumFile, error) {
-	if err := forgetGone(r.db, "checked AS c", sameFile); err != nil {
+func (r *Albums) Unchecked(ctx context.Context) ([]model.AlbumFile, error) {
+	if err := forgetGone(ctx, r.db, "checked AS c", sameFile); err != nil {
 		return nil, err
 	}
 	return collect(r.db, `SELECT f.folder, f.name, f.size, f.changed FROM tracks t

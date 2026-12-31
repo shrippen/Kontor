@@ -35,7 +35,7 @@ func TestAnswers(t *testing.T) {
 		}
 	}
 
-	if err := r.Expire(since); err != nil {
+	if err := r.Expire(t.Context(), since); err != nil {
 		t.Fatal(err)
 	}
 	for _, row := range rows {

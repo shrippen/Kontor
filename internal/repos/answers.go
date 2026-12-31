@@ -45,11 +45,20 @@ func (r *Answers) Delete(service, request string) error {
 	return err
 }
 
-// Expire deletes the answers older than since allows.
-func (r *Answers) Expire(since Since) error {
-	_, err := r.db.Exec("DELETE FROM answers WHERE asked <= CASE answer WHEN '' THEN ? ELSE ? END",
-		since.Missed.UnixNano(), since.Found.UnixNano())
-	return err
+// Expire deletes the answers older than since allows. Looking for them reads all, which are
+// large, so that is done without the lock of the writer (#428); one asked anew meanwhile stays.
+func (r *Answers) Expire(ctx context.Context, since Since) error {
+	old, err := collect(r.db, "SELECT service, request, asked FROM answers WHERE asked <= CASE answer WHEN '' THEN ? ELSE ? END",
+		[]any{since.Missed.UnixNano(), since.Found.UnixNano()}, func(row scanner) ([]any, error) {
+			var service, request string
+			var asked int64
+			err := row.Scan(&service, &request, &asked)
+			return []any{service, request, asked}, err
+		})
+	if err != nil {
+		return err
+	}
+	return dropEach(ctx, r.db, "DELETE FROM answers WHERE service = ? AND request = ? AND asked = ?", old)
 }
 
 // Kept is the answers of one kind of service, kept as long as they count:

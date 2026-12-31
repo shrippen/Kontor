@@ -32,7 +32,7 @@ func (s *Service) MeasureCutoffs(ctx context.Context) (measured int, err error) 
 	if err := s.Identify(); err != nil {
 		return 0, err
 	}
-	files, err := s.albums.Uncut()
+	files, err := s.albums.Uncut(ctx)
 	if err != nil {
 		return 0, err
 	}

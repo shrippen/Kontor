@@ -56,11 +56,11 @@ func (m memory) since(now time.Time) repos.Since {
 }
 
 // Forget deletes the answers that expired.
-func (p *Planner) Forget() error {
+func (p *Planner) Forget(ctx context.Context) error {
 	if p.memory.store == nil {
 		return nil
 	}
-	return p.memory.store.Expire(p.memory.since(time.Now()))
+	return p.memory.store.Expire(ctx, p.memory.since(time.Now()))
 }
 
 // question is one request to a service.

@@ -1,9 +1,13 @@
 package repos
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/testkit"
 )
@@ -45,7 +49,7 @@ func TestForgetGoneLetsIn(t *testing.T) {
 	}
 
 	done := make(chan error, 1)
-	go func() { done <- forgetGone(d, "checked AS c", sameFile) }()
+	go func() { done <- forgetGone(t.Context(), d, "checked AS c", sameFile) }()
 	for left() == batches*goneBatch {
 	}
 
@@ -57,5 +61,53 @@ func TestForgetGoneLetsIn(t *testing.T) {
 	}
 	if err := <-done; err != nil || left() != 0 {
 		t.Errorf("%v, %d rows left", err, left())
+	}
+}
+
+// Kontor is stopped meanwhile: the rest waits for the next run, and the stop does not wait
+// for the rest.
+func TestForgetGoneStops(t *testing.T) {
+	d := testkit.Database(t)
+	fill := fmt.Sprintf(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < %d)
+		INSERT INTO checked (folder, name, size, changed, damage) SELECT 'A/One', i, 1, 1, '' FROM n`, 3*goneBatch)
+	if _, err := d.Exec(fill); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err := forgetGone(ctx, d, "checked AS c", sameFile)
+	var left int
+	if scan := d.QueryRow("SELECT count(*) FROM checked").Scan(&left); scan != nil {
+		t.Fatal(scan)
+	}
+	if !errors.Is(err, context.Canceled) || left == 0 {
+		t.Errorf("%v, %d rows left; want it to stop with some left", err, left)
+	}
+}
+
+// Expired answers go by their key too: a walk over all of them held the lock for 0.9 s each
+// hour in a large library. One asked anew meanwhile stays.
+func TestExpireByKey(t *testing.T) {
+	d := testkit.Database(t)
+	now := time.Now()
+	old, answers := now.Add(-time.Hour), NewAnswers(d)
+	for _, request := range []string{"old", "renewed"} {
+		if err := answers.Set("mb", request, "{}", old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	between := testkit.Between(t, d, "SELECT service, request", func() {
+		if err := answers.Set("mb", "renewed", "{}", now); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := NewAnswers(between).Expire(t.Context(), Since{Found: old, Missed: old}); err != nil {
+		t.Fatal(err)
+	}
+
+	left, err := collect(d, "SELECT request FROM answers", nil, single[string])
+	if err != nil || !slices.Equal(left, []string{"renewed"}) {
+		t.Errorf("left %v, %v", left, err)
 	}
 }

@@ -1,6 +1,7 @@
 package repos
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,8 +16,8 @@ const sameCut = "f.folder = c.folder AND f.name = c.name AND f.size = c.size AND
 // Uncut returns the audio files without a measure of where their highs stop as
 // they are now (Z-10), by folder, with codec and rate and the length, and
 // forgets the measures of files that are gone.
-func (r *Albums) Uncut() ([]model.SongFile, error) {
-	if err := forgetGone(r.db, "cutoffs AS c", sameCut); err != nil {
+func (r *Albums) Uncut(ctx context.Context) ([]model.SongFile, error) {
+	if err := forgetGone(ctx, r.db, "cutoffs AS c", sameCut); err != nil {
 		return nil, err
 	}
 	return collect(r.db, `SELECT f.folder, f.name, f.size, f.changed, t.codec, t.sample_rate, t.length_ms FROM tracks t

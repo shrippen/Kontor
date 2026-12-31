@@ -79,7 +79,7 @@ func (s *Service) CheckTags(ctx context.Context, now time.Time) (asked int, err 
 	// The prints kept for doubles are of the first seconds only (PrintSound):
 	// AcoustID needs its own, taken here.
 	due := repos.Due{Answered: now.Add(-hearAgain), Failed: now.Add(-unheardAgain)}
-	folders, err := s.albums.DueSound(due, soundTries-tried)
+	folders, err := s.albums.DueSound(ctx, due, soundTries-tried)
 	if err != nil {
 		return 0, err
 	}

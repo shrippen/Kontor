@@ -81,7 +81,7 @@ func TestTwiceLinkSince(t *testing.T) {
 // damage marks the files of a folder as the nightly check would.
 func (w *trip) damage(t *testing.T, folder string, what model.Damage) {
 	t.Helper()
-	files, err := w.albums.Unchecked()
+	files, err := w.albums.Unchecked(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +389,7 @@ func TestTwiceTakesBetter(t *testing.T) {
 		w := travel(t)
 		w.pairOfFog(t)
 		w.heard(t)
-		files, err := w.albums.Unchecked()
+		files, err := w.albums.Unchecked(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
