@@ -271,7 +271,7 @@ func TestProtectedFollows(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.scan(t, library.Result{Albums: 1, Read: 1, Gone: 1})
-	if kept, err := w.library.Kept("Ann/Moved"); err != nil || fmt.Sprint(kept) != "[ALBUM]" {
+	if kept, err := w.albums.Kept("Ann/Moved"); err != nil || fmt.Sprint(kept) != "[ALBUM]" {
 		t.Errorf("after the move: %v, %v", kept, err)
 	}
 }

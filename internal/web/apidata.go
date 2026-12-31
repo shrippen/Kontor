@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -215,9 +214,7 @@ func (s *server) apiSearch(w http.ResponseWriter, r *http.Request) {
 	var asked struct {
 		Folders []string `json:"folders"`
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, manyLimit))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&asked); err != nil || len(asked.Folders) == 0 {
+	if _, err := decodeBody(w, r, manyLimit, &asked); err != nil || len(asked.Folders) == 0 {
 		apiError(w, http.StatusBadRequest, `need a body such as {"folders": ["auto/Fog"]}`)
 		return
 	}

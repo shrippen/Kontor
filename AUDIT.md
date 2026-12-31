@@ -123,6 +123,8 @@ Behoben: #445
 - **Beleg:** `internal/settings/settings.go:209-237`, `internal/settings/artists.go:139-152`; Ordner `internal/settings/backup.go:46-51` und `:128-137`.
 
 ### 14. Einige kleine Doppelungen.
+Behoben: #453
+
 - **Was es kostet:** Jede Stelle ist klein, wird aber zur Vorlage für die nächste Kopie.
 - **Vorschlag:** Mitnehmen, wenn die Stelle ohnehin geändert wird. **Aufwand:** je klein. **Risiko:** gering.
 - **API-Suche:** Sie liest ihre Anfrage selbst statt über die gemeinsame Funktion und hat eine andere Größengrenze, die erhalten bleiben muss. `internal/web/apidata.go:218-223`, gemeinsam `internal/web/apichange.go:205`.
@@ -131,6 +133,8 @@ Behoben: #445
 - **Wartungshinweise:** dreimal derselbe Durchgang. `internal/checks/hints.go:63-83`, `internal/checks/sound.go:252-260`.
 
 ### 15. Vier Funktionen benutzt nur noch der Test.
+Behoben: #453, außer dem Einlesen (`library.Scan`), das viele Tests anderer Pakete brauchen.
+
 - **Was ist:** Alben eines Ordners zählen, geschützte Felder lesen, die Bibliothek einlesen und eine Einzelvorschau planen haben je eine Funktion, die das Programm nicht mehr aufruft. Es benutzt jeweils eine andere. Außerdem liefert die Suche nach Neuem zwei Ergebnisse, die niemand liest.
 - **Was es kostet:** Wer den Code liest, hält sie für benutzt.
 - **Vorschlag:** „Geschützte Felder lesen“ streichen und die zwei Tests umstellen, ebenso die zwei Ergebnisse. Die anderen drei sind kurze Hüllen und können als Testhilfen umziehen. Beim Einlesen hängen viele Tests daran, dort lohnt es am wenigsten.
