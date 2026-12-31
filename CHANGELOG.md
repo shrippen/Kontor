@@ -21,6 +21,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
 - Audiobooks: an import a restart finishes is no longer logged as failed.
 - A change that cannot be taken back because of a link says so.
+- What you ask for in the inbox is no longer dropped if the inbox is not mounted when its turn comes: it runs once the inbox is back.
 
 ### Deutsch
 
@@ -38,6 +39,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
 - Hörbücher: Ein Einlagern, das der Neustart zu Ende führt, steht nicht mehr als Fehler im Log.
 - Lässt sich eine Änderung wegen einer Verknüpfung nicht zurücknehmen, sagt Kontor das.
+- Ein Auftrag im Eingang geht nicht mehr verloren, wenn der Eingang nicht eingehängt ist, sobald er an die Reihe kommt: Er läuft, wenn der Eingang wieder da ist.
 
 ## [0.1.2] — 2026-12-31
 

@@ -183,6 +183,7 @@ func (s *Service) enqueue(a ask) error {
 		return err
 	}
 	s.unkeep(waiting)
+	s.unpark(a.folder)
 	return nil
 }
 

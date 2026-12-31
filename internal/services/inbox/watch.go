@@ -40,6 +40,7 @@ func (s *Service) Pass(ctx context.Context, now time.Time, mode Mode) error {
 	if err != nil {
 		return err
 	}
+	s.resumeParked() // the inbox was just read
 	// What fails on the library holds up no search.
 	var imported error
 	if mode == AlsoImport {

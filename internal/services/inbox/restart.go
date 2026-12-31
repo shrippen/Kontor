@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"kontor/internal/model"
+	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/prepare"
 )
@@ -80,25 +81,36 @@ func (s *Service) runOf(a ask) func(context.Context) error {
 		if a.Try > 0 {
 			defer s.retried(ctx)
 		}
-		return s.takeAsked(ctx, a)
+		err := s.takeAsked(ctx, a)
+		if errors.Is(err, change.ErrInbox) {
+			s.parkAsk(a)
+		}
+		return err
 	}
 }
 
 // resumes tells the queue how the asks come back after a restart.
 func (s *Service) resumes() {
-	for _, kind := range keptAsks {
-		s.queue.Resume(kind, func(folder string, data []byte) (func(context.Context) error, error) {
-			var w wish
-			if err := json.Unmarshal(data, &w); err != nil {
-				return nil, err
-			}
-			if w.Try > 0 {
-				s.setQueued(true)
-			}
-			return s.runOf(ask{kind: kind, folder: folder, wish: w}), nil
-		})
+	for _, kind := range append(slices.Clone(keptAsks), askStoreAll) {
+		s.queue.Resume(kind, s.maker(kind))
 	}
-	s.queue.Resume(askStoreAll, s.resumeStores)
+}
+
+// maker makes a kept job of a kind anew.
+func (s *Service) maker(kind jobs.Kind) jobs.Maker {
+	if kind == askStoreAll {
+		return s.resumeStores
+	}
+	return func(folder string, data []byte) (func(context.Context) error, error) {
+		var w wish
+		if err := json.Unmarshal(data, &w); err != nil {
+			return nil, err
+		}
+		if w.Try > 0 {
+			s.setQueued(true)
+		}
+		return s.runOf(ask{kind: kind, folder: folder, wish: w}), nil
+	}
 }
 
 // clicked is the stamp of the ask's folder as searched, for guardedAsks. It
@@ -143,9 +155,24 @@ func plansData(plans []Plan) ([]byte, error) {
 	return json.Marshal(out)
 }
 
+// orderKey begins the key of an order that waits for the inbox.
+const orderKey = "all:"
+
 // storeAllRun stores the plans of an order, given now or before a restart.
 func (s *Service) storeAllRun(plans []Plan) func(context.Context) error {
-	return func(ctx context.Context) error { return s.storeAll(ctx, plans) }
+	return func(ctx context.Context) error {
+		err := s.storeAll(ctx, plans)
+		if !errors.Is(err, change.ErrInbox) {
+			return err
+		}
+		// What it stored already is skipped when it comes back.
+		data, failed := plansData(plans)
+		if failed == nil {
+			// No folder's key: a click for one does not end the order.
+			s.park(askStoreAll, orderKey+plans[0].Folder, data)
+		}
+		return err
+	}
 }
 
 // resumeStores is an order that comes back: its albums wait again.
