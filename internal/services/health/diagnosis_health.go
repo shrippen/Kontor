@@ -57,7 +57,7 @@ type diagOutside struct {
 	Failed   string `yaml:"failed"`
 	Problem  string `yaml:"problem,omitempty"`
 	Status   int    `yaml:"status,omitempty"`
-	Misset   bool   `yaml:"misset,omitempty"` // its address is none
+	Misset   bool   `yaml:"misset,omitempty"` // it is set up wrong
 }
 
 var (

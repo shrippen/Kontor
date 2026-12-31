@@ -2112,6 +2112,7 @@ health.service.navidrome: Navidrome
 health.service.notify: Apprise
 health.misset: falsch eingestellt
 health.misset.notify: Die Adresse ist keine http- oder https-Adresse, deshalb verschickt Kontor keine Meldungen. Setze KONTOR_NOTIFY_URL richtig und starte Kontor neu.
+health.misset.navidrome: Benutzer oder Passwort fehlen, deshalb fragt Kontor Navidrome nicht. Setze KONTOR_NAVIDROME_USER und KONTOR_NAVIDROME_PASSWORD und starte Kontor neu.
 health.problem.status: "Antwort %d"
 health.problem.timeout: keine Antwort in der Zeit
 health.problem.refused: Verbindung abgelehnt
