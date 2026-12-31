@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -148,4 +149,20 @@ func withoutAddress(err error) error {
 		return errRedirect
 	}
 	return quoting.Err
+}
+
+// Person is someone as the shops of audiobooks name them.
+type Person struct {
+	Name string `json:"name"`
+}
+
+// Names lists people once: Audible repeats some.
+func Names(people []Person) []string {
+	var out []string
+	for _, p := range people {
+		if n := strings.TrimSpace(p.Name); n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }

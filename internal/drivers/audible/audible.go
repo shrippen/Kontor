@@ -137,13 +137,13 @@ type answer struct {
 }
 
 type product struct {
-	ASIN      string   `json:"asin"`
-	Kind      string   `json:"content_type"`
-	Title     string   `json:"title"`
-	Subtitle  string   `json:"subtitle"`
-	Authors   []person `json:"authors"`
-	Narrators []person `json:"narrators"`
-	Format    string   `json:"format_type"` // "unabridged"
+	ASIN      string           `json:"asin"`
+	Kind      string           `json:"content_type"`
+	Title     string           `json:"title"`
+	Subtitle  string           `json:"subtitle"`
+	Authors   []outside.Person `json:"authors"`
+	Narrators []outside.Person `json:"narrators"`
+	Format    string           `json:"format_type"` // "unabridged"
 	Series    []struct {
 		ASIN     string `json:"asin"`
 		Title    string `json:"title"`
@@ -155,10 +155,6 @@ type product struct {
 	Language  string            `json:"language"`
 	Images    map[string]string `json:"product_images"` // by size
 	Minutes   int64             `json:"runtime_length_min"`
-}
-
-type person struct {
-	Name string `json:"name"`
 }
 
 // books lists the books of an answer. Entries without ASIN or title cannot be
@@ -189,7 +185,7 @@ func (a answer) books() ([]model.Book, error) {
 func (p product) book() model.Book {
 	out := model.Book{
 		ASIN: p.ASIN, Title: strings.TrimSpace(p.Title), Subtitle: strings.TrimSpace(p.Subtitle),
-		Authors: model.BookAuthors(names(p.Authors)), Narrators: names(p.Narrators), Date: p.Released, Publisher: strings.TrimSpace(p.Publisher),
+		Authors: model.BookAuthors(outside.Names(p.Authors)), Narrators: outside.Names(p.Narrators), Date: p.Released, Publisher: strings.TrimSpace(p.Publisher),
 		Language: p.Language, Cover: p.Images[coverSize], Length: time.Duration(p.Minutes) * time.Minute,
 	}
 	for _, s := range p.Series {
@@ -202,17 +198,6 @@ func (p product) book() model.Book {
 			continue
 		}
 		out.Series = append(out.Series, series)
-	}
-	return out
-}
-
-// names lists people once.
-func names(people []person) []string {
-	var out []string
-	for _, p := range people {
-		if n := strings.TrimSpace(p.Name); n != "" && !slices.Contains(out, n) {
-			out = append(out, n)
-		}
 	}
 	return out
 }
