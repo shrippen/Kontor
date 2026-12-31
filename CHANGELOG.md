@@ -34,6 +34,7 @@ Text ihres Releases auf Gitea und GitHub.
 - The API names when a failed preview is tried again (`next_preview`).
 - The preview of an album says when its genres are missing as Last.fm did not answer, and why.
 - After Kontor writes tags into a fragmented MP4 file, players that use its seek table (GStreamer) find the sound again after a jump.
+- Kontor now refuses a `kontor.yaml` in which `backup` and `artist_images` are the same folder or one lies in the other: pictures and originals would mix.
 
 ### Deutsch
 
@@ -64,6 +65,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Die API nennt, wann eine gescheiterte Vorschau wieder versucht wird (`next_preview`).
 - Die Vorschau eines Albums sagt, wenn Genres fehlen, weil Last.fm nicht geantwortet hat, und warum.
 - Schreibt Kontor Tags in eine fragmentierte MP4-Datei, finden Player, die deren Sprungtabelle nutzen (GStreamer), nach einem Sprung den Ton wieder.
+- Kontor lehnt jetzt eine `kontor.yaml` ab, in der `backup` und `artist_images` derselbe Ordner sind oder einer im anderen liegt: Bilder und Originale würden sich vermischen.
 
 ## [0.1.2] — 2026-12-31
 

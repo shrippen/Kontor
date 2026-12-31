@@ -102,6 +102,8 @@ Behoben: #447
 - **Beleg:** `internal/web/templates/album.html:8` und `:17`; Knöpfe `internal/web/templates/blocks.html:33`, `entdecken.html:31`, `diskografie.html:25`; Adressen `internal/web/inboxnext.go:70`, `internal/web/apidiscover.go:47-48`, `internal/web/templates/album.html:54` und `:61`.
 
 ### 13. Regeln in den Einstellungen lesen ist dreimal gebaut.
+Behoben: #445
+
 - **Was ist:** Pfadregeln, Tag-Regeln und Künstlernamen werden mit demselben Ablauf gelesen, der dreimal ausgeschrieben ist. Welche Ordner einer Sicherung nicht in die Quere kommen dürfen, steht in zwei Listen, und nur eine nennt den Ordner der Künstlerbilder.
 - **Was es kostet:** Ein vierter Abschnitt kopiert den Ablauf erneut. Ein neuer Ordner muss in beide Listen.
 - **Vorschlag:** Eine gemeinsame Lesefunktion und eine gemeinsame Grundliste der Ordner. Dabei klären, ob der Unterschied bei den Künstlerbildern gewollt ist.
