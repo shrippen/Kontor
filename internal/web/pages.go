@@ -261,7 +261,8 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 	shown, part := cutList(list, pageSize, pageAddress(params, pageField, ""))
 	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(list), Cards: marked(shown, picked), Pick: wallPickOf(params, picked), Back: part.Back, More: part.More}
 	data.Pick.Loud, data.Pick.Move = s.AlbumCare.CanLoud(), s.AlbumCare.CanRun()
-	data.Pick.Unseen = len(picked) - pickedAmong(data.Cards)
+	data.Pick.Unseen = len(picked) - pickedAmong(shown, picked)
+	data.Pick.Found = pickedAmong(list, picked)
 	data.count(library.Count(viewed(cards, params, picked), q), params)
 	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != "", q.Genre != "", data.Pick.Only} {
 		if set {

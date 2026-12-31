@@ -162,6 +162,9 @@ func TestPickHints(t *testing.T) {
 		t.Fatal(err)
 	}
 	has(t, server, "/bibliothek?auswahl=1", drop)
+	if _, body := get(t, server, "/bibliothek?auswahl=1&q=beta", "de"); strings.Contains(body, drop) {
+		t.Error("nothing of the search is picked, yet it can be let go")
+	}
 }
 
 const searchBox = `document.querySelector("form[data-typing] input[type=search]")`
@@ -304,7 +307,10 @@ const (
 // the text, nobody can pick "all" of it.
 func TestTypingFails(t *testing.T) {
 	demand(t)
-	server, _ := wallSite(t, 8)
+	server, d := wallSite(t, 8)
+	if err := repos.NewAlbums(d).Pick([]string{"A/000"}); err != nil { // else there is no button to deselect
+		t.Fatal(err)
+	}
 	var down atomic.Bool
 	inner := server.Config.Handler
 	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
