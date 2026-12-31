@@ -66,7 +66,7 @@
 {{define "pick-one"}}{{$l := index . 0}}{{$action := index . 1}}{{with index . 2}}<form method="post" action="{{$action}}"><input type="hidden" name="album" value="{{.Folder}}"><input type="hidden" name="stelle" value="{{.Spot}}"><button class="btn btn-outline btn-sm" name="wie" value="{{if .Picked}}weg{{else}}dazu{{end}}" aria-pressed="{{.Picked}}">{{if .Picked}}{{t $l "pick.picked"}}{{else}}{{t $l "pick.pick"}}{{end}}<span class="sr-only"> {{.Title}}</span></button></form>{{end}}{{end}}
 
 {{/* pick-bar says how many albums are picked, what can be done with them, and picks or drops all of the filters: (language, data). What is done to many albums gets one link here each. */}}
-{{define "pick-bar"}}{{$l := index . 0}}{{with index . 1}}{{if and .Pick.Picking (not .Pick.Count) (not .List)}}<p class="sub">{{t $l "pick.hint"}}</p>{{end}}{{if .Pick.Count}}<div class="bulk-bar is-wrapped" role="status"><span class="n">{{many $l "pick.count" .Pick.Count}}{{if .Pick.Unseen}}, {{many $l "pick.hidden" .Pick.Unseen}}{{end}}</span><span class="grow"></span>
+{{define "pick-bar"}}{{$l := index . 0}}{{with index . 1}}{{if and .Pick.Picking (not .Pick.Count) (not .List)}}<p class="sub">{{t $l "pick.hint"}} <span class="mouse-only">{{t $l "pick.hint.shift"}}</span></p>{{end}}{{if .Pick.Count}}<div class="bulk-bar is-wrapped" role="status"><span class="n">{{many $l "pick.count" .Pick.Count}}{{if .Pick.Unseen}}, {{many $l "pick.hidden" .Pick.Unseen}}{{end}}</span><span class="grow"></span>
   <a class="btn btn-accent btn-sm" href="/auswahl/tags">{{t $l "edit.title"}}</a>
   <a class="btn btn-outline btn-sm" href="/auswahl/liedtexte">{{t $l "lyrics.search"}}</a>
   <a class="btn btn-outline btn-sm" href="/wartung/liedtexte?auswahl=1">{{t $l "lyrics.plain.title"}}</a>
@@ -74,4 +74,4 @@
   {{if .Pick.Move}}<form method="post" action="/umzug"><button class="btn btn-outline btn-sm" name="wahl" value="1">{{t $l "move.title"}}</button></form>{{end}}
   <a class="btn btn-outline btn-sm" href="{{.Pick.OnlyAt}}">{{if .Pick.Only}}{{t $l "pick.all"}}{{else}}{{t $l "pick.only"}}{{end}}</a>
   <form method="post" action="{{.Pick.Action}}"><button class="btn btn-quiet btn-sm" name="leeren" value="1">{{t $l "pick.clear"}}</button></form></div>{{end}}
-{{if and .Pick.Picking .Found (not .Pick.Only)}}<form class="btn-row" method="post" action="{{.Pick.Action}}"><button class="btn btn-outline btn-sm" name="alle" value="dazu">{{many $l "pick.found" .Found}}</button><button class="btn btn-quiet btn-sm" name="alle" value="weg">{{many $l "pick.unfound" .Found}}</button></form>{{end}}{{end}}{{end}}
+{{if and .Pick.Picking .Found (not .Pick.Only)}}<form class="btn-row" method="post" action="{{.Pick.Action}}"><button class="btn btn-outline btn-sm" name="alle" value="dazu">{{many $l "pick.found" .Found}}</button>{{if .Pick.Count}}<button class="btn btn-quiet btn-sm" name="alle" value="weg">{{many $l "pick.unfound" .Found}}</button>{{end}}</form>{{end}}{{end}}{{end}}

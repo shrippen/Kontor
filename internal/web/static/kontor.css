@@ -27,6 +27,8 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
   html:not(.js) .filter-toggle{display:none}
 }
 @media(max-width:640px){.nav-links,.keys{display:none}}
+/* A hint for keys: a touch screen has none. */
+@media(hover:none),(pointer:coarse){.mouse-only{display:none}}
 /* The list of the keys names what works on the page shown (keyhelp.go). */
 .keys-list>[data-needs]{display:none}
 :root:has([data-item]) .keys-list>[data-needs=item],:root:has([data-item] details.actions) .keys-list>[data-needs=album],

@@ -148,6 +148,22 @@ func TestPickedView(t *testing.T) {
 	}
 }
 
+// Nothing picked, nothing to let go. The Shift key is told apart, as a touch
+// screen has none.
+func TestPickHints(t *testing.T) {
+	server, d := wallSite(t, 8)
+
+	const drop = `name="alle" value="weg"`
+	if _, body := get(t, server, "/bibliothek?auswahl=1", "de"); strings.Contains(body, drop) || !strings.Contains(body, `<span class="mouse-only">`) {
+		t.Error("picking without a pick:", body)
+	}
+
+	if err := repos.NewAlbums(d).Pick([]string{"A/000"}); err != nil {
+		t.Fatal(err)
+	}
+	has(t, server, "/bibliothek?auswahl=1", drop)
+}
+
 const searchBox = `document.querySelector("form[data-typing] input[type=search]")`
 
 // typeText types into what has the focus.
