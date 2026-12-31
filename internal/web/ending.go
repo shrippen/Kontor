@@ -90,9 +90,5 @@ func (s *server) writeEnding(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) toEnding(w http.ResponseWriter, r *http.Request, folder string, err error) {
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, endingURL(folder), http.StatusSeeOther)
+	s.goOn(w, r, endingURL(folder), err)
 }

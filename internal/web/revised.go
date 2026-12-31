@@ -67,17 +67,9 @@ func (s *server) hideRevised(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.Library.HideRevised(r.PostFormValue(folderField)); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, revisedPath+onPage("?", pageAsked(r.URL.Query())), http.StatusSeeOther)
+	s.goOn(w, r, revisedPath+onPage("?", pageAsked(r.URL.Query())), s.Library.HideRevised(r.PostFormValue(folderField)))
 }
 
 func (s *server) showRevised(w http.ResponseWriter, r *http.Request) {
-	if err := s.Library.ShowRevised(); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, revisedPath, http.StatusSeeOther)
+	s.goOn(w, r, revisedPath, s.Library.ShowRevised())
 }

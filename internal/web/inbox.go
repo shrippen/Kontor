@@ -214,11 +214,7 @@ func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	if join := r.PostFormValue(joinKey); join != "" {
 		mode, old = prepare.PreviewJoin, join
 	}
-	if err := s.Inbox.AskPreview(r.PostFormValue("folder"), release, mode, old); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, "/eingang", s.Inbox.AskPreview(r.PostFormValue("folder"), release, mode, old))
 }
 
 // store queues the import of the plan the page showed (E-02, E-03) and
@@ -232,11 +228,7 @@ func (s *server) store(w http.ResponseWriter, r *http.Request) {
 		refuse(w, r, http.StatusBadRequest, err)
 		return
 	}
-	if err := s.Inbox.AskStore(r.PostFormValue("folder"), id); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, "/eingang", s.Inbox.AskStore(r.PostFormValue("folder"), id))
 }
 
 // shutLibrary is a library of audiobooks with folders nobody may look into.
@@ -295,11 +287,7 @@ func (s *server) searchAll(w http.ResponseWriter, r *http.Request) {
 
 // endRest lets sure albums and books be taken in by themselves again.
 func (s *server) endRest(w http.ResponseWriter, r *http.Request) {
-	if err := s.Inbox.EndRest(); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, "/eingang", s.Inbox.EndRest())
 }
 
 // source keeps the page a folder's album comes from, which queues a search
@@ -308,11 +296,7 @@ func (s *server) source(w http.ResponseWriter, r *http.Request) {
 	if !readForm(w, r, formLimit) {
 		return
 	}
-	if err := s.Inbox.SetSource(r.PostFormValue("folder"), r.PostFormValue("source")); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, "/eingang", s.Inbox.SetSource(r.PostFormValue("folder"), r.PostFormValue("source")))
 }
 
 // confirmed is the value of "confirm" in the form of a move or of the
@@ -368,11 +352,7 @@ func (s *server) split(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, "bestaetigen", "nav.inbox", confirmView{question: askSplit(shown), Stays: shown.Stays})
 		return
 	}
-	if err := s.Inbox.AskSplit(folder, r.PostFormValue("seen")); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/eingang", http.StatusSeeOther)
+	s.goOn(w, r, "/eingang", s.Inbox.AskSplit(folder, r.PostFormValue("seen")))
 }
 
 func (s *server) shelveAll(w http.ResponseWriter, r *http.Request, form shelveForm) {

@@ -60,3 +60,12 @@ func refuseUpload(w http.ResponseWriter, r *http.Request, body io.Reader, to str
 	_, _ = io.Copy(io.Discard, body)
 	http.Redirect(w, r, to, http.StatusSeeOther)
 }
+
+// goOn leads to a page after a form.
+func (s *server) goOn(w http.ResponseWriter, r *http.Request, back string, err error) {
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
+}

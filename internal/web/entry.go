@@ -172,11 +172,7 @@ func (s *server) keepEntry(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) toEntry(w http.ResponseWriter, r *http.Request, folder string, err error) {
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, entryAt(folder), http.StatusSeeOther)
+	s.goOn(w, r, entryAt(folder), err)
 }
 
 func (s *server) saveEntry(w http.ResponseWriter, r *http.Request) {

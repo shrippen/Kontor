@@ -119,11 +119,7 @@ func (s *server) write(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) toEdit(w http.ResponseWriter, r *http.Request, folder string, err error) {
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, editURL(folder), http.StatusSeeOther)
+	s.goOn(w, r, editURL(folder), err)
 }
 
 // wantedFrom reads the fields of the form.

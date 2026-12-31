@@ -81,11 +81,7 @@ func (s *server) askMany(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) toMany(w http.ResponseWriter, r *http.Request, err error) {
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, manyPath, http.StatusSeeOther)
+	s.goOn(w, r, manyPath, err)
 }
 
 type manyData struct {

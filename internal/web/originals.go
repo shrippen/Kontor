@@ -1,7 +1,6 @@
 package web
 
 import (
-	"errors"
 	"net/http"
 	"net/url"
 
@@ -133,11 +132,7 @@ func (s *server) originalsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) checkAll(w http.ResponseWriter, r *http.Request) {
-	if err := s.Originals.AskOriginals(); err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, originalsPath, http.StatusSeeOther)
+	s.goOn(w, r, originalsPath, s.Originals.AskOriginals())
 }
 
 func (s *server) stopCheck(w http.ResponseWriter, r *http.Request) {
@@ -207,18 +202,7 @@ func (s *server) retire(w http.ResponseWriter, r *http.Request) {
 
 // toOriginals goes back to the list; a known reason is told there.
 func (s *server) toOriginals(w http.ResponseWriter, r *http.Request, err error) {
-	to := originalsPath
-	for why, known := range refusedAsked {
-		if errors.Is(err, known) {
-			to += "?" + url.Values{refusedField: {why}}.Encode()
-			err = nil
-		}
-	}
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	s.leadBack(w, r, originalsPath, url.Values{}, refusals{refusedField, refusedAsked}, err)
 }
 
 // bytesSaid is a size in the language of the page.
