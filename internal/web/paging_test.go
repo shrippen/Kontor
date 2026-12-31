@@ -110,3 +110,39 @@ func TestRevisedPaging(t *testing.T) {
 		t.Error("hiding leads to", to)
 	}
 }
+
+// As above, among the releases that are out and those announced.
+func TestNewsPaging(t *testing.T) {
+	server, watched := newsWorld(t)
+	dates := []string{"2000"} // group 1 is in the library
+	for i := range pageRows + 2 {
+		dates = append(dates, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -i).Format(time.DateOnly))
+	}
+	soon := len(dates) + 1 // the first announced
+	for i := range pageRows + 2 {
+		dates = append(dates, time.Date(2998, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, i).Format(time.DateOnly))
+	}
+	releases(t, watched, model.ListWhole, dates...)
+
+	for view, c := range map[string]struct {
+		path  string
+		first int // group of the first of the list
+	}{"neu": {"/neues", 2}, "angekuendigt": {"/neues/angekuendigt", soon}} {
+		last := c.first + pageRows + 1
+		has(t, server, c.path, `href="?seite=1">Weiter`)
+		has(t, server, c.path+"?seite=1", `id="`+groupID(last)+`"`, `href="?seite=0">Zurück<`)
+
+		// Hiding goes on at the page of the next one.
+		_, to := postLocation(t, server, "/kuenstler/ausblenden", url.Values{"id": {groupID(last - 1)}, "liste": {view}})
+		if want := c.path + "?seite=1#" + groupID(last); to != want {
+			t.Errorf("hiding leads to %q, want %q", to, want)
+		}
+	}
+
+	// Fetching too. There is nothing to fetch with here: the form is posted by hand.
+	group := groupID(pageRows + 3)
+	_, to := postLocation(t, server, "/kuenstler/"+annID+"/holen?seite=1", url.Values{"werk": {group}, "liste": {"neu"}})
+	if want := "/neues?seite=1#" + group; to != want {
+		t.Errorf("fetching leads to %q, want %q", to, want)
+	}
+}
