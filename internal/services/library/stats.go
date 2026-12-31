@@ -54,21 +54,26 @@ func Stats(cards []model.Card, now time.Time) Summary {
 	return out
 }
 
+// Genres splits the genres of an album as the catalogue joins them.
+func Genres(joined string) []string {
+	var out []string
+	for name := range strings.SplitSeq(joined, genreSep) {
+		if name = strings.TrimSpace(name); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 // countGenres counts an album once for each of its genres, however it
 // spells them: "Rock; Pop; rock" is one Rock and one Pop.
 func countGenres(counts map[string]int, joined string) {
-	names := strings.Split(joined, genreSep)
-	for i := range names {
-		names[i] = strings.TrimSpace(names[i])
-	}
-
+	names := Genres(joined)
 	slices.SortFunc(names, func(a, b string) int {
 		return cmp.Or(cmp.Compare(strings.ToLower(a), strings.ToLower(b)), cmp.Compare(a, b))
 	})
 	for _, name := range slices.CompactFunc(names, strings.EqualFold) {
-		if name != "" {
-			counts[name]++
-		}
+		counts[name]++
 	}
 }
 

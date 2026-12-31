@@ -5,6 +5,7 @@
     <div><h1>{{$a.Title}}</h1><p>{{if .Artist}}<a href="/kuenstler/{{.Artist}}">{{$a.Artist}}</a>{{else}}{{$a.Artist}}{{end}}</p>
     <p class="num">{{if $a.Year}}{{$a.Year}} · {{end}}{{with $a.Type}}{{typeName $l .}} · {{end}}{{t $l "album.tracks" (str $a.Tracks)}} · {{clock $a.Length}} · {{format $l $a.Codec}}</p>
     {{if $a.Label}}<p>{{$a.Label}}{{if $a.Country}} · {{$a.Country}}{{end}}</p>{{end}}
+    {{with genres $a.Genre}}<p>{{range $i, $name := .}}{{if $i}}, {{end}}<a href="{{genreURL $name}}">{{$name}}</a>{{end}}</p>{{end}}
     <div class="btn-row">{{if .Queue.JSON -}}
       <button type="button" class="btn btn-accent btn-sm" data-queue="{{.Queue.JSON}}" hidden>{{t $l "album.play"}}</button>{{end -}}
       {{if .Twice}}{{template "twice-ask" (list $l $a.Folder "twice.compare.album")}}{{end -}}

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/library"
@@ -52,7 +53,7 @@ type wallPick struct {
 func wallQuery(params url.Values) library.Query {
 	decade, _ := strconv.Atoi(params.Get("jahrzehnt"))
 	return library.Query{Text: params.Get("q"), Decade: decade, Quality: model.Quality(params.Get("qualitaet")),
-		Words: model.Words(params.Get("texte")), Order: library.Order(params.Get("sortierung"))}
+		Words: model.Words(params.Get("texte")), Genre: strings.TrimSpace(params.Get(genreParam)), Order: library.Order(params.Get("sortierung"))}
 }
 
 // found lists the albums the wall of this address shows, over all pages.

@@ -126,6 +126,7 @@
   const { backoff } = window.kontorLive;
 
   let listed = box.defaultValue; // the text of what is shown
+  window.kontorTyped.settled = () => box.value === listed; // for pick.js
   let here = location.href; // the address of this page
   let timer = 0, failed = 0;
   let asking = null; // aborts the request under way

@@ -17,6 +17,7 @@ import (
 	"kontor/internal/model"
 	"kontor/internal/services/bookcare"
 	"kontor/internal/services/change"
+	"kontor/internal/services/library"
 )
 
 var funcs = template.FuncMap{
@@ -100,6 +101,8 @@ var funcs = template.FuncMap{
 	"list":        func(items ...any) []any { return items },
 	"dict":        dict,
 	"facetName":   facetName,
+	"genres":      library.Genres,
+	"genreURL":    genreURL,
 	"build":       func() string { return build() },
 	"format":      formatName,
 	"rest":        func(items []string) []string { return items[1:] },
@@ -282,6 +285,9 @@ func span(lang i18n.Lang, d time.Duration) string {
 
 // facetName names a value to filter by: a decade, or a quality or reach of
 // lyrics.
+// genreURL is the wall with the albums of a genre.
+func genreURL(name string) string { return "/bibliothek?" + genreParam + "=" + url.QueryEscape(name) }
+
 func facetName(lang i18n.Lang, value string) string {
 	if d, err := strconv.Atoi(value); err == nil {
 		return decade(lang, d)

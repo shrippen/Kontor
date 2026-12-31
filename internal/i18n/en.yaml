@@ -1761,6 +1761,7 @@ pick.pick: Select
 pick.picked: Selected
 pick.count: "%s albums selected"
 pick.count.one: "1 album selected"
+pick.hint: Click a cover to select the album, with Shift also all in between.
 pick.only: Show selected only
 pick.all: Show all
 pick.clear: Clear selection

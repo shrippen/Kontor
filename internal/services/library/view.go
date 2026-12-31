@@ -49,6 +49,7 @@ type Query struct {
 	Decade  int    // 1990 for the nineties; 0 all, NoYear for albums without one
 	Quality model.Quality
 	Words   model.Words
+	Genre   string // any case
 	Order   Order
 }
 
@@ -88,7 +89,7 @@ type keyed struct {
 }
 
 func fits(c model.Card, q Query, text string) bool {
-	return fitsDecade(c, q) && fitsQuality(c, q) && fitsWords(c, q) && named(c, text)
+	return fitsDecade(c, q) && fitsQuality(c, q) && fitsWords(c, q) && fitsGenre(c, q) && named(c, text)
 }
 
 func fitsDecade(c model.Card, q Query) bool {
@@ -105,6 +106,10 @@ func fitsQuality(c model.Card, q Query) bool { return q.Quality == "" || c.Quali
 
 func fitsWords(c model.Card, q Query) bool { return q.Words == "" || c.Words == q.Words }
 
+func fitsGenre(c model.Card, q Query) bool {
+	return q.Genre == "" || slices.ContainsFunc(Genres(c.Genre), func(name string) bool { return strings.EqualFold(name, q.Genre) })
+}
+
 // named says whether artist or title hold the text, which is in lower case.
 func named(c model.Card, text string) bool {
 	return text == "" || strings.Contains(strings.ToLower(c.Artist+" "+c.Title), text)
@@ -115,16 +120,22 @@ type FilterCounts struct {
 	Decades   map[int]int // every decade of the cards, also with 0
 	Qualities map[model.Quality]int
 	Words     map[model.Words]int
+	Genres    []Tally // most first, each under its most frequent spelling
 }
 
 // Count counts for each filter the cards that fit q but for that filter's own
 // value: what a click on a value shows.
 func Count(cards []model.Card, q Query) FilterCounts {
 	out := FilterCounts{Decades: map[int]int{}, Qualities: map[model.Quality]int{}, Words: map[model.Words]int{}}
+	genres := map[string]int{}
 	text := strings.ToLower(q.Text)
 	for _, c := range cards {
 		decade, quality, words := fitsDecade(c, q), fitsQuality(c, q), fitsWords(c, q)
-		hit := named(c, text)
+		found := named(c, text)
+		if found && decade && quality && words {
+			countGenres(genres, c.Genre)
+		}
+		hit := found && fitsGenre(c, q)
 
 		out.Decades[Decade(c.Year)] += one(hit && quality && words)
 		if hit && decade && words {
@@ -134,6 +145,7 @@ func Count(cards []model.Card, q Query) FilterCounts {
 			out.Words[c.Words]++
 		}
 	}
+	out.Genres = ranked(oneSpelling(genres))
 	return out
 }
 

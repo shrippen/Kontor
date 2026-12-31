@@ -1761,6 +1761,7 @@ pick.pick: Wählen
 pick.picked: Gewählt
 pick.count: "%s Alben ausgewählt"
 pick.count.one: "1 Album ausgewählt"
+pick.hint: Ein Klick aufs Cover wählt das Album, mit Umschalt auch alle dazwischen.
 pick.only: Nur Gewählte zeigen
 pick.all: Alle zeigen
 pick.clear: Auswahl aufheben
