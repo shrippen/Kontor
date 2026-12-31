@@ -2696,6 +2696,7 @@ problem.backup.unmarked: "backup lacks the file Kontor knows it by. Is it mounte
 problem.decoder: "ffmpeg is missing: originals cannot be checked."
 problem.unchecked: "Nothing can be checked until everything is read."
 problem.original.raw: "A file cannot be read."
+problem.tags.large: "The tags of a file are far too large. Remove the file or its tags."
 problem.utf8: "The name of a file is not UTF-8. Rename it."
 problem.edited: "The fields changed while the preview was made. Make it again; the joined file is kept."
 problem.joiner: "ffmpeg is missing: the files cannot be joined."
