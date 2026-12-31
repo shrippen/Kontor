@@ -25,10 +25,11 @@
 
   // hold scrolls so that a row stays where it was: the first that stays in its
   // block, as one that moves to another would take the page along. Else any
-  // that is still there, but the focused one.
+  // that is still there, but the focused one; at the top of the page none, as
+  // its head is what is looked at.
   function hold(view, anchors) {
     const there = anchors.map((was) => ({ ...was, li: rowNamed(view, was.folder) })).filter(({ li }) => li?.getClientRects().length);
-    const anchor = there.find(({ li, block }) => blockOf(li) === block) ?? there.find(({ focused }) => !focused);
+    const anchor = there.find(({ li, block }) => blockOf(li) === block) ?? (scrollY > 0 ? there.find(({ focused }) => !focused) : undefined);
     if (anchor) scrollBy({ top: anchor.li.getBoundingClientRect().top - anchor.top, behavior: "instant" });
   }
 
