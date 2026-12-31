@@ -16,6 +16,7 @@ Text ihres Releases auf Gitea und GitHub.
 - The player bar shows cover, title and artist (audiobooks: author) and has a volume slider and a mute button (key `M`); the browser keeps the loudness.
 - With a token that may write, the API can watch an artist and hide a suggestion.
 - “Music” filters by genre; the genres of an album and in “Statistics” lead there.
+- Every artist has a page: your albums, below them what is missing, with watching, picture and concerts. The artist on an album page and the search lead there, also without a MusicBrainz number.
 - To select albums, click their covers; with Shift all in between. The page stays where it is.
 - Shelf on the start page: in large collections a decade goes on over further boards, so every album can be seen and clicked.
 
@@ -74,6 +75,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Alben wählst du mit einem Klick aufs Cover, mit Umschalt alle dazwischen. Die Seite bleibt, wo sie ist.
 - Die Abspielleiste zeigt Cover, Titel und Künstler (bei Hörbüchern den Autor) und hat Lautstärkeregler und Stumm-Knopf (Taste `M`); die Lautstärke merkt sich der Browser.
 - Regal auf der Startseite: Bei großen Sammlungen läuft ein Jahrzehnt über weitere Bretter, jedes Album ist sichtbar und anklickbar.
+- Jeder Künstler hat eine Seite: deine Alben, darunter, was fehlt, dazu Beobachten, Bild und Konzerte. Der Künstler auf der Albumseite und die Suche führen dorthin, auch ohne MusicBrainz-Nummer.
 
 #### Behoben
 - Alben mit mehreren CDs zeigen ihre Titel unter einer Überschrift je CD, mit deren Namen, wenn sie einen hat, statt mit Nummern wie „2.1“.

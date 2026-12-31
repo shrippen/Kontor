@@ -13,14 +13,14 @@
   <thead><tr><th>{{t $l "concerts.date"}}</th><th>{{t $l "concerts.venue"}}</th><th>{{t $l "concerts.city"}}</th><th>{{t $l "concerts.distance"}}</th><th>{{t $l "concerts.source"}}</th></tr></thead>
   <tbody>{{range .}}<tr>{{template "concert-day" (list $l .)}}{{template "concert-place" (list $l .)}}{{template "concert-links" (list $l .)}}</tr>{{end}}</tbody></table></div></section>{{end}}
 
-{{if or .ID .Searchable .Own.Namesakes}}<section class="stack" aria-labelledby="fehlt"><div class="page-head"><h2 class="h-label" id="fehlt">{{t $l "artist.missing"}}</h2>
-  {{if .ID}}<form method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-sm {{if and .Watched .Asked.IsZero}}btn-accent{{else}}btn-outline{{end}}">{{if .Asked.IsZero}}{{t $l "watch.load"}}{{else}}{{t $l "watch.ask"}}{{end}}</button></form>{{end}}</div>
-{{if .ID}}
+{{if or .ID .Searchable .Own.Namesakes}}<section aria-labelledby="fehlt"><h2 class="h-label" id="fehlt">{{t $l "artist.missing"}}</h2>
+<div class="stack">{{if .ID}}
   {{if .Failed}}{{template "problem" (list $l (led "problem.failed" (plainErr $l .Failed)))}}{{end}}
   {{if .Asking}}{{template "await" (list $l (t $l "watch.waiting") "")}}{{end}}
   {{if .All}}<div><p>{{t $l "watch.have" (num $l .Have) (num $l .All)}}{{if not .Asked.IsZero}} · {{t $l "watch.asked" (when $l .Asked)}}{{end}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Have .All}}%"></i></div></div>
   {{else if .Sure}}<p class="sub">{{t $l "watch.noreleases"}}</p>
   {{else if not .Asking}}<p class="sub">{{t $l "artist.unasked"}}</p>{{end}}
+  <form method="post" action="/kuenstler/{{.ID}}/fragen"><button class="btn btn-sm {{if and .Watched .Asked.IsZero}}btn-accent{{else}}btn-outline{{end}}">{{if .Asked.IsZero}}{{t $l "watch.load"}}{{else}}{{t $l "watch.ask"}}{{end}}</button></form>
   {{if .Sections}}<div class="series-shelf">{{range .Sections}}<section><h3 class="h-label">{{kindName $l .Kind}}</h3>
     <div class="cover-wall has-two-lines">{{range .Works}}{{template "work" (list $l . $.Data)}}{{end}}</div></section>{{end}}</div>
   {{else if and .All .Sure}}<p class="sub">{{t $l "watch.missing.none"}}</p>{{end}}
@@ -30,6 +30,6 @@
 {{else if .Own.Namesakes}}
   <p class="sub">{{t $l "artist.several"}}</p>
   <ul class="filter-list">{{range .Own.Namesakes}}<li><a href="{{artistURL .ID $.Data.Name}}">{{t $l "artist.namesake" $.Data.Name .Album}}</a></li>{{end}}</ul>
-{{end}}</section>{{end}}
+{{end}}</div></section>{{end}}
 </div>
 {{end}}{{end}}
