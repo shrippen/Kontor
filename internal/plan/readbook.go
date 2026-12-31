@@ -43,16 +43,15 @@ func ReadBook(tags model.Tags) model.Book {
 
 // rights is what a notice has and a name of a publisher does not, as in the
 // files of Audible: "©2020 Ann (P)2020 Fog House".
-var rights = regexp.MustCompile(`(?i)©|℗|\([cp]\)|copyright|(^|\D)\d{4}(\D|$)`)
+var rights = regexp.MustCompile(`(?i)©|℗|\([cp]\)|copyright|\bcopr\b|rights reserved|rechte vorbehalten|(^|\D)\d{4}(\D|$)`)
 
 // copyrightPublisher is the publisher audiobookshelf embeds as COPYRIGHT, or
-// "" if the tag states rights.
+// "" if any value of the tag states rights: it is emptied as a whole.
 func copyrightPublisher(tags model.Tags) string {
-	text := firstTag(tags, model.TagCopyright)
-	if rights.MatchString(text) {
+	if slices.ContainsFunc(wrkit.Values(tags, model.TagCopyright), rights.MatchString) {
 		return ""
 	}
-	return text
+	return firstTag(tags, model.TagCopyright)
 }
 
 // SplitPeople parts names that stand together: "Ann; Bob". A comma parts

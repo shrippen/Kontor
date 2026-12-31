@@ -71,10 +71,14 @@ func TestReadBookCopyright(t *testing.T) {
 		"©2020 Ann (P)2020 Fog House": "", "© Ann": "", "℗ Fog House": "",
 		"(c) Ann": "", "(C) Ann": "", "(p) Fog House": "", "(P) Fog House": "",
 		"Copyright Ann": "", "COPYRIGHT by Ann": "", "Fog House 2020": "",
+		"Ann Lee. All rights reserved": "", "Alle Rechte vorbehalten": "", "Copr. Ann": "", "Copper House": "Copper House",
 	} {
 		if got := plan.ReadBook(model.Tags{"COPYRIGHT": {text}}).Publisher; got != want {
 			t.Errorf("%q: publisher %q, want %q", text, got, want)
 		}
+	}
+	if got := plan.ReadBook(model.Tags{"COPYRIGHT": {"Fog House", "©2020 Ann"}}).Publisher; got != "" {
+		t.Errorf("rights as second value: publisher %q", got)
 	}
 	for _, own := range []string{"PUBLISHER", "TPUB", "LABEL"} {
 		if got := plan.ReadBook(model.Tags{own: {"House"}, "COPYRIGHT": {"Other"}}).Publisher; got != "House" {
@@ -93,6 +97,7 @@ func TestEditBookCopyright(t *testing.T) {
 		"emptied":        {model.Tags{"COPYRIGHT": {"House"}}, "", nil},
 		"emptied, other": {model.Tags{"PUBLISHER": {"House"}, "COPYRIGHT": {"Other"}}, "", nil},
 		"emptied, right": {model.Tags{"PUBLISHER": {"House"}, "COPYRIGHT": {"©2020 Ann"}}, "", []string{"©2020 Ann"}},
+		"emptied, both":  {model.Tags{"PUBLISHER": {"House"}, "COPYRIGHT": {"House", "©2020 Ann"}}, "", []string{"House", "©2020 Ann"}},
 		"changed":        {model.Tags{"COPYRIGHT": {"House"}}, "Home", []string{"House"}},
 	} {
 		was := plan.ReadBook(c.has)
