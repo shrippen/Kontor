@@ -53,7 +53,7 @@ func planErr(t *testing.T, folder string, files, status int, body string, origin
 	t.Cleanup(mb.Close)
 	rules := prepare.Rules{Books: []string{"preview/Books"}}
 	planner := prepare.New(folders, testkit.Unpaced(musicbrainz.New(mb.URL, "test")), nil, nil, nil, rules)
-	_, err := planner.Preview(context.Background(), folder, plainRelease, origin, prepare.PreviewAdd, "")
+	_, err := planner.PreviewPaired(context.Background(), folder, plainRelease, origin, prepare.PreviewAdd, "", nil, nil)
 	if err == nil {
 		t.Fatal("the preview worked")
 	}

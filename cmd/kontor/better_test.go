@@ -177,7 +177,7 @@ func TestReplaceDoubtsStopped(t *testing.T) {
 	if _, err := a.inbox.Preview(ctx, newFolder, testRelease, model.OriginOwner); err != nil {
 		t.Fatal(err) // no replacement: nothing is measured
 	}
-	_, err = a.prep.Preview(ctx, newFolder, testRelease, model.OriginOwner, prepare.PreviewReplace, oldHome)
+	_, err = a.prep.PreviewPaired(ctx, newFolder, testRelease, model.OriginOwner, prepare.PreviewReplace, oldHome, nil, nil)
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("preview: %v, want canceled", err)
 	}
