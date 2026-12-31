@@ -28,7 +28,11 @@
 {{if .Albums}}{{$can := .CanFetch}}<div class="cover-wall has-two-lines news-wall">{{range .Albums}}<div class="cover-cell" id="{{.Group.ID}}">
   <a class="cover" href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<b>{{.Group.Title}}</b><small>{{.Artist}}</small><small>{{day $l .Group.FirstDate}}</small></a>
   <p><a href="/kuenstler/{{.ArtistID}}?ansicht=fehlt">{{if .Rest}}{{t $l "discover.more" (num $l .Rest)}}{{else}}{{t $l "discover.artist"}}{{end}}<span class="sr-only"> {{.Artist}}</span></a></p>
-  {{if .Got}}{{template "got" (list $l .Got)}}{{end}}<div class="btn-row">{{if and $can (or (not .Got) (eq .Got "failed"))}}<form method="post" action="/kuenstler/{{.ArtistID}}/holen"><input type="hidden" name="werk" value="{{.Group.ID}}"><input type="hidden" name="ansicht" value="fehlt"><button class="btn btn-accent btn-sm">{{t $l "watch.fetch"}}<span class="sr-only"> {{.Group.Title}}</span></button></form>{{end}}<form method="post" action="/entdecken/ausblenden"><input type="hidden" name="art" value="album"><input type="hidden" name="id" value="{{.Group.ID}}"><input type="hidden" name="name" value="{{.Artist}} – {{.Group.Title}}"><button class="btn btn-quiet btn-sm">{{t $l "watch.hide"}}<span class="sr-only"> {{.Group.Title}}</span></button></form></div></div>{{end}}</div>
+  {{if .Got}}{{template "got" (list $l .Got)}}{{end}}<div class="btn-row">{{if and $can (or (not .Got) (eq .Got "failed")) -}}
+    {{template "release-act" (list $l "btn-accent" "watch.fetch" .Group.Title (print "/kuenstler/" .ArtistID "/holen") (list "werk" .Group.ID) (list "ansicht" "fehlt")) -}}
+  {{end -}}
+  {{template "release-act" (list $l "btn-quiet" "watch.hide" .Group.Title "/entdecken/ausblenden" (list "art" "album") (list "id" .Group.ID) (list "name" (print .Artist " – " .Group.Title))) -}}
+  </div></div>{{end}}</div>
 {{if .Fewer}}<p class="sub">{{t $l "watch.more" (num $l .Fewer)}}</p>{{end}}
 {{else}}<div class="empty"><p>{{if .Ran}}{{t $l "discover.albums.none"}}{{else}}{{t $l "discover.albums.never"}}{{end}}</p></div>{{end}}</section>
 {{end}}
