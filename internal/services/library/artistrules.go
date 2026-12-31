@@ -8,6 +8,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"sync"
 
 	"kontor/internal/checks"
 	"kontor/internal/model"
@@ -71,21 +72,72 @@ func (s *Service) TryArtists(text string) ([]ArtistEffect, error) {
 	if err != nil {
 		return nil, err
 	}
+	namings, err := s.artistNamings()
+	if err != nil {
+		return nil, err
+	}
 
 	found := map[string]ArtistEffect{} // by ID
-	err = s.KeptReleases(func(release model.Release) {
-		now := checks.ArtistChoices(release, s.source.names)
-		for id, then := range checks.ArtistChoices(release, tried) {
-			was := now[id]
-			if was.Named == then.Name && then.Named == then.Name {
-				continue
-			}
-			found[id] = ArtistEffect{Name: then.Name, Country: cmp.Or(then.Country, found[id].Country), Now: was.Named, Then: then.Named}
+	for _, one := range namings {
+		was, then := checks.NamedBy(one, s.source.names), checks.NamedBy(one, tried)
+		if was.Named == then.Name && then.Named == then.Name {
+			continue
 		}
-	})
+		found[one.ID] = ArtistEffect{Name: then.Name, Country: cmp.Or(then.Country, found[one.ID].Country), Now: was.Named, Then: then.Named}
+	}
 	return slices.SortedFunc(maps.Values(found), func(a, b ArtistEffect) int {
 		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.Country, b.Country))
-	}), err
+	}), nil
+}
+
+// renamable keeps the artists of the kept answers while these stay as they are:
+// decoding them takes seconds for a large library. After a write their stamp
+// tells, which only reads them.
+type renamable struct {
+	mu    sync.Mutex
+	known bool
+	at    int64 // the beat the stamp was last asked at
+	stamp repos.Stamp
+	list  []model.ArtistNaming
+}
+
+// artistNamings are the artists some rules rename, by kept answer. The list is
+// shared: who reads it must not change it.
+func (s *Service) artistNamings() ([]model.ArtistNaming, error) {
+	read := func() (list []model.ArtistNaming, err error) {
+		err = s.KeptReleases(func(release model.Release) {
+			list = append(list, checks.ArtistNamings(release)...)
+		})
+		return list, err
+	}
+	if s.proposed.beat == nil || s.answers == nil {
+		return read()
+	}
+	s.renamable.mu.Lock()
+	defer s.renamable.mu.Unlock()
+
+	// Both asked before the reading: what is written meanwhile makes them old.
+	at, err := s.proposed.beat()
+	if err != nil {
+		return nil, err
+	}
+	if s.renamable.known && s.renamable.at == at {
+		return s.renamable.list, nil
+	}
+	stamp, err := s.answers.Stamp(model.AnswersRelease)
+	if err != nil {
+		return nil, err
+	}
+	if s.renamable.known && s.renamable.stamp == stamp {
+		s.renamable.at = at
+		return s.renamable.list, nil
+	}
+	list, err := read()
+	if err != nil {
+		return nil, err
+	}
+	s.renamable.known, s.renamable.at, s.renamable.stamp, s.renamable.list = true, at, stamp, list
+	return list, nil
 }
 
 // UseAnswers lets the proposals take English names from the kept answers of

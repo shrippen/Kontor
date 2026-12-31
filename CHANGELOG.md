@@ -20,6 +20,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
 - A link to a file in the music library is no longer read again by the damage check each night, and a change of the file behind it is now noticed.
+- The page “Artist names” no longer reads all answers of MusicBrainz at every visit: with a large library it takes seconds only after a restart or after new answers.
 
 ### Deutsch
 
@@ -36,6 +37,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
 - Eine Verknüpfung auf eine Datei in der Musikbibliothek liest die Schadensprüfung nicht mehr jede Nacht neu, und eine Änderung der verknüpften Datei wird jetzt bemerkt.
+- Die Seite „Künstlernamen“ liest nicht mehr bei jedem Aufruf alle Antworten von MusicBrainz neu: Bei großen Bibliotheken dauert sie nur noch nach einem Neustart oder nach neuen Antworten Sekunden.
 
 ## [0.1.2] — 2026-12-31
 

@@ -53,3 +53,14 @@ func (r *Answers) Each(service string, visit func(answer string)) error {
 		return nil
 	})
 }
+
+// Stamp is another value once an answer of the service that Each visits came,
+// was asked anew or went. It reads them, but none has to be decoded.
+type Stamp struct{ Count, Latest int64 }
+
+// Stamp returns that of the answers of a service.
+func (r *Answers) Stamp(service string) (out Stamp, err error) {
+	err = r.db.QueryRow("SELECT COUNT(*), COALESCE(MAX(asked), 0) FROM answers WHERE service = ? AND answer <> ''", service).
+		Scan(&out.Count, &out.Latest)
+	return out, err
+}
