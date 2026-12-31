@@ -52,7 +52,7 @@ Behoben: #452. Mit eigener Schleife bleiben der Abgleich mit MusicBrainz (`libra
 - **Beleg:** `internal/services/discover/discover.go:181-240`, `internal/services/concerts/ask.go:25-111` und `:146-181`, `internal/services/volumes/volumes.go:302-338`, `internal/services/watch/watch.go:205-235`, `internal/services/library/revised.go:41-61`, `internal/services/inbox/waiting.go:38-55`.
 
 ### 5. Der Zusammenbau des Programms ist wieder voll.
-Behoben: #460
+Behoben: #460. Der Dienst „Konzerte“ steht weiter an mehreren Stellen; das zusammenzuziehen brauchte ein Register.
 
 - **Was ist:** Die Funktion, die alle Teile verbindet, hat 80 von 80 erlaubten Zeilen; beim letzten Audit waren es 79. Der Aufbau des Eingangs bekommt zwölf einzelne Angaben. Einige Schritte müssen in fester Reihenfolge stehen, was nur Kommentare sagen.
 - **Was es kostet:** Die nächste Zeile dort erzwingt ein Aufteilen mitten in anderer Arbeit. Ein Dienst wie „Konzerte“ musste an sechs Stellen in vier Dateien eingetragen werden.
