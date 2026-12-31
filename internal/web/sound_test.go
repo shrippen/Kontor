@@ -278,8 +278,13 @@ func TestDoublesByAlbum(t *testing.T) {
 	}
 	groups := []model.DoubleGroup{
 		pair("a", "1.flac", "Ann/Fog", "Ann/Fog (MP3)"),
-		pair("b", "1.flac", "Ann/Sea", "Bob/Hits"),
+		pair("b", "1.flac", "Ann/Fog", "Ann/Sea"),
 		pair("c", "2.flac", "Ann/Fog", "Ann/Fog (MP3)"),
+		// Three albums, found between two with the same first and last one.
+		{Key: "e", Tracks: []model.DoubleTrack{{Folder: "Ann/Fog", Name: "2.flac"}, {Folder: "Ann/Sea", Name: "2.flac"}, {Folder: "Ann/Fog (MP3)", Name: "2.flac"}}},
+		pair("d", "1.flac", "Ann/Fog", "Ann/Sea"),
+		// Two files of one album, and of different titles.
+		{Key: "f", Tracks: []model.DoubleTrack{{Folder: "Bob/Hits", Name: "1.flac"}, {Folder: "Bob/Hits", Name: "2.flac"}}},
 	}
 	if err := errors.Join(albums.Put(entries), albums.SetDoubles(groups)); err != nil {
 		t.Fatal(err)
@@ -287,12 +292,14 @@ func TestDoublesByAlbum(t *testing.T) {
 
 	_, body := get(t, server, "/wartung/doppelte", "de")
 	sets := strings.Split(html.UnescapeString(body), `class="double-set"`)[1:]
-	if len(sets) != 2 {
-		t.Fatalf("%d tables, want 2", len(sets))
+	if len(sets) != 4 {
+		t.Fatalf("%d tables, want 4", len(sets))
 	}
 	for i, parts := range [][]string{
 		{"<th>Fog</th><th>Fog (MP3)</th>", "Gull 1.flac", "Gull 2.flac", `value="a"`, `value="c"`, `data-play="3"`},
-		{"<th>Sea</th><th>Hits</th>", `value="b"`},
+		{"<th>Fog</th><th>Fog (MP3)</th><th>Sea</th>", `value="e"`},
+		{"<th>Fog</th><th>Sea</th>", `value="b"`, `value="d"`},
+		{"<th>Hits</th>", ">Gull 1.flac<", ">Gull 2.flac</small>"},
 	} {
 		for _, part := range parts {
 			if !strings.Contains(sets[i], part) {

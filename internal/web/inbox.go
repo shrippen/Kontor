@@ -172,6 +172,7 @@ func goneSaid(q url.Values) string {
 // heldOf are the held rows of the query, those gone with what took them.
 func (s *server) heldOf(q url.Values, results []inbox.Result) (map[string]heldRow, error) {
 	held := heldRows(q)
+	var stored []string // folders in the library
 	for folder, row := range held {
 		var err error
 		if i := slices.IndexFunc(results, func(r inbox.Result) bool { return r.Folder == folder }); i >= 0 {
@@ -184,10 +185,17 @@ func (s *server) heldOf(q url.Values, results []inbox.Result) (map[string]heldRo
 		if row.left, row.into, err = s.Inbox.Left(folder, row.change); err != nil {
 			return nil, err
 		}
-		faces, err := s.Library.Faces([]string{row.into})
-		if err != nil {
-			return nil, err
+		if row.into != "" {
+			stored = append(stored, row.into)
 		}
+		held[folder] = row
+	}
+
+	faces, err := s.Library.Faces(stored)
+	if err != nil {
+		return nil, err
+	}
+	for folder, row := range held {
 		row.face = faces[row.into]
 		held[folder] = row
 	}

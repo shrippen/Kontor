@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"path"
 	"slices"
+	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/library"
@@ -82,6 +83,7 @@ type doubleRow struct {
 type doubleCopy struct {
 	model.DoubleTrack
 	At    int    // its place in the queue
+	Said  string // what its row does not say of it, or ""
 	Heard string // what the player calls it
 }
 
@@ -121,7 +123,7 @@ func albumsWith(group model.DoubleGroup) []string {
 
 func setOf(folders []string, groups []model.DoubleGroup, faces map[string]model.Face) doubleSet {
 	set := doubleSet{Albums: make([]doubleAlbum, len(folders))}
-	list := playing{Key: doublesPath + "#" + groups[0].Key, Link: doublesPath}
+	list := playing{Key: doublesPath + "#" + strings.Join(folders, "\n"), Link: doublesPath}
 	for _, group := range groups {
 		row := doubleRow{Key: group.Key, Title: cmp.Or(group.Tracks[0].Title, group.Tracks[0].Name), Artist: group.Tracks[0].Artist, Copies: make([][]doubleCopy, len(folders))}
 		for _, file := range group.Tracks {
@@ -132,11 +134,30 @@ func setOf(folders []string, groups []model.DoubleGroup, faces map[string]model.
 			row.Copies[at] = append(row.Copies[at], doubleCopy{DoubleTrack: file, At: len(list.Tracks), Heard: cmp.Or(file.Title, file.Name) + " (" + copyName(file) + ")"})
 			list.Tracks = append(list.Tracks, track)
 		}
+		row.tell()
 		set.Rows, set.Sampler = append(set.Rows, row), set.Sampler || group.Sampler
 	}
 	set.Queue = list.json()
 	nameColumns(set.Albums)
 	return set
+}
+
+// tell has each copy say what tells it from its row: another title or artist, or
+// its file, if the album holds several.
+func (r *doubleRow) tell() {
+	for _, copies := range r.Copies {
+		for i, c := range copies {
+			title := cmp.Or(c.Title, c.Name)
+			switch {
+			case c.Artist != r.Artist && c.Artist != "":
+				copies[i].Said = title + " · " + c.Artist
+			case title != r.Title:
+				copies[i].Said = title
+			case len(copies) > 1:
+				copies[i].Said = c.Name
+			}
+		}
+	}
 }
 
 // nameColumns heads each column with the title of its album, those with the same

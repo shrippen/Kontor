@@ -13,7 +13,11 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 .next-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin-top:1.2rem}
 /* The head with the button is empty beside the filters and takes no room. */
 @media(min-width:641px){.filter-head,.wall-head>.filter-toggle{display:none}}
-@media(max-width:640px){.wall-head{gap:.4rem}.wall-head>.btn{padding-inline:.7rem}}
+@media(max-width:640px){
+  .wall-head,.wall-head>.btn-row{gap:.4rem}.wall-head .btn{padding-inline:.7rem}
+  /* Kante opens the filters by a button beside them only. */
+  main:has(.wall-head>[aria-expanded="true"]) .filter-side{display:flex}
+}
 /* Up to 940 px the list does not fit beside the filters: they stand above it. */
 @media(min-width:641px) and (max-width:940px){
   .filter-layout{grid-template-columns:minmax(0,1fr)}
