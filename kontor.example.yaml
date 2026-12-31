@@ -270,6 +270,17 @@ tidy: true
 # is sent nowhere. false: nobody is asked.
 discover: true
 
+# Show announced concerts near a place on the page "Konzerte": of the artists
+# you watch and the 50 most played (as discover reads them from Navidrome).
+# latitude and longitude are needed, radius_km is 100 unless set. The place
+# stays in Kontor. What leaves the house: MusicBrainz IDs of those artists to
+# MusicBrainz and, with KONTOR_TICKETMASTER_KEY (never in this file), their
+# names to Ticketmaster. Without this section nobody is asked.
+# concerts:
+#   latitude: 50.0
+#   longitude: 10.0
+#   radius_km: 100
+
 # Navidrome's address, e.g. http://navidrome:4533. After a change Kontor has
 # it read the changed folders; empty: off. The login of an admin comes from
 # KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD, never from this file.

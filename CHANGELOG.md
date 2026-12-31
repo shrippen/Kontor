@@ -8,6 +8,7 @@ Text ihres Releases auf Gitea und GitHub.
 ### English
 
 #### New
+- Concerts: a new page lists announced concerts near you of watched and often played artists, from MusicBrainz and, with a key, Ticketmaster.
 - Each page names the version of Kontor at its foot. It leads to a new page “About Kontor” with what is new, the source code, where to report bugs, and what Kontor builds on.
 
 #### Fixed
@@ -26,6 +27,7 @@ Text ihres Releases auf Gitea und GitHub.
 ### Deutsch
 
 #### Neu
+- Konzerte: Eine neue Seite zeigt angekündigte Konzerte in deiner Nähe von beobachteten und viel gehörten Künstlern, aus MusicBrainz und, mit Schlüssel, Ticketmaster.
 - Jede Seite nennt unten die Version von Kontor. Sie führt zur neuen Seite „Über Kontor“: was neu ist, Quelltext, wo man Fehler meldet und worauf Kontor aufbaut.
 
 #### Behoben

@@ -29,7 +29,7 @@ der Albumseite leuchtet das Cover den Kopf aus.
 
 ## Menü
 
-Regal · Musik · Hörbücher · Eingang · Neues · Entdecken · Wartung · Verlauf, „Abmelden“ abgesetzt am Ende.
+Regal · Musik · Hörbücher · Eingang · Neues · Entdecken · Konzerte · Wartung · Verlauf, „Abmelden“ abgesetzt am Ende.
 Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
 Die Version steht am Fuß jeder Seite und führt zu „Über Kontor“ (`/ueber`); nicht auf der Anmeldeseite, die jeder sieht, und auf Fehlerseiten, die allein stehen.
 
@@ -80,6 +80,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Eingang** | Reiter Alle, Musik, Hörbücher; Blöcke „Bereit“, „Braucht dich“, „In Arbeit“. Der Satz darüber nennt alle drei; zusammen die Zahl an „Alle“ und im Menü. Je Zeile Cover, Name, Etikett, seit wann, ein Knopf; im Block das Neueste oben, Boxen und Reihen beisammen. Dahinter zuerst, was dagegen spricht, und der eine Hauptknopf („Vorschau erstellen“ bzw. „Einlagern“), die Dateien zugeklappt. Ein Knopf für alle nimmt nur Alben ohne Warnung. Die Zeile, in der eine Vorschau oder das Einlagern geklickt wurde, bleibt bis zum Neuöffnen in ihrem Block, eingelagert als „eingelagert“ mit „Zum Album“ und ohne weitere Knöpfe; sonst als „in den Papierkorb gelegt“ oder „liegt nicht mehr im Eingang“. Bei „Nichts gefunden“ höchstens drei Schritte, der einfachste zuerst, der Rest eingeklappt. „Titel zuordnen“ führt auf eine Seite: je Datei der Titel des gewählten Releases oder „gehört nicht dazu“, dann „Vorschau erstellen“ |
 | **Neues** | Erschienen und Angekündigt als Cover · Beobachtet: Suche oben, dann die Künstler, dann Vorschläge · Holen: Warteschlange, Durchgefallenes, Plugins |
 | **Entdecken** | Ähnliche Künstler als Tabelle mit Grund, „Beobachten“ und „Ausblenden“; fehlende Alben als Cover mit „Holen“; Ausgeblendetes eingeklappt |
+| **Konzerte** | Tabelle nach Datum: Künstler, Saal, Stadt, Entfernung, warum, Quellen als Links; abgesagt und verschoben als Etikett; darüber Stand und Umkreis, darunter die Zahl ohne bekannten Ort |
 | **Diskografie** | Coverwand nach Art: Vorhandenes farbig, Fehlendes nur gestrichelt mit Etikett und „Holen“; „Nur Fehlendes“ |
 | **Eintragen** | Drei Schritte: Quellen, Abweichungen (nur was nicht einig ist), Absenden; der fertige Eintrag steht daneben, alle Angaben zum Aufklappen |
 | **Wartung** | Musik und Hörbücher gleich, oben umschaltbar. Links die Befunde mit Zahl, darunter die Werkzeuge; rechts die Alben oder Bücher des Befunds. Was Kontor aufhält, steht im Kopf beider Seiten |

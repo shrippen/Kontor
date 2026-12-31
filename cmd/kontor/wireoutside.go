@@ -142,6 +142,12 @@ func (a *app) wireDiscover(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.L
 	a.finds = discover.New(parts)
 }
 
+// wireFinds wires what looks outside for music and concerts the owner may want.
+func (a *app) wireFinds(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.Limiter, fm *lastfm.Client) {
+	a.wireDiscover(d, mb, deezerPace, fm)
+	a.wireConcerts(d, mb)
+}
+
 // wireConcerts wires what finds concerts of artists (#378), with a queue of its
 // own. Without a place in the settings it asks nobody.
 func (a *app) wireConcerts(d *sql.DB, mb *musicbrainz.Client) {

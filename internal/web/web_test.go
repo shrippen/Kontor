@@ -133,7 +133,7 @@ func serveAsking(t *testing.T, d *sql.DB, lib *library.Service, folders files.Fo
 	server := httptest.NewServer(web.Handler(web.Parts{
 		Library: lib, AlbumCare: albumCare, Books: novels, Care: care, Originals: originalsOf(t, novels), Inbox: in, History: past, Artists: artists, Fetch: supply,
 		Waiting: waiting.New(folders, repos.NewDrafts(d), repos.NewMatches(d), entered{}, queue),
-		Lyrics:  texts, Auth: signIn, Counts: numbers, Health: state, Finds: findsOf(t, d), Volumes: volumesOf(t, d),
+		Lyrics:  texts, Auth: signIn, Counts: numbers, Health: state, Finds: findsOf(t, d), Concerts: concertsOf(t, d), Volumes: volumesOf(t, d),
 		Version: "1.2.3", Trusted: proxies[t], Runs: web.Runs{Rescan: func() {}, Queues: []*jobs.Queue{queue}}, Chores: func() []model.Chore { return choresAt[d] },
 	}))
 	t.Cleanup(server.Close)

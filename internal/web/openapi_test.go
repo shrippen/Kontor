@@ -112,7 +112,7 @@ func TestDescriptionHasFields(t *testing.T) {
 	found := description(t).Components.Schemas
 	answers := map[string]map[string]reflect.Type{
 		"AlbumList": list(apiAlbum{}), "InboxList": list(apiFolder{}), "ChangeList": history, "NewsList": list(apiNewsItem{}),
-		"BookList": list(apiBook{}), "SimilarList": list(apiSimilarArtist{}), "MissingList": list(apiMissingAlbum{}),
+		"BookList": list(apiBook{}), "ConcertList": concertList(), "SimilarList": list(apiSimilarArtist{}), "MissingList": list(apiMissingAlbum{}),
 	}
 	for name, v := range map[string]any{"Album": apiAlbum{}, "AlbumFull": apiAlbumFull{}, "Track": apiTrack{}, "Folder": apiFolder{},
 		"Release": apiRelease{}, "Change": apiChange{}, "Run": apiRun{}, "Jobs": apiJobs{}, "Job": apiJob{}, "Scan": apiScan{},
@@ -120,7 +120,7 @@ func TestDescriptionHasFields(t *testing.T) {
 		"Discover": apiDiscoverState{}, "Trouble": apiTrouble{}, "Similar": apiSimilarArtist{}, "Missing": apiMissingAlbum{},
 		"Preview": apiPreview{}, "Step": apiStep{}, "Tag": apiTag{}, "Book": apiBook{}, "BookFull": apiBookFull{}, "Series": apiSeries{}, "Chapter": apiChapter{},
 		"Health": apiHealthReport{}, "HealthLibrary": apiLibrary{}, "Place": apiPlace{}, "Disk": apiDisk{}, "Unchecked": apiUnchecked{},
-		"Trash": apiTrash{}, "Service": apiService{}, "Copies": apiCopies{}} {
+		"Concert": apiConcert{}, "ConcertLink": apiConcertLink{}, "Trash": apiTrash{}, "Service": apiService{}, "Copies": apiCopies{}} {
 		answers[name] = fieldsOfType(reflect.TypeOf(v))
 	}
 
@@ -136,6 +136,13 @@ func TestDescriptionHasFields(t *testing.T) {
 			}
 		}
 	}
+}
+
+// concertList is a list that also tells how the search stands.
+func concertList() map[string]reflect.Type {
+	fields := fieldsOfType(reflect.TypeFor[apiConcerts]())
+	fields["items"] = reflect.TypeFor[[]apiConcert]()
+	return fields
 }
 
 // fieldsOfType are the fields of an answer by their names in JSON.

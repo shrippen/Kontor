@@ -1,6 +1,6 @@
 """The demo's internet: an HTTP(S) proxy that answers for MusicBrainz, the Cover Art
-Archive, LRCLIB, Audible, Audnexus, ListenBrainz and Deezer itself and refuses everything else. It never
-connects anywhere.
+Archive, LRCLIB, Audible, Audnexus, ListenBrainz, Deezer and Ticketmaster itself and refuses everything
+else. It never connects anywhere.
 
     Kontor ──CONNECT host──► Proxy ──TLS with its own CA──► answer from services.yaml
                                └─ unknown host: 403, a line "DENY host" in net.log
@@ -33,7 +33,11 @@ AUDNEXUS = "api.audnex.us"
 PICTURES = "m.media-amazon.com"
 LISTENBRAINZ = "labs.api.listenbrainz.org"
 DEEZER = "api.deezer.com"
-HOSTS = (MB, ARCHIVE, LRCLIB, AUDIBLE, AUDNEXUS, PICTURES, LISTENBRAINZ, DEEZER)
+TICKETMASTER = "app.ticketmaster.com"
+HOSTS = (MB, ARCHIVE, LRCLIB, AUDIBLE, AUDNEXUS, PICTURES, LISTENBRAINZ, DEEZER, TICKETMASTER)
+# Invented places near the spot of kontor.yaml: name, city, latitude, longitude.
+VENUES = (("Nebelhalle", "Musterstadt", 50.1, 10.1), ("Kellerklub Ost", "Beispielheim", 49.8, 10.4),
+          ("Alte Weberei", "Probstfeld", 50.4, 9.6))
 # Invented artists the demo lacks, named as similar to those it has.
 SIMILAR = ("Kupferwald", "Marit Sollberg", "Die Hafenboten", "Nachtkiosk", "Oleander Park", "Feldpost Neun")
 SIMILAR_EACH = 3
@@ -128,9 +132,48 @@ class World:
         found = {a.artist_id: a for a in self.known() if share(query, a.artist) >= ENOUGH}
         return [{"id": i, "name": a.artist, "country": catalog.COUNTRY, "score": BEST_SCORE} for i, a in found.items()]
 
+    # ---- Concerts ----
+
+    def events(self, query):
+        """One concert of each artist asked for, at one of VENUES."""
+        out = []
+        for artist in re.findall(r"arid:([0-9a-f-]+)", query):
+            n = sum(artist.encode())
+            name = VENUES[n % len(VENUES)][0]
+            out.append({"id": catalog.mbid("event", artist), "name": f"Live: {name}", "time": "20:00:00",
+                        "life-span": {"begin": upcoming(n)},
+                        "relations": [{"type": "main performer", "artist": {"id": artist}},
+                                      {"type": "held at", "place": {"id": catalog.mbid("place", name), "name": name}}]})
+        return {"count": len(out), "events": out}
+
+    def places(self, query):
+        out = [{"id": catalog.mbid("place", name), "name": name, "area": {"name": city},
+                "coordinates": {"latitude": str(lat), "longitude": str(lon)}}
+               for name, city, lat, lon in VENUES if catalog.mbid("place", name) in query]
+        return {"count": len(out), "places": out}
+
+    def ticketmaster(self, path, query):
+        if path.endswith("/attractions.json"):
+            name = query.get("keyword", "")
+            return {"_embedded": {"attractions": [{"id": catalog.mbid("attraction", name), "name": name}]}}
+        if not path.endswith("/events.json"):
+            return None
+        ident = query.get("attractionId", "")
+        n = sum(ident.encode())
+        name, city, lat, lon = VENUES[(n + 1) % len(VENUES)]
+        show = {"id": ident, "name": "Tour", "url": f"https://www.example.org/{ident}",
+                "dates": {"start": {"localDate": upcoming(n + 40), "localTime": "19:30:00"}, "status": {"code": "onsale"}},
+                "_embedded": {"venues": [{"name": name, "city": {"name": city}, "country": {"countryCode": "DE"},
+                                          "location": {"latitude": str(lat), "longitude": str(lon)}}]}}
+        return {"_embedded": {"events": [show]}, "page": {"totalPages": 1}}
+
     def musicbrainz(self, path, query):
         parts = path.removeprefix("/ws/2/").split("/")
         kind, ident = parts[0], parts[1] if len(parts) > 1 else ""
+        if kind == "event":
+            return self.events(query.get("query", ""))
+        if kind == "place":
+            return self.places(query.get("query", ""))
         if ident:
             return self.one(kind, ident)
         if "artist" in query:
@@ -277,6 +320,8 @@ class World:
             return self.listenbrainz(query)
         if host == DEEZER:
             return self.deezer(path, query)
+        if host == TICKETMASTER:
+            return self.ticketmaster(path, query)
         if host == PICTURES:
             return self.picture(Path(path).stem)
         return None
@@ -287,6 +332,11 @@ def release(volume):
     if "in_days" in volume:
         return (date.today() + timedelta(days=volume["in_days"])).isoformat()
     return volume["date"]
+
+
+def upcoming(n):
+    """A day within the next four months."""
+    return (date.today() + timedelta(days=5 + n % 120)).isoformat()
 
 
 def product(book):

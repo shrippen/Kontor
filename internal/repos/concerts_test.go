@@ -78,7 +78,7 @@ func TestConcertLookups(t *testing.T) {
 	at := time.Unix(1_000_000, 0)
 	places := []model.Venue{{ID: "v", Name: "Nebelhalle", City: "Musterstadt", At: &model.Point{Lat: 1, Lon: 2}}, {ID: "w", Name: "Keller"}}
 	if err := errors.Join(store.SetPlaces(places, at), store.SetAttraction("ann", "A1", at),
-		store.SetSource(model.ServiceTicketmaster, model.TroubleBusy, at), store.SetAsked(model.ServiceTicketmaster, "ann", repos.Tried{At: at})); err != nil {
+		store.SetAsked(model.ServiceTicketmaster, "ann", repos.Tried{At: at})); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.Places(at)
@@ -94,15 +94,23 @@ func TestConcertLookups(t *testing.T) {
 	if _, asked, err := store.Attraction("bo"); err != nil || !asked.IsZero() {
 		t.Error(asked, err)
 	}
-	sources, err := store.Sources()
-	if err != nil || sources[model.ServiceTicketmaster] != (repos.SourceState{Trouble: model.TroubleBusy, Ran: at}) {
-		t.Error(sources, err)
-	}
 	// Ticketmaster's ID is content of it, and goes with the rows.
 	if err := store.Expire(at.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if id, _, err := store.Attraction("ann"); err != nil || id != "" {
 		t.Error(id, err)
+	}
+}
+
+func TestConcertSources(t *testing.T) {
+	store := repos.NewConcerts(testkit.Database(t))
+	at := time.Unix(1_000_000, 0)
+	if err := store.SetSource(model.ServiceTicketmaster, model.TroubleBusy, at); err != nil {
+		t.Fatal(err)
+	}
+	sources, err := store.Sources()
+	if err != nil || sources[model.ServiceTicketmaster] != (repos.SourceState{Trouble: model.TroubleBusy, Ran: at}) {
+		t.Error(sources, err)
 	}
 }

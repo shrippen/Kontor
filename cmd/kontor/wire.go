@@ -268,8 +268,7 @@ func open() (*app, error) {
 	}
 	// Before the jobs are restored: a run of lyrics needs it to come back.
 	care.UseTasks(albumcare.ForWords, lyricsTasks(out.lyrics))
-	out.wireDiscover(d, mb, covers.DeezerPace(), fm)
-	out.wireConcerts(d, mb)
+	out.wireFinds(d, mb, covers.DeezerPace(), fm)
 	out.wireVolumes(d, audiobooks) // before the reports, which watch every queue
 	out.wireReports(d, dir, changeLog)
 	return out, nil
@@ -389,7 +388,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	return web.Handler(web.Parts{
 		Library: a.library, AlbumCare: a.albumCare, Books: a.books, Volumes: a.volumes, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
 		Fetch: a.fetch, Waiting: a.entries, Lyrics: a.lyrics, Auth: a.auth, Counts: counts, Health: a.health,
-		Version: version, Finds: a.finds, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
+		Version: version, Finds: a.finds, Concerts: a.concerts, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
 	})
 }
 

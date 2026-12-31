@@ -16,5 +16,5 @@ services:
       PUID: 1000
       PGID: 1000
       # Secrets come from .env beside this file, never from kontor.yaml. The
-      # others are in README.md (Last.fm, AcoustID, Navidrome, messages ...).
+      # others are in README.md (Last.fm, AcoustID, Ticketmaster, Navidrome, messages ...).
       # KONTOR_SECRET_KEY: ${KONTOR_SECRET_KEY} # openssl rand -base64 32

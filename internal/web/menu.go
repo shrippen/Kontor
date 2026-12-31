@@ -12,14 +12,15 @@ import (
 type menuEntry string
 
 const (
-	menuShelf   menuEntry = "nav.shelf"
-	menuMusic   menuEntry = "nav.library"
-	menuBooks   menuEntry = "nav.books"
-	menuInbox   menuEntry = "nav.inbox"
-	menuNews    menuEntry = "nav.news"
-	menuFinds   menuEntry = "nav.discover"
-	menuUpkeep  menuEntry = "nav.upkeep"
-	menuHistory menuEntry = "nav.history"
+	menuShelf    menuEntry = "nav.shelf"
+	menuMusic    menuEntry = "nav.library"
+	menuBooks    menuEntry = "nav.books"
+	menuInbox    menuEntry = "nav.inbox"
+	menuNews     menuEntry = "nav.news"
+	menuFinds    menuEntry = "nav.discover"
+	menuConcerts menuEntry = "nav.concerts"
+	menuUpkeep   menuEntry = "nav.upkeep"
+	menuHistory  menuEntry = "nav.history"
 )
 
 // menuOf says under which entry a page lies. "" is under none: the page before
@@ -57,6 +58,7 @@ var menuOf = map[string]menuEntry{
 	"diskografie":   menuNews,
 	"nachschub":     menuNews,
 	"entdecken":     menuFinds,
+	"konzerte":      menuConcerts,
 	"wartung":       menuUpkeep,
 	"buchwartung":   menuUpkeep,
 	"buchfrage":     menuUpkeep,
@@ -180,6 +182,7 @@ func (v view) Items() []menuItem {
 	add(menuInbox, "/eingang", v.Menu.Inbox.All)
 	add(menuNews, newsPath, v.Menu.News.All)
 	add(menuFinds, discoverPath, 0)
+	add(menuConcerts, concertsPath, 0)
 	add(menuUpkeep, "/wartung", v.Menu.Upkeep.All+v.Menu.Health.All)
 	add(menuHistory, historyPath, 0)
 	return out
