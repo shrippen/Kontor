@@ -22,7 +22,7 @@ type window struct {
 }
 
 func newWindow(in io.ReaderAt, end int64) *window {
-	return &window{in: in, end: end, buf: make([]byte, 0, windowSize)}
+	return &window{in: in, end: end, buf: make([]byte, 0, max(0, min(windowSize, end)))}
 }
 
 // from returns the bytes at pos, at least n (up to windowSize) unless the end

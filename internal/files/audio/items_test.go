@@ -122,6 +122,16 @@ func TestOddItemLarge(t *testing.T) {
 		t.Errorf("padded: %q %v", got, err)
 	}
 
+	// TagLib writes the locale anew as 0: that is no change, the type is one.
+	note := func(head string) string {
+		return m4a(t, box(ownItem, box("mean", "\x00\x00\x00\x00com.apple.iTunes"), box("name", "\x00\x00\x00\x00NOTES"), box("data", head, long(""))))
+	}
+	for head, want := range map[string]string{"\x00\x00\x00\x01\x00\x00\x00\x00": "", "\x00\x00\x00\x00\x00\x00\x00\x07": "NOTES"} {
+		if got, err := OddItem(note("\x00\x00\x00\x01\x00\x00\x00\x07"), note(head), nil, nil); err != nil || got != want {
+			t.Errorf("head %q: %q %v, want %q", head, got, err, want)
+		}
+	}
+
 	// No tag has such a name.
 	if _, err := OddItem(m4a(t, own(long(""))), m4a(t), nil, nil); !errors.Is(err, ErrTags) {
 		t.Errorf("long name: %v", err)

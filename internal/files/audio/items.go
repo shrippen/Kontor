@@ -35,6 +35,8 @@ const (
 	versionBytes = 4
 	// dataHead is the type and the locale of a value.
 	dataHead = 8
+	// typeBytes come first in it.
+	typeBytes = 4
 	// pairBytes hold a number and a total; what follows is empty.
 	pairBytes = 6
 	// longValue is the size from which only the checksum of a value is kept.
@@ -347,13 +349,13 @@ func (s source) mark(kind string, start, end int64) (string, error) {
 	if end-start <= longValue || kind == "trkn" || kind == "disk" {
 		return s.text(kind, start, min(end, start+longValue))
 	}
-	head, err := s.at(start, dataHead)
+	head, err := s.at(start, typeBytes)
 	if err != nil {
 		return "", err
 	}
 
-	// As itemValue: an own item counts with its type, others without the
-	// zeros in front.
+	// As itemValue: an own item counts with its type but not its locale,
+	// others without the zeros in front.
 	from := start + dataHead
 	if kind != ownItem {
 		if from, err = s.filled(from, end); err != nil {

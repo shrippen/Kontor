@@ -38,3 +38,10 @@ func TestOggRest(t *testing.T) {
 		}
 	}
 }
+
+// A window over few bytes takes no more than those.
+func TestWindowSmall(t *testing.T) {
+	if got := cap(newWindow(strings.NewReader("abc"), 3).buf); got > 64 {
+		t.Errorf("%d bytes for 3", got)
+	}
+}
