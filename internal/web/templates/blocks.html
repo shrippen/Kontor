@@ -29,9 +29,17 @@
 
 {{/* news-wall shows releases as covers with what can be done: (language, newsData). */}}
 {{define "news-wall"}}{{$l := index . 0}}{{with index . 1}}{{$list := .}}<div class="cover-wall has-two-lines news-wall">{{range .Rows}}<div class="cover-cell" id="{{.Group.ID}}">
-  <a class="cover" href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<b>{{.Group.Title}}</b><small>{{people .Artists}}</small>{{range .Through}}<small>{{.}}</small>{{end}}<small>{{kindName $l .Group.Type}}{{range .Group.Secondary}} · {{kindName $l .}}{{end}} · {{day $l .Group.FirstDate}}</small></a>
-  {{if .Got}}{{template "got" (list $l .Got)}}{{end}}<div class="btn-row">{{if and $list.CanFetch (or (not .Got) (eq .Got "failed"))}}<form method="post" action="/kuenstler/{{.By.ID}}/holen{{$list.At}}"><input type="hidden" name="werk" value="{{.Group.ID}}"><input type="hidden" name="liste" value="{{$list.View}}"><button class="btn btn-accent btn-sm">{{t $l "watch.fetch"}}<span class="sr-only"> {{.Group.Title}}</span></button></form>{{end}}<form method="post" action="/kuenstler/ausblenden"><input type="hidden" name="id" value="{{.Group.ID}}"><input type="hidden" name="liste" value="{{$list.View}}"><button class="btn btn-quiet btn-sm">{{t $l "watch.hide"}}<span class="sr-only"> {{.Group.Title}}</span></button></form></div></div>{{end}}</div>
+  <a class="cover" href="{{mbURL "release-group" .Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<b>{{.Group.Title}}</b><small>{{people .Artists}}</small>{{range .Through}}<small>{{.}}</small>{{end}}<small>{{kindName $l .Group.Type}}{{range .Group.Secondary}} · {{kindName $l .}}{{end}} · {{day $l .Group.FirstDate}}</small></a>
+  {{if .Got}}{{template "got" (list $l .Got)}}{{end}}<div class="btn-row">{{if and $list.CanFetch (or (not .Got) (eq .Got "failed")) -}}
+    {{template "release-act" (list $l "btn-accent" "watch.fetch" .Group.Title (print "/kuenstler/" .By.ID "/holen" $list.At) (list "werk" .Group.ID) (list "liste" $list.View)) -}}
+  {{end -}}
+  {{template "release-act" (list $l "btn-quiet" "watch.hide" .Group.Title "/kuenstler/ausblenden" (list "id" .Group.ID) (list "liste" $list.View)) -}}
+  </div></div>{{end}}</div>
 {{template "beside-pages" (list $l .Listed)}}{{end}}{{end}}
+
+{{/* release-act is a button that does something with a release, as "watch.fetch" and "watch.hide": (language, look, text, title, address, hidden fields as pairs of name and value, an empty one is left out). */}}
+{{define "release-act"}}<form method="post" action="{{index . 4}}">{{range slice . 5}}{{with .}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}{{end -}}
+  <button class="btn {{index . 1}} btn-sm">{{t (index . 0) (index . 2)}}<span class="sr-only"> {{index . 3}}</span></button></form>{{end}}
 
 {{/* news-unsure says that something may be missing from a list: (language, newsData). */}}
 {{define "news-unsure"}}{{$l := index . 0}}{{with (index . 1).Unsure}}<p class="callout">{{t $l "watch.unsure" (num $l .)}} <a href="/neues/beobachtet">{{t $l "watch.unsure.show"}}</a></p>{{end}}{{end}}
@@ -91,7 +99,25 @@
 {{define "fix-ending"}}<a href="{{endingURL (index . 1)}}">{{t (index . 0) "ending.title"}}</a>{{end}}
 
 {{/* player is the frame of the bar at the lower edge, with its texts: the language. player.js builds what is in it, so that a page has no buttons of the bar without scripts. Hidden until something plays. */}}
-{{define "player"}}<div class="player-bar" id="player" role="region" aria-label="{{t . "player.label"}}" hidden data-signout="/abmelden" data-of="{{t . "player.of" "%1" "%2"}}" data-say-play="{{t . "player.play"}}" data-say-pause="{{t . "player.pause"}}" data-say-back="{{t . "player.back"}}" data-say-next="{{t . "player.next"}}" data-say-place="{{t . "player.place"}}" data-say-close="{{t . "player.close"}}" data-play-of="{{t . "player.play.of" "%s"}}" data-pause-of="{{t . "player.pause.of" "%s"}}" data-gone="{{t . "player.gone"}}" data-listed="{{t . "player.listed"}}" data-unlisted="{{t . "player.unlisted"}}" data-busy="{{t . "player.busy"}}" data-failed="{{t . "player.failed"}}" data-signedout="{{t . "player.signedout"}}" data-unsure="{{t . "player.unsure"}}" data-reload="{{t . "scan.reload"}}"></div>{{end}}
+{{define "player"}}<div class="player-bar" id="player" role="region" aria-label="{{t . "player.label"}}" hidden
+  data-signout="/abmelden"
+  data-of="{{t . "player.of" "%1" "%2"}}"
+  data-say-play="{{t . "player.play"}}"
+  data-say-pause="{{t . "player.pause"}}"
+  data-say-back="{{t . "player.back"}}"
+  data-say-next="{{t . "player.next"}}"
+  data-say-place="{{t . "player.place"}}"
+  data-say-close="{{t . "player.close"}}"
+  data-play-of="{{t . "player.play.of" "%s"}}"
+  data-pause-of="{{t . "player.pause.of" "%s"}}"
+  data-gone="{{t . "player.gone"}}"
+  data-listed="{{t . "player.listed"}}"
+  data-unlisted="{{t . "player.unlisted"}}"
+  data-busy="{{t . "player.busy"}}"
+  data-failed="{{t . "player.failed"}}"
+  data-signedout="{{t . "player.signedout"}}"
+  data-unsure="{{t . "player.unsure"}}"
+  data-reload="{{t . "scan.reload"}}"></div>{{end}}
 
 {{/* hearing is what a button fetches to listen to: tracks, or the chapters of a book (web/hear.go). */}}
 {{define "hearing"}}{{$l := .Lang}}{{with .Data}}<div data-sounds>

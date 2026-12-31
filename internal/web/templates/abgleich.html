@@ -10,7 +10,7 @@
 {{if not (and .Differ (not .Waiting) .ReleaseID (not .Unfit))}}<form id="wahl" method="post" action="{{$guard}}"></form>{{end}}
 {{if .Waiting}}{{template "await" (list $l (t $l "compare.waiting") (compareURL .Album.Folder))}}
 {{else if .ReleaseID}}
-<p class="sub"><a href="https://musicbrainz.org/release/{{.ReleaseID}}" rel="noreferrer">{{t $l "compare.entry"}}</a> · {{t $l "watch.asked" (when $l .Asked)}}</p>
+<p class="sub"><a href="{{mbURL "release" .ReleaseID}}" rel="noreferrer">{{t $l "compare.entry"}}</a> · {{t $l "watch.asked" (when $l .Asked)}}</p>
 {{if .Unfit}}<p class="callout callout-warn">{{t $l "compare.unfit"}}</p>
 {{else}}
 {{if .Empty}}<p class="callout">{{t $l "compare.nothing"}}</p>{{end}}
@@ -19,7 +19,11 @@
 <form id="wahl" class="stack" method="post" action="{{compareURL .Album.Folder}}">{{if .Can}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
   <div class="table-wrap"><table class="table diff cards-sm">
     <thead><tr><th>{{t $l "compare.take"}}</th><th>{{t $l "col.tag"}}</th><th>{{t $l "edit.was"}}</th><th>{{t $l "edit.will"}}</th><th><span class="sr-only">{{t $l "compare.guard"}}</span></th></tr></thead>
-    <tbody>{{range .Differ}}<tr><td data-label="{{t $l "compare.take"}}">{{if .Kept}}<span class="pill" data-state="locked">{{t $l "compare.kept"}}</span>{{if .Cleared}}<input type="hidden" name="ohne" value="{{.Pick}}">{{end}}{{if and .Held .Ticked}}<input type="hidden" name="mit" value="{{.Pick}}">{{end}}{{else}}<label class="check"><input type="checkbox" name="nimm" value="{{.Pick}}"{{if .Ticked}} checked{{end}}{{if not $.Data.Can}} disabled{{end}} aria-label="{{tagLabel $l .Tag}} {{.File}}"><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span></label>{{end}}</td>
+    <tbody>{{range .Differ}}<tr><td data-label="{{t $l "compare.take"}}">{{if .Kept -}}
+      <span class="pill" data-state="locked">{{t $l "compare.kept"}}</span>{{if .Cleared}}<input type="hidden" name="ohne" value="{{.Pick}}">{{end}}{{if and .Held .Ticked}}<input type="hidden" name="mit" value="{{.Pick}}">{{end -}}
+      {{else -}}
+      <label class="check"><input type="checkbox" name="nimm" value="{{.Pick}}"{{if .Ticked}} checked{{end}}{{if not $.Data.Can}} disabled{{end}}
+      aria-label="{{tagLabel $l .Tag}} {{.File}}"><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span></label>{{end}}</td>
       <td data-label="{{t $l "col.tag"}}">{{tagLabel $l .Tag}}{{with .File}}<br><small>{{.}}</small>{{end}}{{if .Held}}<br><small>{{t $l "compare.held"}}</small>{{end}}</td>
       <td class="was" data-label="{{t $l "edit.was"}}">{{or .Is "–"}}</td>
       <td class="now" data-label="{{t $l "edit.will"}}">{{if .Will}}{{.Will}}{{else}}<span class="pill" data-state="bad">{{t $l "inbox.tag.removed"}}</span>{{end}}</td>

@@ -21,6 +21,7 @@ import (
 
 var funcs = template.FuncMap{
 	"entryURL":     entryAt,
+	"mbURL":        templateMBURL,
 	"pairURL":      pairAt,
 	"moved":        moved,
 	"inLibrary":    libraryPlace,

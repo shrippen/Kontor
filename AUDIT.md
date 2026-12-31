@@ -109,6 +109,8 @@ Behoben: #451
 - **Beleg:** `internal/drivers/audible/audible.go:51`, `audnexus/audnexus.go:45`, `coverart/coverart.go:65`, `deezer/deezer.go:43`, `discogs/discogs.go:38`, `lastfm/lastfm.go:43`, `listenbrainz/listenbrainz.go:35`, `ticketmaster/ticketmaster.go:41`; Aufzählung `internal/services/books/data.go:101`; Wortlaut `internal/web/plain.go:233`; Nummer `internal/drivers/acoustid/acoustid.go:186`, `internal/drivers/musicbrainz/musicbrainz.go:53`.
 
 ### 12. Die übrigen Seitenvorlagen haben weiter sehr lange Zeilen, und eine Kachel steht dreimal da.
+Behoben: #457
+
 - **Was ist:** Rest des alten Funds 16. Der Eingang ist zerlegt. Sonst sind noch 13 Zeilen länger als 600 Zeichen (vorher 18), die längste hat 1.323 (vorher 1.304). Die Knöpfe „Holen“ und „Ausblenden“ zu einem fehlenden Album stehen fast gleich in „Neues“, „Entdecken“ und der Diskografie. Adressen zu MusicBrainz sind in rund zehn Vorlagen und drei Go-Dateien der Weboberfläche fest eingetragen.
 - **Was es kostet:** Änderungen an derselben Zeile stoßen zusammen, und jede Änderung an den Knöpfen ist dreimal nötig.
 - **Vorschlag:** Beim Plan bleiben, Vorlagen beim nächsten Anfassen zu zerlegen, und mit den Knöpfen als gemeinsamem Teil beginnen. Für MusicBrainz eine Funktion, die aus Art und Nummer die Adresse macht.
