@@ -11,24 +11,30 @@ import (
 //
 //	run 7: changes 1, 2, 3 ─► batch 7        undo 4 of 1, undo 5 of 2 ─► batch 7, back
 //
-// A preview changed nothing and is left out.
-const batched = `SELECT c.id, c.library, c.state, c.note, coalesce(u.run, c.run) AS batch, u.id IS NOT NULL AS back, coalesce(u.kind, c.kind) AS what,
-	` + byEnd + ` AS moment
+// A preview changed nothing and is left out. hit says whether the filter fits
+// the change; its arguments come first, see hitBy.
+func batched(hit string) string {
+	return `SELECT c.id, c.library, c.state, c.note, coalesce(u.run, c.run) AS batch, u.id IS NOT NULL AS back, coalesce(u.kind, c.kind) AS what,
+	` + byEnd + ` AS moment, ` + hit + ` AS hit
 	FROM changes c LEFT JOIN changes u ON c.kind = 'undo' AND u.id = c.undoes WHERE c.state <> 'planned'`
+}
 
 // latestOf is, of a group, the change that ended last, by its number within a
 // second: time and number as one text, of fixed width.
 const latestOf = "max(printf('%012d%019d', moment, id))"
 
 // Batches returns limit batches of all libraries after the first offset, that
-// with the latest change first. A change of no run is a batch of its own.
-func (r *Changes) Batches(limit, offset int) ([]model.BatchSum, error) {
+// with the latest change first. A change of no run is a batch of its own. Of
+// the filter a batch needs one change that fits; it is counted whole.
+func (r *Changes) Batches(f model.ChangeFilter, limit, offset int) ([]model.BatchSum, error) {
+	hit, args := hitBy(f)
+	args = append([]any{model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck, model.StateRunning, cutNote, model.StateRunning, model.StateReverting}, args...)
 	return collect(r.db, `SELECT CAST(substr(`+latestOf+`, 13) AS INTEGER), library, batch, back AND batch > 0, max(what), count(*),
-		sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ? AND note = ?), sum(state IN (?, ?))
-		FROM (`+batched+`) GROUP BY CASE batch WHEN 0 THEN id END, library, batch, back ORDER BY `+latestOf+` DESC LIMIT ? OFFSET ?`,
-		[]any{model.StateApplied, model.StateUndone, model.StateFailed, model.StateStuck, model.StateRunning, cutNote, model.StateRunning, model.StateReverting, limit, offset}, func(row scanner) (model.BatchSum, error) {
+		sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ?), sum(state = ? AND note = ?), sum(state IN (?, ?)), sum(hit)
+		FROM (`+batched(hit)+`) GROUP BY CASE batch WHEN 0 THEN id END, library, batch, back HAVING sum(hit) > 0 ORDER BY `+latestOf+` DESC LIMIT ? OFFSET ?`,
+		append(args, limit, offset), func(row scanner) (model.BatchSum, error) {
 			var b model.BatchSum
-			if err := row.Scan(&b.Newest, &b.Library, &b.Run, &b.Back, &b.Kind, &b.Total, &b.Done, &b.Undone, &b.Failed, &b.Stuck, &b.Cut, &b.Busy); err != nil {
+			if err := row.Scan(&b.Newest, &b.Library, &b.Run, &b.Back, &b.Kind, &b.Total, &b.Done, &b.Undone, &b.Failed, &b.Stuck, &b.Cut, &b.Busy, &b.Hits); err != nil {
 				return b, err
 			}
 			b.Busy -= b.Cut
@@ -39,13 +45,13 @@ func (r *Changes) Batches(limit, offset int) ([]model.BatchSum, error) {
 // OfBatch returns the numbers of limit changes of a batch after the first
 // offset, that which ended last first.
 func (r *Changes) OfBatch(b model.Batch, limit, offset int) ([]int64, error) {
-	return r.ids("SELECT id FROM ("+batched+") WHERE library = ? AND batch = ? AND back = ? ORDER BY moment DESC, id DESC LIMIT ? OFFSET ?", b.Library, b.Run, b.Back, limit, offset)
+	return r.ids("SELECT id FROM ("+batched("1")+") WHERE library = ? AND batch = ? AND back = ? ORDER BY moment DESC, id DESC LIMIT ? OFFSET ?", b.Library, b.Run, b.Back, limit, offset)
 }
 
 // Samples returns up to limit changes of each of these batches without their
 // steps: first those that need the owner, then all others that do not stand,
-// each the latest first.
-func (r *Changes) Samples(batches []model.Batch, limit int) (map[model.Batch][]model.Change, error) {
+// each the latest first. Only those that fit the filter.
+func (r *Changes) Samples(f model.ChangeFilter, batches []model.Batch, limit int) (map[model.Batch][]model.Change, error) {
 	if len(batches) == 0 {
 		return nil, nil
 	}
@@ -53,13 +59,16 @@ func (r *Changes) Samples(batches []model.Batch, limit int) (map[model.Batch][]m
 	if err != nil {
 		return nil, err
 	}
+	hit, args := hitBy(f)
+	args = append([]any{model.StateFailed, model.StateStuck, model.StateUndone, model.StateApplied}, args...)
+
 	out := map[model.Batch][]model.Change{}
 	err = eachRow(r.db, `SELECT batch, back, `+changeCols+` FROM changes JOIN (
 			SELECT id AS at, batch, back, row_number() OVER (PARTITION BY library, batch, back
 				ORDER BY CASE state WHEN ? THEN 0 WHEN ? THEN 0 WHEN ? THEN 2 WHEN ? THEN 3 ELSE 1 END, moment DESC, id DESC) AS place
-			FROM (`+batched+`) WHERE (library, batch, back) IN (SELECT value ->> 'Library', value ->> 'Run', value ->> 'Back' FROM json_each(?))
+			FROM (`+batched(hit)+`) WHERE hit AND (library, batch, back) IN (SELECT value ->> 'Library', value ->> 'Run', value ->> 'Back' FROM json_each(?))
 		) ON at = id WHERE place <= ? ORDER BY place`,
-		[]any{model.StateFailed, model.StateStuck, model.StateUndone, model.StateApplied, string(list), limit}, func(row scanner) error {
+		append(args, string(list), limit), func(row scanner) error {
 			var in model.Batch
 			change, err := scanChange(prefixed{row, []any{&in.Run, &in.Back}})
 			if err != nil {

@@ -224,7 +224,9 @@
   {{if $v.Data.Pick}}<span class="check no-pick"></span>{{end}}{{template "row-cover" (list .Face.Color (coverURL .Into))}}
   <div class="row-main"><span class="title">{{.Title}}</span><span class="meta">{{with .Face.Title}}{{.}}{{with $row.Face.By}} – {{.}}{{end}} · {{end}}{{t $l "inbox.folder"}} <code>{{.Music.Folder}}</code></span></div>
   {{if .Into}}<span class="pill" data-state="ok">{{t $l "inbox.import.applied"}}</span>
-  <div class="actions"><a class="btn btn-outline btn-sm" href="{{albumURL .Into}}">{{t $l "folders.album"}}</a></div>
+  <div class="actions"><a class="btn btn-outline btn-sm" href="{{albumURL .Into}}">{{t $l "folders.album"}}</a>{{if .Undo}}{{/*
+  */}}<form method="post" action="/verlauf/{{.Undo}}/zuruecknehmen"><input type="hidden" name="von" value="eingang">{{/*
+  */}}<button class="btn btn-quiet btn-sm">{{t $l "history.undo"}}<span class="sr-only">: {{.Title}}</span></button></form>{{end}}</div>
   {{else}}<span class="pill" data-state="warn">{{t $l (print "inbox.left." .Left)}}</span>{{end}}
 </li>{{end}}{{end}}
 
