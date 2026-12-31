@@ -109,7 +109,7 @@
       if (carry(event.target, box, listed())) left();
     }, { signal: window.pageSignal });
     view.addEventListener("click", (event) => {
-      const link = event.target.closest('[data-part="head"] a[href], #filter a[href]:not([data-untyped])');
+      const link = event.target.closest('[data-part="head"] a[href], #filter a[href]:not([data-untyped] a)');
       if (link && readdress(link, form, box, listed())) left();
     }, { signal: window.pageSignal });
   }
