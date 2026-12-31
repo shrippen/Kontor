@@ -19,6 +19,7 @@ Text ihres Releases auf Gitea und GitHub.
 - The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
+- A link to a file in the music library is no longer read again by the damage check each night, and a change of the file behind it is now noticed.
 
 ### Deutsch
 
@@ -34,6 +35,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
+- Eine Verknüpfung auf eine Datei in der Musikbibliothek liest die Schadensprüfung nicht mehr jede Nacht neu, und eine Änderung der verknüpften Datei wird jetzt bemerkt.
 
 ## [0.1.2] — 2026-12-31
 

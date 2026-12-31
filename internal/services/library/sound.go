@@ -42,8 +42,7 @@ func (s *Service) checkFile(file model.AlbumFile) (model.Damage, error) {
 	if err != nil && found != model.Unread {
 		return found, errLater
 	}
-	// Check follows a link, the catalogue does not: what lies behind one is
-	// not kept, as a change there would not be seen.
+	// Changed since the last scan: the next run reads it.
 	if now.Size != file.Size || !now.Changed.Equal(file.Changed) {
 		return found, errLater
 	}

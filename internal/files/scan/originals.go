@@ -78,7 +78,7 @@ func Stat(folders files.Folders, place model.Place) (model.File, error) {
 	if err != nil {
 		return model.File{}, err
 	}
-	return describe(info.Name(), fs.FileInfoToDirEntry(info))
+	return describe(place.Root, info.Name(), abs, fs.FileInfoToDirEntry(info))
 }
 
 // readPiece is how much ReadThrough reads before it asks again whether to go on.
@@ -128,7 +128,7 @@ func original(ctx context.Context, base string, entry fs.DirEntry, walk walker) 
 			out.Problem = model.OriginalOdd
 			return out, nil
 		}
-		file, err := describe(entry.Name(), entry)
+		file, err := describe(model.RootBackup, entry.Name(), filepath.Join(base, entry.Name()), entry)
 		out.Files = []model.OriginalFile{{File: file}}
 		return out, err
 	}
@@ -157,7 +157,7 @@ func original(ctx context.Context, base string, entry fs.DirEntry, walk walker) 
 		if err != nil {
 			return err
 		}
-		file, err := describe(filepath.ToSlash(rel), entry)
+		file, err := describe(model.RootBackup, filepath.ToSlash(rel), abs, entry)
 		if errors.Is(err, fs.ErrPermission) {
 			out.Problem = model.OriginalShut
 			return nil
