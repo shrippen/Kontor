@@ -32,6 +32,7 @@ der Albumseite leuchtet das Cover den Kopf aus.
 Regal · Musik · Hörbücher · Eingang · Neues · Entdecken · Wartung · Verlauf, „Abmelden“ abgesetzt am Ende.
 Welche Seite zu welchem Punkt gehört, sagt `menuOf` in `internal/web/menu.go`.
 Die Version steht am Fuß jeder Seite und führt zu „Über Kontor“ (`/ueber`); nicht auf der Anmeldeseite, die jeder sieht, und auf Fehlerseiten, die allein stehen.
+Daneben das Aussehen: „Wie das Gerät“ (Vorgabe), „Hell“, „Dunkel“. Die Wahl gilt je Browser, auch auf Anmeldung und Fehlerseiten; ohne JavaScript fehlt der Schalter.
 
 - „Hörbücher“ erscheint, wenn es eine solche Bibliothek gibt; mehrere wechseln über Reiter.
 - „Neues“ hat vier Reiter mit eigener Adresse: Erschienen, Angekündigt, Beobachtet, Holen.
@@ -57,6 +58,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | `unknown` | Statt „nichts da“, solange die Musik nicht ganz bekannt ist | `.empty` |
 | `disc-head` | Überschrift über den Titeln einer CD | `.group-row` |
 | `menu-item` | Menüpunkt mit Zahl | `.count` |
+| `appearance` (in `layout.html`) | Aussehen am Fuß: Gerät, hell, dunkel | `.seg` |
 | `looks` | Umschalter, wie eine Liste gezeigt wird: Cover oder Liste, einzeln oder nach Reihe | `.seg` |
 | `player` | Leiste unten, die beim Blättern weiterspielt; über dem Menü des Handys; unsichtbar, bis etwas spielt | `.player-bar`, `.btn`, `.range`, `.media-icon` |
 | `titled` | Cover, ohne Bild der Titel auf der Fläche | `.cover-title` |

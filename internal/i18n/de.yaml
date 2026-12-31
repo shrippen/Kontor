@@ -2844,3 +2844,7 @@ concerts.status.rescheduled: "neuer Termin"
 concerts.trouble.key: "%s lehnt den Schlüssel ab. Prüfe KONTOR_TICKETMASTER_KEY."
 concerts.trouble.answer: "%s hat nicht geantwortet. Es gilt, was zuletzt kam."
 concerts.trouble.busy: "%s nimmt gerade keine Anfragen an. Kontor fragt später erneut."
+look.label: Aussehen
+look.device: Wie das Gerät
+look.light: Hell
+look.dark: Dunkel
