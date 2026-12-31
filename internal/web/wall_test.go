@@ -29,7 +29,7 @@ func wallSite(t *testing.T, count int) (*httptest.Server, *sql.DB) {
 	var entries []model.Entry
 	for i := range count {
 		a := model.Album{Folder: fmt.Sprintf("A/%03d", i), Artist: []string{"Alpha", "Beta"}[i%2], Title: fmt.Sprintf("T%03d", i),
-			Year: 1990 + 10*(i/2%2), Codec: []string{"flac", "mp3"}[i/4%2], Tracks: 1}
+			Year: 1990 + 10*(i/2%2), Codec: []string{"flac", "mp3"}[i/4%2], Tracks: 1, Genre: []string{"Rock; Pop & Soul", "jazz", "Jazz", ""}[i/2%4]}
 		if i%3 == 0 {
 			a.Lyrics, a.Synced = 1, 1
 		}
@@ -54,7 +54,7 @@ func TestFacetCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, address := range []string{"", "?q=alpha", "?q=alpha&jahrzehnt=1990", "?qualitaet=hires&texte=none", "?q=beta&nur=1", "?nur=1&jahrzehnt=2000", "?q=nothing"} {
+	for _, address := range []string{"", "?q=alpha", "?q=alpha&jahrzehnt=1990", "?qualitaet=hires&texte=none", "?q=beta&nur=1", "?nur=1&jahrzehnt=2000", "?q=nothing", "?genre=jazz&q=alpha", "?genre=polka"} {
 		_, body := get(t, server, "/bibliothek"+address, "de")
 		links := facetLink.FindAllStringSubmatch(body, -1)
 		if len(links) == 0 {
@@ -73,6 +73,33 @@ func TestFacetCounts(t *testing.T) {
 	_, body := get(t, server, "/bibliothek?q=alpha", "de")
 	if !strings.Contains(body, "jahrzehnt=1990&amp;q=alpha\">1990er<small>6</small>") {
 		t.Error("the search does not count:", body)
+	}
+}
+
+// Albums are filtered by genre, however it is spelled; the page of an album and
+// the statistics lead there.
+func TestWallGenre(t *testing.T) {
+	server, _ := wallSite(t, 24)
+	_, body := get(t, server, "/bibliothek?genre=JAZZ", "de")
+	if got := foundText.FindStringSubmatch(body); got == nil || got[1] != "12" {
+		t.Errorf("Jazz and jazz: %v albums, want 12", got)
+	}
+	body = html.UnescapeString(body)
+	for _, part := range []string{`<a href="?" aria-current="true">Jazz<small>12</small>`, `name="genre" value="JAZZ"`, `href="?genre=Pop+%26+Soul">Pop & Soul<small>6</small>`} {
+		if !strings.Contains(body, part) {
+			t.Errorf("no %s", part)
+		}
+	}
+
+	link := `href="/bibliothek?genre=Pop+%26+Soul"`
+	for _, page := range []string{"/album/A/000", "/auswertung"} {
+		if _, body := get(t, server, page, "de"); !strings.Contains(html.UnescapeString(body), link) {
+			t.Errorf("%s does not lead to the genre", page)
+		}
+	}
+	// One without albums is still shown, to be taken away.
+	if _, body := get(t, server, "/bibliothek?genre=polka", "de"); !strings.Contains(body, `<a href="?" aria-current="true">polka<small>0</small>`) {
+		t.Error("the genre set is not among the filters")
 	}
 }
 
@@ -334,6 +361,42 @@ func TestTypingKeepsFocus(t *testing.T) {
 	release()
 	b.wait(foundNow + ` === "4 Alben"`)
 	b.wait(`document.activeElement === ` + missing)
+	b.noErrors()
+}
+
+// A click on a cover picks the album in place, one with Shift all between it and
+// the last; what is picked is told at once, and the page stays.
+func TestPickByCover(t *testing.T) {
+	demand(t)
+	server, d := wallSite(t, 12)
+	b := signedIn(t, server, "/bibliothek?auswahl=1")
+	b.focusSearch()
+	b.eval(`window.old = true`)
+	const covers = `[...document.querySelectorAll(".cover-wall button.cover")]`
+	click := func(at int, shift bool) {
+		b.eval(fmt.Sprintf(covers+`[%d].dispatchEvent(new MouseEvent("click", {bubbles: true, cancelable: true, shiftKey: %t}))`, at, shift))
+	}
+	picked := func(want int) {
+		t.Helper()
+		b.wait(fmt.Sprintf(covers+`.filter((c) => c.getAttribute("aria-pressed") === "true").length === %d`, want))
+		b.wait(fmt.Sprintf(`document.querySelector(".bulk-bar .n").textContent.startsWith("%d A")`, want))
+		folders, err := repos.NewAlbums(d).Picked()
+		if err != nil || len(folders) != want {
+			t.Errorf("%d kept, want %d: %v", len(folders), want, err)
+		}
+	}
+
+	click(2, false)
+	picked(1)
+	click(6, true)
+	picked(5)
+	click(4, false)
+	picked(4)
+	click(2, true)
+	picked(2)
+	if b.eval(`window.old`) != true {
+		t.Error("the page was loaded anew")
+	}
 	b.noErrors()
 }
 

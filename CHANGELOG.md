@@ -15,6 +15,8 @@ Text ihres Releases auf Gitea und GitHub.
 - Each page names the version of Kontor at its foot. It leads to a new page “About Kontor” with what is new, the source code, where to report bugs, and what Kontor builds on.
 - The player bar shows cover, title and artist (audiobooks: author) and has a volume slider and a mute button (key `M`); the browser keeps the loudness.
 - With a token that may write, the API can watch an artist and hide a suggestion.
+- “Music” filters by genre; the genres of an album and in “Statistics” lead there.
+- To select albums, click their covers; with Shift all in between. The page stays where it is.
 - Shelf on the start page: in large collections a decade goes on over further boards, so every album can be seen and clicked.
 
 #### Fixed
@@ -68,6 +70,8 @@ Text ihres Releases auf Gitea und GitHub.
 - Konzerte: Ein neuer Reiter unter „Entdecken“ zeigt angekündigte Konzerte in deiner Nähe von beobachteten und, nach den Hörzahlen aus Navidrome, viel gehörten Künstlern, aus MusicBrainz und, mit Schlüssel, Ticketmaster.
 - Jede Seite nennt unten die Version von Kontor. Sie führt zur neuen Seite „Über Kontor“: was neu ist, Quelltext, wo man Fehler meldet und worauf Kontor aufbaut.
 - Mit einem Token, das schreiben darf, kann die API einen Künstler beobachten und einen Vorschlag ausblenden.
+- „Musik“ filtert nach Genre; die Genres eines Albums und in der „Auswertung“ führen dorthin.
+- Alben wählst du mit einem Klick aufs Cover, mit Umschalt alle dazwischen. Die Seite bleibt, wo sie ist.
 - Die Abspielleiste zeigt Cover, Titel und Künstler (bei Hörbüchern den Autor) und hat Lautstärkeregler und Stumm-Knopf (Taste `M`); die Lautstärke merkt sich der Browser.
 - Regal auf der Startseite: Bei großen Sammlungen läuft ein Jahrzehnt über weitere Bretter, jedes Album ist sichtbar und anklickbar.
 

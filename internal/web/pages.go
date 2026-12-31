@@ -235,8 +235,10 @@ type wallData struct {
 	Decades   []facet
 	Qualities []facet
 	Words     []facet
-	Set       int    // how many filters are set
-	More      string // link to the next page, or ""
+	Genres    []facet // the most frequent
+	Rare      []facet // the other genres
+	Set       int     // how many filters are set
+	More      string  // link to the next page, or ""
 	Back      string
 }
 
@@ -260,8 +262,8 @@ func (s *server) wall(w http.ResponseWriter, r *http.Request) {
 	data := wallData{Query: q, List: params.Get(lookParam) == "liste", Looks: looks(params, "wall.covers", "wall.list", "liste"), Found: len(list), Cards: marked(shown, picked), Pick: wallPickOf(params, picked), Back: part.Back, More: part.More}
 	data.Pick.Loud, data.Pick.Move = s.AlbumCare.CanLoud(), s.AlbumCare.CanRun()
 	data.Pick.Unseen = len(picked) - pickedAmong(data.Cards)
-	data.Decades, data.Qualities, data.Words = facets(cards, params, picked)
-	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != "", data.Pick.Only} {
+	data.count(library.Count(viewed(cards, params, picked), q), params)
+	for _, set := range []bool{q.Decade != 0, q.Quality != "", q.Words != "", q.Genre != "", data.Pick.Only} {
 		if set {
 			data.Set++
 		}
@@ -285,20 +287,46 @@ func looks(params url.Values, usual, other, value string) []look {
 	return []look{{usual, with(first, lookParam, ""), !on}, {other, with(first, lookParam, value), on}}
 }
 
-// facets counts the albums per decade, quality and reach of lyrics, among
-// those the search and the other filters leave.
-func facets(cards []model.Card, params url.Values, picked map[string]bool) (decades, qualities, words []facet) {
-	tally := library.Count(viewed(cards, params, picked), wallQuery(params))
-	for _, d := range slices.Backward(slices.Sorted(maps.Keys(tally.Decades))) {
-		decades = append(decades, toggle(params, "jahrzehnt", strconv.Itoa(d), tally.Decades[d]))
+// genreParam in the address is the genre the wall shows.
+const genreParam = "genre"
+
+// commonGenres is how many genres show before the list folds.
+const commonGenres = 8
+
+// count fills the filters: albums per decade, quality, reach of lyrics and
+// genre, among those the search and the other filters leave.
+func (d *wallData) count(tally library.FilterCounts, params url.Values) {
+	for _, decade := range slices.Backward(slices.Sorted(maps.Keys(tally.Decades))) {
+		d.Decades = append(d.Decades, toggle(params, "jahrzehnt", strconv.Itoa(decade), tally.Decades[decade]))
 	}
 	for _, key := range legendOrder["quality"] {
-		qualities = append(qualities, toggle(params, "qualitaet", key, tally.Qualities[model.Quality(key)]))
+		d.Qualities = append(d.Qualities, toggle(params, "qualitaet", key, tally.Qualities[model.Quality(key)]))
 	}
 	for _, key := range legendOrder["words"] {
-		words = append(words, toggle(params, "texte", key, tally.Words[model.Words(key)]))
+		d.Words = append(d.Words, toggle(params, "texte", key, tally.Words[model.Words(key)]))
 	}
-	return decades, qualities, words
+	d.Genres, d.Rare = genreFacets(tally.Genres, params, d.Query.Genre)
+}
+
+// genreFacets are the most frequent genres and the rest; the one set is always
+// among the first, also without albums.
+func genreFacets(tally []library.Tally, params url.Values, set string) (common, rare []facet) {
+	isSet := func(t library.Tally) bool { return set != "" && strings.EqualFold(t.Name, set) }
+	if set != "" && !slices.ContainsFunc(tally, isSet) {
+		tally = append(slices.Clone(tally), library.Tally{Name: set})
+	}
+	for i, t := range tally {
+		one := toggle(params, genreParam, t.Name, t.Count)
+		if isSet(t) {
+			one.On, one.Link = true, with(without(params, pageField), genreParam, "")
+		}
+		if i < commonGenres || one.On {
+			common = append(common, one)
+			continue
+		}
+		rare = append(rare, one)
+	}
+	return common, rare
 }
 
 // toggle makes a facet whose link sets the value, or takes it away if set.

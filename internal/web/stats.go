@@ -68,7 +68,7 @@ func (s *server) stats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	lang, sum := langOf(r), library.Stats(cards, time.Now())
-	genres := rows(sum.Genres, sum.Albums, func(row *barRow) {})
+	genres := rows(sum.Genres, sum.Albums, func(row *barRow) { row.Link = genreURL(row.Name) })
 	shown := min(topGenres, len(genres))
 	data := statsData{Summary: sum, Health: health(cards), Growth: plot(sum.Months), Bars: []barChart{
 		{Title: "stats.decades", Column: "wall.decade", Rows: rows(sum.Decades, sum.Albums, func(row *barRow) {
