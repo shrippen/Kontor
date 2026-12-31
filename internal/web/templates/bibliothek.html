@@ -29,7 +29,7 @@
     </form>
     {{template "typing" $l}}
 
-    <div data-part="picks">{{template "pick-bar" (list $l .)}}</div>
+    <div class="stack" data-part="picks">{{template "pick-bar" (list $l .)}}</div>
     {{if .Pick.Choose}}<script src="/static/pick.js" defer></script>{{end}}
 
     <div class="stack" data-part="list">
@@ -71,7 +71,7 @@
 {{define "pick-one"}}{{$l := index . 0}}{{$action := index . 1}}{{with index . 2}}<form method="post" action="{{$action}}"><input type="hidden" name="album" value="{{.Folder}}"><input type="hidden" name="stelle" value="{{.Spot}}"><button class="btn btn-outline btn-sm" name="wie" value="{{if .Picked}}weg{{else}}dazu{{end}}" aria-pressed="{{.Picked}}">{{if .Picked}}{{t $l "pick.picked"}}{{else}}{{t $l "pick.pick"}}{{end}}<span class="sr-only"> {{.Title}}</span></button></form>{{end}}{{end}}
 
 {{/* pick-bar says how many albums are picked, what can be done with them, and picks or drops all of the filters: (language, data). What is done to many albums gets one link here each. */}}
-{{define "pick-bar"}}{{$l := index . 0}}{{with index . 1}}{{if and .Pick.Picking (not .Pick.Count)}}<p class="sub">{{t $l "pick.hint"}}</p>{{end}}{{if .Pick.Count}}<div class="bulk-bar is-wrapped" role="status"><span class="n">{{many $l "pick.count" .Pick.Count}}{{if .Pick.Unseen}}, {{many $l "pick.hidden" .Pick.Unseen}}{{end}}</span><span class="grow"></span>
+{{define "pick-bar"}}{{$l := index . 0}}{{with index . 1}}{{if and .Pick.Picking (not .Pick.Count) (not .List)}}<p class="sub">{{t $l "pick.hint"}}</p>{{end}}{{if .Pick.Count}}<div class="bulk-bar is-wrapped" role="status"><span class="n">{{many $l "pick.count" .Pick.Count}}{{if .Pick.Unseen}}, {{many $l "pick.hidden" .Pick.Unseen}}{{end}}</span><span class="grow"></span>
   <a class="btn btn-accent btn-sm" href="/auswahl/tags">{{t $l "edit.title"}}</a>
   <a class="btn btn-outline btn-sm" href="/auswahl/liedtexte">{{t $l "lyrics.search"}}</a>
   <a class="btn btn-outline btn-sm" href="/wartung/liedtexte?auswahl=1">{{t $l "lyrics.plain.title"}}</a>

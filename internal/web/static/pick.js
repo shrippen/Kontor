@@ -7,22 +7,13 @@
 // Clicks that follow fast are sent one after the other; the page of the last is
 // shown. Without this script, or if it fails, the form goes its usual way.
 (function () {
-  const view = document.getElementById("view");
-  const search = view.querySelector("form[data-typing]");
-  const { told, apply, settled } = window.kontorTyped;
-  const DROP = "weg", PICK = "dazu";
+  const PICK = "dazu", DROP = "weg";
 
-  let last = ""; // the album clicked last
-  let waiting = 0; // clicks not yet answered
-  let line = Promise.resolve();
-  let usual = false; // the browser is to send the form
-
-  const forms = () => [...view.querySelectorAll('[data-part="list"] form:has([name=album])')];
+  const forms = (page) => [...page.querySelectorAll('[data-part="list"] form:has([name=album])')];
   const album = (form) => form.elements.album.value;
 
   // reach are the forms a click means: this one, with Shift back to the last.
-  function reach(form, shift) {
-    const all = forms();
+  function reach(all, form, last, shift) {
     const from = shift ? all.findIndex((one) => album(one) === last) : -1;
     if (from < 0) return [form];
     const to = all.indexOf(form);
@@ -37,10 +28,9 @@
 
   // take shows the page that came: where the same albums are listed only their
   // buttons and the bar, so that no cover is drawn anew.
-  function take(page) {
-    const now = forms();
-    const then = [...page.querySelectorAll('[data-part="list"] form:has([name=album])')];
-    if (now.length !== then.length || now.some((form, i) => album(form) !== album(then[i]))) return apply(view, search, page);
+  function take(view, search, page) {
+    const [now, then] = [forms(view), forms(page)];
+    if (now.length !== then.length || now.some((form, i) => album(form) !== album(then[i]))) return window.kontorTyped.apply(view, search, page);
     now.forEach((form, i) => {
       const [button, next] = [form.elements.wie, then[i].elements.wie];
       button.value = next.value;
@@ -64,17 +54,30 @@
     return page;
   }
 
-  async function keep(form, how, albums) {
+  window.kontorPick = { PICK, DROP, forms, album, reach, show, take, send };
+})();
+
+(function () {
+  const view = document.getElementById("view");
+  const search = view.querySelector("form[data-typing]");
+  const { told, settled } = window.kontorTyped;
+  const { PICK, DROP, forms, album, reach, show, take, send } = window.kontorPick;
+
+  let last = ""; // the album clicked last
+  let waiting = 0; // clicks not yet answered
+  let line = Promise.resolve();
+
+  // turned are the forms the click changed: they go back if it is not kept.
+  async function keep(form, how, albums, turned) {
     const fields = new URLSearchParams([["wie", how], ...albums.map((one) => ["album", one])]);
     try {
       const page = await send(form.action, fields);
-      if (!--waiting && view.isConnected && search.isConnected) take(page);
+      if (!--waiting && view.isConnected && search.isConnected) take(view, search, page);
       told(view, "");
     } catch (e) {
       waiting--;
       told(view, e === window.kontorLive.SIGNED_OUT ? "out" : "lost");
-      // Not kept: say so where it was clicked.
-      for (const one of forms()) if (albums.includes(album(one))) show(one, how === PICK ? DROP : PICK);
+      turned.forEach((one) => show(one, how === PICK ? DROP : PICK));
     }
   }
 
@@ -89,10 +92,11 @@
     if (!form.elements.album || !settled()) return;
     event.preventDefault();
     const how = event.submitter.value;
-    const meant = reach(form, shift);
+    const meant = reach(forms(view), form, last, shift);
     last = album(form);
-    meant.forEach((one) => show(one, how));
+    const turned = meant.filter((one) => one.elements.wie.value === how);
+    turned.forEach((one) => show(one, how));
     waiting++;
-    line = line.then(() => keep(form, how, meant.map(album)));
+    line = line.then(() => keep(form, how, meant.map(album), turned));
   }, { signal: window.pageSignal });
 })();
