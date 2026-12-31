@@ -55,6 +55,7 @@ const (
 var (
 	albumKeys = hint(needsItem, " ", "keys.album", "J", "K")
 	playKey   = hint(needsPlayer, " ", "keys.play", "P")
+	muteKey   = hint(needsPlayer, " ", "keys.mute", "M")
 	bookKey   = hint(needsBook, " ", "keys.book", "↵")
 	// What the keys do with an album of the inbox.
 	musicKeys = []keyHint{
@@ -84,7 +85,7 @@ func (v inboxView) Keys() []keyHint {
 		out = append(out, bookKey)
 	}
 	if music {
-		out = append(out, playKey)
+		out = append(out, playKey, muteKey)
 	}
 	return out
 }
@@ -99,5 +100,5 @@ func pageKeys() []keyHint {
 		albumKeys,
 	}
 	out = append(out, musicKeys...)
-	return append(out, bookKey, playKey, hint(needsStamp, "+", "lyrics.settime", "keys.cap.ctrl", "↵"))
+	return append(out, bookKey, playKey, muteKey, hint(needsStamp, "+", "lyrics.settime", "keys.cap.ctrl", "↵"))
 }
