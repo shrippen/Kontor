@@ -2785,3 +2785,22 @@ bookedit.guessed.write: "Write into the tags"
 bookedit.refused.einbuch: "First confirm that it is one book."
 bookedit.failed.series: "Not all files name the same one series and part, so series and part are not changed."
 bookedit.failed.mixed: "The files name different titles or authors. If it is one book, confirm that and ask for the preview again."
+about.title: About Kontor
+about.sub: Keeps your music and audiobooks in order.
+about.version: Version
+about.news: What is new
+about.project: Project
+about.where: Where
+about.site: Website
+about.source: Source code
+about.bugs: Report a bug
+about.license: License
+about.parts: Builds on
+about.part: Project
+about.does: What for
+about.wrtag: Compares albums with MusicBrainz and finds lyrics
+about.taglib: Reads and writes tags
+about.ffmpeg: Checks files, measures loudness and joins audiobooks
+about.chromaprint: Takes the fingerprint by which AcoustID knows recordings
+about.keyfinder: Finds the key
+about.musicbrainz: The database the details of albums come from

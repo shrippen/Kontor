@@ -39,3 +39,6 @@ func CountingKinds() (out []jobs.Kind) {
 
 // ChoreLink is where the page of the activity sends for a chore, "" nowhere.
 func ChoreLink(chore model.Chore) string { return choreLinks[chore] }
+
+// NewsOf is newsOf for the tests.
+var NewsOf = newsOf

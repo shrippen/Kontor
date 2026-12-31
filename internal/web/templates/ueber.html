@@ -1,0 +1,20 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "about.title"}}</h1>
+<p class="sub">{{t $l "about.sub"}}</p></div></div>
+
+<section><div class="kpi"><b>{{.Version}}</b><span>{{t $l "about.version"}}</span></div>
+<p class="btn-row"><a class="btn btn-accent" href="{{.News}}" rel="noreferrer">{{t $l "about.news"}}</a><a class="btn btn-outline" href="/gesundheit/diagnose">{{t $l "diagnosis.title"}}</a></p></section>
+
+<section class="health-section"><h2 class="h-label">{{t $l "about.project"}}</h2>
+<div class="table-wrap"><table class="table cards-sm"><tbody>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "about.site"}}</td><td data-label="{{t $l "about.where"}}"><a href="{{.Site}}" rel="noreferrer">shrippen.github.io/Kontor</a></td></tr>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "about.source"}}</td><td data-label="{{t $l "about.where"}}"><a href="{{.Source}}" rel="noreferrer">github.com/shrippen/Kontor</a></td></tr>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "about.bugs"}}</td><td data-label="{{t $l "about.where"}}"><a href="{{.Bugs}}" rel="noreferrer">github.com/shrippen/Kontor/issues</a></td></tr>
+<tr><td data-label="{{t $l "health.what"}}">{{t $l "about.license"}}</td><td data-label="{{t $l "about.where"}}"><a href="{{.License}}" rel="noreferrer">GPL-3.0</a></td></tr>
+</tbody></table></div></section>
+
+<section class="health-section"><h2 class="h-label">{{t $l "about.parts"}}</h2>
+<div class="table-wrap"><table class="table cards-sm"><tbody>{{range .Parts}}
+<tr><td data-label="{{t $l "about.part"}}"><a href="{{.Link}}" rel="noreferrer">{{.Name}}</a></td><td data-label="{{t $l "about.does"}}">{{t $l .Does}}</td></tr>{{end}}
+</tbody></table></div></section>
+{{end}}{{end}}

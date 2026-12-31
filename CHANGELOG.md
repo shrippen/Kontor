@@ -7,6 +7,9 @@ Text ihres Releases auf Gitea und GitHub.
 
 ### English
 
+#### New
+- Each page names the version of Kontor at its foot. It leads to a new page “About Kontor” with what is new, the source code, where to report bugs, and what Kontor builds on.
+
 #### Fixed
 - With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
 - The health page says when Navidrome lacks user or password, and when Last.fm rejects the key.
@@ -16,6 +19,9 @@ Text ihres Releases auf Gitea und GitHub.
 - The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 
 ### Deutsch
+
+#### Neu
+- Jede Seite nennt unten die Version von Kontor. Sie führt zur neuen Seite „Über Kontor“: was neu ist, Quelltext, wo man Fehler meldet und worauf Kontor aufbaut.
 
 #### Behoben
 - Mit `read_only: true` bieten die Seiten nicht mehr an, Alben umzuziehen, Liedtexte zu schreiben oder eine Vorschau zu erstellen; Kontor würde das ablehnen.

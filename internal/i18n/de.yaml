@@ -2785,3 +2785,22 @@ bookedit.guessed.write: "In die Tags schreiben"
 bookedit.refused.einbuch: "Bestätige zuerst, dass es ein Buch ist."
 bookedit.failed.series: "Die Dateien nennen nicht alle dieselbe eine Reihe und denselben Teil. Reihe und Teil werden deshalb nicht geändert."
 bookedit.failed.mixed: "Die Dateien nennen verschiedene Titel oder Autoren. Ist es ein Buch, bestätige das und lass die Vorschau neu machen."
+about.title: Über Kontor
+about.sub: Hält Musik und Hörbücher in Ordnung.
+about.version: Version
+about.news: Was ist neu
+about.project: Projekt
+about.where: Wo
+about.site: Website
+about.source: Quelltext
+about.bugs: Fehler melden
+about.license: Lizenz
+about.parts: Baut auf
+about.part: Projekt
+about.does: Wofür
+about.wrtag: Vergleicht Alben mit MusicBrainz und sucht Liedtexte
+about.taglib: Liest und schreibt Tags
+about.ffmpeg: Prüft Dateien, misst Lautheit und fügt Hörbücher zusammen
+about.chromaprint: Bildet den Fingerabdruck, an dem AcoustID Aufnahmen erkennt
+about.keyfinder: Bestimmt die Tonart
+about.musicbrainz: Die Datenbank, aus der die Angaben zu Alben kommen

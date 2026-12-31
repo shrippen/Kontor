@@ -25,7 +25,8 @@
 {{if ne .Page "anmelden"}}<p class="sr-only" role="status" data-renewed data-done="{{t .Lang "await.done"}}"></p>
 {{end}}{{if and (ne .Page "anmelden") (ne .Page "laeuft")}}{{template "scan" .}}{{end}}
 <main id="view">{{template "page" .}}</main>
-{{if ne .Page "anmelden"}}<dialog class="dialog quick" id="quick" aria-label="{{t .Lang "quick.label"}}" data-lost="{{t .Lang "quick.lost"}}">
+{{if ne .Page "anmelden"}}<footer class="foot"><div class="foot-meta"><p><a href="/ueber">Kontor {{.Version}}</a></p></div></footer>
+{{end}}{{if ne .Page "anmelden"}}<dialog class="dialog quick" id="quick" aria-label="{{t .Lang "quick.label"}}" data-lost="{{t .Lang "quick.lost"}}">
   <div class="palette">
     <div class="q"><input class="input" id="quick-q" type="text" role="combobox" aria-label="{{t .Lang "quick.label"}}" placeholder="{{t .Lang "quick.label"}}" aria-expanded="false" aria-controls="quick-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" enterkeyhint="go" maxlength="200"></div>
     <div class="l" id="quick-list" role="listbox" aria-label="{{t .Lang "quick.hits"}}" tabindex="-1"></div>
