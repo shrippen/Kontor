@@ -54,8 +54,11 @@ func forgetGone(ctx context.Context, d *sql.DB, table, same string) error {
 // others write between two of them.
 func dropEach(ctx context.Context, d *sql.DB, drop string, rows [][]any) error {
 	for batch := range slices.Chunk(rows, goneBatch) {
+		if ctx.Err() != nil {
+			return ctx.Err() // another table was cleaned meanwhile
+		}
 		began := time.Now()
-		if err := dropBatch(d, drop, batch); err != nil {
+		if err := dropBatch(ctx, d, drop, batch); err != nil {
 			return err
 		}
 		select {
@@ -68,8 +71,8 @@ func dropEach(ctx context.Context, d *sql.DB, drop string, rows [][]any) error {
 }
 
 // dropBatch runs drop for every row, all in one transaction.
-func dropBatch(d *sql.DB, drop string, batch [][]any) error {
-	return db.Tx(d, func(tx *sql.Tx) error {
+func dropBatch(ctx context.Context, d *sql.DB, drop string, batch [][]any) error {
+	return db.TxWithin(ctx, d, func(tx *sql.Tx) error {
 		for _, row := range batch {
 			if _, err := tx.Exec(drop, row...); err != nil {
 				return err

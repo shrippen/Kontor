@@ -3,6 +3,7 @@
 package db
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"errors"
@@ -80,7 +81,12 @@ func migrate(d *sql.DB) error {
 
 // Tx runs fn as one unit: all of it or nothing.
 func Tx(d *sql.DB, fn func(*sql.Tx) error) error {
-	tx, err := d.Begin()
+	return TxWithin(context.Background(), d, fn)
+}
+
+// TxWithin is Tx that ctx ends, also while it waits for the lock of the writer.
+func TxWithin(ctx context.Context, d *sql.DB, fn func(*sql.Tx) error) error {
+	tx, err := d.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}

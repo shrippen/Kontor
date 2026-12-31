@@ -111,3 +111,26 @@ func TestExpireByKey(t *testing.T) {
 		t.Errorf("left %v, %v", left, err)
 	}
 }
+
+// Another holds the lock of the writer while Kontor is stopped: the stop does not wait for it.
+func TestDropStopsWaiting(t *testing.T) {
+	d := testkit.Database(t)
+	other, err := d.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Rollback()
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+
+	done := make(chan error, 1)
+	go func() { done <- dropEach(ctx, d, "DELETE FROM heard WHERE folder = ?", [][]any{{"A/One"}}) }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("deleted without the lock")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("still waits for the lock")
+	}
+}
