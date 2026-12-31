@@ -762,7 +762,7 @@ func TestInboxPage(t *testing.T) {
 	found := []model.Found{
 		{Folder: "auto/Fog", Candidates: []model.Candidate{{Title: "Fog", Artist: "Ann", Year: 2001, Match: 97}, {Title: "Fog (Live)", Artist: "Ann", Match: 60}}},
 		{Folder: "preview/Sea", Candidates: []model.Candidate{{Title: "Sea", Artist: "Bo", Match: 70}}},
-		{Folder: "preview/Cy", Problem: "no audio files"},
+		{Folder: "preview/Cy", Problem: model.FolderProblem{Kind: model.ProblemOther, Text: "no audio files"}},
 		{Folder: "preview/Dun", Candidates: []model.Candidate{{Title: "Dun", Artist: "Cy", Match: 94.6}}},
 		{Folder: "bootleg/Live"},
 	}

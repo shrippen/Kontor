@@ -24,7 +24,7 @@ func TestInboxWays(t *testing.T) {
 		{Folder: "preview/Sea", Searched: at, Candidates: []model.Candidate{sure, other}},
 		{Folder: "preview/Choose", Searched: at, Candidates: []model.Candidate{other}},
 		{Folder: "preview/Nothing", Searched: at, Tries: 1},
-		{Folder: "preview/Broken", Problem: "no audio files"},
+		{Folder: "preview/Broken", Problem: model.FolderProblem{Kind: model.ProblemOther, Text: "no audio files"}},
 		{Folder: "preview/Damaged", Searched: at, Damaged: []model.Damaged{{File: "01.flac", What: model.Cut}}},
 		{Folder: "preview/Mixed", Searched: at, Albums: []model.Group{{Name: "Fog", Tracks: 1, Files: "01.flac"}, {Name: "Sea", Tracks: 1, Files: "02.flac"}}},
 		{Folder: "prepare/Fog", Searched: at, Tries: 2},

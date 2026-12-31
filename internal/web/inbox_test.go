@@ -68,7 +68,7 @@ func TestInboxPreviewForm(t *testing.T) {
 	matches := repos.NewMatches(d)
 	for _, f := range []model.Found{
 		{Folder: "preview/Sea", Candidates: []model.Candidate{{ReleaseID: "rel-1", Title: "Sea", Artist: "Bo", Year: 2001, Format: "CD", Match: 97.5}, {ReleaseID: "rel-2", Title: "Sea (Live)", Artist: "Bo", Match: 60}}},
-		{Folder: "preview/Cy", Problem: "no audio files"},
+		{Folder: "preview/Cy", Problem: model.FolderProblem{Kind: model.ProblemOther, Text: "no audio files"}},
 		{Folder: "bootleg/Live"},
 	} {
 		if err := matches.Set(f); err != nil {

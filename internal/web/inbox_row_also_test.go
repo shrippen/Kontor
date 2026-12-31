@@ -25,11 +25,11 @@ func rowOf(t *testing.T, r inbox.Result) string {
 func TestInboxProblemBesideWarning(t *testing.T) {
 	for name, r := range map[string]inbox.Result{
 		"no names, a file cut": ready("preview/unnamed", func(r *inbox.Result) {
-			r.Candidates, r.Problem = nil, "the tags name no album or no artist"
+			r.Candidates, r.Problem = nil, model.FolderProblem{Kind: model.ProblemNameless}
 			r.Damaged = []model.Damaged{{File: "1.flac", What: model.Cut}}
 		}),
 		"shut, not checked": ready("preview/Zu", func(r *inbox.Result) {
-			r.Candidates, r.Damaged, r.Problem = nil, nil, "no right to look into preview/Zu"
+			r.Candidates, r.Damaged, r.Problem = nil, nil, model.FolderProblem{Kind: model.ProblemShut, File: "preview/Zu"}
 		}),
 	} {
 		if row := rowOf(t, r); !strings.Contains(row, "<b>Problem</b>") || strings.Contains(row, "letzter Versuch") {

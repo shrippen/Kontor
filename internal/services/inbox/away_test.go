@@ -27,7 +27,7 @@ func (w *waitWorld) loseMark(t *testing.T) (back func()) {
 // nothing is stored.
 func (w *waitWorld) waits(t *testing.T, folder, when string, previews int) {
 	t.Helper()
-	if problem := w.row(t, folder).Problem; problem != "" {
+	if problem := w.row(t, folder).Problem; problem.Any() {
 		t.Errorf("%s: problem %q", when, problem)
 	}
 	list, err := w.changes.List(10)
@@ -161,7 +161,7 @@ func TestInboxGoesDuringSearch(t *testing.T) {
 		t.Error("no error")
 	}
 	for _, folder := range albums {
-		if problem := w.row(t, folder).Problem; problem != "" {
+		if problem := w.row(t, folder).Problem; problem.Any() {
 			t.Errorf("%s: problem %q", folder, problem)
 		}
 	}
@@ -172,7 +172,7 @@ func TestInboxGoesDuringSearch(t *testing.T) {
 	plug()
 	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
 	for _, folder := range albums {
-		if row := w.row(t, folder); w.Stalled() != "" || row.Folder == "" || row.Problem != "" {
+		if row := w.row(t, folder); w.Stalled() != "" || row.Folder == "" || row.Problem.Any() {
 			t.Errorf("%s: after: %q %+v", folder, w.Stalled(), row)
 		}
 	}

@@ -148,7 +148,7 @@ func (w *waitWorld) storedLeaving(t *testing.T, folder, left string) {
 	if _, err := os.Stat(filepath.Join(w.folders[model.RootInbox], folder, left)); err != nil {
 		t.Errorf("the file left out: %v", err)
 	}
-	if row := w.row(t, folder); row.Problem != leftOutProblem || row.Files != 1 {
+	if row := w.row(t, folder); row.Problem.Kind != model.ProblemLeftOut || row.Files != 1 {
 		t.Errorf("row %+v", row)
 	}
 	if view, err := w.Pairing(folder); err != nil || view.State != PairNone {
@@ -311,7 +311,7 @@ func TestPairChangedVoids(t *testing.T) {
 	w.answers["/release/"+ferry] = strings.ReplaceAll(w.answers["/release/"+ferry], `"Open Sea"`, `"Wide Sea"`)
 	must(t, w.Pair(folder, ferry, []int{1, 0}))
 	w.idle(t, folder)
-	if row := w.row(t, folder); row.Problem == "" {
+	if row := w.row(t, folder); !row.Problem.Any() {
 		t.Fatalf("the new preview did not fail: %+v", row)
 	}
 	w.unstorable(t, folder, old)
@@ -376,7 +376,7 @@ func (w *waitWorld) storedThere(t *testing.T, mode prepare.PreviewMode) map[stri
 }
 
 // stayed checks that just these files are left in the folder, with why.
-func (w *waitWorld) stayed(t *testing.T, why string, names ...string) {
+func (w *waitWorld) stayed(t *testing.T, why model.ProblemKind, names ...string) {
 	t.Helper()
 	const folder = "preview/Bare"
 	entries, err := os.ReadDir(filepath.Join(w.folders[model.RootInbox], folder))
@@ -388,7 +388,7 @@ func (w *waitWorld) stayed(t *testing.T, why string, names ...string) {
 	if !slices.Equal(got, names) {
 		t.Errorf("left %v, want %v", got, names)
 	}
-	if row := w.row(t, folder); row.Problem != why {
+	if row := w.row(t, folder); row.Problem.Kind != why {
 		t.Errorf("problem %q, want %q", row.Problem, why)
 	}
 }
@@ -401,7 +401,7 @@ func TestPairReplace(t *testing.T) {
 	if len(got) != 2 || got["a.flac"] != "Harbour" || got["b.flac"] != "Open Sea" {
 		t.Errorf("copies %v", got)
 	}
-	w.stayed(t, leftOutProblem, "c.flac")
+	w.stayed(t, model.ProblemLeftOut, "c.flac")
 }
 
 // Completing it takes of the assigned files those it lacks.
@@ -411,7 +411,7 @@ func TestPairJoin(t *testing.T) {
 	if len(got) != 1 || got["b.flac"] != "Open Sea" {
 		t.Errorf("copies %v", got)
 	}
-	w.stayed(t, leftJoinProblem, "a.flac", "c.flac")
+	w.stayed(t, model.ProblemLeftJoin, "a.flac", "c.flac")
 }
 
 // Reading for another release keeps the saved assignment, also when that

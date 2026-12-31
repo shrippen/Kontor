@@ -50,7 +50,7 @@ func TestImportSureThirdName(t *testing.T) {
 			if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
 				t.Fatal(err)
 			}
-			if n, p := carried(t, a), stored(t, matches)["auto/new album"].Problem; n != 0 || !strings.Contains(p, "Else/Where") {
+			if n, p := carried(t, a), stored(t, matches)["auto/new album"].Problem; n != 0 || !strings.Contains(p.String(), "Else/Where") {
 				t.Errorf("%d imports, problem %q", n, p)
 			}
 		})
@@ -145,7 +145,7 @@ func TestImportSureOldSearch(t *testing.T) {
 	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}
-	if n, p := carried(t, a), stored(t, matches)["auto/new album"].Problem; n != 0 || !strings.Contains(p, "Else/Where") {
+	if n, p := carried(t, a), stored(t, matches)["auto/new album"].Problem; n != 0 || !strings.Contains(p.String(), "Else/Where") {
 		t.Errorf("%d imports, problem %q", n, p)
 	}
 }

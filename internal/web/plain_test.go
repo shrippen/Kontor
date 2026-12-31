@@ -177,6 +177,7 @@ func assignCases(t *testing.T) []saidAs {
 func prepareCases(t *testing.T) []saidAs {
 	return []saidAs{
 		{prepare.ErrNoNames, "weder Album noch Künstler"},
+		{errors.New(model.FolderProblem{Kind: model.ProblemNameless}.String()), "weder Album noch Künstler"},
 		{fmt.Errorf("%w: %w", prepare.ErrUnlike, assignErr(t, inboxFile("01.flac", "Gulls", "", "1m40s"))), "lassen sich keiner Ausgabe zuordnen"},
 		{wrapped(prepare.ErrOtherRelease, "library:Ann/Fog/01.flac"), "gehört zu einer anderen Ausgabe"},
 		{wrapped(prepare.ErrNumbers, "library:Ann/Fog/01.flac"), "eigene Nummer"},

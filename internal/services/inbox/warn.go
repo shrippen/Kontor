@@ -60,7 +60,7 @@ func doubts(f model.Found, c model.Candidate, sure int) (out []Warning) {
 		}
 	}
 	add(!strings.HasPrefix(f.Folder, autoLane+"/"), doubtLane)
-	add(f.Problem != "" && f.Existing == "", WarnFailed)
+	add(f.Problem.Any() && f.Existing == "", WarnFailed)
 	add(f.Existing != "", WarnTaken)
 	add(mixed(f), WarnMixed)
 	add(len(f.Damaged) > 0, WarnDamaged)

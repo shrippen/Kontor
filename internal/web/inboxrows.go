@@ -270,7 +270,7 @@ func warned(w inbox.Warning) rowLabel {
 func (r inboxRow) plain() rowLabel {
 	m := r.Music
 	switch {
-	case m.Problem != "":
+	case m.Problem.Any():
 		return rowLabel{"inbox.problem", "warn"}
 	case m.Bootleg && m.Stage() == model.StageReady:
 		return rowLabel{"inbox.label.bootleg", ""}
@@ -302,7 +302,7 @@ func (r inboxRow) doubted() rowLabel {
 // shown are the warnings a row says: a failed try only where one was made.
 func (r inboxRow) shown() []inbox.Warning {
 	return slices.DeleteFunc(r.Music.Warnings(), func(w inbox.Warning) bool {
-		return w == inbox.WarnFailed && !r.Music.Attempted()
+		return w == inbox.WarnFailed && !r.Music.Problem.Attempted()
 	})
 }
 
@@ -334,7 +334,7 @@ func (r inboxRow) Also() (keys []string) {
 // hidesProblem says whether a warning leads the label of a folder whose problem
 // nothing was tried for, and none of them tells it: an album there already does.
 func (r inboxRow) hidesProblem(warnings []inbox.Warning) bool {
-	if r.Music.Problem == "" || r.Music.Attempted() || len(warnings) == 0 {
+	if !r.Music.Problem.Any() || r.Music.Problem.Attempted() || len(warnings) == 0 {
 		return false
 	}
 	return !slices.Contains(warnings, inbox.WarnThere) && !slices.Contains(warnings, inbox.WarnTaken)

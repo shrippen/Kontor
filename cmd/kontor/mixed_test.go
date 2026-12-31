@@ -41,7 +41,7 @@ func TestImportSureMixed(t *testing.T) {
 		t.Errorf("%d imports of a folder with two albums, want 0", n)
 	}
 	f := stored(t, matches)["auto/mixed"]
-	if f.Problem != "" || len(f.Albums) != 2 || len(f.Candidates) == 0 {
+	if f.Problem.Any() || len(f.Albums) != 2 || len(f.Candidates) == 0 {
 		t.Errorf("problem %q, albums %v, candidates %d: want no problem, two albums, the release kept", f.Problem, f.Albums, len(f.Candidates))
 	}
 }
@@ -131,7 +131,7 @@ func TestRefreshBrokenOnce(t *testing.T) {
 	if n := strings.Count(log.String(), "tell the albums"); n > 1 {
 		t.Errorf("%d warnings, want at most 1:\n%s", n, log.String())
 	}
-	if got := stored(t, matches)["preview/broken"]; got.Problem == "" || got.Albums != nil {
+	if got := stored(t, matches)["preview/broken"]; !got.Problem.Any() || got.Albums != nil {
 		t.Errorf("problem %q, albums %v: want the problem and albums not known", got.Problem, got.Albums)
 	}
 }

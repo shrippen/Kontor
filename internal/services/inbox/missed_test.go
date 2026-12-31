@@ -105,7 +105,7 @@ func TestFailingInARow(t *testing.T) {
 	}
 
 	w.requests(t, time.Now().Add(time.Minute), 6)
-	if w.row(t, "prepare/5").Problem == "" {
+	if !w.row(t, "prepare/5").Problem.Any() {
 		t.Error("the folder without names is not listed")
 	}
 	if w.row(t, "prepare/7").Folder != "" {

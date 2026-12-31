@@ -73,7 +73,7 @@ type Result struct {
 // nothing may be written.
 func (r Result) Hit() bool {
 	previewed := r.Computing || (r.PlanID != 0 && !r.Stale)
-	return waits(r.Folder) && (r.Sure || r.Tied) && r.Askable && r.Import == "" && r.Problem == "" && !previewed
+	return waits(r.Folder) && (r.Sure || r.Tied) && r.Askable && r.Import == "" && !r.Problem.Any() && !previewed
 }
 
 // Left says what took a folder out of the inbox since the change numbered from,

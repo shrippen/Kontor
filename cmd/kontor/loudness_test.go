@@ -216,7 +216,7 @@ func TestImportMeterStopped(t *testing.T) {
 	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}
-	if got := stored(t, matches)["auto/new album"].Problem; got != "" {
+	if got := stored(t, matches)["auto/new album"].Problem; got.Any() {
 		t.Errorf("problem %q", got)
 	}
 

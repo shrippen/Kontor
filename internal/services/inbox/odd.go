@@ -2,32 +2,27 @@ package inbox
 
 import (
 	"errors"
-	"strings"
 	"time"
 
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/services/prepare"
 )
 
-// oddProblem begins the problem of a folder with a pipe, socket or device in
-// it; the file follows.
-const oddProblem = "no ordinary file: "
-
 // problemOf is what a failed search keeps as the problem of its folder.
-func problemOf(err error) string {
+func problemOf(err error) model.FolderProblem {
 	if odd, ok := errors.AsType[*scan.OddError](err); ok {
-		return oddProblem + odd.File
+		return model.FolderProblem{Kind: model.ProblemOdd, File: odd.File}
 	}
-	return err.Error()
+	if errors.Is(err, prepare.ErrNoNames) {
+		return model.FolderProblem{Kind: model.ProblemNameless}
+	}
+	return model.FolderProblem{Kind: model.ProblemOther, Text: err.Error()}
 }
 
 // Odd is the file in the folder that is a pipe, socket or device, or "".
 func (r Result) Odd() string {
-	file, ok := strings.CutPrefix(r.Problem, oddProblem)
-	if !ok {
-		return ""
-	}
-	return file
+	return r.Problem.Names(model.ProblemOdd)
 }
 
 // oddIn names the pipe or the like in an inbox folder, or "".
@@ -55,7 +50,7 @@ func (s *Service) lookAgain(f model.Found) (model.Found, error) {
 	delete(s.misread.by, f.Folder) // nor does its cover wait
 	s.misread.mu.Unlock()
 
-	f.Problem, f.Changed, f.Damaged, f.Misnamed, f.Albums = "", time.Unix(0, 0), nil, nil, nil
+	f.Problem, f.Changed, f.Damaged, f.Misnamed, f.Albums = model.FolderProblem{}, time.Unix(0, 0), nil, nil, nil
 	return f, s.matches.Set(f)
 }
 

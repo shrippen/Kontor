@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	"kontor/internal/files"
@@ -127,7 +126,7 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 	if f.Problem, err = s.present(f, release); err != nil {
 		return err
 	}
-	if f.Problem != "" {
+	if f.Problem.Any() {
 		return s.matches.Set(f)
 	}
 
@@ -143,14 +142,14 @@ func (s *Service) importLocked(ctx context.Context, f model.Found, release strin
 
 // present says where the library holds an album of the release, or one of
 // the same artist and title: another edition, or a better copy of it (Z-05).
-// Empty when it holds none.
-func (s *Service) present(f model.Found, release string) (string, error) {
+// None when it holds none.
+func (s *Service) present(f model.Found, release string) (model.FolderProblem, error) {
 	there, err := s.albums.OfRelease(release)
 	if err != nil {
-		return "", err
+		return model.FolderProblem{}, err
 	}
 	if len(there) > 0 {
-		return errThere.Error() + ": " + there[0], nil
+		return model.FolderProblem{Kind: model.ProblemOther, Text: errThere.Error() + ": " + there[0]}, nil
 	}
 
 	for _, c := range f.Candidates {
@@ -163,14 +162,14 @@ func (s *Service) present(f model.Found, release string) (string, error) {
 		}
 		named, err := s.named(names)
 		if err != nil {
-			return "", err
+			return model.FolderProblem{}, err
 		}
 		for _, folders := range named {
-			return errNamed.Error() + ": " + folders[0], nil
+			return model.FolderProblem{Kind: model.ProblemOther, Text: errNamed.Error() + ": " + folders[0]}, nil
 		}
-		return "", nil
+		return model.FolderProblem{}, nil
 	}
-	return "", nil
+	return model.FolderProblem{}, nil
 }
 
 // ready returns the stored searches in auto that are sure, whole, without a
@@ -248,32 +247,20 @@ const (
 	retryNever
 )
 
-// The kinds of work on an album; the problem of a failed one begins with its
-// name: "import: no space".
+// The kinds of work on an album, by the problem a failed one leaves.
 const (
-	workImport  = "import"
-	workPreview = "preview"
-	workMove    = "move"
-	workDelete  = "delete"
-	workSplit   = "split"
+	workImport  = model.ProblemImport
+	workPreview = model.ProblemPreview
+	workMove    = model.ProblemMove
+	workDelete  = model.ProblemDelete
+	workSplit   = model.ProblemSplit
 )
-
-// Attempted says whether the folder's problem is one of work tried on the album,
-// not of its search, nor why a pass left it, nor what an import left behind.
-func (r Result) Attempted() bool {
-	if r.Problem == leftProblem || r.Problem == leftOutProblem || r.Problem == leftJoinProblem {
-		return false
-	}
-
-	what, _, _ := strings.Cut(r.Problem, ":")
-	return slices.Contains([]string{workImport, workPreview, workMove, workDelete, workSplit}, what)
-}
 
 // outcome handles the end of the work "what" on one album. ctx ending, an
 // inbox that went and a library that cannot be written stop the pass. A failure to reach
 // MusicBrainz is tried again later (retryLater). What else fails on the
 // album is stored as its problem.
-func (s *Service) outcome(ctx context.Context, f model.Found, what string, err error, again retry) error {
+func (s *Service) outcome(ctx context.Context, f model.Found, what model.ProblemKind, err error, again retry) error {
 	if away := s.wentAway(ctx, err); away != nil {
 		return away
 	}
@@ -284,33 +271,33 @@ func (s *Service) outcome(ctx context.Context, f model.Found, what string, err e
 		s.refuse(err)
 		return err
 	case err == nil:
-		slog.Info("album "+what+" done", "folder", f.Folder)
+		slog.Info("album "+string(what)+" done", "folder", f.Folder)
 		return nil
 	case again == retryLater && prepare.Transient(err):
-		slog.Warn(what+" an album; trying again later", "folder", f.Folder, "err", err)
+		slog.Warn(string(what)+" an album; trying again later", "folder", f.Folder, "err", err)
 		if what == workImport {
 			s.noteReimport(f)
 		}
 		return nil
 	}
 
-	slog.Warn(what+" an album", "folder", f.Folder, "err", err)
-	f.Problem = what + ": " + err.Error()
+	slog.Warn(string(what)+" an album", "folder", f.Folder, "err", err)
+	f.Problem = model.FolderProblem{Kind: what, Text: err.Error()}
 	// A pipe that came after the search is said like one the search found.
 	if errors.Is(err, files.ErrOdd) {
 		if name, _ := s.oddIn(f.Folder); name != "" {
-			f.Problem, f.Damaged, f.Misnamed = oddProblem+name, nil, nil
+			f.Problem, f.Damaged, f.Misnamed = model.FolderProblem{Kind: model.ProblemOdd, File: name}, nil, nil
 		}
 	}
 	// Nothing was tried: the folder waits for the owner to mend the file.
 	if unfit, ok := errors.AsType[*change.UnfitError](err); ok && unfit.Tag != "" {
-		f.Problem = unfitProblem + unfit.File + "/" + unfit.Tag
+		f.Problem = model.FolderProblem{Kind: model.ProblemUnfit, File: unfit.File, Text: unfit.Tag}
 	}
 	if kept, ok := errors.AsType[*change.KeptError](err); ok {
-		f.Problem = keptProblem + string(kept.Format) + "/" + kept.File
+		f.Problem = model.FolderProblem{Kind: model.ProblemEnding, File: kept.File, Text: string(kept.Format)}
 	}
 	if ending, ok := errors.AsType[*change.EndingError](err); ok {
-		f.Problem = oldProblem + ending.File
+		f.Problem = model.FolderProblem{Kind: model.ProblemOutdated, File: ending.File}
 	}
 	if taken := new(change.TakenError); errors.As(err, &taken) {
 		f.Existing = taken.Folder

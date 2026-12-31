@@ -135,7 +135,7 @@ func (w mixWorld) checkSearched(t *testing.T) {
 	found := w.search(t)
 	for folder, files := range map[string]int{"preview/Mix - Fog": 3, "preview/Mix - Sea": 2} {
 		f, ok := found[folder]
-		if !ok || f.Files != files || f.Problem != "" || len(f.Albums) != 1 {
+		if !ok || f.Files != files || f.Problem.Any() || len(f.Albums) != 1 {
 			t.Fatalf("%s: %+v %v", folder, f, ok)
 		}
 		if id, _, err := w.changes.Tried(folder); err != nil || id != 0 {
@@ -235,7 +235,7 @@ func TestSplitRefusesAtRun(t *testing.T) {
 	if got := w.inbox(t); !maps.Equal(got, before) {
 		t.Errorf("onto a folder that is there: %v", got)
 	}
-	if found, _ := w.matches.All(); !strings.Contains(found[mix].Problem, change.ErrOccupied.Error()) {
+	if found, _ := w.matches.All(); !strings.Contains(found[mix].Problem.String(), change.ErrOccupied.Error()) {
 		t.Errorf("problem %q", found[mix].Problem)
 	}
 }
