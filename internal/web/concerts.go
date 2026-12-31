@@ -9,9 +9,18 @@ import (
 
 // The page of announced concerts (#378).
 const (
-	concertsPath = "/konzerte"
-	concertRows  = 100 // on one page
+	concertsPath  = "/konzerte"
+	concertRows   = 100 // on one page
+	concertsTitle = "nav.concerts"
 )
+
+// DiscoverTabs lead between the music the collection lacks and the concerts.
+func (v view) DiscoverTabs() []newsTab {
+	return []newsTab{
+		{Text: string(menuMusic), Link: discoverPath, On: v.Page == "entdecken"},
+		{Text: concertsTitle, Link: concertsPath, On: v.Page == "konzerte"},
+	}
+}
 
 // concertsData is that page.
 type concertsData struct {
@@ -49,7 +58,7 @@ func (s *server) concertsPage(w http.ResponseWriter, r *http.Request) {
 	for _, c := range shown {
 		data.Rows = append(data.Rows, concertRowOf(c))
 	}
-	s.render(w, r, "konzerte", string(menuConcerts), data)
+	s.render(w, r, "konzerte", concertsTitle, data)
 }
 
 func (s *server) concertsNow(w http.ResponseWriter, r *http.Request) {

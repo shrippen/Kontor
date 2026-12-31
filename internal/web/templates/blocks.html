@@ -21,6 +21,9 @@
 {{/* news-tabs leads between the views of the news: the view. */}}
 {{define "news-tabs"}}<nav class="tabs" aria-label="{{t .Lang "nav.news"}}">{{$l := .Lang}}{{range .NewsTabs}}<a href="{{.Link}}"{{if .On}} aria-current="page"{{end}}>{{t $l .Text}}{{if .Count}} <span class="count">{{num $l .Count}}</span>{{end}}</a>{{end}}</nav>{{end}}
 
+{{/* discover-tabs leads between the views of "Entdecken": the view. */}}
+{{define "discover-tabs"}}<nav class="tabs" aria-label="{{t .Lang "nav.discover"}}">{{$l := .Lang}}{{range .DiscoverTabs}}<a href="{{.Link}}"{{if .On}} aria-current="page"{{end}}>{{t $l .Text}}</a>{{end}}</nav>{{end}}
+
 {{/* news-head is the head of a list of releases: (language, key of a line about it). */}}
 {{define "news-head"}}<div class="page-head"><div><h1 class="page-title">{{t (index . 0) "nav.news"}}</h1><p class="sub">{{t (index . 0) (index . 1)}}</p></div></div>{{end}}
 

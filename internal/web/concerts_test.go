@@ -75,7 +75,7 @@ func gigAt(id string, days int, lat float64) model.Concert {
 func TestConcertsEmpty(t *testing.T) {
 	d := testkit.Database(t)
 	off := serve(t, d, libraryOf(t, d))
-	holds(t, off, "/konzerte", "latitude", "radius_km", "!Jetzt suchen", `href="/konzerte" aria-current="page"`)
+	holds(t, off, "/konzerte", "latitude", "radius_km", "!Jetzt suchen", `href="/konzerte" aria-current="page"`, `href="/entdecken"`)
 
 	w, store, _ := concertWorld(t)
 	holds(t, w, "/konzerte", "Noch nicht gesucht", "Jetzt suchen", "Nur MusicBrainz")
@@ -166,4 +166,18 @@ func (silentEvents) Places(context.Context, []string) ([]model.Venue, error) { r
 func libraryOf(t *testing.T, d *sql.DB) *library.Service {
 	t.Helper()
 	return library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t))
+}
+
+// Concerts are a tab under "Entdecken", not a point of the menu; the search
+// from anywhere finds them.
+func TestConcertsTab(t *testing.T) {
+	w, _, _ := concertWorld(t)
+	tabs := []string{`<nav class="tabs" aria-label="Entdecken">`, `href="/konzerte"`, ">Musik</a>"}
+	holds(t, w, "/entdecken", append(tabs, `<a href="/entdecken" aria-current="page">Musik</a>`, `<a href="/konzerte">Konzerte</a>`)...)
+	holds(t, w, "/konzerte", append(tabs, `<a href="/konzerte" aria-current="page">Konzerte</a>`, `<a href="/entdecken">Musik</a>`)...)
+	holds(t, w, "/bibliothek", `!href="/konzerte"`)
+	holds(t, w, "/suche?q=Konzert", `href="/konzerte"`)
+	if _, body := get(t, w, "/konzerte", "en"); !strings.Contains(body, ">Music</a>") {
+		t.Error("no English")
+	}
 }

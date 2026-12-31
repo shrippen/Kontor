@@ -2,6 +2,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "nav.discover"}}</h1>
 <p class="sub">{{t $l "discover.hint"}}</p></div>
 {{if .On}}<div class="btn-row"><form method="post" action="/entdecken/suchen"><button class="btn btn-accent btn-sm"{{if .Searching}} disabled{{end}}>{{t $l "discover.search"}}</button></form></div>{{end}}</div>
+{{template "discover-tabs" $}}
 <div class="stack">
 {{if not .On}}<div class="empty"><p>{{t $l "discover.off"}}</p></div>{{else}}
 {{if .Searching}}{{template "await" (list $l (t $l "discover.searching") "")}}{{end}}

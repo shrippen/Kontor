@@ -1,7 +1,8 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
-<div class="page-head"><div><h1 class="page-title">{{t $l "nav.concerts"}}</h1>
+<div class="page-head"><div><h1 class="page-title">{{t $l "nav.discover"}}</h1>
 <p class="sub">{{t $l "concerts.hint"}}</p></div>
 {{if .On}}<div class="btn-row"><form method="post" action="/konzerte/suchen"><button class="btn btn-accent btn-sm"{{if .Searching}} disabled{{end}}>{{t $l "concerts.search"}}</button></form></div>{{end}}</div>
+{{template "discover-tabs" $}}
 <div class="stack">
 {{if not .On}}<div class="empty"><p>{{t $l "concerts.off"}}</p></div>{{else}}
 {{if .Searching}}{{template "await" (list $l (t $l "concerts.searching") "")}}{{end}}
