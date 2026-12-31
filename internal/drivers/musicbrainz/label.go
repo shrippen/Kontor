@@ -83,7 +83,7 @@ func joined(credits []credit) string {
 // of a series of single releases, those of its releases. Of more releases
 // than maxPages pages the first come with ErrCut.
 func (c *Client) SeriesGroups(ctx context.Context, id string) ([]model.ReleaseGroup, error) {
-	if !idFormat.MatchString(id) {
+	if !model.ValidMBID(id) {
 		return nil, fmt.Errorf("%w: %q", ErrID, id)
 	}
 	values := url.Values{"inc": {"release-group-rels release-rels artist-credits"}, "fmt": {"json"}}
@@ -118,7 +118,7 @@ func (c *Client) SeriesGroups(ctx context.Context, id string) ([]model.ReleaseGr
 		if g := r.Group; g.ID != "" {
 			out = append(out, model.ReleaseGroup{ID: g.ID, Title: g.Title, Type: g.Type, Secondary: g.Secondary, FirstDate: g.FirstDate, Comment: g.Comment, Artist: joined(g.Credits)})
 		}
-		if idFormat.MatchString(r.Release.ID) {
+		if model.ValidMBID(r.Release.ID) {
 			releases = append(releases, r.Release.ID)
 		}
 	}
@@ -161,7 +161,7 @@ func (c *Client) groupsOf(ctx context.Context, releases []string) ([]model.Relea
 //
 // MusicBrainz has no list of a label by date, but its search finds it.
 func (c *Client) LabelReleases(ctx context.Context, id, since string) ([]model.ReleaseGroup, error) {
-	if !idFormat.MatchString(id) {
+	if !model.ValidMBID(id) {
 		return nil, fmt.Errorf("%w: %q", ErrID, id)
 	}
 	if _, err := time.Parse(model.DateFormat, since); err != nil {

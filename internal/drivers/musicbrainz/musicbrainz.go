@@ -12,7 +12,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -50,8 +49,6 @@ var (
 	ErrBusy = errors.New("MusicBrainz is busy")
 )
 
-var idFormat = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
-
 // Client asks one MusicBrainz server.
 type Client struct {
 	base    string
@@ -80,7 +77,7 @@ func (c *Client) PerSecond(requests int) {
 }
 
 // ValidID says whether text has the form of a MusicBrainz ID.
-func ValidID(text string) bool { return idFormat.MatchString(text) }
+func ValidID(text string) bool { return model.ValidMBID(text) }
 
 // Release fetches one release as a proposal for tags. id may also be a
 // release's address (".../release/<id>[/...]"); its host is not used.
@@ -119,7 +116,7 @@ func parse(data []byte) (model.Release, error) {
 // an ID; ok says whether the result looks like an ID.
 func ReleaseID(text string) (id string, ok bool) {
 	id = releaseID(text)
-	return id, idFormat.MatchString(id)
+	return id, model.ValidMBID(id)
 }
 
 // releaseID takes the ID out of an address such as
