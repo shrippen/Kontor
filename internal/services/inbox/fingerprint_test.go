@@ -103,7 +103,7 @@ func TestFingerprintUntagged(t *testing.T) {
 	w.pass(t, time.Now().Add(time.Minute))
 
 	row := w.row(t, "preview/Bare")
-	if row.Problem != "" || len(row.Candidates) != 1 {
+	if row.Problem.Any() || len(row.Candidates) != 1 {
 		t.Fatalf("row %+v", row)
 	}
 	got := row.Candidates[0]
@@ -151,10 +151,10 @@ func TestFingerprintFails(t *testing.T) {
 	w.files(t, "preview/Fog", 1, func(int) model.Tags { return model.Tags{"ALBUM": {"Fog"}, "ARTIST": {"Ann"}} })
 	w.pass(t, time.Now().Add(time.Minute))
 
-	if row := w.row(t, "preview/Bare"); row.Problem != prepare.ErrNoNames.Error() {
+	if row := w.row(t, "preview/Bare"); row.Problem.Kind != model.ProblemNameless {
 		t.Errorf("row %+v", row)
 	}
-	if row := w.row(t, "preview/Fog"); row.Problem != "" || row.Searched.IsZero() {
+	if row := w.row(t, "preview/Fog"); row.Problem.Any() || row.Searched.IsZero() {
 		t.Errorf("row %+v", row)
 	}
 	if e.most > printedAtOnce || e.lookups > 2*printedAtOnce+1 {
@@ -182,7 +182,7 @@ func TestFingerprintOutage(t *testing.T) {
 	w.pass(t, now.Add(prepare.UnheardAgain))
 	for _, folder := range []string{"preview/Bare", "prepare/Bare", "preview/Fog"} {
 		row := w.row(t, folder)
-		if len(row.Candidates) != 1 || row.Problem != "" || row.Unheard || row.Tries != 1 {
+		if len(row.Candidates) != 1 || row.Problem.Any() || row.Unheard || row.Tries != 1 {
 			t.Errorf("%s: %+v", folder, row)
 		}
 	}
@@ -225,7 +225,7 @@ func TestFingerprintKept(t *testing.T) {
 
 	w.deafen()
 	w.pass(t, now.Add(25*time.Hour))
-	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem != "" || row.Tries != 2 || e.lookups != 1 {
+	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem.Any() || row.Tries != 2 || e.lookups != 1 {
 		t.Errorf("%d lookups, row %+v", e.lookups, row)
 	}
 }
@@ -253,7 +253,7 @@ func TestFingerprintMoved(t *testing.T) {
 	w.pass(t, now.Add(time.Hour))
 
 	row := w.row(t, "preview/Bare")
-	if len(row.Candidates) != 1 || !row.Candidates[0].ByFingerprint || row.Problem != "" || !row.Unheard || row.Changed.Unix() == 0 {
+	if len(row.Candidates) != 1 || !row.Candidates[0].ByFingerprint || row.Problem.Any() || !row.Unheard || row.Changed.Unix() == 0 {
 		t.Errorf("moved: %+v", row)
 	}
 	if row := w.row(t, "preview/More"); len(row.Candidates) != 0 {
@@ -419,13 +419,13 @@ func TestFingerprintLearnt(t *testing.T) {
 	w.files(t, "prepare/Bare", 1, nil)
 	now := time.Now().Add(time.Minute)
 	w.pass(t, now)
-	if row := w.row(t, "prepare/Bare"); row.Problem == "" || row.Unheard {
+	if row := w.row(t, "prepare/Bare"); !row.Problem.Any() || row.Unheard {
 		t.Fatalf("row %+v", row)
 	}
 
 	e.unknown = false
 	w.pass(t, now.Add(24*time.Hour))
-	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem != "" || row.Tries != 2 {
+	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem.Any() || row.Tries != 2 {
 		t.Errorf("row %+v", row)
 	}
 }

@@ -40,7 +40,7 @@ func keepEarlier(f *model.Found, before model.Found, candidates []model.Candidat
 		}
 		candidates = append(candidates, old)
 		if heard {
-			f.Problem, added = "", true // only the names were missing
+			f.Problem, added = model.FolderProblem{}, true // only the names were missing
 		}
 	}
 

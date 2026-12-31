@@ -71,7 +71,7 @@ type retries struct {
 // holds says whether f is still the row the preview failed on: any new search
 // or try changes it.
 func (p *pending) holds(f model.Found) bool {
-	return p.Since.holds(f) && p.Searched.Equal(f.Searched) && string(p.Problem) == f.Problem
+	return p.Since.holds(f) && p.Searched.Equal(f.Searched) && string(p.Problem) == f.Problem.String()
 }
 
 // KeepRetries has the waiting previews kept in journal, and takes up those a
@@ -123,7 +123,7 @@ func (s *Service) retryLaterOn(a ask) error {
 	// Without the monotonic clock: At is a time of day.
 	at := s.now().Add(retryWaits[a.Try]).Round(0)
 	p := &pending{previewWish: a.previewWish, Since: stampOf(f),
-		Searched: f.Searched, Problem: []byte(f.Problem), Planned: planned.ID, Try: a.Try + 1, At: at}
+		Searched: f.Searched, Problem: []byte(f.Problem.String()), Planned: planned.ID, Try: a.Try + 1, At: at}
 	s.keepRetry(a.folder, p)
 	s.await(a.folder, p)
 	return nil

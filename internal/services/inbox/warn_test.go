@@ -11,7 +11,6 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/services/jobs"
-	"kontor/internal/services/prepare"
 )
 
 // declared reads the reasons warn.go declares; the excused ones follow them in
@@ -49,12 +48,16 @@ var warning = map[Warning]func(*Result){
 	WarnReplaces:  func(r *Result) { r.Replaces = "Bo/x" },
 	WarnLoses:     func(r *Result) { r.Doubts = []model.Doubt{{Kind: model.DoubtLost}} },
 	WarnUnproven:  func(r *Result) { r.Doubts = []model.Doubt{{Kind: model.DoubtSame}} },
-	WarnTaken:     func(r *Result) { r.Problem, r.Existing = "import: taken", "Bo/x" },
-	WarnThere:     func(r *Result) { r.There = &There{Folder: "Bo/x", Kind: ThereNames} },
-	WarnFailed:    func(r *Result) { r.Problem = "import: input/output error" },
-	WarnUndone:    func(r *Result) { r.Import = model.StateUndone },
-	WarnJoins:     func(r *Result) { r.Joins = "Bo/x" },
-	WarnShut:      func(r *Result) { r.shut, r.PlanID = true, 1 },
+	WarnTaken: func(r *Result) {
+		r.Problem, r.Existing = model.FolderProblem{Kind: model.ProblemImport, Text: "taken"}, "Bo/x"
+	},
+	WarnThere: func(r *Result) { r.There = &There{Folder: "Bo/x", Kind: ThereNames} },
+	WarnFailed: func(r *Result) {
+		r.Problem = model.FolderProblem{Kind: model.ProblemImport, Text: "input/output error"}
+	},
+	WarnUndone: func(r *Result) { r.Import = model.StateUndone },
+	WarnJoins:  func(r *Result) { r.Joins = "Bo/x" },
+	WarnShut:   func(r *Result) { r.shut, r.PlanID = true, 1 },
 }
 
 // Every reason for which a pass leaves an album warns, or is excused with why.
@@ -136,13 +139,13 @@ func TestFulls(t *testing.T) {
 
 // What an import left behind on purpose is no failed try.
 func TestAttempted(t *testing.T) {
-	for problem, want := range map[string]bool{
-		"import: no space":         true,
-		"preview: gone":            true,
-		leftProblem:                false,
-		prepare.ErrNoNames.Error(): false,
+	for problem, want := range map[model.ProblemKind]bool{
+		model.ProblemImport:   true,
+		model.ProblemPreview:  true,
+		model.ProblemLeft:     false,
+		model.ProblemNameless: false,
 	} {
-		if got := (Result{Found: model.Found{Problem: problem}}).Attempted(); got != want {
+		if got := (model.FolderProblem{Kind: problem}).Attempted(); got != want {
 			t.Errorf("%q: attempted %v", problem, got)
 		}
 	}

@@ -55,7 +55,7 @@ func TestLeftovers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if f, there := now[mix]; there != c.marked || (there && f.Problem != leftProblem) {
+		if f, there := now[mix]; there != c.marked || (there && f.Problem.Kind != model.ProblemLeft) {
 			t.Errorf("%s: row %v, problem %q", name, there, f.Problem)
 		} else if f.Damaged != nil {
 			t.Errorf("%s: a file that is gone is named damaged: %v", name, f.Damaged)
@@ -85,7 +85,7 @@ func TestLeftoversMoved(t *testing.T) {
 	if err := w.Pass(context.Background(), time.Now().Add(time.Hour), OnlySearch); err != nil {
 		t.Fatal(err)
 	}
-	if found, err = w.matches.All(); err != nil || found[mix].Problem != leftProblem {
+	if found, err = w.matches.All(); err != nil || found[mix].Problem.Kind != model.ProblemLeft {
 		t.Errorf("problem %q, %v", found[mix].Problem, err)
 	}
 }

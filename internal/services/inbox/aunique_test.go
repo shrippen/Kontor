@@ -175,7 +175,7 @@ func TestAutoNamesake(t *testing.T) {
 		Candidates: []model.Candidate{{ReleaseID: ferry, Artist: "Test Duo", Title: "Night Ferry"}}}
 
 	must(t, w.importOnce(context.Background(), f, ferry))
-	if got := w.row(t, "auto/Ferry").Problem; !strings.HasPrefix(got, errNamed.Error()) {
+	if got := w.row(t, "auto/Ferry").Problem; !strings.HasPrefix(got.Text, errNamed.Error()) {
 		t.Errorf("problem %q", got)
 	}
 }

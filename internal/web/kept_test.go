@@ -15,7 +15,7 @@ import (
 // A file that keeps its ending is said so before the import and after a
 // refusal, in place of "correct it first" (#288).
 func TestInboxNamesKept(t *testing.T) {
-	r := inbox.Result{Found: model.Found{Folder: "auto/Fog", Problem: "keeps its ending: mp4+hidden/01.mp3",
+	r := inbox.Result{Found: model.Found{Folder: "auto/Fog", Problem: model.FolderProblem{Kind: model.ProblemEnding, File: "01.mp3", Text: "mp4+hidden"},
 		Misnamed: []model.Misnamed{{File: "01.mp3", Format: model.FormatMP4.Hide()}, {File: "02.flac", Format: model.FormatDSF}}}}
 	var page bytes.Buffer
 	if err := parse()["eingang"].Execute(&page, view{Page: "eingang", Lang: i18n.Lang("de"), Data: inboxView{Results: []inbox.Result{r}}}); err != nil {
@@ -40,7 +40,7 @@ func TestInboxNamesKept(t *testing.T) {
 
 // An import planned before the endings were told is said to be out of date.
 func TestInboxNamesStale(t *testing.T) {
-	r := inbox.Result{Found: model.Found{Folder: "auto/Fog", Problem: "the preview is out of date: 01.mp3"}}
+	r := inbox.Result{Found: model.Found{Folder: "auto/Fog", Problem: model.FolderProblem{Kind: model.ProblemOutdated, File: "01.mp3"}}}
 	var page bytes.Buffer
 	if err := parse()["eingang"].Execute(&page, view{Page: "eingang", Lang: i18n.Lang("de"), Data: inboxView{Results: []inbox.Result{r}}}); err != nil {
 		t.Fatal(err)

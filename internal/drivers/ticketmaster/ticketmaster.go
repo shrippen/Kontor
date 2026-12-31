@@ -37,9 +37,6 @@ const (
 	maxPages = 3
 )
 
-// ErrBusy means the service takes no more requests for now.
-var ErrBusy = errors.New("too many requests")
-
 // Client asks Ticketmaster.
 type Client struct {
 	service *outside.Client
@@ -199,7 +196,7 @@ func (c *Client) spend() bool {
 
 func (c *Client) get(ctx context.Context, path string, query url.Values, into any) error {
 	if !c.spend() {
-		return ErrBusy
+		return model.ErrTooMany
 	}
 	query.Set("apikey", c.key)
 	data, status, err := c.service.Get(ctx, address+path+"?"+query.Encode(), nil)
@@ -207,7 +204,7 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, into an
 	case err != nil:
 		return err
 	case status == http.StatusTooManyRequests:
-		return ErrBusy
+		return model.ErrTooMany
 	case status == http.StatusUnauthorized:
 		return model.ErrKeyRefused
 	case status != http.StatusOK:

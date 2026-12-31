@@ -41,8 +41,6 @@ var (
 	// another may.
 	ErrUnknown = errors.New("not in the Audible shop of this region")
 
-	// ErrBusy means Audnexus wants fewer requests for now.
-	ErrBusy = errors.New("too many requests")
 	// ErrAnswer means Audnexus answers in another form than it used to.
 	ErrAnswer = errors.New("unexpected answer")
 )
@@ -114,7 +112,7 @@ func (c *Client) get(ctx context.Context, asin, below, region string, out any) e
 	case http.StatusNotFound:
 		return ErrUnknown
 	case http.StatusTooManyRequests:
-		return ErrBusy
+		return model.ErrTooMany
 	default:
 		return fmt.Errorf("status %d", status)
 	}
@@ -126,16 +124,16 @@ func (c *Client) get(ctx context.Context, asin, below, region string, out any) e
 
 // book is the answer of Audnexus, as far as it is used.
 type book struct {
-	ASIN      string  `json:"asin"`
-	Title     string  `json:"title"`
-	Subtitle  string  `json:"subtitle"`
-	Authors   []name  `json:"authors"`
-	Narrators []name  `json:"narrators"`
-	Primary   *series `json:"seriesPrimary"`
-	Secondary *series `json:"seriesSecondary"`
-	Released  string  `json:"releaseDate"` // "2021-05-24T00:00:00.000Z"
-	Publisher string  `json:"publisherName"`
-	Language  string  `json:"language"`
+	ASIN      string           `json:"asin"`
+	Title     string           `json:"title"`
+	Subtitle  string           `json:"subtitle"`
+	Authors   []outside.Person `json:"authors"`
+	Narrators []outside.Person `json:"narrators"`
+	Primary   *series          `json:"seriesPrimary"`
+	Secondary *series          `json:"seriesSecondary"`
+	Released  string           `json:"releaseDate"` // "2021-05-24T00:00:00.000Z"
+	Publisher string           `json:"publisherName"`
+	Language  string           `json:"language"`
 	Genres    []struct {
 		Name string `json:"name"`
 		Type string `json:"type"`
@@ -146,10 +144,6 @@ type book struct {
 	Minutes int64  `json:"runtimeLengthMin"`
 }
 
-type name struct {
-	Name string `json:"name"`
-}
-
 type series struct {
 	Name     string `json:"name"`
 	Position string `json:"position"`
@@ -158,7 +152,7 @@ type series struct {
 func (b book) book() model.Book {
 	out := model.Book{
 		ASIN: b.ASIN, Title: strings.TrimSpace(b.Title), Subtitle: strings.TrimSpace(b.Subtitle),
-		Authors: model.BookAuthors(names(b.Authors)), Narrators: names(b.Narrators), Publisher: strings.TrimSpace(b.Publisher),
+		Authors: model.BookAuthors(outside.Names(b.Authors)), Narrators: outside.Names(b.Narrators), Publisher: strings.TrimSpace(b.Publisher),
 		Language: b.Language, ISBN: b.ISBN, Description: plain(b.Summary), Cover: b.Image, Length: time.Duration(b.Minutes) * time.Minute,
 	}
 	if len(b.Released) >= dayLength {
@@ -172,17 +166,6 @@ func (b book) book() model.Book {
 	for _, g := range b.Genres {
 		if g.Type == genre {
 			out.Genres = append(out.Genres, g.Name)
-		}
-	}
-	return out
-}
-
-// names lists people once: Audible repeats some.
-func names(people []name) []string {
-	var out []string
-	for _, p := range people {
-		if n := strings.TrimSpace(p.Name); n != "" && !slices.Contains(out, n) {
-			out = append(out, n)
 		}
 	}
 	return out

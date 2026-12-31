@@ -144,8 +144,10 @@ func states() []state {
 		{name: "damaged", arrange: changed(func(f *model.Found) { f.Damaged = []model.Damaged{{File: "01.flac", What: model.Cut}} })},
 		{name: "lacking", arrange: changed(func(f *model.Found) { best(f).Missing = 1 })},
 		{name: "lacking a disc, typed", arrange: changed(func(f *model.Found) { f.Candidates = nil }), release: twoDisc},
-		{name: "failed", arrange: changed(func(f *model.Found) { f.Problem = "import: no space" })},
-		{name: "target taken", arrange: changed(func(f *model.Found) { f.Problem, f.Existing = "import: taken", "Ann/x" })},
+		{name: "failed", arrange: changed(func(f *model.Found) { f.Problem = model.FolderProblem{Kind: model.ProblemImport, Text: "no space"} })},
+		{name: "target taken", arrange: changed(func(f *model.Found) {
+			f.Problem, f.Existing = model.FolderProblem{Kind: model.ProblemImport, Text: "taken"}, "Ann/x"
+		})},
 		{name: "release in the library", arrange: inLibrary(model.Album{Folder: "Ann/Old", ReleaseID: foggy})},
 		{name: "name in the library", arrange: inLibrary(model.Album{Folder: "Ann/Old", Artist: "Ann", Title: "Fog"})},
 		{name: "import undone", arrange: tried(model.StateUndone)},

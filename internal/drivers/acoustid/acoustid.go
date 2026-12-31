@@ -11,7 +11,6 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -164,7 +163,7 @@ func hitsIn(got answer) []model.SoundHit {
 		}
 		hit := model.SoundHit{Score: result.Score}
 		for _, r := range result.Recordings {
-			if !idFormat.MatchString(r.ID) {
+			if !model.ValidMBID(r.ID) {
 				continue
 			}
 			one := model.SoundRecording{ID: r.ID, Title: r.Title}
@@ -182,9 +181,6 @@ func hitsIn(got answer) []model.SoundHit {
 	return out
 }
 
-// idFormat is that of a MusicBrainz ID.
-var idFormat = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
-
 // heardIn gathers the recordings and releases of the results that are alike
 // enough, by ID, each release with its best score.
 func heardIn(got answer) model.Heard {
@@ -195,11 +191,11 @@ func heardIn(got answer) model.Heard {
 			continue
 		}
 		for _, recording := range result.Recordings {
-			if idFormat.MatchString(recording.ID) {
+			if model.ValidMBID(recording.ID) {
 				out.Recordings = append(out.Recordings, recording.ID)
 			}
 			for _, release := range recording.Releases {
-				if idFormat.MatchString(release.ID) {
+				if model.ValidMBID(release.ID) {
 					scores[release.ID] = max(scores[release.ID], result.Score)
 				}
 			}

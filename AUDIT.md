@@ -59,6 +59,8 @@ Behoben: #452. Mit eigener Schleife bleiben der Abgleich mit MusicBrainz (`libra
 - **Beleg:** `cmd/kontor/wire.go:196-275`, `cmd/kontor/wire.go:281`; Reihenfolge `cmd/kontor/wire.go:269-272`, `cmd/kontor/wirebooks.go:96`; Konzerte `cmd/kontor/wire.go:141` und `:391`, `cmd/kontor/wireoutside.go:153-162`, `cmd/kontor/queues.go:76`, `cmd/kontor/jobs.go:173`, `cmd/kontor/main.go:201`.
 
 ### 6. Der Eingang merkt sich den Zustand eines Ordners als englischen Satz.
+Behoben: #458
+
 - **Was ist:** Warum ein Ordner nicht weiterkommt, steht als Text in der Datenbank, etwa „a tag would be lost: Datei/Tag“. An Anfang oder genauem Wortlaut erkennt Kontor später, was los ist, und entscheidet danach, zum Beispiel ob es neu sucht.
 - **Was es kostet:** Wer einen dieser Sätze umformuliert, ändert das Verhalten. Schon gespeicherte Ordner werden dann nicht mehr erkannt. Der Compiler meldet nichts.
 - **Vorschlag:** Art, Datei und Zusatz in eigenen Feldern speichern und die vorhandenen Texte einmalig umwandeln. Der freie Text bleibt nur für unbekannte Fehler.
@@ -102,6 +104,8 @@ Behoben: #451
 - **Beleg:** `internal/web/inbox.go:68` und `internal/web/twice.go:25` (beide „change“), als Text `internal/web/edit.go:109`, `internal/web/many.go:192`, `internal/web/pictures.go:355`; `internal/web/entry.go:23`, als Text `internal/web/inbox.go:217` und `:361`; „confirm“ `internal/web/arrival.go:174`, `internal/web/history.go:240`; „war.“ `internal/web/many.go:26`, `internal/web/bookform.go:21`; Eingang `internal/web/activitytexts.go:48-68`.
 
 ### 11. „Zu viele Anfragen“ meldet jede Anbindung mit einem eigenen Fehler.
+Behoben: #459
+
 - **Was ist:** Acht Anbindungen an fremde Dienste legen denselben Fehler je selbst an. Wer mehrere Dienste nutzt, muss sie einzeln aufzählen. Audible und Audnexus haben außerdem dieselbe Funktion zum Säubern von Personennamen, und das Muster einer MusicBrainz-Nummer steht zweimal da.
 - **Was es kostet:** Bei einem neuen Dienst wird die Aufzählung leicht vergessen. Dann nennt die Seite einen falschen Grund, ohne dass etwas fehlschlägt.
 - **Vorschlag:** Ein gemeinsamer Fehler neben dem vorhandenen für abgelehnte Schlüssel; die Dienste fragen nur noch danach. MusicBrainz behält seinen eigenen, weil dieser auch „kaputt“ und „nicht erreichbar“ umfasst.

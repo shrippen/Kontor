@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"golang.org/x/time/rate"
+
+	"kontor/internal/model"
 )
 
 // answers gives each address its answer, else 404.
@@ -91,7 +93,7 @@ func TestDeezer(t *testing.T) {
 		t.Fatal(album, err)
 	}
 
-	for answer, want := range map[string]error{`{"error":{"code":800}}`: nil, `{"error":{"code":4}}`: ErrBusy} {
+	for answer, want := range map[string]error{`{"error":{"code":800}}`: nil, `{"error":{"code":4}}`: model.ErrTooMany} {
 		album, err := unpaced(&answers{at: map[string]string{track: answer}}).Deezer(context.Background(), isrc)
 		if !errors.Is(err, want) || album.Cover != "" {
 			t.Errorf("%s: %+v %v", answer, album, err)

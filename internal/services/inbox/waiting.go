@@ -77,8 +77,8 @@ func (s *Service) due(f model.Found, now time.Time) (bool, error) {
 // next is when a folder is searched again by itself; zero for never. One
 // without names comes again for its sound only.
 func (s *Service) next(f model.Found) time.Time {
-	unnamed := f.Problem == prepare.ErrNoNames.Error() && s.prep.Hears()
-	if (f.Problem != "" && !unnamed) || isHit(f, s.rules.Sure) {
+	unnamed := f.Problem.Kind == model.ProblemNameless && s.prep.Hears()
+	if (f.Problem.Any() && !unnamed) || isHit(f, s.rules.Sure) {
 		return time.Time{}
 	}
 	if s.unheard(f) {
@@ -117,10 +117,10 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 	if err := s.inboxThere(); err != nil {
 		return got.out, err
 	}
-	if got.problem != "" {
+	if got.problem.Any() {
 		f.Problem = got.problem
 	} else {
-		f.Problem, f.Existing = "", ""
+		f.Problem, f.Existing = model.FolderProblem{}, ""
 	}
 	candidates := keepEarlier(&f, before, got.candidates, got.seen, s.rules.Sure)
 	// Reported first: a sure folder is not searched again, so a crash after
@@ -137,7 +137,7 @@ func (s *Service) searchAgain(ctx context.Context, f model.Found, now time.Time,
 func (s *Service) OnHit(report func(model.Hit) error) { s.onHit = report }
 
 func (s *Service) report(f model.Found) error {
-	if s.onHit == nil || !waits(f.Folder) || f.Problem != "" || !isHit(f, s.rules.Sure) {
+	if s.onHit == nil || !waits(f.Folder) || f.Problem.Any() || !isHit(f, s.rules.Sure) {
 		return nil
 	}
 	best := f.Candidates[0]
@@ -180,7 +180,7 @@ func (s *Service) searchLocked(ctx context.Context, f model.Found) error {
 	}
 	// After a problem, albums and damage are read anew: searched as a new
 	// folder, but not while a pipe is there.
-	if f.Problem != "" {
+	if f.Problem.Any() {
 		gone, err := s.lookAgain(f)
 		if err != nil || (Result{Found: gone}).Odd() != "" {
 			return err

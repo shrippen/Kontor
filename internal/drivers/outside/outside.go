@@ -1,7 +1,7 @@
 // Package outside asks the services of others by HTTP: one request at a time
 // at their pace, an answer of bounded size, no redirect to another host and no
 // error that names the address, as both may carry a key. What an answer means
-// is up to the driver.
+// is up to the driver; only what several answers share is read here (Person).
 package outside
 
 import (
@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -148,4 +149,20 @@ func withoutAddress(err error) error {
 		return errRedirect
 	}
 	return quoting.Err
+}
+
+// Person is someone as the shops of audiobooks name them.
+type Person struct {
+	Name string `json:"name"`
+}
+
+// Names lists people once: Audible repeats some.
+func Names(people []Person) []string {
+	var out []string
+	for _, p := range people {
+		if n := strings.TrimSpace(p.Name); n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }

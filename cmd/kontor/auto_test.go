@@ -115,7 +115,7 @@ func TestImportSureFails(t *testing.T) {
 	if len(list) > 2 {
 		t.Errorf("%d changes stored, want at most 2: a failing album is tried once", len(list))
 	}
-	if p := stored(t, matches)["auto/b"].Problem; p == "" {
+	if p := stored(t, matches)["auto/b"].Problem; !p.Any() {
 		t.Error("auto/b shows no problem")
 	}
 }
@@ -309,7 +309,7 @@ func TestImportSureLibraryGone(t *testing.T) {
 				t.Errorf("pass: %v, want the library gone", err)
 			}
 			for folder, f := range stored(t, matches) {
-				if f.Problem != "" {
+				if f.Problem.Any() {
 					t.Errorf("%s blamed: %s", folder, f.Problem)
 				}
 			}
@@ -389,7 +389,7 @@ func TestImportSureNoTracks(t *testing.T) {
 	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}
-	if stored(t, matches)["auto/new album"].Problem == "" {
+	if !stored(t, matches)["auto/new album"].Problem.Any() {
 		t.Error("no problem stored for a release without tracks")
 	}
 }

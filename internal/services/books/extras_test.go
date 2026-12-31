@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/drivers/audible"
 	"kontor/internal/drivers/audnexus"
 	"kontor/internal/drivers/coverart"
 	"kontor/internal/model"
@@ -127,7 +126,7 @@ func TestAudibleOldPage(t *testing.T) {
 
 	w.take(t, cleanFog.ASIN, fieldCover)
 	kept := w.arrival(t, fogFolder).Wanted().Cover
-	answers.extra = audible.ErrBusy
+	answers.extra = model.ErrTooMany
 	w.asked(t, fogBook, cleanFog.ASIN)
 	if found := w.take(t, cleanFog.ASIN, FieldYear); kept == "" || found.Wanted().Cover != kept || w.covers(t) != 1 {
 		t.Errorf("%q became %q, %d kept", kept, found.Wanted().Cover, w.covers(t))
@@ -178,7 +177,7 @@ func TestAudibleCoverMissing(t *testing.T) {
 func TestAudibleExtrasFail(t *testing.T) {
 	w, answers := asking(t)
 	for err, want := range map[error][2]string{
-		audible.ErrBusy:          {"busy", "busy"},
+		model.ErrTooMany:         {"busy", "busy"},
 		coverart.ErrPicture:      {"picture", "picture"},
 		audnexus.ErrUnknown:      {"unknown", ""}, // no chapters there is no failure
 		context.DeadlineExceeded: {"away", "away"},

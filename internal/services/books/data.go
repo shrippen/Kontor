@@ -98,7 +98,7 @@ func reasonOf(err error) Reason {
 	switch {
 	case err == nil:
 		return ""
-	case errors.Is(err, audible.ErrBusy), errors.Is(err, audnexus.ErrBusy), errors.Is(err, coverart.ErrBusy):
+	case errors.Is(err, model.ErrTooMany):
 		return reasonBusy
 	case errors.Is(err, audible.ErrAnswer), errors.Is(err, audnexus.ErrAnswer), errors.Is(err, musicbrainz.ErrAnswer):
 		return reasonAnswer

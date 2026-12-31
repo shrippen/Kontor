@@ -32,7 +32,7 @@ func TestImportSureExisting(t *testing.T) {
 	if n := carried(t, a); n != 0 {
 		t.Errorf("%d imports of an album that is in the library, want 0", n)
 	}
-	if p := stored(t, matches)["auto/new album"].Problem; !strings.Contains(p, "Else/Where") {
+	if p := stored(t, matches)["auto/new album"].Problem; !strings.Contains(p.String(), "Else/Where") {
 		t.Errorf("problem %q, want the folder it lies in", p)
 	}
 
@@ -66,7 +66,7 @@ func TestImportSureTaken(t *testing.T) {
 	}
 
 	b := stored(t, matches)["auto/b"]
-	if !strings.Contains(b.Problem, "the library has this folder already") || b.Existing == "" {
+	if !strings.Contains(b.Problem.String(), "the library has this folder already") || b.Existing == "" {
 		t.Errorf("auto/b: problem %q, existing %q", b.Problem, b.Existing)
 	}
 	if n := carried(t, a); n != 1 {
@@ -114,7 +114,7 @@ func TestImportSureNamed(t *testing.T) {
 		if n := carried(t, a); n != 0 {
 			t.Errorf("%q: %d imports, want 0", release, n)
 		}
-		if p := stored(t, matches)["auto/new album"].Problem; !strings.Contains(p, "Else/Where") {
+		if p := stored(t, matches)["auto/new album"].Problem; !strings.Contains(p.String(), "Else/Where") {
 			t.Errorf("%q: problem %q, want the folder it lies in", release, p)
 		}
 		results, err := a.inbox.Results()
@@ -144,7 +144,7 @@ func TestImportSureOtherName(t *testing.T) {
 	if err := a.inbox.Pass(context.Background(), later, inbox.AlsoImport); err != nil {
 		t.Fatal(err)
 	}
-	if n, p := carried(t, a), stored(t, matches)["auto/new album"].Problem; n != 0 || !strings.Contains(p, "Else/Where") {
+	if n, p := carried(t, a), stored(t, matches)["auto/new album"].Problem; n != 0 || !strings.Contains(p.String(), "Else/Where") {
 		t.Errorf("%d imports, problem %q", n, p)
 	}
 }

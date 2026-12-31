@@ -153,7 +153,7 @@ func TestSearchNoNames(t *testing.T) {
 	w := newWait(t)
 	testkit.Audio(t, filepath.Join(w.folders[model.RootInbox], "preview/Bare/01.flac"), model.Tags{"TITLE": {"One"}})
 	w.pass(t, time.Now().Add(time.Minute))
-	if row := w.row(t, "preview/Bare"); row.Problem != prepare.ErrNoNames.Error() {
+	if row := w.row(t, "preview/Bare"); row.Problem.Kind != model.ProblemNameless {
 		t.Errorf("row %+v, want the problem %q", row, prepare.ErrNoNames)
 	}
 }
@@ -173,7 +173,7 @@ func TestSearchNoNamesKeeps(t *testing.T) {
 	}
 	w.pass(t, time.Now().Add(time.Minute))
 	row := w.row(t, "preview/Bare")
-	if row.Problem == "" || len(row.Albums) < 2 || row.Sound.Tracks != 5 {
+	if !row.Problem.Any() || len(row.Albums) < 2 || row.Sound.Tracks != 5 {
 		t.Errorf("problem %q, %d albums, %d tracks of sound", row.Problem, len(row.Albums), row.Sound.Tracks)
 	}
 }
@@ -220,7 +220,7 @@ func TestWaitingHolds(t *testing.T) {
 	w.pass(t, now)
 	sure, broken := w.row(t, "prepare/Sure"), w.row(t, "prepare/Broken")
 	sure.Candidates = []model.Candidate{{ReleaseID: "r", Match: 99}}
-	broken.Problem = "import: no space"
+	broken.Problem = model.FolderProblem{Kind: model.ProblemImport, Text: "no space"}
 	for _, row := range []model.Found{sure, broken} {
 		if err := w.matches.Set(row); err != nil {
 			t.Fatal(err)
@@ -240,7 +240,7 @@ func TestWaitingHolds(t *testing.T) {
 	if got := w.row(t, "prepare/Sure"); len(got.Candidates) != 1 {
 		t.Error("the sure release is gone")
 	}
-	if got := w.row(t, "prepare/Broken"); got.Problem == "" {
+	if got := w.row(t, "prepare/Broken"); !got.Problem.Any() {
 		t.Error("the problem is gone")
 	}
 }
@@ -340,11 +340,13 @@ func TestHit(t *testing.T) {
 		t.Error("a sure release is no hit")
 	}
 	for name, change := range map[string]func(*Result){
-		"in preview":      func(r *Result) { r.Folder = "preview/Fog" },
-		"not sure":        func(r *Result) { r.Sure = false },
-		"read only":       func(r *Result) { r.Askable = false },
-		"stored":          func(r *Result) { r.Import = model.StateApplied },
-		"a problem":       func(r *Result) { r.Problem = "preview: number of tracks differs" },
+		"in preview": func(r *Result) { r.Folder = "preview/Fog" },
+		"not sure":   func(r *Result) { r.Sure = false },
+		"read only":  func(r *Result) { r.Askable = false },
+		"stored":     func(r *Result) { r.Import = model.StateApplied },
+		"a problem": func(r *Result) {
+			r.Problem = model.FolderProblem{Kind: model.ProblemPreview, Text: "number of tracks differs"}
+		},
 		"a preview":       func(r *Result) { r.PlanID = 1 },
 		"a preview comes": func(r *Result) { r.Computing = true },
 	} {
@@ -366,7 +368,7 @@ func TestSearchKeepsNewProblem(t *testing.T) {
 	w.pass(t, now)
 	before := w.row(t, "prepare/Fog")
 	failed := before
-	failed.Problem = "preview: no space"
+	failed.Problem = model.FolderProblem{Kind: model.ProblemPreview, Text: "no space"}
 	if err := w.matches.Set(failed); err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +398,7 @@ func TestReportHit(t *testing.T) {
 	}
 	tell(model.Found{Folder: "preview/Fog", Candidates: sure})
 	tell(model.Found{Folder: "prepare/Fog", Candidates: []model.Candidate{{ReleaseID: "rel-1", Match: 50}}})
-	tell(model.Found{Folder: "prepare/Fog", Candidates: sure, Problem: "broken"})
+	tell(model.Found{Folder: "prepare/Fog", Candidates: sure, Problem: model.FolderProblem{Kind: model.ProblemOther, Text: "broken"}})
 	tell(model.Found{Folder: "prepare/Fog", Candidates: sure})
 
 	want := []model.Hit{{Folder: "prepare/Fog", ReleaseID: "rel-1", Artist: "Ann", Title: "Fog"}}

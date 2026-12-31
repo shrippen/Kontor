@@ -59,13 +59,13 @@ func TestMixedAfterReadError(t *testing.T) {
 		must(t, os.Mkdir(hidden, 0o755))
 		testkit.Close(t, hidden)
 		w.pass(t, quietNow())
-		if row := w.row(t, "auto/Mix"); row.Problem == "" || row.Albums != nil {
+		if row := w.row(t, "auto/Mix"); !row.Problem.Any() || row.Albums != nil {
 			t.Errorf("problem %q, albums %v", row.Problem, row.Albums)
 		}
 
 		must(t, os.Chmod(hidden, 0o755))
 		must(t, w.searchLocked(context.Background(), w.row(t, "auto/Mix")))
-		if row := w.row(t, "auto/Mix"); row.Problem != "" || !mixed(row) || row.Damaged == nil {
+		if row := w.row(t, "auto/Mix"); row.Problem.Any() || !mixed(row) || row.Damaged == nil {
 			t.Errorf("asked: problem %q, albums %v, damaged %v", row.Problem, row.Albums, row.Damaged)
 		}
 		w.stays(t)
@@ -90,11 +90,11 @@ func TestSearchAfterProblemKeepsHeard(t *testing.T) {
 	w.pass(t, quietNow())
 	w.deafen()
 	row := w.row(t, "prepare/Bare")
-	row.Problem = "preview: no space left"
+	row.Problem = model.FolderProblem{Kind: model.ProblemPreview, Text: "no space left"}
 	must(t, w.matches.Set(row))
 
 	must(t, w.searchLocked(context.Background(), w.row(t, "prepare/Bare")))
-	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem != "" {
+	if row := w.row(t, "prepare/Bare"); len(row.Candidates) != 1 || row.Problem.Any() {
 		t.Errorf("problem %q, %d releases", row.Problem, len(row.Candidates))
 	}
 }
@@ -106,7 +106,7 @@ func bareWorld(t *testing.T) *waitWorld {
 	w, _ := newEars(t)
 	w.files(t, "preview/Bare", 2, nil)
 	w.pass(t, quietNow())
-	if row := w.row(t, "preview/Bare"); row.Problem != "" || len(row.Albums) != 0 {
+	if row := w.row(t, "preview/Bare"); row.Problem.Any() || len(row.Albums) != 0 {
 		t.Fatalf("problem %q, albums %v", row.Problem, row.Albums)
 	}
 	return w
@@ -239,7 +239,7 @@ func TestMixedReadErrorLate(t *testing.T) {
 		now.Searched, now.Candidates = had.Searched.Add(time.Second), []model.Candidate{{ReleaseID: "new"}}
 		must(t, w.matches.Set(now))
 		must(t, w.keepAlbums(had))
-		if row := w.row(t, "auto/Mix"); row.Problem != "" || len(row.Candidates) != 1 || row.Candidates[0].ReleaseID != "new" {
+		if row := w.row(t, "auto/Mix"); row.Problem.Any() || len(row.Candidates) != 1 || row.Candidates[0].ReleaseID != "new" {
 			t.Errorf("problem %q, releases %v", row.Problem, row.Candidates)
 		}
 	})

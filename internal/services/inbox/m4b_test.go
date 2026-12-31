@@ -46,10 +46,10 @@ func TestLeftBeforeM4B(t *testing.T) {
 	w := newMix(t)
 	w.audio(t, "03.m4b", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"Three"}})
 	w.search(t)
-	if _, err := w.db.Exec("UPDATE matches SET problem = ?, before_m4b = 1", leftProblem); err != nil {
+	if _, err := w.db.Exec("UPDATE matches SET problem_kind = ?, before_m4b = 1", model.ProblemLeft); err != nil {
 		t.Fatal(err)
 	}
-	if found := w.search(t)[mix]; found.Problem != leftProblem {
+	if found := w.search(t)[mix]; found.Problem.Kind != model.ProblemLeft {
 		t.Errorf("problem %q", found.Problem)
 	}
 }

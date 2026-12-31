@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"kontor/internal/model"
 )
 
 const (
@@ -84,7 +86,7 @@ func TestFrontAbsent(t *testing.T) {
 func TestFrontFails(t *testing.T) {
 	for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
 		s := &served{status: map[string]int{releaseAt: status}}
-		if got, err := fetch(s, "g"); !errors.Is(err, ErrBusy) || got != nil || len(s.asked) != 1 {
+		if got, err := fetch(s, "g"); !errors.Is(err, model.ErrTooMany) || got != nil || len(s.asked) != 1 {
 			t.Errorf("%d: %v, asked %q", status, err, s.asked)
 		}
 	}
@@ -147,5 +149,13 @@ func TestFrontDeadline(t *testing.T) {
 	c.deadline = 250 * time.Millisecond
 	if got, err := c.Front(context.Background(), "r", "g"); !errors.Is(err, context.DeadlineExceeded) || got != nil || s.asked != 2 {
 		t.Errorf("%d bytes, %v, asked %d times", len(got), err, s.asked)
+	}
+}
+
+// The pages know this error by its words (web/plain.go).
+func TestBusyWords(t *testing.T) {
+	s := &served{status: map[string]int{releaseAt: http.StatusTooManyRequests}}
+	if _, err := fetch(s, "g"); err == nil || err.Error() != "cover of release r: too many requests" {
+		t.Error(err)
 	}
 }

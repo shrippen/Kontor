@@ -161,7 +161,7 @@ func (s *Service) complete(ctx context.Context, f model.Found) error {
 // known, until it changes or a search is asked for.
 func (s *Service) keepAlbums(f model.Found) error {
 	lacksFiles := mixed(f) && f.Albums[0].Files == ""
-	unread := f.Albums == nil && f.Problem != ""
+	unread := f.Albums == nil && f.Problem.Any()
 	if (f.Albums != nil && !lacksFiles) || unread || prepare.IsBootleg(f.Folder) {
 		return nil
 	}
@@ -302,7 +302,7 @@ func (s *Service) watched() []string {
 // same says whether a folder holds what it held at its last search: no
 // write since, and as many files of the same size (a file deleted).
 func same(last, now model.Found) bool {
-	if last.BeforeM4B && now.HasM4B && last.Problem != leftProblem {
+	if last.BeforeM4B && now.HasM4B && last.Problem.Kind != model.ProblemLeft {
 		return false
 	}
 	return last.Changed.Equal(now.Changed) && last.Files == now.Files && last.Bytes == now.Bytes
@@ -313,7 +313,7 @@ type reply struct {
 	out        outcome
 	candidates []model.Candidate
 	seen       prepare.Seen
-	problem    string // why the folder itself cannot be searched
+	problem    model.FolderProblem // why the folder itself cannot be searched
 }
 
 // lookUp asks for the releases of a folder, at its first search and each one
@@ -355,7 +355,7 @@ func (s *Service) store(ctx context.Context, found, before model.Found, now time
 	if err != nil || got.out == missed {
 		return got.out, err
 	}
-	if got.problem != "" {
+	if got.problem.Any() {
 		found.Problem = got.problem
 	}
 	candidates := got.candidates

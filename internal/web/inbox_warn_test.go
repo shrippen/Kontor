@@ -38,11 +38,15 @@ func TestInboxAtOnce(t *testing.T) {
 		ready("preview/inplace", func(r *inbox.Result) { r.There = &inbox.There{Folder: "Bo/x"} }),
 		ready("preview/replaces", func(r *inbox.Result) { r.There, r.Replaces = &inbox.There{Folder: "Bo/x"}, "Bo/x" }),
 		ready("preview/short", func(r *inbox.Result) { r.Candidates[0].Missing = 2 }),
-		ready("preview/again", func(r *inbox.Result) { r.Problem = "import: input/output error" }),
-		ready("preview/taken", func(r *inbox.Result) { r.Problem, r.Existing = "import: taken", "Bo/x" }),
+		ready("preview/again", func(r *inbox.Result) {
+			r.Problem = model.FolderProblem{Kind: model.ProblemImport, Text: "input/output error"}
+		}),
+		ready("preview/taken", func(r *inbox.Result) {
+			r.Problem, r.Existing = model.FolderProblem{Kind: model.ProblemImport, Text: "taken"}, "Bo/x"
+		}),
 		ready("bootleg/Live", func(r *inbox.Result) { r.Bootleg = true }),
 		ready("prepare/Fog", nil),
-		ready("preview/unnamed", func(r *inbox.Result) { r.Candidates, r.Problem = nil, "the tags name no album or no artist" }),
+		ready("preview/unnamed", func(r *inbox.Result) { r.Candidates, r.Problem = nil, model.FolderProblem{Kind: model.ProblemNameless} }),
 		ready("preview/unchecked", func(r *inbox.Result) { r.Damaged = nil }),
 		ready("preview/undone", func(r *inbox.Result) { r.Import = model.StateUndone }),
 		ready("preview/all", func(r *inbox.Result) {
@@ -94,7 +98,7 @@ func TestInboxAtOnce(t *testing.T) {
 // button.
 func TestInboxRowNoRawText(t *testing.T) {
 	// bare is a row without a release, as in bootleg.
-	bare := func(folder, problem string) inbox.Result {
+	bare := func(folder string, problem model.FolderProblem) inbox.Result {
 		return ready(folder, func(r *inbox.Result) {
 			r.Candidates, r.Problem, r.Bootleg = nil, problem, strings.HasPrefix(folder, "bootleg/")
 		})
@@ -104,14 +108,18 @@ func TestInboxRowNoRawText(t *testing.T) {
 		raw, says string // what the row holds
 		r         inbox.Result
 	}{
-		{"import: input/output error", tried, ready("preview/again", func(r *inbox.Result) { r.Problem = "import: input/output error" })},
-		{"import: taken", ">Ziel belegt</span>", ready("preview/taken", func(r *inbox.Result) { r.Problem, r.Existing = "import: taken", "Bo/x" })},
-		{"the tags name no album", problem, bare("preview/unnamed", "the tags name no album")},
-		{"import: no space", tried, bare("bootleg/Live", "import: no space")},
-		{"preview: no answer", tried, bare("preview/typed", "preview: no answer")},
+		{"import: input/output error", tried, ready("preview/again", func(r *inbox.Result) {
+			r.Problem = model.FolderProblem{Kind: model.ProblemImport, Text: "input/output error"}
+		})},
+		{"import: taken", ">Ziel belegt</span>", ready("preview/taken", func(r *inbox.Result) {
+			r.Problem, r.Existing = model.FolderProblem{Kind: model.ProblemImport, Text: "taken"}, "Bo/x"
+		})},
+		{"the tags name no album", problem, bare("preview/unnamed", model.FolderProblem{Kind: model.ProblemOther, Text: "the tags name no album"})},
+		{"import: no space", tried, bare("bootleg/Live", model.FolderProblem{Kind: model.ProblemImport, Text: "no space"})},
+		{"preview: no answer", tried, bare("preview/typed", model.FolderProblem{Kind: model.ProblemPreview, Text: "no answer"})},
 		// A pass left it, without a try.
 		{"this release is in the library already", ">doppelt</span>", ready("auto/there", func(r *inbox.Result) {
-			r.Problem, r.There = "this release is in the library already: Bo/x", &inbox.There{Folder: "Bo/x", Kind: inbox.ThereRelease}
+			r.Problem, r.There = model.FolderProblem{Kind: model.ProblemOther, Text: "this release is in the library already: Bo/x"}, &inbox.There{Folder: "Bo/x", Kind: inbox.ThereRelease}
 		})},
 	} {
 		var page strings.Builder

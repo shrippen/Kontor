@@ -1902,6 +1902,7 @@ pair.nothing: No file belongs to it.
 inbox.label.unpaired: Assignment no longer holds
 inbox.namesake: Another album of the same name is in this folder by now. Make a new preview and this one gets an addition.
 inbox.dropped: "Your request from before the restart was not carried out: the folder has changed since."
+inbox.left.there: These files stayed, the library has them already.
 inbox.left.out: These files stayed, you did not take them into the album.
 inbox.left.join: These files stayed, as you left them out or the library has them already.
 pair.bad.folder: Kontor cannot read the files of the folder.
