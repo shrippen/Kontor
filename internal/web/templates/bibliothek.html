@@ -34,7 +34,11 @@
     {{if not .Cards}}{{if or .Pick.Only .Query.Text .Query.Decade .Query.Quality .Query.Words}}{{template "empty" (list (t $l "wall.none") "/bibliothek" (t $l "wall.reset"))}}{{else}}{{template "empty" (list (t $l "stats.empty") "/eingang" (t $l "block.toinbox"))}}{{end}}
     {{else if .List}}
     <div class="table-wrap"><table class="table album-list"><thead><tr>{{if .Pick.Choose}}<th><span class="sr-only">{{t $l "pick.start"}}</span></th>{{end}}<th><span class="sr-only">{{t $l "wall.covers"}}</span></th><th>{{t $l "col.album"}}</th><th>{{t $l "col.artist"}}</th><th class="num">{{t $l "col.year"}}</th><th class="num">{{t $l "col.tracks"}}</th><th>{{t $l "wall.quality"}}</th><th>{{t $l "wall.words"}}</th></tr></thead><tbody>
-    {{range .Cards}}<tr{{if $.Data.Pick.Choose}} id="{{.Spot}}"{{end}}>{{if $.Data.Pick.Choose}}<td>{{template "pick-one" (list $l $.Data.Pick.Action .)}}</td>{{end}}<td><span class="cover-art is-row"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end}}</span></td><td><a data-item href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist}}</td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks}}</td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}
+    {{range .Cards}}<tr{{if $.Data.Pick.Choose}} id="{{.Spot}}"{{end}}>{{if $.Data.Pick.Choose}}<td>{{template "pick-one" (list $l $.Data.Pick.Action .)}}</td>{{end -}}
+      <td><span class="cover-art is-row"{{if .Color}} style="--c:{{css .Color}}"{{end}}>{{if .Color}}<img src="{{coverURL .Folder}}" alt="" loading="lazy" decoding="async">{{end -}}
+      </span></td><td><a data-item href="{{albumURL .Folder}}">{{.Title}}</a></td><td>{{.Artist -}}
+      </td><td class="num">{{if .Year}}{{.Year}}{{end}}</td><td class="num">{{.Tracks -}}
+      </td><td>{{t $l (print "value." .Quality)}}</td><td>{{t $l (print "value." .Words)}}</td></tr>{{end}}
     </tbody></table></div>
     {{else if .Pick.Choose}}
     <div class="cover-wall">{{range .Cards}}<div class="cover-cell" id="{{.Spot}}">{{template "wall-cover" (list $l .)}}<div class="btn-row">{{template "pick-one" (list $l $.Data.Pick.Action .)}}</div></div>{{end}}</div>

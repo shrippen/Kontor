@@ -16,4 +16,9 @@
 {{end}}{{end}}
 
 {{/* revision is one detail before and after: (language, model.Revision). */}}
-{{define "revision"}}{{$l := index . 0}}{{with index . 1}}{{$entry := eq .Tag "MUSICBRAINZ_ALBUMID"}}<p class="diff">{{t $l (print "revised.tag." .Tag)}}{{with .Tracks}} ({{t $l "revised.tracks"}} {{range $i, $n := first .}}{{if $i}}, {{end}}{{$n}}{{end}}{{with others .}} +{{num $l (len .)}}{{end}}){{end}}: {{if not .Now}}{{if not $entry}}{{.Is}} → {{end}}<ins>{{t $l "revised.gone"}}</ins>{{else}}{{if .Is}}{{.Is}} → {{end}}<ins>{{.Now}}</ins>{{end}}</p>{{if others .Tracks}}<details class="fold"><summary>{{t $l "revised.tracks.all" (num $l (len .Tracks))}}</summary><div class="body"><p class="sub">{{range $i, $n := .Tracks}}{{if $i}}, {{end}}{{$n}}{{end}}</p></div></details>{{end}}{{end}}{{end}}
+{{define "revision"}}{{$l := index . 0}}{{with index . 1}}{{$entry := eq .Tag "MUSICBRAINZ_ALBUMID" -}}
+  <p class="diff">{{t $l (print "revised.tag." .Tag)}}{{with .Tracks}} ({{t $l "revised.tracks"}} {{range $i, $n := first .}}{{if $i}}, {{end}}{{$n}}{{end}}{{with others .}} +{{num $l (len .)}}{{end}}){{end -}}
+  : {{if not .Now}}{{if not $entry}}{{.Is}} → {{end}}<ins>{{t $l "revised.gone"}}</ins>{{else}}{{if .Is}}{{.Is}} → {{end}}<ins>{{.Now}}</ins>{{end -}}
+  </p>{{if others .Tracks -}}
+  <details class="fold"><summary>{{t $l "revised.tracks.all" (num $l (len .Tracks))}}</summary><div class="body"><p
+  class="sub">{{range $i, $n := .Tracks}}{{if $i}}, {{end}}{{$n}}{{end}}</p></div></details>{{end}}{{end}}{{end}}
