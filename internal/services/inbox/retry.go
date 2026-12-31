@@ -104,6 +104,7 @@ func (s *Service) KeepRetries(journal jobs.Journal) error {
 		}
 		s.await(row.Key, p)
 	}
+	s.unparkAsked()
 	return nil
 }
 

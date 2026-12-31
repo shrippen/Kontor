@@ -179,3 +179,13 @@ func (s *Service) requeueOrder(plans []Plan, rows []int64) {
 		s.dropParked(seq)
 	}
 }
+
+// unparkAsked forgets at the start what a newer ask outdates: the program ended
+// between saving that and dropping the row.
+func (s *Service) unparkAsked() {
+	for _, row := range s.parked() {
+		if s.asksFor(row.Key) > 0 {
+			s.dropParked(row.Seq)
+		}
+	}
+}

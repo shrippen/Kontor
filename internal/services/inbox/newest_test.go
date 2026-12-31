@@ -203,3 +203,21 @@ func TestOrderRowsComeBackAsOne(t *testing.T) {
 		t.Error("an album is not ordered")
 	}
 }
+
+// The program ended between saving a newer click and dropping what waited for
+// the inbox: the start drops it, or it would run after the newer one.
+func TestStartDropsOutdatedRow(t *testing.T) {
+	w := parkWorld(t)
+	release := w.held(t)
+	defer release()
+	must(t, w.queue.Add(jobs.Job{Kind: askPreview, Key: parkedFog, Run: func(context.Context) error { return nil }}))
+	w.orders.begin([]Plan{{Folder: "preview/Gale", ID: 1}}, nil)
+	for _, folder := range []string{parkedFog, "preview/Gale", "preview/Hail"} {
+		w.park(askMove, folder, []byte(`{"lane":"bootleg"}`))
+	}
+
+	must(t, w.KeepRetries(repos.NewJobs(w.db)))
+	if n := w.waiting(t); n != 1 || !w.isParked("preview/Hail") {
+		t.Errorf("%d rows left, want that of Hail alone", n)
+	}
+}
