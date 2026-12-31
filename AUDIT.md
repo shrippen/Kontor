@@ -59,6 +59,8 @@ Behoben: #452. Mit eigener Schleife bleiben der Abgleich mit MusicBrainz (`libra
 - **Beleg:** `cmd/kontor/wire.go:196-275`, `cmd/kontor/wire.go:281`; Reihenfolge `cmd/kontor/wire.go:269-272`, `cmd/kontor/wirebooks.go:96`; Konzerte `cmd/kontor/wire.go:141` und `:391`, `cmd/kontor/wireoutside.go:153-162`, `cmd/kontor/queues.go:76`, `cmd/kontor/jobs.go:173`, `cmd/kontor/main.go:201`.
 
 ### 6. Der Eingang merkt sich den Zustand eines Ordners als englischen Satz.
+Behoben: #458
+
 - **Was ist:** Warum ein Ordner nicht weiterkommt, steht als Text in der Datenbank, etwa „a tag would be lost: Datei/Tag“. An Anfang oder genauem Wortlaut erkennt Kontor später, was los ist, und entscheidet danach, zum Beispiel ob es neu sucht.
 - **Was es kostet:** Wer einen dieser Sätze umformuliert, ändert das Verhalten. Schon gespeicherte Ordner werden dann nicht mehr erkannt. Der Compiler meldet nichts.
 - **Vorschlag:** Art, Datei und Zusatz in eigenen Feldern speichern und die vorhandenen Texte einmalig umwandeln. Der freie Text bleibt nur für unbekannte Fehler.
