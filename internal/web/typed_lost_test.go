@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"testing"
 
@@ -41,6 +42,22 @@ func TestTypingThenFilter(t *testing.T) {
 	awaited(t, asked)
 	b.eval(`window.old = true; document.querySelector("#filter a").click()`)
 	b.wait(`!window.old && ` + searchBox + `?.value === "alpha" && [...new URLSearchParams(location.search).keys()].length > 1`)
+	b.noErrors()
+}
+
+// The picked albums are shown without a search, so their link takes no text.
+func TestTypingThenPicked(t *testing.T) {
+	demand(t)
+	server, _ := wallSite(t, 8)
+	post(t, server, "/auswahl", url.Values{"album": {"A/000"}, "wie": {"dazu"}}, "same-origin")
+	asked, _ := holdFirst(t, server, searchFor("zzz"))
+	b := signedIn(t, server, "/bibliothek")
+	b.focusSearch()
+
+	b.typeText("zzz")
+	awaited(t, asked)
+	b.eval(`window.old = true; document.querySelector('#filter a[href*="nur="]').click()`)
+	b.wait(`!window.old && ` + foundNow + ` === "1 Alben"`)
 	b.noErrors()
 }
 

@@ -73,7 +73,7 @@
 
 // What leaves a list being typed in before the answer comes back to the text
 // as typed: a pick, a filter, and a link of the head such as that which starts
-// picking.
+// picking. Not data-untyped: it shows all that is picked, without a search.
 (function () {
   // carry readdresses the form of a pick, for another text than listed to the
   // top of its list; false for other forms.
@@ -109,7 +109,7 @@
       if (carry(event.target, box, listed())) left();
     }, { signal: window.pageSignal });
     view.addEventListener("click", (event) => {
-      const link = event.target.closest('[data-part="head"] a[href], #filter a[href]');
+      const link = event.target.closest('[data-part="head"] a[href], #filter a[href]:not([data-untyped])');
       if (link && readdress(link, form, box, listed())) left();
     }, { signal: window.pageSignal });
   }

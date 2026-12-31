@@ -5,7 +5,7 @@
 
 <div class="filter-layout">
   <aside class="filter-side facets" id="filter">
-    {{if .Pick.Count}}<div><ul class="filter-list"><li><a href="{{.Pick.OnlyAt}}"{{if .Pick.Only}} aria-current="true"{{end}}>{{t $l "pick.view"}}<small>{{num $l .Pick.Count}}</small></a></li></ul></div>{{end}}
+    {{if .Pick.Count}}<div><ul class="filter-list"><li><a data-untyped href="{{.Pick.OnlyAt}}"{{if .Pick.Only}} aria-current="true"{{end}}>{{t $l "pick.view"}}<small>{{num $l .Pick.Count}}</small></a></li></ul></div>{{end}}
     {{template "facets" (list $l "wall.decade" .Decades)}}
     {{template "facets" (list $l "wall.quality" .Qualities)}}
     {{template "facets" (list $l "wall.words" .Words)}}
