@@ -1,10 +1,14 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
+	"unicode"
 
 	"kontor/internal/model"
 	"kontor/internal/services/change"
@@ -12,7 +16,9 @@ import (
 )
 
 // What the API may change, with a token that may write: import exactly the
-// preview it was shown, and take a change back.
+// preview it was shown, take a change back, watch an artist and hide a
+// suggestion. The last two write no music, so like their buttons they work in
+// read-only mode too.
 //
 //	inbox ─► preview 7 ─► POST …/previews/7/confirm ─► queued, if 7 is still the
 //	                                                   newest and the folder as it was
@@ -193,4 +199,86 @@ func apiQueued(w http.ResponseWriter, err error) {
 	apiAnswer(w, http.StatusAccepted, struct {
 		Queued bool `json:"queued"`
 	}{true})
+}
+
+// readBody reads a small JSON body with these fields alone.
+func readBody(w http.ResponseWriter, r *http.Request, into any) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, formLimit))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(into); err != nil {
+		return false
+	}
+	// Nothing may follow.
+	_, err := decoder.Token()
+	return err == io.EOF
+}
+
+// apiName is a name as it is stored, without space around it; it answers a
+// wrong one itself. A browser sends a control character back changed ("c\nd"
+// as "c\r\nd"), so "show again" would miss the row.
+func apiName(w http.ResponseWriter, name string) (string, bool) {
+	name = strings.TrimSpace(name)
+	if strings.ContainsFunc(name, unicode.IsControl) {
+		apiError(w, http.StatusBadRequest, "name: no control characters")
+		return "", false
+	}
+	return name, true
+}
+
+// apiWatch is the button "watch" of a suggested artist:
+// {"id": "<MusicBrainz ID>", "name": "Bo"}. One watched already stays as it is.
+func (s *server) apiWatch(w http.ResponseWriter, r *http.Request) {
+	var asked struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	if !readBody(w, r, &asked) {
+		apiError(w, http.StatusBadRequest, `need a body such as {"id": "<MusicBrainz ID>", "name": "Bo"}`)
+		return
+	}
+	name, ok := apiName(w, asked.Name)
+	if !ok {
+		return
+	}
+	if err := s.Artists.Watch(model.WatchArtist, []model.Artist{{ID: asked.ID, Name: name}}); err != nil {
+		apiFail(w, err)
+		return
+	}
+	apiAnswer(w, http.StatusOK, apiWatched{Watched: true})
+}
+
+// apiHide is the button "hide" of a suggestion:
+// {"kind": "album", "id": "<release group ID>", "name": "Ann – Old Fog"}.
+// The name is what the page lists under "hidden".
+func (s *server) apiHide(w http.ResponseWriter, r *http.Request) {
+	var asked struct {
+		Kind model.HiddenKind `json:"kind"`
+		ID   string           `json:"id"`
+		Name string           `json:"name"`
+	}
+	if !readBody(w, r, &asked) {
+		apiError(w, http.StatusBadRequest, `need a body such as {"kind": "artist", "id": "<MusicBrainz ID>", "name": "Bo"}`)
+		return
+	}
+	name, ok := apiName(w, asked.Name)
+	if !ok {
+		return
+	}
+	if name == "" {
+		apiError(w, http.StatusBadRequest, "name: needed")
+		return
+	}
+	if err := s.Finds.Hide(model.Hidden{Kind: asked.Kind, ID: asked.ID, Name: name}); err != nil {
+		apiFail(w, err)
+		return
+	}
+	apiAnswer(w, http.StatusOK, apiHidden{Hidden: true})
+}
+
+type apiWatched struct {
+	Watched bool `json:"watched"`
+}
+
+type apiHidden struct {
+	Hidden bool `json:"hidden"`
 }

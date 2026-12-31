@@ -502,7 +502,7 @@ api.name: Name
 api.may: May
 api.may.read: read
 api.may.write: read and write
-api.write: May also store previews and take changes back
+api.write: May also store previews, take changes back, watch artists and hide suggestions
 api.made: Created
 api.new: Create token
 api.revoke: Revoke

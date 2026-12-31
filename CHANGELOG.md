@@ -9,6 +9,7 @@ Text ihres Releases auf Gitea und GitHub.
 
 #### New
 - Each page names the version of Kontor at its foot. It leads to a new page “About Kontor” with what is new, the source code, where to report bugs, and what Kontor builds on.
+- With a token that may write, the API can watch an artist and hide a suggestion.
 
 #### Fixed
 - Audiobooks: Kontor reads the subtitle other programs write into M4A/M4B files (`©st3`), and removes it when it writes or empties the subtitle.
@@ -36,6 +37,7 @@ Text ihres Releases auf Gitea und GitHub.
 
 #### Neu
 - Jede Seite nennt unten die Version von Kontor. Sie führt zur neuen Seite „Über Kontor“: was neu ist, Quelltext, wo man Fehler meldet und worauf Kontor aufbaut.
+- Mit einem Token, das schreiben darf, kann die API einen Künstler beobachten und einen Vorschlag ausblenden.
 
 #### Behoben
 - Hörbücher: Kontor liest den Untertitel, den andere Programme in M4A/M4B-Dateien schreiben (`©st3`), und entfernt ihn, wenn es den Untertitel schreibt oder leert.

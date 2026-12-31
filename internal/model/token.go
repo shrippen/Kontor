@@ -17,5 +17,5 @@ type TokenRight string
 
 const (
 	TokenReads  TokenRight = "read"  // and start a scan or a search
-	TokenWrites TokenRight = "write" // also store previews and take changes back
+	TokenWrites TokenRight = "write" // also store previews, take changes back, watch and hide
 )

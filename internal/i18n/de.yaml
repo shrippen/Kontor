@@ -503,7 +503,7 @@ api.made: Erzeugt
 api.may: Darf
 api.may.read: lesen
 api.may.write: lesen und schreiben
-api.write: Darf auch Vorschauen einlagern und Änderungen zurücknehmen
+api.write: Darf auch Vorschauen einlagern, Änderungen zurücknehmen, Künstler beobachten und Vorschläge ausblenden
 api.new: Token erzeugen
 api.revoke: Widerrufen
 api.none: Noch kein Token.
