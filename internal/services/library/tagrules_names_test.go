@@ -27,3 +27,31 @@ func TestTryTagsOtherName(t *testing.T) {
 		t.Errorf("%s, want %s", got, want)
 	}
 }
+
+// The tags are read once, and again after something was written: what is tried
+// in between asks for the same.
+func TestTryTagsKept(t *testing.T) {
+	w := newWorld(t)
+	put := func(folder string) {
+		t.Helper()
+		entry := model.Entry{Album: model.Album{Folder: folder}, Tracks: []model.TrackRow{{Name: "1.flac", Track: model.Track{Tags: model.Tags{"GENRE": {"Pop"}}}}}}
+		if err := w.albums.Put([]model.Entry{entry}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	beat := int64(1)
+	w.library.UseBeat(func() (int64, error) { return beat, nil })
+	carry := func(want int) {
+		t.Helper()
+		if found, err := w.library.TryTags("keep: [genre]"); err != nil || len(found) != 1 || found[0].Albums != want {
+			t.Errorf("%+v, %v, want %d albums", found, err, want)
+		}
+	}
+
+	put("Ann/Fog")
+	carry(1)
+	put("Ann/Sea") // unnoticed, as the beat is the same
+	carry(1)
+	beat++
+	carry(2)
+}

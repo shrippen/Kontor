@@ -1,7 +1,10 @@
 package web
 
 import (
+	"bytes"
+	"compress/gzip"
 	"html/template"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -71,6 +74,35 @@ func TestAssetsKept(t *testing.T) {
 		assets().ServeHTTP(w, httptest.NewRequest("GET", "/static/kontor.css"+query, nil))
 		if got := w.Header().Get("Cache-Control"); w.Code != http.StatusOK || got != want {
 			t.Errorf("%q: %d, %q", query, w.Code, got)
+		}
+	}
+}
+
+// Style sheets and scripts go out packed to who can read that, fonts as they are.
+func TestAssetsPacked(t *testing.T) {
+	for path, packs := range map[string]bool{"kante/shrippen.css": true, "swap.js": true, "kante/fonts/Rajdhani-600.woff2": false} {
+		plain, packed := httptest.NewRecorder(), httptest.NewRecorder()
+		assets().ServeHTTP(plain, httptest.NewRequest("GET", "/static/"+path, nil))
+		ask := httptest.NewRequest("GET", "/static/"+path, nil)
+		ask.Header.Set("Accept-Encoding", "gzip, br")
+		assets().ServeHTTP(packed, ask)
+
+		got := packed.Body.Bytes()
+		if packs {
+			if packed.Header().Get("Content-Encoding") != "gzip" || packed.Header().Get("Vary") != "Accept-Encoding" || len(got) > plain.Body.Len()/2 {
+				t.Errorf("%s: %v, %d of %d bytes", path, packed.Header(), len(got), plain.Body.Len())
+				continue
+			}
+			unpacked, err := gzip.NewReader(packed.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err = io.ReadAll(unpacked); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if plain.Header().Get("Content-Encoding") != "" || !bytes.Equal(got, plain.Body.Bytes()) || packed.Header().Get("Content-Type") != plain.Header().Get("Content-Type") {
+			t.Errorf("%s: another file or kind when packed: %q", path, packed.Header().Get("Content-Type"))
 		}
 	}
 }

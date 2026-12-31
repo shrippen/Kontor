@@ -169,3 +169,28 @@ func TestFoldersPaging(t *testing.T) {
 	has(t, server, page+"leere", `href="?seite=1&amp;zeige=leere">Weiter`)
 	has(t, server, page+"leere&seite=1", "Bare 200/", `href="?seite=0&amp;zeige=leere">Zurück<`)
 }
+
+// The tree of a large library is cut too; what stands out stays first, and the
+// headings count all.
+func TestFolderTreePaging(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	entries := []model.Entry{}
+	for i := range pageRows + 1 {
+		entries = append(entries, model.Entry{Album: model.Album{Folder: fmt.Sprintf("Artist %03d/Fog", i)}})
+	}
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	if err := albums.SetTree(map[string][]model.File{"Zoe": {}}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+
+	const page = "/wartung/ordner"
+	has(t, server, page, "Auffällig: 1", "Zoe/", "Ohne Befund: 201", "Artist 198/", `href="?seite=1">Weiter`)
+	has(t, server, page+"?seite=1", "Ohne Befund: 201", "Artist 200/", `href="?seite=0">Zurück<`)
+	if _, body := get(t, server, page, "de"); strings.Contains(body, "Artist 200/") {
+		t.Error("the first page lists all")
+	}
+}

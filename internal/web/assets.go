@@ -1,10 +1,16 @@
 package web
 
 import (
+	"bytes"
+	"compress/gzip"
 	"embed"
 	"io/fs"
 	"net/http"
+	"path"
 	"regexp"
+	"strings"
+	"sync"
+	"time"
 )
 
 //go:embed templates/*.html
@@ -36,6 +42,25 @@ func (f versionedFS) ReadFile(name string) ([]byte, error) {
 	return assetAddress.ReplaceAll(text, []byte(`="$1?`+versionKey+`=`+build()+`"`)), err
 }
 
+// packed are the style sheets and scripts, by name, a fifth of their size.
+// Fonts are packed already.
+var packed = sync.OnceValue(func() map[string][]byte {
+	out := map[string][]byte{}
+	fs.WalkDir(static, "static", func(name string, _ fs.DirEntry, _ error) error {
+		if ext := path.Ext(name); ext != ".css" && ext != ".js" {
+			return nil
+		}
+		text, _ := static.ReadFile(name)
+		var small bytes.Buffer
+		w, _ := gzip.NewWriterLevel(&small, gzip.BestCompression)
+		w.Write(text)
+		w.Close()
+		out["/"+name] = small.Bytes()
+		return nil
+	})
+	return out
+})
+
 // assets serves the scripts, style sheets and fonts.
 func assets() http.Handler {
 	files, _ := fs.Sub(static, "static")
@@ -50,6 +75,18 @@ func assets() http.Handler {
 			age = "no-cache" // a page of another version asks
 		}
 		w.Header().Set("Cache-Control", age)
-		serve.ServeHTTP(w, r)
+
+		small, ok := packed()[r.URL.Path]
+		if !ok {
+			serve.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Vary", "Accept-Encoding")
+		if !strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			serve.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Encoding", "gzip")
+		http.ServeContent(w, r, r.URL.Path, time.Time{}, bytes.NewReader(small))
 	})
 }

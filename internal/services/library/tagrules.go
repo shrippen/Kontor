@@ -6,7 +6,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 
+	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/settings"
 )
@@ -104,10 +106,44 @@ func (s *Service) TryTags(text string) ([]TagEffect, error) {
 	return out, s.carried(out)
 }
 
+// inTags keeps the tags the library carries until something is written.
+type inTags struct {
+	mu    sync.Mutex
+	known bool
+	at    int64 // the beat they were read at
+	list  []model.Carried
+}
+
+// carriedTags counts the tags of the library, kept until something is written:
+// each try of the rules asks for the same. The list is shared: who reads it must
+// not change it.
+func (s *Service) carriedTags() ([]model.Carried, error) {
+	if s.proposed.beat == nil {
+		return s.albums.Carried(plan.TagKey)
+	}
+	s.inTags.mu.Lock()
+	defer s.inTags.mu.Unlock()
+
+	// Asked before the reading: what is written meanwhile makes it old.
+	at, err := s.proposed.beat()
+	if err != nil {
+		return nil, err
+	}
+	if s.inTags.known && s.inTags.at == at {
+		return s.inTags.list, nil
+	}
+	list, err := s.albums.Carried(plan.TagKey)
+	if err != nil {
+		return nil, err
+	}
+	s.inTags.known, s.inTags.at, s.inTags.list = true, at, list
+	return list, nil
+}
+
 // carried counts the albums that have each tag, under any of its names, and
 // takes an example.
 func (s *Service) carried(effects []TagEffect) error {
-	tags, err := s.albums.Carried(plan.TagKey)
+	tags, err := s.carriedTags()
 	if err != nil {
 		return err
 	}
