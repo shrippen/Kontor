@@ -21,9 +21,6 @@ const (
 	FreeField               // let it be written again
 )
 
-// Kept returns the protected tags of an album.
-func (s *Service) Kept(folder string) ([]string, error) { return s.albums.Kept(folder) }
-
 // SetKept protects a tag of an album, or frees it.
 func (s *Service) SetKept(folder, tag string, guard Guard) error {
 	if _, err := s.albums.Entry(folder); err != nil {
