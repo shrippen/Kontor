@@ -6,7 +6,8 @@ import (
 )
 
 // What the page "Konzerte" shows (#378). It reads the database alone and starts
-// no search; the place of the owner is not part of it.
+// no search. The place of the owner is not sent, but venues and distances tell
+// roughly where it is, to whoever holds a token that reads.
 
 type apiConcerts struct {
 	apiList

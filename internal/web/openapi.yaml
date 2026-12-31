@@ -166,7 +166,8 @@ paths:
       description: >
         What the page "Konzerte" shows, of the watched and the most heard
         artists. Reading starts no search. Without a place in the settings
-        (on: false) the list is empty.
+        (on: false) the list is empty. The place itself is not sent, but venues
+        and distances tell roughly where it is: a token that reads learns that.
       parameters:
         - { $ref: "#/components/parameters/page" }
         - { $ref: "#/components/parameters/per_page" }
