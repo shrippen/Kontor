@@ -10,7 +10,7 @@
 {{if not (and .Differ (not .Waiting) .ReleaseID (not .Unfit))}}<form id="wahl" method="post" action="{{$guard}}"></form>{{end}}
 {{if .Waiting}}{{template "await" (list $l (t $l "compare.waiting") (compareURL .Album.Folder))}}
 {{else if .ReleaseID}}
-<p class="sub"><a href="https://musicbrainz.org/release/{{.ReleaseID}}" rel="noreferrer">{{t $l "compare.entry"}}</a> · {{t $l "watch.asked" (when $l .Asked)}}</p>
+<p class="sub"><a href="{{mbURL "release" .ReleaseID}}" rel="noreferrer">{{t $l "compare.entry"}}</a> · {{t $l "watch.asked" (when $l .Asked)}}</p>
 {{if .Unfit}}<p class="callout callout-warn">{{t $l "compare.unfit"}}</p>
 {{else}}
 {{if .Empty}}<p class="callout">{{t $l "compare.nothing"}}</p>{{end}}

@@ -11,7 +11,7 @@
   {{if .Search.Waiting}}{{template "await" (list $l (t $l "watch.waiting") "")}}{{end}}
   {{if .Search.Done}}{{if .Search.Found}}<div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l (print "watch.what." .What)}}</th><th>{{t $l "watch.comment"}}</th><th>{{t $l "watch.country"}}</th><th>{{t $l "inbox.action"}}</th></tr></thead>
-    <tbody>{{range .Search.Found}}<tr><td data-label="{{t $l (print "watch.what." $what)}}">{{if eq $what "artist"}}<a href="/kuenstler/{{.ID}}">{{.Name}}</a>{{else}}<a href="https://musicbrainz.org/{{$what}}/{{.ID}}" rel="noreferrer">{{.Name}}</a>{{end}}</td><td data-label="{{t $l "watch.comment"}}">{{.Comment}}</td><td data-label="{{t $l "watch.country"}}">{{.Country}}</td>
+    <tbody>{{range .Search.Found}}<tr><td data-label="{{t $l (print "watch.what." $what)}}">{{if eq $what "artist"}}<a href="/kuenstler/{{.ID}}">{{.Name}}</a>{{else}}<a href="{{mbURL (print $what) .ID}}" rel="noreferrer">{{.Name}}</a>{{end}}</td><td data-label="{{t $l "watch.comment"}}">{{.Comment}}</td><td data-label="{{t $l "watch.country"}}">{{.Country}}</td>
       <td data-label="{{t $l "inbox.action"}}"><form method="post" action="/kuenstler/beobachten"><input type="hidden" name="was" value="{{$what}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="name.{{.ID}}" value="{{.Name}}"><button class="btn btn-accent btn-sm">{{t $l "watch.start"}}</button></form></td></tr>{{end}}</tbody>
   </table></div>{{else}}<p class="sub">{{t $l "watch.nothing"}}</p>{{end}}{{end}}
   </div></section>

@@ -42,12 +42,6 @@ type apiMissingAlbum struct {
 	URL      string `json:"url"`
 }
 
-// Where MusicBrainz shows an artist and a release group.
-const (
-	artistPages = "https://musicbrainz.org/artist/"
-	groupPages  = "https://musicbrainz.org/release-group/"
-)
-
 func (s *server) apiDiscover(w http.ResponseWriter, _ *http.Request) {
 	found, err := s.Finds.Overview()
 	if err != nil {
@@ -73,7 +67,7 @@ func (s *server) apiSimilar(w http.ResponseWriter, r *http.Request) {
 	for _, f := range found.Artists {
 		url := ""
 		if f.Artist.ID != "" {
-			url = artistPages + f.Artist.ID
+			url = mbURL(mbArtist, f.Artist.ID)
 		}
 		out = append(out, apiSimilarArtist{ID: f.Artist.ID, Name: f.Artist.Name, Because: append([]string{}, f.Because...), URL: url})
 	}
@@ -90,7 +84,7 @@ func (s *server) apiMissing(w http.ResponseWriter, r *http.Request) {
 	var out []apiMissingAlbum
 	for _, a := range found.Albums {
 		out = append(out, apiMissingAlbum{Group: a.Group.ID, Title: a.Group.Title, Date: a.Group.FirstDate, ArtistID: a.ArtistID,
-			Artist: a.Artist, Rest: a.Rest, Download: string(a.Got), URL: groupPages + a.Group.ID})
+			Artist: a.Artist, Rest: a.Rest, Download: string(a.Got), URL: mbURL(mbGroup, a.Group.ID)})
 	}
 	apiPage(w, r, out)
 }

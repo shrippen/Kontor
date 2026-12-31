@@ -26,7 +26,7 @@
 
 <section aria-labelledby="alben"><h2 class="h-label" id="alben">{{t $l "discover.albums"}}</h2>
 {{if .Albums}}{{$can := .CanFetch}}<div class="cover-wall has-two-lines news-wall">{{range .Albums}}<div class="cover-cell" id="{{.Group.ID}}">
-  <a class="cover" href="https://musicbrainz.org/release-group/{{.Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<b>{{.Group.Title}}</b><small>{{.Artist}}</small><small>{{day $l .Group.FirstDate}}</small></a>
+  <a class="cover" href="{{mbURL "release-group" .Group.ID}}" rel="noreferrer">{{template "titled" (list "" "" .Group.Title)}}<b>{{.Group.Title}}</b><small>{{.Artist}}</small><small>{{day $l .Group.FirstDate}}</small></a>
   <p><a href="/kuenstler/{{.ArtistID}}?ansicht=fehlt">{{if .Rest}}{{t $l "discover.more" (num $l .Rest)}}{{else}}{{t $l "discover.artist"}}{{end}}<span class="sr-only"> {{.Artist}}</span></a></p>
   {{if .Got}}{{template "got" (list $l .Got)}}{{end}}<div class="btn-row">{{if and $can (or (not .Got) (eq .Got "failed")) -}}
     {{template "release-act" (list $l "btn-accent" "watch.fetch" .Group.Title (print "/kuenstler/" .ArtistID "/holen") (list "werk" .Group.ID) (list "ansicht" "fehlt")) -}}
