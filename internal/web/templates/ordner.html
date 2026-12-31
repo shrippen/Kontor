@@ -15,21 +15,22 @@
 {{else}}
 <nav class="path-blocks" aria-label="{{t $l "folders.folder"}}"><span><a href="/wartung/ordner">{{t $l "folders.top"}}</a></span>{{range .Crumbs}}<i>/</i><span><a href="{{folderURL .Folder}}">{{.Name}}</a></span>{{end}}</nav>
 {{if .Album}}<div class="btn-row"><a class="btn btn-outline btn-sm" href="{{albumURL .Folder}}">{{t $l "folders.album"}}</a></div>{{end}}
-{{if .Odd}}<section><h2 class="h-label">{{t $l "folders.odd" (num $l (len .Odd))}}</h2><div class="table-wrap"><table class="table cards-sm">
+{{if .Odd}}<section><h2 class="h-label">{{t $l "folders.odd" (num $l .Odds)}}</h2><div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "folders.folder"}}</th><th>{{t $l "folders.found"}}</th><th class="num">{{t $l "folders.albums"}}</th></tr></thead>
   <tbody>{{range .Odd}}<tr><td data-card="title" data-label="{{t $l "folders.folder"}}"><a href="{{folderURL .Folder}}">{{.Name}}/</a></td><td data-label="{{t $l "folders.found"}}">{{if .Empty}}<span class="pill" data-state="off">{{t $l "folders.isempty"}}</span>{{else if .Foreign}}<span class="pill" data-state="warn">{{t $l "folders.foreign"}}: {{num $l .Foreign}}</span>{{else}}<span class="pill" data-state="warn">{{t $l "folders.unread"}}</span>{{end}}</td><td class="num" data-card="key" data-label="{{t $l "folders.albums"}}">{{num $l .Albums}}</td></tr>{{end}}</tbody>
 </table></div></section>{{end}}
-{{if .Plain}}<section>{{if .Odd}}<h2 class="h-label">{{t $l "folders.plain" (num $l (len .Plain))}}</h2>{{end}}<div class="table-wrap"><table class="table cards-sm">
+{{if .Plain}}<section>{{if .Odds}}<h2 class="h-label">{{t $l "folders.plain" (num $l .Plains)}}</h2>{{end}}<div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "folders.folder"}}</th><th class="num">{{t $l "folders.albums"}}</th></tr></thead>
   <tbody>{{range .Plain}}<tr><td data-card="title" data-label="{{t $l "folders.folder"}}"><a href="{{folderURL .Folder}}">{{.Name}}/</a></td><td class="num" data-card="key" data-label="{{t $l "folders.albums"}}">{{num $l .Albums}}</td></tr>{{end}}</tbody>
 </table></div></section>{{end}}
+{{template "beside-pages" (list $l .Listed)}}
 {{if .Files}}<div class="table-wrap"><table class="table cards-sm">
   <thead><tr><th>{{t $l "folders.file"}}</th><th class="num">{{t $l "folders.size"}}</th>{{if $foreign}}<th>{{t $l "folders.found"}}</th>{{end}}</tr></thead>
   <tbody>{{range .Files}}<tr><td data-label="{{t $l "folders.file"}}">{{.Name}}</td><td class="num" data-label="{{t $l "folders.size"}}">{{size $l .Size}}</td>{{if $foreign}}<td data-label="{{t $l "folders.found"}}">{{if index $foreign .Name}}<span class="pill" data-state="warn">{{t $l "folders.isforeign"}}</span>{{else}}–{{end}}</td>{{end}}</tr>{{end}}</tbody>
 </table></div>{{end}}
 {{if .Unread}}<p class="sub">{{t $l "folders.unread.long"}}</p>{{else if or .Branches .Files}}{{else if .Known}}{{template "empty" (list (t $l "folders.isempty.long") "/wartung/ordner" (t $l "folders.top"))}}{{else}}{{template "unknown" $l}}{{end}}
 {{end}}
-{{template "beside-pages" (list $l .Listed)}}
+{{if .Show}}{{template "beside-pages" (list $l .Listed)}}{{end}}
 {{if eq .Show "fremde"}}{{template "know" (list $l (t $l "folders.foreign.about") (t $l "folders.foreign.hint") (t $l "folders.sub"))}}{{else}}{{template "know" (list $l (t $l "folders.about") (t $l "folders.sub"))}}{{end}}
 </div>
 {{end}}{{end}}
