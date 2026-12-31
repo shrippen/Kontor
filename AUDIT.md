@@ -16,6 +16,8 @@ Gezählt wie im letzten Audit. Zwei Prüfer haben je einen Bereich gelesen, manc
 ## Funde
 Auswahl (Eigentümer, 31.12.2026): alle 16. Plan und Stand: Issue #443.
 ### 1. Konzerte der meistgehörten Künstler hängen unbemerkt an „Entdecken“.
+Behoben: #446
+
 - **Was ist:** Die Seite „Konzerte“ sucht für beobachtete und für die 50 meistgehörten Künstler. Die Hörzahlen aus Navidrome liest aber nur der Lauf für „Entdecken“. Steht `discover: false`, läuft er nie. Dann fehlen die meistgehörten Künstler ganz, oder es gelten für immer die alten Zahlen. Die Seite für Konzerte läuft trotzdem weiter. Die Beispielkonfiguration deutet den Zusammenhang nur in einer Klammer an.
 - **Was es kostet:** Wer „Entdecken“ ausschaltet, bekommt weniger oder veraltete Konzerte, ohne Hinweis. Wer „Entdecken“ ändert, ändert ungewollt auch die Konzerte.
 - **Vorschlag:** Das Lesen der Hörzahlen wird ein eigener kleiner Schritt, den beide Läufe benutzen. Er läuft, sobald Navidrome eingerichtet ist und einer der beiden an ist.

@@ -54,8 +54,8 @@ func (s *Service) artists() ([]artist, error) {
 	return out, nil
 }
 
-// heard are the artists of the library played most, by the plays the search
-// for suggestions read from Navidrome.
+// heard are the artists of the library played most, by the plays last read
+// from Navidrome.
 func (s *Service) heard(counts func(id, name string) bool) ([]artist, error) {
 	plays, err := s.parts.Plays.Plays()
 	if err != nil || len(plays) == 0 {
