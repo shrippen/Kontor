@@ -74,6 +74,8 @@ Behoben: #447
 - **Beleg:** `internal/services/inbox/parked.go:28-30`, `:41-44` und Funktion `requeue`; `internal/services/inbox/retry.go` (`retries`, `journalOfRetries`); zweites Anlaufen `internal/services/inbox/restart.go:93-107`.
 
 ### 9. „Nach dem Formular weiter“ ist noch 19-mal ausgeschrieben.
+Behoben: #451
+
 - **Was ist:** Rest des alten Funds 15. „Bei einem Fehler melden, sonst zur Seite führen“ gibt es als gemeinsame Funktion, viele Stellen nutzen sie. 19 weitere schreiben denselben Block von Hand. Auch „bekannter Grund: auf der Seite erklären“ hat eine gemeinsame Funktion und daneben zwei eigene Fassungen.
 - **Was es kostet:** Jede Änderung an diesem Schritt trifft nur einen Teil der Formulare, und neue Seiten übernehmen die lange Form.
 - **Vorschlag:** Die 19 Stellen ersetzen. Von den beiden eigenen Fassungen passt die der Originale direkt; die der Buchdaten behandelt Fehler anders und braucht einen Parameter.
@@ -81,6 +83,8 @@ Behoben: #447
 - **Beleg:** gemeinsam `internal/web/artists.go:322` und `internal/web/bookfix.go:282`; von Hand zum Beispiel `internal/web/inbox.go:217`, `:235`, `:298`, `:311` und `:371`, `internal/web/pairing.go:90` und `:149`, `internal/web/revised.go:69` und `:77`, `internal/web/compare.go:99`, `internal/web/tokens.go:74`; eigene Fassungen `internal/web/originals.go:211`, `internal/web/bookdata.go:128`.
 
 ### 10. Namen von Formularfeldern und Adressen stehen teils als Konstante, teils als Text da.
+Behoben: #451
+
 - **Was ist:** Das Feld für die Nummer einer Änderung hat zwei Konstanten und wird meist trotzdem als Text geschrieben. Das Feld für den Ordner hat eine Konstante und steht daneben oft als Text. Das Bestätigungsfeld hat keine. Die Adresse des Eingangs steht 41-mal als Text. Auch die Vorsilbe „war.“ hat zwei Konstanten.
 - **Was es kostet:** Wer ein Feld oder eine Adresse umbenennt, muss nach Text suchen, und der Compiler meldet eine vergessene Stelle nicht.
 - **Vorschlag:** Je Begriff eine Konstante, die doppelten zusammenlegen, die Texte ersetzen.
