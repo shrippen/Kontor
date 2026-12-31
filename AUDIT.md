@@ -125,7 +125,7 @@ Behoben: #453
 - **Wartungshinweise:** dreimal derselbe Durchgang. `internal/checks/hints.go:63-83`, `internal/checks/sound.go:252-260`.
 
 ### 15. Vier Funktionen benutzt nur noch der Test.
-Behoben: #453
+Behoben: #453, außer dem Einlesen (`library.Scan`), das viele Tests anderer Pakete brauchen.
 
 - **Was ist:** Alben eines Ordners zählen, geschützte Felder lesen, die Bibliothek einlesen und eine Einzelvorschau planen haben je eine Funktion, die das Programm nicht mehr aufruft. Es benutzt jeweils eine andere. Außerdem liefert die Suche nach Neuem zwei Ergebnisse, die niemand liest.
 - **Was es kostet:** Wer den Code liest, hält sie für benutzt.
