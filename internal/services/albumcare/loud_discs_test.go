@@ -228,3 +228,23 @@ func TestLoudnessDiscsStopped(t *testing.T) {
 		})
 	}
 }
+
+// A library that goes before the last disc is read again leaves the album
+// written all the same.
+func TestLoudnessDiscsGoneUnread(t *testing.T) {
+	w := twoDiscs(t)
+	w.measured(t, "Ann/Fog/CD1")
+	at, written := w.folders[model.RootLibrary], 0
+	w.changes.OnApplied(func([]string) {
+		if written++; written == 2 {
+			if err := os.Rename(at, at+"-away"); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	w.loudWritten(t)
+	w.loudSettledMany(t)
+	if got := told(w.library.Many()); got != "1 of 1, ended" {
+		t.Errorf("told as %s", got)
+	}
+}

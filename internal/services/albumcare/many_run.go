@@ -334,7 +334,7 @@ func (s *Service) runAll(ctx context.Context, tasks []task) {
 		if one.begun == nil || !one.begun() {
 			continue
 		}
-		if err := one.do(); err == nil || ended == nil {
+		if err := one.do(); isWritten(err) || ended == nil {
 			m.count(one.folder, err)
 		}
 	}
@@ -366,10 +366,14 @@ func (m *many) fail(err error) {
 	m.now.Err = err.Error()
 }
 
+// isWritten says whether a task did its album: written but not read since is
+// written all the same.
+func isWritten(err error) bool { return err == nil || errors.Is(err, library.ErrUnread) }
+
 func (m *many) count(folder string, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err == nil || errors.Is(err, library.ErrUnread) {
+	if isWritten(err) {
 		m.now.Done++
 		m.left[folder]--
 		return
