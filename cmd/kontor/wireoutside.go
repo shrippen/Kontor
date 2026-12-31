@@ -22,14 +22,13 @@ import (
 	"kontor/internal/services/auth"
 	"kontor/internal/services/concerts"
 	"kontor/internal/services/discover"
+	"kontor/internal/services/fetch"
 	"kontor/internal/services/inbox"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/services/prepare"
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
-
-	"golang.org/x/time/rate"
 )
 
 // outsideServices are the services of model that the wiring set up, with the
@@ -77,6 +76,22 @@ func (a *app) noteBuiltIn() {
 	a.outside.use(model.ServiceDeezer, "")
 }
 
+// wireArtists wires the watched artists and the plugins that get their albums.
+func wireArtists(b *base, in *inbox.Service) (*fetch.Service, *watch.Service) {
+	set, outside := b.set, b.outside
+	supply := newFetch(b)
+	artists := newWatch(b.db, b.mb, in, supply, outside)
+	// An address without a login is shown on health, not left out.
+	switch client := newNavidrome(set); {
+	case client != nil:
+		artists.UseFavourites(client)
+		outside.use(model.ServiceNavidrome, set.Navidrome)
+	case set.Navidrome != "":
+		outside.useWrong(model.ServiceNavidrome)
+	}
+	return supply, artists
+}
+
 // newAuth wires the sign-in; it asks the provider nothing yet.
 func newAuth(d *sql.DB, set settings.OIDC) *auth.Service {
 	out := auth.New(repos.NewAuth(d))
@@ -120,12 +135,13 @@ func (a *app) noteKeys() {
 
 // wireDiscover wires what suggests music the library lacks, with a queue of
 // its own, as asking takes long. Switched off, it has nobody to ask.
-func (a *app) wireDiscover(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.Limiter, fm *lastfm.Client) {
+func (a *app) wireDiscover(b *base) {
+	d, mb, fm := b.db, b.mb, b.lastfm
 	a.searches = jobs.New()
 	parts := discover.Parts{Store: repos.NewDiscover(d), Watched: repos.NewWatched(d), Albums: repos.NewAlbums(d), Catalogue: mb, Queue: a.searches}
 	if a.set.Discover {
 		related := deezer.New(nil, version)
-		related.Pace(deezerPace) // the covers ask Deezer too
+		related.Pace(b.covers.DeezerPace()) // the covers ask Deezer too
 		a.outside.use(model.ServiceListenBrainz, "")
 		parts.Sources = []discover.Named{
 			{Name: model.ServiceListenBrainz, Source: listenbrainz.New(nil, version)},
@@ -143,15 +159,18 @@ func (a *app) wireDiscover(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.L
 	a.finds = discover.New(parts)
 }
 
-// wireFinds wires what looks outside for music and concerts the owner may want.
-func (a *app) wireFinds(d *sql.DB, mb *musicbrainz.Client, deezerPace *rate.Limiter, fm *lastfm.Client) {
-	a.wireDiscover(d, mb, deezerPace, fm)
-	a.wireConcerts(d, mb)
+// wireFinds wires what looks outside for music, concerts and volumes the owner
+// may want.
+func (a *app) wireFinds(b *base) {
+	a.wireDiscover(b)
+	a.wireConcerts(b)
+	a.wireVolumes(b)
 }
 
 // wireConcerts wires what finds concerts of artists (#378), with a queue of its
 // own. Without a place in the settings it asks nobody.
-func (a *app) wireConcerts(d *sql.DB, mb *musicbrainz.Client) {
+func (a *app) wireConcerts(b *base) {
+	d, mb := b.db, b.mb
 	a.concertAsks = jobs.New()
 	parts := concerts.Parts{Store: repos.NewConcerts(d), Watched: repos.NewWatched(d), Plays: repos.NewDiscover(d), ReadPlays: a.finds.ReadPlays,
 		Albums: repos.NewAlbums(d), MusicBrainz: mb, Where: a.set.Concerts, Queue: a.concertAsks}

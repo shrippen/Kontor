@@ -29,7 +29,8 @@ import (
 
 // wireChanges wires what alters the files of all libraries, and its history.
 // The first service is that of the music.
-func wireChanges(d *sql.DB, dir string, set settings.Settings, folders files.Folders, queue *jobs.Queue) (*change.Service, change.Libraries, *library.Refresh, *history.Service) {
+func wireChanges(b *base) (*change.Service, change.Libraries, *library.Refresh, *history.Service) {
+	d, set, folders := b.db, b.set, b.folders
 	mode := apply.Writable
 	if set.ReadOnly {
 		mode = apply.ReadOnly
@@ -43,8 +44,8 @@ func wireChanges(d *sql.DB, dir string, set settings.Settings, folders files.Fol
 	if refresh != nil {
 		changes.OnApplied(refresh.Changed)
 	}
-	libraries := newLibraries(d, dir, set, mode, changes)
-	return changes, libraries, refresh, history.New(libraries, log, queue)
+	libraries := newLibraries(b, mode, changes)
+	return changes, libraries, refresh, history.New(libraries, log, b.queue)
 }
 
 // newWriter wires what writes in the music folders; without rsync it refuses
@@ -63,7 +64,8 @@ func newWriter(folders files.Folders, mode apply.Mode) *apply.Writer {
 }
 
 // newFetch wires the service that gets albums through plugins.
-func newFetch(d *sql.DB, dir string, set settings.Settings, changes *change.Service, name fetch.Namer) *fetch.Service {
+func newFetch(b *base) *fetch.Service {
+	d, dir, set := b.db, b.dir, b.set
 	mode := fetch.Fetching
 	if set.ReadOnly {
 		mode = fetch.ReadOnly
@@ -75,7 +77,7 @@ func newFetch(d *sql.DB, dir string, set settings.Settings, changes *change.Serv
 	}
 	return fetch.New(fetch.Parts{
 		Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d), Matches: repos.NewMatches(d),
-		Changes: changes, Inbox: set.Folders(), Name: name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
+		Changes: b.changes, Inbox: set.Folders(), Name: b.rules.Paths.Name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
 		Secret: os.Getenv(secretEnv), Mode: mode, Keep: ownFolders(abs, set),
 	})
 }
@@ -126,15 +128,16 @@ func lyricsTasks(words *lyricsrv.Service) func(folder string, data []byte) func(
 
 // wireLyrics wires the lyrics of the music; they have a queue of their own,
 // as asking the sources takes long.
-func wireLyrics(d *sql.DB, set settings.Settings, folders files.Folders, client *lyrics.Client, changes *change.Service, queue, sweeps *jobs.Queue, outside *outsideServices) *lyricsrv.Service {
+func wireLyrics(b *base, queue, sweeps *jobs.Queue) *lyricsrv.Service {
+	set, client := b.set, b.songs
 	mode := lyricsrv.Writable
 	if set.ReadOnly {
 		mode = lyricsrv.ReadOnly
 	}
 	order := set.LyricsSources
 	if len(order) > 0 {
-		outside.use(model.ServiceLyrics, "")
+		b.outside.use(model.ServiceLyrics, "")
 	}
-	return lyricsrv.New(lyricsrv.Parts{Albums: repos.NewAlbums(d), Store: repos.NewLyrics(d), Changes: changes, Folders: folders,
+	return lyricsrv.New(lyricsrv.Parts{Albums: repos.NewAlbums(b.db), Store: repos.NewLyrics(b.db), Changes: b.changes, Folders: b.folders,
 		Queue: queue, Sweeps: sweeps, Songs: func() lyricsrv.Songs { return client.Start(order) }, Mode: mode})
 }
