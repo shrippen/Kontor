@@ -21,6 +21,7 @@ func moveSite(t *testing.T, mode writing) (*httptest.Server, *jobs.Queue) {
 	t.Helper()
 	d, folders := testkit.Database(t), testkit.Folders(t)
 	testkit.Audio(t, folders[model.RootLibrary]+"/Ann/Fog/01.flac", model.Tags{"ALBUM": {"Fog"}, "ALBUMARTIST": {"Ann"}, "TITLE": {"One"}})
+	testkit.Audio(t, folders[model.RootLibrary]+"/Ann/Tide/01.flac", model.Tags{"ALBUM": {"Tide"}, "ALBUMARTIST": {"ANN"}, "TITLE": {"Two"}})
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), folders, rules(t))
 	care := albumCareOf(t, d, lib, folders)
 	if _, err := lib.Scan(context.Background()); err != nil {
@@ -85,10 +86,13 @@ func TestRunningNotReadOnly(t *testing.T) {
 	if err := runs.Add(jobs.Job{Kind: "library.many.run", Run: wait}); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/album/Ann/Fog", "/bibliothek?auswahl=1", "/wartung?art=folder", "/wartung/regeln"} {
+	for path, form := range map[string]string{
+		"/album/Ann/Fog": "/umzug", "/bibliothek?auswahl=1": "/umzug", "/wartung?art=folder": "/umzug", "/wartung/regeln": "/umzug",
+		"/auswahl/tags": "/auswahl/tags", "/wartung/schreibweisen": "/wartung/schreibweisen",
+	} {
 		body := page(t, server, path)
-		if strings.Contains(body, "Nur-Lesen-Schalter ist an") || !strings.Contains(body, `action="/umzug"`) {
-			t.Errorf("%s: no move, or called read-only", path)
+		if strings.Contains(body, "Nur-Lesen-Schalter ist an") || !strings.Contains(body, `action="`+form+`"`) {
+			t.Errorf("%s: no form, or called read-only", path)
 		}
 	}
 }

@@ -49,7 +49,7 @@ func (s *server) manyFormPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data := manyFormData{Count: len(picked), Can: s.AlbumCare.CanBack(), Same: r.URL.Query().Has(sameKey)}
+	data := manyFormData{Count: len(picked), Can: s.AlbumCare.CanRun(), Same: r.URL.Query().Has(sameKey)}
 	data.ManyForm, err = s.AlbumCare.ManyForm()
 	data.Reading = errors.Is(err, library.ErrCounting)
 	if err != nil && !data.Reading {

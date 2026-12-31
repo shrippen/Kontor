@@ -29,6 +29,21 @@ func TestTypingThenStartPick(t *testing.T) {
 	b.noErrors()
 }
 
+// A filter clicked before the answer takes the text along too.
+func TestTypingThenFilter(t *testing.T) {
+	demand(t)
+	server, _ := wallSite(t, 8)
+	asked, _ := holdFirst(t, server, searchFor("alpha"))
+	b := signedIn(t, server, "/bibliothek")
+	b.focusSearch()
+
+	b.typeText("alpha")
+	awaited(t, asked)
+	b.eval(`window.old = true; document.querySelector("#filter a").click()`)
+	b.wait(`!window.old && ` + searchBox + `?.value === "alpha" && [...new URLSearchParams(location.search).keys()].length > 1`)
+	b.noErrors()
+}
+
 // What is typed before the script of a swapped in page has come is searched.
 func TestTypingBeforeScript(t *testing.T) {
 	demand(t)
