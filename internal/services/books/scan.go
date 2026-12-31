@@ -197,7 +197,7 @@ func identify(lib *shelf) error {
 	if err != nil {
 		return err
 	}
-	if is == repos.LibraryOther {
+	if is == repos.MarkOther {
 		return errOther
 	}
 	return nil

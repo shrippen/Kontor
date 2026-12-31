@@ -33,7 +33,7 @@ func Tags(abs string) (model.Tags, error) {
 		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
 	}
 	defer done()
-	tags, err := taglib.ReadTags(named)
+	tags, err := readTags(named)
 	if err != nil {
 		return nil, fmt.Errorf("read tags of %s: %w", abs, err)
 	}
@@ -168,7 +168,7 @@ func AsFound(folders files.Folders, place model.Place) (model.Folder, error) {
 		if special(abs, entry) {
 			return &OddError{File: filepath.ToSlash(rel)}
 		}
-		file, err := describe(rel, entry)
+		file, err := describe(libraryOf(dir, place), rel, abs, entry)
 		names = append(names, file)
 		return err
 	})
@@ -295,7 +295,7 @@ func here(dir string, place model.Place, list lister) (model.Folder, error) {
 		if entry.IsDir() || isTemp(entry) {
 			continue
 		}
-		file, err := describe(entry.Name(), entry)
+		file, err := describe(libraryOf(dir, place), entry.Name(), filepath.Join(dir, entry.Name()), entry)
 		if errors.Is(err, fs.ErrNotExist) {
 			return model.Folder{}, plain(entry.Name(), errGone)
 		}
@@ -410,7 +410,7 @@ func readTrack(abs string) (model.Track, error) {
 		return model.Track{}, fmt.Errorf("read tags: %w", err)
 	}
 	defer done()
-	tags, err := taglib.ReadTags(named)
+	tags, err := readTags(named)
 	if err != nil {
 		return model.Track{}, fmt.Errorf("read tags: %w", err)
 	}
@@ -436,10 +436,17 @@ func readTrack(abs string) (model.Track, error) {
 	}, nil
 }
 
-func describe(name string, entry fs.DirEntry) (model.File, error) {
+// describe names a file by size and time; for a link into library, "" for
+// none, those of the file behind it (see behind).
+func describe(library, name, abs string, entry fs.DirEntry) (model.File, error) {
 	info, err := entry.Info()
 	if err != nil {
 		return model.File{}, err
+	}
+	if library != "" && info.Mode()&fs.ModeSymlink != 0 {
+		if target, ok := behind(library, abs); ok {
+			info = target
+		}
 	}
 	return model.File{Name: name, Size: info.Size(), Changed: info.ModTime(), Touched: touched(info)}, nil
 }

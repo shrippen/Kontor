@@ -28,7 +28,7 @@ const hintsEach = 5
 // measured. Call it before the pages are served.
 func (s *Service) ProposeLoudness() { s.proposed.loudness = true }
 
-// UseBeat has the proposals kept; beat is another number after each write to
+// UseBeat has the proposals and the artists of the rules kept; beat is another number after each write to
 // the database. Call it before the pages are served.
 func (s *Service) UseBeat(beat func() (int64, error)) { s.proposed.beat = beat }
 

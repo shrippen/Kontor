@@ -73,8 +73,9 @@ const usage = `usage:
                                      list where it differs from the files
   kontor token                       list the tokens of the HTTP API
   kontor token new [--write] <name>  make one; it is shown this once. With
-                                     --write it may also import a preview and
-                                     take a change back
+                                     --write it may also import a preview, take
+                                     a change back, watch an artist and hide a
+                                     suggestion
   kontor token revoke <number>       end one
   kontor password                    set the password for the pages; signs
                                      everyone out`

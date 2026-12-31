@@ -41,6 +41,7 @@ type waitWorld struct {
 	log      *repos.Changes
 	matches  *repos.Matches
 	db       *sql.DB
+	onAsk    func(path string) // told of each request MusicBrainz answers
 	searches int
 	down     bool
 	busy     atomic.Bool       // every request is answered with 503
@@ -66,6 +67,9 @@ func newWait(t *testing.T, folders ...string) *waitWorld {
 			}
 			http.Error(out, "busy", http.StatusServiceUnavailable)
 			return
+		}
+		if w.onAsk != nil {
+			w.onAsk(in.URL.Path)
 		}
 		// The wider search by any artist is part of the search before it.
 		if strings.Contains(in.URL.Query().Get("query"), "AND tracks:") {

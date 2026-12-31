@@ -28,6 +28,14 @@ func disc(n, track string) string {
 // fogWorld holds one sure album, searched, and nothing of it in the library.
 func fogWorld(t *testing.T, folder string, adopt bool) *waitWorld {
 	t.Helper()
+	w := fogSearched(t, folder, adopt)
+	served(t, w.Service)
+	return w
+}
+
+// fogSearched is fogWorld with a queue nobody serves yet.
+func fogSearched(t *testing.T, folder string, adopt bool) *waitWorld {
+	t.Helper()
 	w := newWait(t)
 	w.answers = map[string]string{
 		"/release":            `{"releases":[{"id":"` + foggy + `","score":100,"title":"Fog","date":"2001","track-count":1,` + byAnn + `}]}`,
@@ -40,7 +48,6 @@ func fogWorld(t *testing.T, folder string, adopt bool) *waitWorld {
 		must(t, change.Libraries{model.MusicLibrary: w.changes}.Adopt(model.MusicLibrary))
 	}
 	must(t, w.Pass(context.Background(), quietNow(), OnlySearch))
-	served(t, w.Service)
 	// Searched before any preview, whose time has whole seconds.
 	row := w.row(t, folder)
 	row.Searched = time.Now().Add(-time.Minute)

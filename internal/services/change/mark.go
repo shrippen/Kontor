@@ -33,9 +33,9 @@ func (s *Service) identify() error {
 	switch {
 	case err != nil:
 		return err
-	case is == repos.LibraryOther:
+	case is == repos.MarkOther:
 		return s.other()
-	case is == repos.LibraryKnown:
+	case is == repos.MarkKnown:
 		return nil
 	}
 

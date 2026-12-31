@@ -150,15 +150,17 @@ func (r *Discover) Troubles() (map[model.OutsideService]model.SourceTrouble, err
 	return keyed(r.db, "SELECT source, trouble FROM discover_sources", nil, pair[model.OutsideService, model.SourceTrouble])
 }
 
-// Hide puts a suggestion aside for good.
+// Hide puts a suggestion aside for good. With an ID only kind and ID count:
+// the name may be written in several ways.
 func (r *Discover) Hide(h model.Hidden) error {
-	_, err := r.db.Exec("INSERT OR IGNORE INTO discover_hidden (kind, id, name) VALUES (?, ?, ?)", h.Kind, h.ID, h.Name)
+	_, err := r.db.Exec(`INSERT OR IGNORE INTO discover_hidden (kind, id, name) SELECT ?1, ?2, ?3
+		WHERE ?2 = '' OR NOT EXISTS (SELECT 1 FROM discover_hidden WHERE kind = ?1 AND id = ?2)`, h.Kind, h.ID, h.Name)
 	return err
 }
 
-// Show takes that back.
+// Show takes that back, all rows of an ID.
 func (r *Discover) Show(h model.Hidden) error {
-	_, err := r.db.Exec("DELETE FROM discover_hidden WHERE kind = ? AND id = ? AND name = ?", h.Kind, h.ID, h.Name)
+	_, err := r.db.Exec("DELETE FROM discover_hidden WHERE kind = ?1 AND id = ?2 AND (?2 <> '' OR name = ?3)", h.Kind, h.ID, h.Name)
 	return err
 }
 

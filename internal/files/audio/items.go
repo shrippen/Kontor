@@ -165,6 +165,12 @@ const freeBox = "free"
 // ffprobe, and so audiobookshelf, tells no namespaces apart. The items only
 // become empty boxes: writing the tags must follow.
 func DropTwins(path string, tags model.Tags) ([]string, error) {
+	return drop(path, func(item string) bool { return twin(item, tags) })
+}
+
+// drop empties the unwanted items of an M4A file and returns their names;
+// other formats have none.
+func drop(path string, unwanted func(item string) bool) ([]string, error) {
 	if !HasItems(path) {
 		return nil, nil
 	}
@@ -186,14 +192,14 @@ func DropTwins(path string, tags model.Tags) ([]string, error) {
 			return err
 		}
 		for name := range item {
-			if !twin(name, tags) {
+			if !unwanted(name) {
 				continue
 			}
-			at := start - int64(len(ownItem))
-			if head, err := src.at(at, len(ownItem)); err != nil || string(head) != ownItem {
+			at := start - int64(len(kind))
+			if head, err := src.at(at, len(kind)); err != nil || string(head) != kind {
 				return fmt.Errorf("this tag has a size of 64 bits, which no tag needs: %q", name)
 			}
-			if _, err := file.WriteAt([]byte(freeBox), at); err != nil {
+			if err := src.empty(file, kind, start, end); err != nil {
 				return err
 			}
 			dropped = append(dropped, name)
@@ -204,6 +210,22 @@ func DropTwins(path string, tags model.Tags) ([]string, error) {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 	return dropped, nil
+}
+
+// empty makes a box without content of the item kind, which lies from start to
+// end. Its values must go too, where they come first as in "©st3": TagLib takes
+// a box "free" with a value in it for a tag "free". An own item begins with
+// "mean", so it needs no more.
+func (s source) empty(file *os.File, kind string, start, end int64) error {
+	// free writes over the name of the box whose content begins at from.
+	free := func(from int64) error {
+		_, err := file.WriteAt([]byte(freeBox), from-int64(len(freeBox)))
+		return err
+	}
+	if err := free(start); err != nil || kind == ownItem {
+		return err
+	}
+	return s.boxes(start, end, func(_ string, from, _ int64) error { return free(from) })
 }
 
 // twin says whether an item has the name of one of the tags in another

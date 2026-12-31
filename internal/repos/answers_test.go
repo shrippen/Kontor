@@ -65,3 +65,32 @@ func TestAnsweredCancelled(t *testing.T) {
 		t.Errorf("kept: %v %v", ok, err)
 	}
 }
+
+// Another answer gives another stamp, also while one lies ahead, as after a
+// clock that ran fast.
+func TestAnswersStamp(t *testing.T) {
+	r := NewAnswers(testkit.Database(t))
+	now := time.Now()
+	set := func(request string, asked time.Time) {
+		t.Helper()
+		if err := r.Set("s", request, "a", asked); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stamp := func() Stamp {
+		t.Helper()
+		got, err := r.Stamp("s")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	set("ahead", now.Add(time.Hour))
+	set("other", now)
+	before := stamp()
+
+	set("other", now.Add(time.Second))
+	if after := stamp(); after == before {
+		t.Errorf("still %+v", after)
+	}
+}

@@ -170,11 +170,15 @@ func retagged(release model.Release, rel *musicbrainz.Release) model.Release {
 //	script:   the English one, if that name is in another script
 //	en:       also for a Latin name, its English primary artist name
 func choose(release model.Release, rel *musicbrainz.Release, rules settings.ArtistLanguage) map[string]model.ArtistChoice {
-	out := map[string]model.ArtistChoice{}
 	if json.Unmarshal(release.Source, rel) != nil {
-		return out
+		return map[string]model.ArtistChoice{}
 	}
-	countries := countriesOf(release.Source)
+	return pick(rel, countriesOf(release.Source), rules)
+}
+
+// pick is choose for an answer that is read already.
+func pick(rel *musicbrainz.Release, countries map[string]string, rules settings.ArtistLanguage) map[string]model.ArtistChoice {
+	out := map[string]model.ArtistChoice{}
 	collect := func(credits []musicbrainz.ArtistCredit) {
 		for i, script := range musicbrainz.ArtistsEnNames(credits) {
 			artist := credits[i].Artist
@@ -194,6 +198,42 @@ func choose(release model.Release, rel *musicbrainz.Release, rules settings.Arti
 	}
 	collect(rel.Artists)
 	eachTrack(rel, func(track *musicbrainz.Track) { collect(track.Artists) })
+	return out
+}
+
+// ArtistNamings are the credited artists of a release that some rule writes
+// otherwise than MusicBrainz leads; none without the service's answer. It reads
+// the answer once, so that any rules can be applied later (NamedBy).
+func ArtistNamings(release model.Release) []model.ArtistNaming {
+	var rel musicbrainz.Release
+	if json.Unmarshal(release.Source, &rel) != nil {
+		return nil
+	}
+	countries := countriesOf(release.Source)
+	every := func(names model.ArtistNames) map[string]model.ArtistChoice {
+		return pick(&rel, countries, settings.ArtistLanguage{Default: names, Unknown: names})
+	}
+
+	var out []model.ArtistNaming
+	english := every(model.NamesEnglish)
+	for id, script := range every(model.NamesScript) {
+		one := model.ArtistNaming{ID: id, Name: script.Name, Country: script.Country, Script: script.Named, English: english[id].Named}
+		if one.Script != one.Name || one.English != one.Name {
+			out = append(out, one)
+		}
+	}
+	return out
+}
+
+// NamedBy is what choose says of an artist under these rules.
+func NamedBy(one model.ArtistNaming, rules settings.ArtistLanguage) model.ArtistChoice {
+	out := model.ArtistChoice{Name: one.Name, Named: one.Name, Country: one.Country, Rule: ruleFor(rules, one.Country)}
+	switch out.Rule {
+	case model.NamesScript:
+		out.Named = one.Script
+	case model.NamesEnglish:
+		out.Named = one.English
+	}
 	return out
 }
 

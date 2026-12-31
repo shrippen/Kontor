@@ -361,6 +361,11 @@ func (s *Service) takeIn(book Arrival, id int64) error {
 	if err := s.shelves[book.Library].Changes.Apply(id); err != nil {
 		return &storeError{error: err, plan: id}
 	}
+	return s.entered(book)
+}
+
+// entered takes a book that is in the library off the list.
+func (s *Service) entered(book Arrival) error {
 	if err := s.keepTaken(book.WaitingBook); err != nil {
 		return err
 	}
