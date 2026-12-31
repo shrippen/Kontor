@@ -41,6 +41,8 @@ Behoben: #447
 - **Beleg:** `internal/web/static/quick.js:64`, `internal/web/static/player.js:311` und `:393`, `internal/web/static/typing.js:121` und `:156`; gemeinsam `internal/web/static/live.js:11-20`.
 
 ### 4. „Einen fremden Dienst der Reihe nach fragen“ ist sechsmal gebaut.
+Behoben: #452
+
 - **Was ist:** Einen nach dem anderen fragen, nach mehreren Fehlschlägen hintereinander aufhören, Fehlschläge später wiederholen: Das steht je eigens in Entdecken, Konzerten, Hörbuchreihen, Beobachten, beim Abgleich mit MusicBrainz und im Eingang. Entdecken und Konzerte haben auch die Auswahl der Fälligen fast wortgleich. Sie weichen schon voneinander ab: Antwortet eine Quelle und scheitert danach nur die letzte Frage, gilt sie bei Entdecken als in Ordnung, bei Konzerten als gestört.
 - **Was es kostet:** Jede neue Quelle bringt eine weitere Kopie. Eine Verbesserung bei Störungen muss an sechs Stellen geschehen.
 - **Vorschlag:** Ein gemeinsamer Baustein für Auswahl, Schleife und Abbruch. Zuerst ziehen Entdecken und Konzerte um, die anderen nur, wo es ohne Verrenkung passt. Vorher entscheiden, wann eine Quelle als gestört gilt.
