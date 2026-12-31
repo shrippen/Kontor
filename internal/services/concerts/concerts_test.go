@@ -89,7 +89,7 @@ func collection(t *testing.T, n, heard int) world {
 		t.Fatal(err)
 	}
 
-	lat, lon := settings.Degrees(10), settings.Degrees(10)
+	lat, lon := 10.0, 10.0
 	w := world{store: repos.NewConcerts(d), watched: repos.NewWatched(d), mb: &events{}, tm: &tickets{}}
 	w.Service = New(Parts{Store: w.store, Watched: w.watched, Plays: plays, Albums: albums, MusicBrainz: w.mb, Tickets: w.tm,
 		Where: &settings.Concerts{Latitude: &lat, Longitude: &lon}, Queue: jobs.New()})

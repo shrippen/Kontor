@@ -51,3 +51,27 @@ func TestConcertsRefused(t *testing.T) {
 		}
 	}
 }
+
+// The log gets what Load returns, so a section of the wrong shape is not quoted.
+func TestConcertsNotQuoted(t *testing.T) {
+	for _, more := range []string{
+		`"51.2345,7.6543"`, "51.234567 7.654321", "[51.2345, 7.6543]", "{51.2345: 7.6543}",
+		"{latitude: 1, longitude: 2, at51.2345: 7.6543}", "{latitude: 1, longitude: 2, radius_km: 51.2345 km}",
+		"{latitude: 1, latitude: 51.2345, longitude: 2}",
+	} {
+		dir := t.TempDir()
+		text := "inbox: /m/inbox\nlibrary: /m/library\ntrash: /m/trash\nconcerts: " + more + "\n"
+		if err := os.WriteFile(filepath.Join(dir, FileName), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Load(dir)
+		if err == nil {
+			t.Error(more, "taken")
+			continue
+		}
+		said := strings.ReplaceAll(err.Error(), dir, "")
+		if !strings.Contains(said, "line 4: concerts") || strings.Contains(said, "234") || strings.Contains(said, "654") {
+			t.Errorf("%s: %s", more, said)
+		}
+	}
+}

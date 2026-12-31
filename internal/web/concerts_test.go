@@ -41,7 +41,7 @@ func concertWorld(t *testing.T) (*httptest.Server, *repos.Concerts, *sql.DB) {
 	if err := repos.NewWatched(d).Add(model.Watched{ID: annID, Name: "Ann <b>", Kind: model.WatchArtist}); err != nil {
 		t.Fatal(err)
 	}
-	lat, lon := settings.Degrees(10), settings.Degrees(10)
+	lat, lon := 10.0, 10.0
 	concertsAt[d] = concerts.New(concerts.Parts{Store: repos.NewConcerts(d), Watched: repos.NewWatched(d), Plays: repos.NewDiscover(d),
 		Albums: repos.NewAlbums(d), MusicBrainz: silentEvents{}, Where: &settings.Concerts{Latitude: &lat, Longitude: &lon}, Queue: runQueue(t)})
 	t.Cleanup(func() { delete(concertsAt, d) })

@@ -59,7 +59,7 @@ var neverShown = map[string]string{
 	"settings.errProxy":                   "start",
 	"settings.Proxy.UnmarshalText":        "start",
 	"settings.ErrOutdated":                "the page of the rules says rules.edited (errors.Is)",
-	"settings.Degrees.UnmarshalYAML":      "start",
+	"settings.Concerts.UnmarshalYAML":     "start",
 	"settings.Concerts.check":             "start",
 
 	// The database: copies are made in the log, restored by command.
