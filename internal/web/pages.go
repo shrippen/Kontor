@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"log/slog"
 	"maps"
+	"math"
 	"net/http"
 	"net/url"
 	"path"
@@ -30,6 +31,10 @@ const pageSize = 96
 
 // spineGap is added to each album's tracks, so a single is still a spine.
 const spineGap = 6
+
+// narrowShare is the share of a board, in percent, below which a spine has the
+// width of its floor in kontor.css: 0.5 % is 5 px on a desk.
+const narrowShare = 0.5
 
 // Tints colour the spines of the shelf; "cover" takes each cover's colour.
 var tints = map[string]map[string]string{
@@ -167,14 +172,28 @@ func boards(cards []model.Card, tint string) []board {
 	for _, d := range decades {
 		var spines strings.Builder
 		for _, c := range byDecade[d] {
-			width := float64(c.Tracks+spineGap) / float64(widest) * 100
-			fmt.Fprintf(&spines, `<a href="%s" tabindex="-1" title="%s" style="--c:%s;--w:%.3f%%;--h:%d%%"></a>`,
-				html.EscapeString(albumPath(c.Folder)), html.EscapeString(c.Artist+" – "+c.Title),
-				html.EscapeString(spineColor(c, tint)), width, spineHeight(c.Folder))
+			writeSpine(&spines, c, tint, float64(c.Tracks+spineGap)/float64(widest)*100)
 		}
 		out = append(out, board{Decade: d, Count: len(byDecade[d]), Spines: template.HTML(spines.String())})
 	}
 	return out
+}
+
+// writeSpine writes one album of a board, as short as it can be: there are
+// thousands. A narrow one names no width, and one without a colour none.
+//
+//	<a href="/album/Ann/Sea" tabindex="-1" title="Ann – Sea" style="--c:#a0522d;--w:1.234%;--h:.83"></a>
+func writeSpine(out *strings.Builder, c model.Card, tint string, share float64) {
+	fmt.Fprintf(out, `<a href="%s" tabindex="-1" title="%s" style="`,
+		html.EscapeString(albumPath(c.Folder)), html.EscapeString(c.Artist+" – "+c.Title))
+	if colour := spineColor(c, tint); colour != noCover {
+		fmt.Fprintf(out, "--c:%s;", html.EscapeString(colour))
+	}
+	// Cut, not rounded: a full board must not add up to more than itself and wrap.
+	if share >= narrowShare {
+		fmt.Fprintf(out, "--w:%.3f%%;", math.Floor(share*1000)/1000)
+	}
+	fmt.Fprintf(out, `--h:%.2f"></a>`, float64(spineHeight(c.Folder))/100)
 }
 
 func spineColor(c model.Card, tint string) string {

@@ -18,7 +18,7 @@
   {{range .Boards}}
   <div class="shelf-board">
     <a href="/bibliothek?jahrzehnt={{.Decade}}&amp;sortierung=year" aria-label="{{if eq .Count 1}}{{t $l "shelf.decade.one" (decade $l .Decade)}}{{else}}{{t $l "shelf.decade" (decade $l .Decade) (num $l .Count)}}{{end}}">{{decade $l .Decade}}</a>
-    <div class="spines" aria-hidden="true">{{.Spines}}</div>
+    <div class="spines" aria-hidden="true" style="--n:{{.Count}}">{{.Spines}}</div>
     <span class="num">{{num $l .Count}}</span>
   </div>
   {{end}}

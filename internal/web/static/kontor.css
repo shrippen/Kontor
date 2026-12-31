@@ -9,6 +9,22 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 .hero-album{margin:-1.6rem calc(50% - 50vw) 1.6rem}
 .shelf,.shelf-recent{margin-top:1.8rem}
 .shelf-recent>.strip-covers{margin-top:.8rem}
+/* A board per decade. What does not fit goes on to further boards below, each
+   line on a floor of its own, so every spine stays wide enough to hit:
+     1970  ▌▌▐▌▌▌▐▌▌▌ 915
+           ▔▔▔▔▔▔▔▔▔▔▔
+           ▌▐▌▌▌
+           ▔▔▔▔▔▔▔▔▔▔▔
+   --n albums of a board give its height while it is far off and not drawn. */
+.shelf-board{align-items:start}
+.shelf-board>:is(a,.num){display:flex;align-items:flex-end;height:3.5rem}
+.shelf-board>.num{justify-content:flex-end}
+.shelf-board>.spines{--floor:5px;--row:calc(3.5rem - var(--floor));--pitch:calc(var(--row) + 8px);flex-wrap:wrap;align-content:flex-start;row-gap:8px;height:auto;padding-bottom:var(--floor);border:0;
+background:repeating-linear-gradient(transparent 0 var(--row),var(--bg2) 0 calc(var(--row) + var(--floor)),transparent 0 var(--pitch));content-visibility:auto;contain-intrinsic-height:auto max(3.5rem,calc(var(--n) * .32px))}
+.shelf-board>.spines>a{width:var(--w,5px);min-width:5px;height:calc(var(--row) * var(--h));max-height:none;margin-top:calc(var(--row) * (1 - var(--h)))}
+/* Kante's two inner shadows would darken a narrow spine all over: one edge parts it. */
+.shelf-board>.spines>a:not([style*="--w"]){box-shadow:inset -1px 0 0 var(--scrim)}
+@media(max-width:640px){.shelf-board>.spines{contain-intrinsic-height:auto max(3.5rem,calc(var(--n) * 1.2px))}}
 .next-tiles+.empty{margin-top:1.8rem}
 .next-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin-top:1.2rem}
 /* The head with the button is empty beside the filters and takes no room. */

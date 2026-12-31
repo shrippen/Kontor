@@ -72,7 +72,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 
 | Ansicht | Inhalt |
 |---|---|
-| **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal |
+| **Regal** | Start: drei Kacheln mit den Zahlen des Menüs und je einem Satz, zuletzt eingelagert (Musik und Hörbücher nach Zeit), Sammlung als Regal (ein Rücken mindestens 5 px; was nicht auf das Brett eines Jahrzehnts passt, läuft auf Brettern darunter weiter) |
 | **Musik** | Coverwand oder Liste mit kleinem Cover, Filter mit Anzahl, Suche beim Tippen, Sortieren sofort, Auswahl mit Sammelaktionen und eigener Ansicht „Ausgewählt“ |
 | **Album** | „Album abspielen“ im Kopf, je Titel ein Abspielknopf; Titel (Künstler nur bei Samplern, bei mehreren CDs eine Überschrift je CD) · Lyrics (Zeilen mit Zeiten, ein Klick spielt ab dort, die laufende ist markiert) · Tags (gemeinsame einmal, abweichende je Titel) · Dateien · Verlauf; „Tags ändern“ im Kopf |
 | **Tags ändern** | Ganzes Album, darunter eine Zeile je Titel. Vorschau: was bei allen gleich ist, einmal; der Rest je Titel |
