@@ -48,7 +48,8 @@ type entryData struct {
 	FormURL string
 	Entered string // the ID MusicBrainz led back with, or ""
 	Places  []placeRow
-	Tracks  int // of the files
+	Tracks  int  // of the files
+	Writes  bool // albums can be stored now
 }
 
 // entryStep is a step of the way to an entry.
@@ -122,7 +123,7 @@ func (s *server) entryPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := entryData{Page: page, Kinds: waiting.Kinds, Formats: waiting.Formats, FormURL: waiting.FormURL, Entered: waiting.Entered(r.URL.Query()),
-		Places: placesOf(page.Sources), Tracks: tracksOf(page.Draft)}
+		Places: placesOf(page.Sources), Tracks: tracksOf(page.Draft), Writes: s.Inbox.Writes()}
 	for _, kind := range waiting.Secondary {
 		data.Boxes = append(data.Boxes, kindBox{Kind: kind, On: slices.Contains(page.Secondary, kind)})
 	}

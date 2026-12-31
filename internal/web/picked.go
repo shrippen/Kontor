@@ -45,6 +45,7 @@ type wallPick struct {
 	Start   string // address that shows the buttons, or hides them
 	OnlyAt  string // address that lists the picked alone, or all again
 	Loud    bool   // loudness can be recomputed now
+	Move    bool   // albums can be moved now
 }
 
 // wallQuery reads the filters of the wall from its address.

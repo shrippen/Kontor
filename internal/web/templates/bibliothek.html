@@ -62,7 +62,7 @@
   <a class="btn btn-outline btn-sm" href="/auswahl/liedtexte">{{t $l "lyrics.search"}}</a>
   <a class="btn btn-outline btn-sm" href="/wartung/liedtexte?auswahl=1">{{t $l "lyrics.plain.title"}}</a>
   {{if .Pick.Loud}}<form method="post" action="/wartung/lautheit"><button class="btn btn-outline btn-sm" name="auswahl" value="1">{{t $l "loud.album"}}</button></form>{{end}}
-  <form method="post" action="/umzug"><button class="btn btn-outline btn-sm" name="wahl" value="1">{{t $l "move.title"}}</button></form>
+  {{if .Pick.Move}}<form method="post" action="/umzug"><button class="btn btn-outline btn-sm" name="wahl" value="1">{{t $l "move.title"}}</button></form>{{end}}
   <a class="btn btn-outline btn-sm" href="{{.Pick.OnlyAt}}">{{if .Pick.Only}}{{t $l "pick.all"}}{{else}}{{t $l "pick.only"}}{{end}}</a>
   <form method="post" action="{{.Pick.Action}}"><button class="btn btn-quiet btn-sm" name="leeren" value="1">{{t $l "pick.clear"}}</button></form></div>{{end}}
 {{if and .Pick.Picking .Found (not .Pick.Only)}}<form class="btn-row" method="post" action="{{.Pick.Action}}"><button class="btn btn-outline btn-sm" name="alle" value="dazu">{{many $l "pick.found" .Found}}</button><button class="btn btn-quiet btn-sm" name="alle" value="weg">{{many $l "pick.unfound" .Found}}</button></form>{{end}}{{end}}{{end}}

@@ -3,7 +3,7 @@
 <div class="page-head"><div><h1 class="page-title">{{t $l "many.title"}}</h1>
 <p class="sub"><a href="/bibliothek">{{t $l "nav.library"}}</a> · <a href="/verlauf">{{t $l "nav.history"}}</a></p></div></div>
 <div class="stack">
-{{if and .Unfinished.Waiting (ne .Stage "planning") (ne .Stage "running")}}{{template "move-rest" (list $l .Unfinished (and (eq .Stage "planned") (eq .Purpose "move")))}}{{end}}
+{{if and .Unfinished.Waiting (ne .Stage "planning") (ne .Stage "running")}}{{template "move-rest" (list $l .Unfinished (and (eq .Stage "planned") (eq .Purpose "move")) .Can)}}{{end}}
 {{if and .HalfBack (ne .Stage "planning") (ne .Stage "running")}}<section class="callout callout-warn" role="status">
   <p>{{many $l "many.back.rest" .Rest}}</p>
   <form method="post" action="/durchgang/zurueck"><input type="hidden" name="durchgang" value="{{.HalfBack}}"><button class="btn btn-outline btn-sm">{{t $l "many.back.go"}}</button></form>
@@ -65,13 +65,13 @@
 {{/* left-out is an album a preview or a run left as it is: (language, skip). */}}
 {{define "left-out"}}{{$l := index . 0}}{{with index . 1}}<li><a href="{{albumURL .Folder}}">{{.Folder}}</a>: {{t $l (print "many.why." .Why)}}{{with .Other}} <code>{{.}}</code>{{end}}{{with .Err}}{{template "problem-lines" (list $l (plainErr $l .))}}{{end}}</li>{{end}}{{end}}
 
-{{/* move-rest says what a stopped move has left: (language, unfinished, a new preview would drop it). */}}
-{{define "move-rest"}}{{$l := index . 0}}{{$dropped := index . 2}}{{with index . 1}}<section class="callout callout-warn" role="status">
+{{/* move-rest says what a stopped move has left: (language, unfinished, a new preview would drop it, it can go on). */}}
+{{define "move-rest"}}{{$l := index . 0}}{{$dropped := index . 2}}{{$can := index . 3}}{{with index . 1}}<section class="callout callout-warn" role="status">
   <p>{{many $l "move.rest" .Waiting}}{{with .Done}} {{many $l "move.rest.done" .}}{{end}}</p>
   {{with .Skipped}}<details class="fold"><summary>{{t $l "care.fix.skipped" (num $l (len .))}}</summary><ul class="reasons">{{range .}}{{template "left-out" (list $l .)}}{{end}}</ul></details>{{end}}
   {{if $dropped}}<p>{{t $l "move.rest.dropped"}}</p>{{end}}
-  <div class="btn-row"><form method="post" action="/umzug/weiter"><button class="btn btn-outline btn-sm">{{t $l "move.continue"}}</button></form>
-  <form method="post" action="/umzug/verwerfen"><button class="btn btn-quiet btn-sm">{{t $l "move.drop"}}</button></form></div>
+  {{if $can}}<div class="btn-row"><form method="post" action="/umzug/weiter"><button class="btn btn-outline btn-sm">{{t $l "move.continue"}}</button></form>
+  <form method="post" action="/umzug/verwerfen"><button class="btn btn-quiet btn-sm">{{t $l "move.drop"}}</button></form></div>{{else}}<p>{{t $l "edit.off"}}</p>{{end}}
 </section>{{end}}{{end}}
 
 {{/* move-preview is every album old and new with what comes along: (language, data). */}}
