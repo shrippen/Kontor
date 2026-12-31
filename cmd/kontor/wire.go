@@ -6,10 +6,6 @@ package main
 import (
 	"database/sql"
 	"fmt"
-	"kontor/internal/services/concerts"
-	"kontor/internal/services/discover"
-	"kontor/internal/services/volumes"
-	"kontor/internal/services/watch"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -126,21 +122,9 @@ type app struct {
 	trashLooks *jobs.Queue
 	// measures recomputes the loudness of albums (Z-04); it only reads.
 	measures *jobs.Queue
-	// follows takes the owner's requests about those watched.
-	follows *jobs.Queue
 	bookQueues
-	due      map[string]chan struct{} // has a library of them read again
-	artists  *watch.Service
-	finds    *discover.Service
-	concerts *concerts.Service
-	// concertAsks asks for concerts; it only reads, also while read-only.
-	concertAsks *jobs.Queue
-	volumes     *volumes.Service // of the series of audiobooks
-	// volumeAsks asks Audible about series; it only reads, also while
-	// read-only.
-	volumeAsks *jobs.Queue
-	// searches asks for suggestions; it only reads, also while read-only.
-	searches *jobs.Queue
+	due map[string]chan struct{} // has a library of them read again
+	outsideSearch
 	entries  *waiting.Service
 	auth     *auth.Service
 	refresh  *library.Refresh // nil: Navidrome is not told

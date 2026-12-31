@@ -27,9 +27,27 @@ import (
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/services/prepare"
+	"kontor/internal/services/volumes"
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
 )
+
+// outsideSearch looks outside for what the owner may want.
+type outsideSearch struct {
+	artists *watch.Service
+	// follows takes the owner's requests about those watched.
+	follows  *jobs.Queue
+	finds    *discover.Service
+	concerts *concerts.Service
+	// concertAsks asks for concerts; it only reads, also while read-only.
+	concertAsks *jobs.Queue
+	volumes     *volumes.Service // of the series of audiobooks
+	// volumeAsks asks Audible about series; it only reads, also while
+	// read-only.
+	volumeAsks *jobs.Queue
+	// searches asks for suggestions; it only reads, also while read-only.
+	searches *jobs.Queue
+}
 
 // outsideServices are the services of model that the wiring set up, with the
 // addresses of the owner. The page on health and the transport (outside.go)
