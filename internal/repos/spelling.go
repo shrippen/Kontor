@@ -56,11 +56,16 @@ func (r *Answers) Each(service string, visit func(answer string)) error {
 
 // Stamp is another value once an answer of the service that Each visits came,
 // was asked anew or went. It reads them, but none has to be decoded.
-type Stamp struct{ Count, Latest int64 }
+type Stamp struct {
+	Count, Latest int64
+	// Sum tells an answer asked anew while Latest lies ahead.
+	Sum int64
+}
 
 // Stamp returns that of the answers of a service.
 func (r *Answers) Stamp(service string) (out Stamp, err error) {
-	err = r.db.QueryRow("SELECT COUNT(*), COALESCE(MAX(asked), 0) FROM answers WHERE service = ? AND answer <> ''", service).
-		Scan(&out.Count, &out.Latest)
+	// The remainders keep the sum of many times in ns from overflowing.
+	err = r.db.QueryRow(`SELECT COUNT(*), COALESCE(MAX(asked), 0), COALESCE(SUM(asked % 1000000007), 0)
+		FROM answers WHERE service = ? AND answer <> ''`, service).Scan(&out.Count, &out.Latest, &out.Sum)
 	return out, err
 }
