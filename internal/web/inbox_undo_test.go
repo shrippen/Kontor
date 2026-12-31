@@ -52,10 +52,9 @@ func TestInboxHeldUndo(t *testing.T) {
 	holds(t, still, held, "Zum Album", "!"+undo)
 
 	from := url.Values{"von": {"eingang"}}
-	asked(t, server, undo, from).check(t, undo, "/eingang", "confirm=1&von=eingang")
+	asked(t, server, undo, from).check(t, undo, "/eingang", "confirm=1")
 
-	from.Set("confirm", "1")
-	if got := sentTo(t, server, undo, from); got != "/verlauf/"+id {
+	if got := sentTo(t, server, undo, url.Values{"confirm": {"1"}}); got != "/verlauf/"+id {
 		t.Errorf("after the yes: %q", got)
 	}
 	until(t, func() bool {

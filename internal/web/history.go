@@ -236,7 +236,7 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 		}
 	}
 	if r.PostFormValue(fromField) == fromInbox {
-		ask.Leave, ask.Fields = inboxPath, []formValue{{Name: fromField, Value: fromInbox}}
+		ask.Leave = inboxPath
 	}
 	data := changeData{historyRow: *row, Digest: askedDigest(row.Change, row.View), Ask: &ask}
 	s.render(w, r, "aenderung", "nav.history", data)

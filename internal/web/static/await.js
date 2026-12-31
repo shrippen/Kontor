@@ -6,7 +6,8 @@
   const wait = view.querySelector("[data-await]");
   if (!wait || view.dataset.awaiting) return; // each wait brings this script
   view.dataset.awaiting = "1";
-  const url = new URL(wait.dataset.url || location.href, location.href);
+  // Asked each time: a search changes the address (typing.js).
+  const address = () => new URL(wait.dataset.url || location.href, location.href);
 
   const waits = (page) => [...page.querySelectorAll("#view [data-await]")].map((el) => el.dataset.await);
 
@@ -21,7 +22,7 @@
 
   window.kontorLive.poll({
     view,
-    url: url.href,
+    url: () => address().href,
     gone: away && leave,
     read: (res) => res.text(),
     see: (html) => {
@@ -33,7 +34,7 @@
         return left.length > 0; // ask on for the others
       }
       if (view.hasAttribute("aria-busy")) return true; // another page is on its way
-      window.kontorPage.replacePage(html, url);
+      window.kontorPage.replacePage(html, address());
       return false;
     },
   });
@@ -43,7 +44,7 @@
     for (const el of view.querySelectorAll("[data-await]")) el.hidden = over.includes(el.dataset.await);
     const stale = view.querySelector("[data-await-stale]");
     const link = stale.querySelector("a");
-    if (link) link.href = wait.dataset.url || location.href; // a search changes the address (typing.js)
+    if (link) link.href = address().href;
     stale.hidden = false;
   }
 })();
