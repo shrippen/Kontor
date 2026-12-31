@@ -227,6 +227,12 @@ func (s *Service) Tried(folder string) (int64, model.ChangeState, error) {
 	return s.changes.Tried(folder)
 }
 
+// Anew says whether what was found in an inbox folder came after a change
+// numbered from or above had emptied it.
+func (s *Service) Anew(folder string, from int64, searched time.Time) (bool, error) {
+	return s.changes.Anew(folder, from, searched)
+}
+
 // Left says what took an inbox folder away by a change numbered from or above,
 // and for an import the library folder it went to.
 func (s *Service) Left(folder string, from int64) (model.Left, string, error) {

@@ -10,16 +10,20 @@ Text ihres Releases auf Gitea und GitHub.
 #### Fixed
 - With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
 - The health page says when Navidrome lacks user or password, and when Last.fm rejects the key.
-- What you type into the search of the library is no longer lost when you start picking, or type before the page is ready.
+- What you type into the search of the library is no longer lost when you start picking or click a filter, or type before the page is ready.
 - Music plays on after you upload a file.
+- The inbox says when it is not clear which file is which track, as that lowers the percentage.
+- The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 
 ### Deutsch
 
 #### Behoben
 - Mit `read_only: true` bieten die Seiten nicht mehr an, Alben umzuziehen, Liedtexte zu schreiben oder eine Vorschau zu erstellen; Kontor würde das ablehnen.
 - Die Seite „Gesundheit“ sagt, wenn für Navidrome Benutzer oder Passwort fehlt und wenn Last.fm den Schlüssel ablehnt.
-- Was du in die Suche der Bibliothek tippst, geht nicht mehr verloren, wenn du „Auswählen“ klickst oder tippst, bevor die Seite fertig ist.
+- Was du in die Suche der Bibliothek tippst, geht nicht mehr verloren, wenn du „Auswählen“ oder einen Filter anklickst oder tippst, bevor die Seite fertig ist.
 - Die Musik läuft weiter, nachdem du eine Datei hochgeladen hast.
+- Der Eingang sagt, wenn sich die Dateien den Titeln nicht eindeutig zuordnen lassen, denn das senkt den Prozentwert.
+- Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
 
 ## [0.1.2] — 2026-12-31
 

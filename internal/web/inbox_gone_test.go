@@ -61,18 +61,23 @@ func storedBefore(t *testing.T) (*httptest.Server, string, func()) {
 	if got := post(t, server, storePath, url.Values{"folder": {"bootleg/Live"}, "change": {id}}, "same-origin"); got != http.StatusSeeOther {
 		t.Fatalf("store: %d", got)
 	}
-	// Stored once the folder is off the list: the search is forgotten last.
+	offList(t, server)
+	newAlbum(t, dir)
+	look()
+	return server, dir, look
+}
+
+// offList waits until bootleg/Live is stored: the search is forgotten last.
+func offList(t *testing.T, server *httptest.Server) {
+	t.Helper()
 	for end := time.Now().Add(browserWait); ; time.Sleep(50 * time.Millisecond) {
 		if _, page := get(t, server, "/eingang", "de"); !strings.Contains(page, `data-row="bootleg/Live"`) {
-			break
+			return
 		}
 		if time.Now().After(end) {
 			t.Fatal("not stored")
 		}
 	}
-	newAlbum(t, dir)
-	look()
-	return server, dir, look
 }
 
 // newAlbum brings another album in as bootleg/Live.
@@ -201,6 +206,34 @@ func TestInboxHeldNameAgain(t *testing.T) {
 	newAlbum(t, dir)
 	look()
 	b.wait(`!` + liveAlbum + ` && ` + liveRow + `.querySelector("[data-preview]")`)
+	if err := os.RemoveAll(filepath.Join(dir, "bootleg/Live")); err != nil {
+		t.Fatal(err)
+	}
+	look()
+
+	b.wait(liveStays + `liegt nicht mehr im Eingang")`)
+	b.wait(`!` + liveAlbum + ` && window.loadedOnce`)
+	b.noErrors()
+}
+
+// So it is where the tab was hidden while the first was stored and the other
+// came: it never saw the first gone.
+func TestInboxHeldNameUnseen(t *testing.T) {
+	demand(t)
+	server, folders, look := goneInbox(t)
+	dir := folders[model.RootInbox]
+	b := signedIn(t, server, "/eingang")
+	heldAsking(b, liveRow, "[data-preview]")
+	b.wait(liveStore)
+	b.eval(`window.asleep = true; Object.defineProperty(document, "hidden", { configurable: true, get: () => window.asleep })`)
+	b.eval(liveStore + `.querySelector("button").click()`)
+	offList(t, server)
+	time.Sleep(1100 * time.Millisecond) // when a change ended is known to the second
+
+	newAlbum(t, dir)
+	look()
+	b.eval(`window.asleep = false; document.dispatchEvent(new Event("visibilitychange"))`)
+	b.wait(liveRow + `.dataset.change === "0"`) // the other has no preview yet
 	if err := os.RemoveAll(filepath.Join(dir, "bootleg/Live")); err != nil {
 		t.Fatal(err)
 	}

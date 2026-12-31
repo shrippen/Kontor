@@ -37,6 +37,7 @@ type event struct {
 	via     model.Root       // of in: where the file came from
 	owner   bool             // the owner asked for it
 	created int64            // when it was made, s since 1970
+	ended   int64            // when it was over, 0 if not known
 	cleared bool             // of a plan: what it copies from the folder it also takes out, see events
 	trash   bool             // it moved a file of the folder to the trash
 }
@@ -139,6 +140,18 @@ func (r *Changes) Left(folder string, from int64) (model.Left, int64, error) {
 	return model.LeftGone, 0, nil
 }
 
+// Anew says whether what a search found in an inbox folder came after a change
+// numbered from or above had emptied it. from 0 means no number is known.
+func (r *Changes) Anew(folder string, from int64, searched time.Time) (bool, error) {
+	if from == 0 {
+		return false, nil
+	}
+	events, err := r.events([]string{folder})
+	return slices.ContainsFunc(events[folder], func(e event) bool {
+		return e.id >= from && e.trash && e.state == model.StateApplied && e.ended != 0 && e.ended < searched.Unix()
+	}), err
+}
+
 // TriedStates is the state Tried gives, for many folders in one query; a
 // folder with a new album is missing.
 func (r *Changes) TriedStates(folders []string) (map[string]model.ChangeState, error) {
@@ -169,7 +182,7 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 	// Comparing the places themselves made a full inbox slow.
 	return grouped(r.db, `WITH asked(folder) AS (`+namesAsked+`)
 		SELECT t.folder, c.id, c.library, c.kind, c.state, ifnull(c.undoes, 0), ifnull(u.kind, ''), max(t.came), max(t.trash),
-			min(t.came) = 0, c.origin = ?, c.created, sum(t.copy) <= sum(t.trash), max(t.via)
+			min(t.came) = 0, c.origin = ?, c.created, c.ended, sum(t.copy) <= sum(t.trash), max(t.via)
 		FROM (
 			SELECT f.folder, s.change_id AS id, 0 AS came, s.kind = ? AND s.to_root = ? AS trash, s.kind = ? AS copy, '' AS via
 			FROM asked f CROSS JOIN steps s
@@ -183,7 +196,7 @@ func (r *Changes) events(folders []string) (map[string][]event, error) {
 		model.StepMove, model.RootTrash, model.StepCopy, model.RootInbox, model.RootInbox}, func(row scanner) (string, event, error) {
 		var folder string
 		var e event
-		err := row.Scan(&folder, &e.id, &e.library, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash, &e.out, &e.owner, &e.created, &e.cleared, &e.via)
+		err := row.Scan(&folder, &e.id, &e.library, &e.kind, &e.state, &e.undoes, &e.undone, &e.in, &e.trash, &e.out, &e.owner, &e.created, &e.ended, &e.cleared, &e.via)
 		return folder, e, err
 	})
 }
