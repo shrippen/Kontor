@@ -23,7 +23,7 @@ const awayQueue = "away"
 // park keeps a job for the return of the inbox, instead of what waited for the
 // folder.
 func (s *Service) park(kind jobs.Kind, folder string, data []byte) {
-	journal := s.journalOfRetries()
+	journal := s.backlog.rows()
 	if journal == nil {
 		return
 	}
@@ -35,8 +35,8 @@ func (s *Service) park(kind jobs.Kind, folder string, data []byte) {
 
 // parkAsk is park for an ask of one folder, unless a newer one waits.
 func (s *Service) parkAsk(a ask) {
-	s.retries.asking.Lock()
-	defer s.retries.asking.Unlock()
+	s.backlog.asking.Lock()
+	defer s.backlog.asking.Unlock()
 	if s.asksFor(a.folder) > 1 { // one is the job that failed
 		return
 	}
@@ -52,8 +52,8 @@ func (s *Service) parkAsk(a ask) {
 // parkOrder is park for the albums of an order, but for the folders a newer ask
 // waits for.
 func (s *Service) parkOrder(plans []Plan) {
-	s.retries.asking.Lock()
-	defer s.retries.asking.Unlock()
+	s.backlog.asking.Lock()
+	defer s.backlog.asking.Unlock()
 
 	for _, p := range plans {
 		if s.asksFor(p.Folder) > 0 {
@@ -70,7 +70,7 @@ func (s *Service) parkOrder(plans []Plan) {
 
 // parked are the rows that wait for the inbox.
 func (s *Service) parked() []model.StoredJob {
-	journal := s.journalOfRetries()
+	journal := s.backlog.rows()
 	if journal == nil {
 		return nil
 	}
@@ -96,7 +96,7 @@ func (s *Service) unpark(folder string) {
 }
 
 func (s *Service) dropParked(seq int64) {
-	if err := s.journalOfRetries().Drop(awayQueue, seq); err != nil {
+	if err := s.backlog.rows().Drop(awayQueue, seq); err != nil {
 		slog.Warn("forget a job that waited for the inbox", "err", err)
 	}
 }
@@ -107,8 +107,8 @@ func (s *Service) resumeParked() {
 	if !s.Writes() {
 		return
 	}
-	s.retries.asking.Lock()
-	defer s.retries.asking.Unlock()
+	s.backlog.asking.Lock()
+	defer s.backlog.asking.Unlock()
 
 	var order []Plan
 	var ordered []int64

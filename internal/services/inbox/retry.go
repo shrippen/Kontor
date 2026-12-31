@@ -62,15 +62,10 @@ type pending struct {
 
 // retries are the previews that wait, by folder.
 type retries struct {
-	// asking is held from claiming a wait until its folder's job is queued, by
-	// a click and by the tick: so a retry never lands behind a click.
-	asking sync.Mutex
-
-	mu      sync.Mutex // guards what follows; never held for the disk
-	by      map[string]*pending
-	journal jobs.Journal // nil: a restart forgets them
-	stop    func()       // ends the timer
-	queued  bool         // a retry is in the queue
+	mu     sync.Mutex // guards what follows; never held for the disk
+	by     map[string]*pending
+	stop   func() // ends the timer
+	queued bool   // a retry is in the queue
 }
 
 // holds says whether f is still the row the preview failed on: any new search
@@ -82,9 +77,7 @@ func (p *pending) holds(f model.Found) bool {
 // KeepRetries has the waiting previews kept in journal, and takes up those a
 // restart cut off. Call it before anything is served.
 func (s *Service) KeepRetries(journal jobs.Journal) error {
-	s.retries.mu.Lock()
-	s.retries.journal = journal
-	s.retries.mu.Unlock()
+	s.backlog.keepIn(journal)
 
 	rows, err := journal.List(retryQueue)
 	if err != nil {
@@ -114,8 +107,8 @@ func (s *Service) retryLaterOn(a ask) error {
 	if a.Try >= len(retryWaits) {
 		return nil
 	}
-	s.retries.asking.Lock()
-	defer s.retries.asking.Unlock()
+	s.backlog.asking.Lock()
+	defer s.backlog.asking.Unlock()
 	if s.asksFor(a.folder) > 1 { // one is the job that failed
 		return nil
 	}
@@ -152,7 +145,7 @@ func (s *Service) asksFor(folder string) (n int) {
 // keepRetry writes the row of p. Without one the preview still comes, but not
 // after a restart.
 func (s *Service) keepRetry(folder string, p *pending) {
-	journal := s.journalOfRetries()
+	journal := s.backlog.rows()
 	if journal == nil {
 		return
 	}
@@ -165,15 +158,9 @@ func (s *Service) keepRetry(folder string, p *pending) {
 	}
 }
 
-func (s *Service) journalOfRetries() jobs.Journal {
-	s.retries.mu.Lock()
-	defer s.retries.mu.Unlock()
-	return s.retries.journal
-}
-
 // unkeep drops the row of p; nil is nothing.
 func (s *Service) unkeep(p *pending) {
-	journal := s.journalOfRetries()
+	journal := s.backlog.rows()
 	if journal == nil || p == nil || p.seq == 0 {
 		return
 	}
@@ -244,10 +231,10 @@ func (s *Service) wake() {
 
 // tick queues the retry that is due longest.
 func (s *Service) tick() {
-	s.retries.asking.Lock()
+	s.backlog.asking.Lock()
 	for folder := s.due1st(); folder != "" && !s.retryNow(folder); folder = s.due1st() {
 	}
-	s.retries.asking.Unlock()
+	s.backlog.asking.Unlock()
 	s.wake()
 }
 
@@ -276,7 +263,7 @@ func (s *Service) due1st() (folder string) {
 
 // retryNow queues the preview the folder waits for, if it is still as it
 // failed, nothing else is asked for it and nobody made a preview since. It says false if the wait was
-// dropped, so the next one may come. asking is held.
+// dropped, so the next one may come. backlog.asking is held.
 func (s *Service) retryNow(folder string) (done bool) {
 	p := s.claim(folder)
 	if p == nil {
