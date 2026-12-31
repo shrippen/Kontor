@@ -193,7 +193,7 @@ main:has(input[name=pick]:checked) .inbox-many{display:flex}
 /* In a list fetched to listen to, the button's column is only as wide as it. */
 [data-sounds] td:first-child:has(>.btn:only-child){width:1%}
 td.num:has(>[data-play]){white-space:nowrap}
-@media(max-width:640px){.btn[data-play]{margin:-.35rem -.25rem}}
+@media(max-width:640px){.btn[data-play]{margin:-.35rem -.25rem}.is-tight>.btn[data-play]{margin-inline:-.4rem}}
 /* Buttons with text keep apart; as cards, the two versions stand side by side. */
 :is(.btn-row,.versions) .btn[data-play]{margin:0}
 @media(max-width:640px){
