@@ -41,8 +41,6 @@ var (
 	// another may.
 	ErrUnknown = errors.New("not in the Audible shop of this region")
 
-	// ErrBusy means Audnexus wants fewer requests for now.
-	ErrBusy = errors.New("too many requests")
 	// ErrAnswer means Audnexus answers in another form than it used to.
 	ErrAnswer = errors.New("unexpected answer")
 )
@@ -114,7 +112,7 @@ func (c *Client) get(ctx context.Context, asin, below, region string, out any) e
 	case http.StatusNotFound:
 		return ErrUnknown
 	case http.StatusTooManyRequests:
-		return ErrBusy
+		return model.ErrTooMany
 	default:
 		return fmt.Errorf("status %d", status)
 	}

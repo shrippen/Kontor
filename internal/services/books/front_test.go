@@ -59,7 +59,7 @@ func TestReleaseCoverKeeps(t *testing.T) {
 // Without a picture all else is there; only a failure has a reason.
 func TestReleaseCoverFails(t *testing.T) {
 	w, answers, _ := brainzed(t)
-	for err, want := range map[error]string{nil: "", coverart.ErrBusy: "busy", coverart.ErrPicture: "picture", context.DeadlineExceeded: "away"} {
+	for err, want := range map[error]string{nil: "", model.ErrTooMany: "busy", coverart.ErrPicture: "picture", context.DeadlineExceeded: "away"} {
 		answers.frontErr = err
 		found := w.released(t, typed(fogBook))
 		if o := found.Offer; o == nil || o.Title != "Fog" || o.NoCover != want || o.Cover != "" || found.Unasked != "" || found.CoverChoice() != nil {

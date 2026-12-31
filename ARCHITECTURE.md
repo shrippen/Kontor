@@ -193,7 +193,7 @@ edit, cover, lyrics, moving folders, undo):
 | A new maintenance proposal for audiobooks | A kind in `model` (`BookHintKinds`), a case in `services/bookcare/care.go` with a test, its texts in both catalogs; data it needs from the files is stored by the scan in `services/books`. It is there and not in `checks/`, which `services/bookcare` may not use |
 | Another way for files to come in | `files/apply` (`Incoming`), reached through `change.Receive` (`ReceivePacked` for one packed file), the names checked in the service that takes them in (`services/inbox`: browser, for audiobooks too, into the folders `services/books` names; `services/fetch`: downloads); needs the owner's yes |
 | A new service in `services/` | Its package, a line in `internal/arch`; a field in `app` and its wiring in `cmd/kontor/wire*.go`, for its pages a field in `web.Parts` |
-| A new outside service or local program | A package in `drivers/` that returns Kontor's types (a service is asked through `drivers/outside`, a program started through `drivers/program`), wired in `cmd/kontor/wire*.go`, its environment variable named in `wire.go`; a secret through `crypto` |
+| A new outside service or local program | A package in `drivers/` that returns Kontor's types (a service is asked through `drivers/outside`, a program started through `drivers/program`), a refused key and too many requests as `model.ErrKeyRefused` and `model.ErrTooMany`, wired in `cmd/kontor/wire*.go`, its environment variable named in `wire.go`; a secret through `crypto` |
 | A new folder rule | `kontor.yaml`, no code |
 | A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml` |
 | A new plugin command | `drivers/plugin/`, the protocol version, the description in `plugins/` |

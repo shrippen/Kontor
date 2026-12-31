@@ -39,9 +39,6 @@ const (
 	codeQuota = 4 // too many requests
 )
 
-// ErrBusy means Deezer wants fewer requests for now.
-var ErrBusy = errors.New("too many requests")
-
 var errNoData = errors.New("an answer without data")
 
 // Client asks Deezer.
@@ -128,7 +125,7 @@ func (c *Client) list(ctx context.Context, path string, query url.Values) ([]fou
 	}
 	switch {
 	case answer.Error != nil && answer.Error.Code == codeQuota:
-		return nil, ErrBusy
+		return nil, model.ErrTooMany
 	case answer.Error != nil:
 		return nil, fmt.Errorf("error %d", answer.Error.Code)
 	case answer.Data == nil:

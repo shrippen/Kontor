@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/drivers/ticketmaster"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/jobs"
@@ -207,7 +206,7 @@ func TestSourceFails(t *testing.T) {
 	for _, c := range []struct {
 		err  error
 		want model.SourceTrouble
-	}{{errors.New("gone"), model.TroubleAnswer}, {ticketmaster.ErrBusy, model.TroubleBusy}, {model.ErrKeyRefused, model.TroubleKey}} {
+	}{{errors.New("gone"), model.TroubleAnswer}, {model.ErrTooMany, model.TroubleBusy}, {model.ErrKeyRefused, model.TroubleKey}} {
 		w := collection(t, 5, 5)
 		w.tm.found = []model.Concert{{Source: model.ServiceTicketmaster, ID: "t", Date: "2027-03-01", Venue: model.Venue{At: near()}}}
 		w.run(t, start)

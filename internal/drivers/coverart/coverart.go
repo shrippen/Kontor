@@ -29,6 +29,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"kontor/internal/drivers/outside"
+	"kontor/internal/model"
 )
 
 const (
@@ -61,8 +62,6 @@ var (
 	// ErrPicture means an address leads elsewhere than to a picture of the
 	// source, or to one that is no cover: too big, or neither JPEG nor PNG.
 	ErrPicture = errors.New("no picture that can be a cover")
-	// ErrBusy means the source wants fewer requests for now.
-	ErrBusy = errors.New("too many requests")
 
 	errAbsent = errors.New("no picture there")
 )
@@ -203,7 +202,7 @@ func refused(status int) error {
 	case http.StatusNotFound:
 		return errAbsent
 	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
-		return ErrBusy
+		return model.ErrTooMany
 	}
 	return fmt.Errorf("status %d", status)
 }

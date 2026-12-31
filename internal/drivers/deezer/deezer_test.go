@@ -88,7 +88,7 @@ func TestSimilarFails(t *testing.T) {
 		"status":   "",
 	} {
 		got, err := client(&server{at: map[string]string{"/search/artist": body}}).Similar(context.Background(), ann)
-		if err == nil || got != nil || (name == "quota") != errors.Is(err, ErrBusy) {
+		if err == nil || got != nil || (name == "quota") != errors.Is(err, model.ErrTooMany) {
 			t.Errorf("%s: %v %v", name, got, err)
 		}
 	}

@@ -132,7 +132,7 @@ func TestFails(t *testing.T) {
 		f    *fake
 		want error
 	}{
-		"limit":    {says(429, ""), ErrBusy},
+		"limit":    {says(429, ""), model.ErrTooMany},
 		"key":      {says(401, `{"fault":{"faultstring":"Invalid ApiKey `+secret+`"}}`), model.ErrKeyRefused},
 		"broken":   {says(500, secret), nil},
 		"not JSON": {says(200, "<html>"+secret), nil},
@@ -159,7 +159,7 @@ func TestDailyQuota(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := c.Events(context.Background(), "A1"); !errors.Is(err, ErrBusy) || len(f.asked) != perDay {
+	if _, err := c.Events(context.Background(), "A1"); !errors.Is(err, model.ErrTooMany) || len(f.asked) != perDay {
 		t.Error(err, len(f.asked))
 	}
 	now = now.Add(24 * time.Hour)

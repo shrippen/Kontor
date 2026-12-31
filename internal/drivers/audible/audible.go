@@ -47,8 +47,6 @@ var (
 	errQuery  = errors.New("neither author nor title to search for")
 	errRegion = errors.New("no such region at Audible")
 
-	// ErrBusy means Audible wants fewer requests for now.
-	ErrBusy = errors.New("too many requests")
 	// ErrAnswer means Audible answers in another form than it used to.
 	ErrAnswer = errors.New("unexpected answer")
 )
@@ -128,7 +126,7 @@ func refused(status int) error {
 	case http.StatusOK:
 		return nil
 	case http.StatusTooManyRequests:
-		return ErrBusy
+		return model.ErrTooMany
 	}
 	return fmt.Errorf("status %d", status)
 }

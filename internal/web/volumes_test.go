@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"kontor/internal/drivers/audible"
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
@@ -39,7 +38,7 @@ func (s shopOf) Books(context.Context, []string, string) ([]model.ShopBook, erro
 		return books, nil
 	}
 	if audibleOf[s.d] == nil {
-		return nil, fmt.Errorf("audible series: %w", audible.ErrBusy)
+		return nil, fmt.Errorf("audible series: %w", model.ErrTooMany)
 	}
 	return []model.ShopBook{{ASIN: "A000000001", Language: "german", Series: []model.ShopSeries{{ASIN: "S1", Name: "Water", Part: "1"}}}}, nil
 }

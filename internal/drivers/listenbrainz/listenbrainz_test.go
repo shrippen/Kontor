@@ -57,7 +57,7 @@ func TestSimilarFails(t *testing.T) {
 		"too long": {status: 200, body: strings.Repeat(" ", maxAnswer+1)},
 	} {
 		got, err := client(a).Similar(context.Background(), ann)
-		if err == nil || got != nil || (name == "busy") != errors.Is(err, ErrBusy) {
+		if err == nil || got != nil || (name == "busy") != errors.Is(err, model.ErrTooMany) {
 			t.Errorf("%s: %v %v", name, got, err)
 		}
 	}

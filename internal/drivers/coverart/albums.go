@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"kontor/internal/drivers/outside"
+	"kontor/internal/model"
 
 	"golang.org/x/time/rate"
 )
@@ -146,7 +147,7 @@ func (c *Client) Deezer(ctx context.Context, isrc string) (Album, error) {
 	case found.Error.Code == deezerNone:
 		return Album{}, nil
 	case found.Error.Code == deezerQuota:
-		return Album{}, ErrBusy
+		return Album{}, model.ErrTooMany
 	default:
 		return Album{}, fmt.Errorf("deezer %s: error %d", isrc, found.Error.Code)
 	}

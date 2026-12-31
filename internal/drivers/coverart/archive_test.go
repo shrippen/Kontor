@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"kontor/internal/model"
 )
 
 const (
@@ -84,7 +86,7 @@ func TestFrontAbsent(t *testing.T) {
 func TestFrontFails(t *testing.T) {
 	for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
 		s := &served{status: map[string]int{releaseAt: status}}
-		if got, err := fetch(s, "g"); !errors.Is(err, ErrBusy) || got != nil || len(s.asked) != 1 {
+		if got, err := fetch(s, "g"); !errors.Is(err, model.ErrTooMany) || got != nil || len(s.asked) != 1 {
 			t.Errorf("%d: %v, asked %q", status, err, s.asked)
 		}
 	}
