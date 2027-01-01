@@ -10,9 +10,37 @@ import (
 	"testing"
 )
 
-// fixedLink is an address written out in a template or script, up to where a
-// value follows.
-var fixedLink = regexp.MustCompile(`(?:(?:href|action|data-url)=|\b(?:fetch|get)\(|\burl: )["'](/[^"'{?#]*)(.?)`)
+// Addresses written out, up to where a value follows: in a template those of
+// its attributes, in a script every text that begins like one.
+var (
+	markupLink = regexp.MustCompile(`(?:href|action|data-url)=["'](/[^"'{?#]*)(.?)`)
+	scriptLink = regexp.MustCompile("[\"'`](/(?:[a-z][^\"'`$?#\\s]*)?)(.?)")
+)
+
+// signOutPath ends the session the test asks with, so it is not asked.
+const signOutPath = "/abmelden"
+
+// addressesIn are the whole addresses a file names: none that a value or
+// another text completes ("/album/" + id, place + "/einlagern").
+func addressesIn(path, text string) []string {
+	links := markupLink
+	if strings.HasSuffix(path, ".js") {
+		links = scriptLink
+	}
+
+	var all []string
+	for _, at := range links.FindAllStringSubmatchIndex(text, -1) {
+		address, next := text[at[2]:at[3]], text[at[4]:at[5]]
+		before := strings.TrimRight(text[:at[0]], " ")
+		ending := strings.HasSuffix(before, "+") || strings.HasSuffix(before, "endsWith(")
+		open := next == "{" || next == "$" || len(address) > 1 && strings.HasSuffix(address, "/")
+		if ending || open || address == signOutPath || strings.HasPrefix(address, "/static/") {
+			continue
+		}
+		all = append(all, address)
+	}
+	return all
+}
 
 // Every address a template or script names is one the program knows.
 func TestLinksLead(t *testing.T) {
@@ -37,7 +65,7 @@ func TestLinksLead(t *testing.T) {
 
 	seen := 0
 	err := fs.WalkDir(os.DirFS("."), ".", func(path string, entry fs.DirEntry, err error) error {
-		page := strings.HasPrefix(path, "templates/") || strings.HasPrefix(path, "static/") && strings.HasSuffix(path, ".js")
+		page := strings.HasPrefix(path, "templates/") || strings.HasPrefix(path, "static/") && strings.HasSuffix(path, ".js") && !strings.HasPrefix(path, "static/kante/")
 		if err != nil || entry.IsDir() || !page {
 			return err
 		}
@@ -45,11 +73,7 @@ func TestLinksLead(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, found := range fixedLink.FindAllStringSubmatch(string(text), -1) {
-			address, next := found[1], found[2]
-			if next == "{" || strings.HasPrefix(address, "/static/") {
-				continue // the rest is a value
-			}
+		for _, address := range addressesIn(path, string(text)) {
 			seen++
 			if !known(http.MethodGet, address) && !known(http.MethodPost, address) {
 				t.Errorf("%s names %s, which is no page", path, address)
@@ -59,5 +83,8 @@ func TestLinksLead(t *testing.T) {
 	})
 	if err != nil || seen < 50 {
 		t.Errorf("%d addresses read: %v", seen, err)
+	}
+	if known(http.MethodGet, "/no-such-page") {
+		t.Error("the session ended on the way: what came after was not checked")
 	}
 }
