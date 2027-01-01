@@ -29,6 +29,7 @@ var neverShown = map[string]string{
 	"drivers/oidc":           "the sign-in page says its own text (services/auth.ErrProvider)",
 	"drivers/ticketmaster":   "log: the page of the concerts says which source failed and how",
 	"drivers/ffmpeg.ErrBusy": "the player's request answers 503 (web/listen.go)",
+	"files/scan.ErrUnheard":  "log: the file stays as it was found (services/library, services/prepare)",
 
 	// Settings.
 	"settings.resolved":           "the cause is beside it (no such file, permission)",
