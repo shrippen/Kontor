@@ -31,6 +31,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Lists in “Maintenance” show the cover beside each album and book.
 - Books in the wrong folder show the old and the new folder in one line, with the new part marked.
 - “Duplicate tracks” lists the tracks of the same two albums in one table, a column for each album.
+- Path builder: with a “$” alone in a line, the preview no longer marks an equal field before the one meant.
 - The inbox names an album once it is stored and shows its cover, instead of the folder alone.
 - On the phone the music and “Discover” need less room above the covers and per suggestion.
 - “Statistics” shows no empty chart when no album has a date added.
@@ -103,6 +104,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Der Eingang nennt ein Album nach dem Einlagern beim Namen und zeigt sein Cover, statt nur den Ordner.
 - Am Handy brauchen „Musik“ über den Covern und „Entdecken“ je Vorschlag weniger Platz.
 - „Auswertung“ zeigt kein leeres Diagramm mehr, wenn kein Album ein Aufnahmedatum hat.
+- Pfad-Baukasten: Steht in einer Zeile ein einzelnes „$“, trifft der Baukasten nicht mehr ein gleiches Feld vor dem gemeinten.
 - Beim ersten Besuch öffnen sich Seiten schneller: Gestaltung und Skripte gehen gepackt raus, gut ein Viertel so groß.
 - Die Ordner der Bibliothek erscheinen in Seiten zu 200; bei Tausenden Künstlern war die Seite endlos.
 - Tag-Regeln lassen sich bei großer Bibliothek schneller ausprobieren.
