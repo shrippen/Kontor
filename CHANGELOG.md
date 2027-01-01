@@ -29,6 +29,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Albums of several discs list their tracks under a head for each disc, with its name if it has one, instead of numbers like “2.1”.
 - Tidier pages: heads of number columns match the others, numbers no longer take a third of a table, rows with a play button are level, headings keep clear of the text above, and each section has one yellow button.
 - Lists in “Maintenance” show the cover beside each album and book.
+- Path rules of an audiobook library: with a broken `kontor.yaml` the page says what is wrong and keeps the typed text, instead of showing the error page.
 - Settings: in a window about 1050 px wide the list of the areas and the preview of the path builder no longer slide below the header while the page scrolls.
 - Books in the wrong folder show the old and the new folder in one line, with the new part marked.
 - “Duplicate tracks” lists the tracks of the same two albums in one table, a column for each album.
@@ -104,6 +105,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Alben mit mehreren CDs zeigen ihre Titel unter einer Überschrift je CD, mit deren Namen, wenn sie einen hat, statt mit Nummern wie „2.1“.
 - Aufgeräumtere Seiten: Köpfe von Zahlenspalten passen zu den anderen, Nummern nehmen nicht mehr ein Drittel der Tabelle ein, Zeilen mit Abspielknopf stehen gerade, Überschriften halten Abstand, und jeder Abschnitt hat einen gelben Knopf.
 - Die Listen der „Wartung“ zeigen neben jedem Album und Hörbuch das Cover.
+- Pfadregeln einer Hörbuch-Bibliothek: Bei kaputter `kontor.yaml` sagt die Seite, was falsch ist, und behält den getippten Text, statt die Fehlerseite zu zeigen.
 - Hörbücher im falschen Ordner zeigen den alten und den neuen Ordner in einer Zeile, der neue Teil ist markiert.
 - „Doppelte Titel“ zeigt die Titel derselben zwei Alben in einer Tabelle, eine Spalte je Album.
 - Der Eingang nennt ein Album nach dem Einlagern beim Namen und zeigt sein Cover, statt nur den Ordner.

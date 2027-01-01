@@ -61,3 +61,34 @@ func TestRulesFileInvalid(t *testing.T) {
 		t.Error("quoted:", body[strings.Index(body, "<main"):])
 	}
 }
+
+// The rules of a library of audiobooks can only be staged while kontor.yaml
+// works: the page says so and keeps what was typed.
+func TestRulesBooksFileBroken(t *testing.T) {
+	const (
+		page  = "/einstellungen/buchregeln"
+		typed = "$author/Typed - $title"
+		right = "paths:\n  rules:\n    - path: " + typed + "\n"
+	)
+	b := newSetupBench(t, folderLines+shelfLines)
+	stamp := b.stamp(page+"?nummer=0", regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`))
+	for file, why := range map[string]string{
+		"sure: [\n":      "did not find expected node content",
+		"sure: 12\n":     "von 80 bis 100",
+		"nosuchkey: 1\n": "field nosuchkey not found",
+	} {
+		b.write(folderLines + shelfLines + file)
+		body := b.send(page, http.StatusConflict, "nummer", "0", "name", "Bücher", "stand", stamp, "regeln", right)
+		for _, want := range []string{"geht kontor.yaml nicht", why, typed, `value="Bücher"`, `value="` + stamp + `"`, `<details class="fold" open>`} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%q: no %q in %s", file, want, body[strings.Index(body, "<main"):])
+			}
+		}
+	}
+
+	// Nothing was staged.
+	b.write(folderLines + shelfLines)
+	if body := b.shows(page+"?nummer=0", "de", "$author/$title"); strings.Contains(body, typed) {
+		t.Error("staged")
+	}
+}

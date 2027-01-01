@@ -5,6 +5,7 @@
 <div class="stack">
 {{if .Dropped}}<p class="callout callout-warn" role="alert">{{t $l "setup.dropped"}}</p>{{end}}
 {{if .Shared}}<p class="callout">{{t $l "setup.books.rules.shared"}}</p>{{else}}{{if .Stale}}<p class="callout callout-warn" role="alert" id="ergebnis">{{t $l "rules.stale"}} <a href="/einstellungen/hoerbuecher">{{t $l "rules.reset"}}</a></p>{{end}}
+{{with .Broken}}<div class="callout callout-warn" role="alert" id="ergebnis"><p>{{t $l "rules.broken"}}</p>{{template "flaw" (list $l .)}}</div>{{end}}
 {{if .Wrong}}<div class="callout callout-danger" role="alert" id="ergebnis"><p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .Wrong)}}</div>{{end}}
 <form class="stack" method="post" action="/einstellungen/buchregeln#ergebnis"><input type="hidden" name="nummer" value="{{.Number}}"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="stand" value="{{.Stamp}}">
   {{template "path-builder-box" (list $l "books" "regeln")}}
