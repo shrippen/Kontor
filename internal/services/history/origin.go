@@ -17,7 +17,8 @@ type Origin struct {
 	Unreadable bool // there is a report that cannot be read
 }
 
-// OriginOf tells how the album in folder came in.
+// OriginOf tells how the album in folder came in. It is read on its own, not
+// with the list of changes.
 func (s *Service) OriginOf(folder string) (Origin, error) {
 	id, err := s.log.ImportOf(folder)
 	if err != nil || id == 0 {

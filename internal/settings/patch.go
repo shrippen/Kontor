@@ -144,7 +144,8 @@ const (
 )
 
 // SetEntry sets or adds an entry of a map, or takes it out with a nil value. The
-// comments of the value before stay; a new name goes to place.
+// comments of the value before stay; a new name goes to place. The builder of
+// package paths writes its rules with it and SpellOut.
 func SetEntry(mapping *yaml.Node, name string, value *yaml.Node, place Place) {
 	if place == AtStart && value != nil && Entry(mapping, name) == nil {
 		key := &yaml.Node{}

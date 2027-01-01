@@ -230,7 +230,8 @@ type judged struct {
 	byName string // the key of authors and title, if nothing else proves it
 }
 
-// match assigns every original to the books.
+// match assigns every original to the books (G-07). It reads no disk and no
+// database.
 func match(originals []model.Original, held []shelved, all coverage) []Match {
 	x := indexOf(held)
 	found := make([]judged, len(originals))

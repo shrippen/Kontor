@@ -1,6 +1,8 @@
 // Package ffmpeg works on audio files with the program ffmpeg: it measures
 // their loudness and tempo, joins the files of a book into one, and reads the
-// chapters of a book.
+// chapters of a book. It converts a track while it is listened to (play.go),
+// and hears how loud a file ends (end.go): by that an MP3 that does not say
+// its length is judged for damage (files/scan).
 package ffmpeg
 
 import (

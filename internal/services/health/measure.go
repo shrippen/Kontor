@@ -119,7 +119,9 @@ func (s *Service) release(path string) {
 	delete(s.busy, path)
 }
 
-// sizeTrash counts a trash once a day, beside the measuring: it takes long.
+// sizeTrash counts a trash once a day, beside the measuring: it takes long. The
+// count is that of services/change, which the page of the trash uses too; how
+// many folders it could not read is kept beside it.
 func (s *Service) sizeTrash(ctx context.Context, p Place) error {
 	name, day := trashPrefix+p.name(), s.today()
 	days, err := s.parts.Store.Days(name)

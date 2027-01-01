@@ -123,7 +123,8 @@ func (l *tended) known() (cards []model.BookEntry, files map[string][]model.File
 }
 
 // rooms says of each of all the books of a library where it belongs, by its
-// tags alone, and which others are in its way.
+// tags alone and the path rules of the library, which the import uses too, and
+// which others are in its way.
 func (l *tended) rooms(cards []model.BookEntry, shut model.Shut) []room {
 	spots, below := make([]spot, len(cards)), map[string]bool{} // the very folders others lie in
 	out := make([]room, len(cards))

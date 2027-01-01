@@ -2,7 +2,10 @@ package lyrics
 
 import "encoding/json"
 
-// Words is what a run over many albums does to the lyrics of an album.
+// Words is what a run over many albums does to the lyrics of an album. The run
+// is that of services/albumcare, so that all is taken back as one: web hands it
+// the tasks (albumcare.Task), what an album gets and how that is kept is here,
+// and cmd/kontor registers ManyTask with it.
 type Words string
 
 const (

@@ -19,7 +19,7 @@ import (
 
 // The cover of either service, and the chapters of either service. The rest of an
 // answer counts without them, and the browser never loads from there: the page
-// shows Kontor's copy.
+// shows Kontor's copy, which is kept in the database with the waiting book.
 //
 //	AskBook, AskRelease ─► offer, with chapters ──Take─► chosen: key of the m4b (build.go)
 //	           └─────────► picture in the database ──Take─► draft.Cover: cover.jpg beside it

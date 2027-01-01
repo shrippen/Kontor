@@ -161,7 +161,9 @@ func noWrite(book model.BookEntry, at room, partial bool) FixWhy {
 	return ""
 }
 
-// noFix says why the folder of a book may not move, or "".
+// noFix says why the folder of a book may not move, or "". A book whose tags
+// name no author never moves, though its desc.txt can be saved: so the
+// catalogue keeps whether the author is from the tags or the folder.
 func noFix(book model.BookEntry, at room, partial bool) FixWhy {
 	switch why := noWrite(book, at, partial); {
 	case why != "":

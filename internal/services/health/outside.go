@@ -15,7 +15,8 @@ type heard struct {
 	problem model.OutsideProblem
 }
 
-// Heard keeps how a request to a service ended. OutsideAnswered: well.
+// Heard keeps how a request to a service ended. OutsideAnswered: well. No
+// address and no error text is kept.
 func (s *Service) Heard(name model.OutsideService, problem model.OutsideProblem, status int) {
 	now := s.now()
 	s.mu.Lock()

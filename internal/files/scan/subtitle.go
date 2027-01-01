@@ -11,7 +11,8 @@ import (
 
 // readTags is taglib.ReadTags, with the subtitle other programs write into an
 // item TagLib does not read. A SUBTITLE goes before it. More than audio.MaxTags
-// is audio.ErrTags.
+// is audio.ErrTags, as are more than TagLib may take memory for, a limit of the
+// fork: such a file counts as unreadable.
 func readTags(path string) (model.Tags, error) {
 	tags, err := taglib.ReadTags(path)
 	if errors.Is(err, taglib.ErrMemory) {

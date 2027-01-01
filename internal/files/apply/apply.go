@@ -122,6 +122,7 @@ func (w *Writer) LockIn(dir string) { w.lockDir = dir }
 
 // DropTwins has the writer remove what other programs say under the names of
 // the tags it writes or removes: audiobookshelf would read "PART" of tone.
+// cmd/kontor asks it for the libraries of audiobooks.
 func (w *Writer) DropTwins() { w.twins = dropTwins }
 
 // KeepLanes has these folders of the inbox, such as "auto/Audiobooks", stay

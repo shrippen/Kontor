@@ -22,6 +22,8 @@ import (
 //
 // The page reads the steps only of changes the count does not know, so a long
 // history that was emptied costs little.
+//
+// Putting files back is an undo.
 
 // askCount is the job that looks into the trashes.
 const askCount jobs.Kind = "history.trash"

@@ -23,6 +23,9 @@ import (
 //
 //	form ─AskEdit─► job: disk as shown? ─► plan.EditBook ─► stored preview
 //	preview ─AskWrite─► job: Apply ─► the library is read again, see cmd/kontor
+//
+// The fields and their form are those of the inbox of books, which also loads
+// the cover of Audible.
 
 const (
 	askEdit  jobs.Kind = "edit"       // makes the preview
