@@ -51,18 +51,6 @@ func TestEndLevelOutOfPhase(t *testing.T) {
 	}
 }
 
-// vbrEnd writes a VBR MP3 without a frame count that starts silent, so ffmpeg
-// takes it for far longer than it is, and then is noise to its end or faded.
-func vbrEnd(t *testing.T, path, fade string) {
-	t.Helper()
-	out, err := exec.Command(Program, "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=3",
-		"-f", "lavfi", "-i", "anoisesrc=r=44100:d=20:a=0.5:seed=1,aformat=channel_layouts=stereo"+fade,
-		"-filter_complex", "concat=v=0:a=1", "-q:a", "4", "-write_xing", "0", "-id3v2_version", "0", path).CombinedOutput()
-	if err != nil {
-		t.Fatal(err, string(out))
-	}
-}
-
 // The end is found although a jump near the guessed end lands behind the file.
 func TestEndLevelGuessedTooLong(t *testing.T) {
 	client, err := New(Program)
@@ -71,8 +59,8 @@ func TestEndLevelGuessedTooLong(t *testing.T) {
 	}
 	dir := t.TempDir()
 	loud, faded := filepath.Join(dir, "loud.mp3"), filepath.Join(dir, "faded.mp3")
-	vbrEnd(t, loud, "")
-	vbrEnd(t, faded, ",afade=t=out:st=17:d=2")
+	testkit.Guessed(t, loud, testkit.Loud)
+	testkit.Guessed(t, faded, testkit.Faded)
 
 	high, err := client.EndLevel(context.Background(), loud)
 	low, err2 := client.EndLevel(context.Background(), faded)

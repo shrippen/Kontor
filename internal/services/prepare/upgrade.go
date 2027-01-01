@@ -94,6 +94,14 @@ func (p *Planner) oldOf(ctx context.Context, folder string) (model.AlbumCopy, er
 		frayed[i] = what == model.Frayed
 		if what != model.Whole && !frayed[i] {
 			found.Tracks[i].Problem = string(what)
+			continue
+		}
+		long, err := scan.Counted(p.folders, track.Place)
+		if err != nil {
+			return model.AlbumCopy{}, err
+		}
+		if long > 0 {
+			found.Tracks[i].Length = long
 		}
 	}
 

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"os"
+	"time"
 
 	"kontor/internal/model"
 )
@@ -34,25 +35,32 @@ func withoutID3v1(data []byte) []byte {
 }
 
 // checkMP3 walks from frame to frame. The first may be no sound but say how
-// many follow ("Xing", "Info", or "VBRI"). untold: it is Cut as Untold says.
+// many follow ("Xing", "Info", or "VBRI"). untold: it is Cut as isUntold says.
 func checkMP3(f *os.File, start, size int64) (what model.Damage, untold bool, err error) {
 	if start >= size {
 		return model.Cut, false, nil
 	}
-	end, err := beforeTags(f, size)
-	if err == nil && end < start { // no tag is larger than all there is
-		end, err = beforeID3v1(f, start, size)
-	}
+	w, err := mp3Window(f, start, size)
 	if err != nil {
 		return model.Whole, false, err
 	}
-
-	w := newWindow(f, end)
 	what, untold = walkMP3(w, start)
 	if w.err != nil {
 		return model.Whole, false, w.err
 	}
 	return what, untold, nil
+}
+
+// mp3Window is a window on the sound between the tags.
+func mp3Window(f *os.File, start, size int64) (*window, error) {
+	end, err := beforeTags(f, size)
+	if err == nil && end < start { // no tag is larger than all there is
+		end, err = beforeID3v1(f, start, size)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return newWindow(f, end), nil
 }
 
 func walkMP3(w *window, start int64) (model.Damage, bool) {
@@ -159,23 +167,49 @@ var (
 	hertz = [3]int{44100, 48000, 32000}
 )
 
+// mp3Kind reads version (3 is 1, 2 is 2, 0 is 2.5) and layer of a frame.
+func mp3Kind(head []byte) (version byte, layer int) {
+	return head[1] >> 3 & 3, 4 - int(head[1]>>1&3)
+}
+
+// mp3Hertz is the sample rate of a frame.
+func mp3Hertz(head []byte) int {
+	hz := hertz[head[2]>>2&3]
+	switch version, _ := mp3Kind(head); version {
+	case 2:
+		return hz / 2
+	case 0:
+		return hz / 4
+	}
+	return hz
+}
+
+// mp3Plays is how long a frame plays.
+func mp3Plays(head []byte) time.Duration {
+	samples := 1152
+	switch version, layer := mp3Kind(head); {
+	case layer == 1:
+		samples = 384
+	case layer == 3 && version != 3:
+		samples = 576
+	}
+	return time.Duration(samples) * time.Second / time.Duration(mp3Hertz(head))
+}
+
 // mp3Frame returns the length of the frame data begins with, 0 if none.
 func mp3Frame(data []byte) int {
 	if len(data) < mp3Head || data[0] != 0xff || data[1]&0xe0 != 0xe0 {
 		return 0
 	}
-	version, layer := data[1]>>3&3, 4-int(data[1]>>1&3) // version 3 is 1, 2 is 2, 0 is 2.5
+	version, layer := mp3Kind(data)
 	rate, freq := data[2]>>4, int(data[2]>>2&3)
 	if version == 1 || layer == 4 || rate == 0 || rate == 15 || freq == 3 {
 		return 0
 	}
 
-	table, hz := &rates1, hertz[freq]
-	switch version {
-	case 2:
-		table, hz = &rates2, hz/2
-	case 0:
-		table, hz = &rates2, hz/4
+	table, hz := &rates1, mp3Hertz(data)
+	if version != 3 {
+		table = &rates2
 	}
 	bits, pad := table[layer][rate]*1000, int(data[2]>>1&1)
 	switch {

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"kontor/internal/files"
 	"kontor/internal/model"
@@ -32,6 +33,31 @@ func TestUntold(t *testing.T) {
 		got, err := isUntold(folders, model.Place{Root: model.RootLibrary, Rel: c.file})
 		if err != nil || got != c.want {
 			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
+		}
+	}
+}
+
+// The frames tell how long an MP3 without a count is; one that has it, or is
+// none, gives nothing.
+func TestCounted(t *testing.T) {
+	dir := t.TempDir()
+	folders := files.Folders{model.RootLibrary: dir}
+	for name, c := range map[string]struct {
+		file string
+		data []byte
+		want time.Duration
+	}{
+		"no count":    {"a.mp3", sample(t, "plain.mp3"), 58 * 576 * time.Second / 16000},
+		"counted":     {"b.mp3", sample(t, "noise.mp3"), 0},
+		"flac":        {"c.flac", sample(t, "noise.flac"), 0},
+		"nothing yet": {"d.mp3", nil, 0},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, c.file), c.data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		long, err := Counted(folders, model.Place{Root: model.RootLibrary, Rel: c.file})
+		if err != nil || long != c.want {
+			t.Errorf("%s: %v %v, want %v", name, long, err, c.want)
 		}
 	}
 }
