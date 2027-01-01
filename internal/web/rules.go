@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"kontor/internal/services/library"
+	"kontor/internal/services/setup"
 )
 
 // The page that tries path rules on the library (S-02) and writes them into
@@ -118,16 +119,18 @@ func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave
 		return
 	}
 	// What was typed stays in the form.
-	if _, dropped, err := s.Setup.Fitted(); err != nil {
-		s.fail(w, r, err)
-		return
-	} else if dropped {
+	_, dropped, broken := s.Setup.Fitted()
+	if dropped {
 		data.Dropped = true
 		page.show(data)
 		return
 	}
+	// A kontor.yaml that is broken is no reason to stop: these rules may mend it.
 	err := page.save(data.Text, data.Stamp)
 	switch {
+	case errors.Is(err, setup.ErrRefused) && errors.Is(broken, setup.ErrBroken):
+		s.fail(w, r, broken)
+		return
 	case errors.Is(err, library.ErrRules):
 		data.Wrong = whyWrong(err)
 	case errors.Is(err, library.ErrOutdated):

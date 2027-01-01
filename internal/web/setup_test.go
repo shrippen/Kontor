@@ -11,9 +11,11 @@ import (
 	"strings"
 	"testing"
 
+	"kontor/internal/paths"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
 	"kontor/internal/services/setup"
+	"kontor/internal/settings"
 	"kontor/internal/testkit"
 )
 
@@ -329,8 +331,8 @@ func TestSetupFileBroken(t *testing.T) {
 	b.write(folderLines + "sure: 12\n" + shelfLines)
 
 	said := "So, wie sie ist, geht kontor.yaml nicht"
-	form := []string{"stand", "1", "passwort", password, "regeln", "tags: {}", "probiert", "tags: {}"}
-	for _, page := range []string{"/einstellungen/speichern", "/einstellungen/tagregeln-speichern", "/einstellungen/import"} {
+	form := []string{"stand", "1", "passwort", password}
+	for _, page := range []string{"/einstellungen/speichern", "/einstellungen/import"} {
 		if body := b.send(page, http.StatusConflict, form...); !strings.Contains(body, said) {
 			t.Error(page, "does not say it")
 		}
@@ -346,6 +348,33 @@ func TestSetupFileBroken(t *testing.T) {
 
 	b.write(folderLines + shelfLines)
 	b.shows("/einstellungen/speichern", "de", "1 Änderung ist vorgemerkt")
+}
+
+// Rules that are wrong in kontor.yaml are put right on their own page, though the
+// file does not work until then. Those that leave it broken are not taken.
+func TestSetupRulesRepair(t *testing.T) {
+	b := newSetupBench(t, folderLines)
+	b.setup.Works = func(set settings.Settings) error {
+		_, err := paths.New(set.Paths)
+		return err
+	}
+	wrong := folderLines + "paths:\n  rules:\n    - path: $albumartist/%nofunc{$album}/$title\n"
+	page, right := "/einstellungen/pfade", "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"
+	stampOf := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`)
+
+	b.write(wrong + "sure: 12\n")
+	form := []string{"stand", b.stamp(page, stampOf), "regeln", right, "probiert", right}
+	if body := b.send(page+"-speichern", http.StatusConflict, form...); !strings.Contains(body, "geht kontor.yaml nicht") {
+		t.Error("does not say that the file is broken")
+	}
+
+	b.write(wrong)
+	form[1] = b.stamp(page, stampOf)
+	b.send(page+"-speichern", http.StatusOK, form...)
+	saveDraft(t, b.server)
+	if data, err := os.ReadFile(b.path); err != nil || strings.Contains(string(data), "nofunc") {
+		t.Errorf("%s %v", data, err)
+	}
 }
 
 // A library that was only in a draft is gone with it: its rules lead to the
