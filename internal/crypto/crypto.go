@@ -27,23 +27,23 @@ const (
 )
 
 var (
-	// ErrWeak means the key could be guessed.
-	ErrWeak = errors.New("the key for secrets is too weak: make one with \"openssl rand -base64 32\"")
+	// errWeak means the key could be guessed.
+	errWeak = errors.New("the key for secrets is too weak: make one with \"openssl rand -base64 32\"")
 	// ErrOpen means the secret was stored with another key, or was altered.
 	ErrOpen = errors.New("a stored secret cannot be read: is it another key than before?")
 )
 
-// Box encrypts and decrypts with one key.
-type Box struct{ aead cipher.AEAD }
+// sealer encrypts and decrypts with one key.
+type sealer struct{ aead cipher.AEAD }
 
-// New returns a box for the secret the owner set.
-func New(secret string) (*Box, error) {
+// newSealer returns one for the secret the owner set.
+func newSealer(secret string) (*sealer, error) {
 	distinct := map[rune]bool{}
 	for _, r := range secret {
 		distinct[r] = true
 	}
 	if len(secret) < minLength || len(distinct) < minDistinct {
-		return nil, ErrWeak
+		return nil, errWeak
 	}
 
 	key, err := hkdf.Key(sha256.New, []byte(secret), nil, purpose, keySize)
@@ -58,17 +58,17 @@ func New(secret string) (*Box, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Box{aead: aead}, nil
+	return &sealer{aead: aead}, nil
 }
 
 // Seal encrypts a text. It opens again under the same name only, so one
 // stored secret cannot be put in the place of another.
-func (b *Box) Seal(name, text string) []byte {
+func (b *sealer) Seal(name, text string) []byte {
 	return b.aead.Seal(nil, nil, []byte(text), []byte(name))
 }
 
 // Open decrypts what Seal made.
-func (b *Box) Open(name string, sealed []byte) (string, error) {
+func (b *sealer) Open(name string, sealed []byte) (string, error) {
 	text, err := b.aead.Open(nil, nil, sealed, []byte(name))
 	if err != nil {
 		return "", ErrOpen

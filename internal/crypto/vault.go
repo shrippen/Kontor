@@ -33,7 +33,7 @@ const (
 // key too, and then says so.
 type Vault struct {
 	area  Area
-	box   *Box // nil without a usable key
+	box   *sealer // nil without a usable key
 	state State
 }
 
@@ -42,7 +42,7 @@ func NewVault(area Area, secret string) Vault {
 	if secret == "" {
 		return Vault{area: area, state: KeyMissing}
 	}
-	box, err := New(secret)
+	box, err := newSealer(secret)
 	if err != nil {
 		return Vault{area: area, state: KeyWeak}
 	}

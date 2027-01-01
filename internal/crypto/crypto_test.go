@@ -12,9 +12,9 @@ const (
 	other  = "w5Hs0UeJf2GdPaT+oi=q8Zt3vXbN1mKc7RyL"
 )
 
-func box(t *testing.T, secret string) *Box {
+func box(t *testing.T, secret string) *sealer {
 	t.Helper()
-	b, err := New(secret)
+	b, err := newSealer(secret)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestOpenRefused(t *testing.T) {
 
 func TestWeakKey(t *testing.T) {
 	for _, secret := range []string{"", "password", strings.Repeat("ab", 40), strong[:31]} {
-		if _, err := New(secret); !errors.Is(err, ErrWeak) || (secret != "" && strings.Contains(err.Error(), secret)) {
+		if _, err := newSealer(secret); !errors.Is(err, errWeak) || (secret != "" && strings.Contains(err.Error(), secret)) {
 			t.Errorf("%q: %v", secret, err)
 		}
 	}
