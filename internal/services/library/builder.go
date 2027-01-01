@@ -40,6 +40,7 @@ type Built struct {
 	Unread   string // why it is no list of rules; then there are none
 	Wrong    string // why the rules do not work together
 	Kept     string // why rules that work were not changed
+	Refused  bool   // the changed rules are not in the text
 	Rules    []BuiltRule
 	Examples []Example
 	Counting bool // the examples are not there yet
@@ -87,6 +88,16 @@ func (s *Service) Build(words model.PathWords, text string, changed []model.Rule
 	return out, err
 }
 
+// BlockAt tells where the block at rule, line and place is once the rules were
+// written and read again; -1 if it is gone.
+func (*Service) BlockAt(words model.PathWords, rules []model.RuleBlocks, at [3]int) int {
+	rule, line := at[0], at[1]
+	if rule < 0 || rule >= len(rules) || line < 0 || line >= len(rules[rule].Levels) {
+		return -1
+	}
+	return paths.PlaceOf(rules[rule].Levels[line], at[2], words)
+}
+
 // put writes changed rules into the text. Rules that are refused leave it as it
 // is and are said in Wrong, a text the builder cannot change in Kept.
 func (b *Built) put(changed []model.RuleBlocks) error {
@@ -95,11 +106,11 @@ func (b *Built) put(changed []model.RuleBlocks) error {
 	}
 	text, err := paths.WriteRules(b.Text, changed, b.Words)
 	if errors.Is(err, paths.ErrMerge) {
-		b.Kept = err.Error()
+		b.Kept, b.Refused = err.Error(), true
 		return nil
 	}
 	if errors.Is(err, paths.ErrRule) {
-		b.Wrong = err.Error()
+		b.Wrong, b.Refused = err.Error(), true
 		return nil
 	}
 	if err != nil {

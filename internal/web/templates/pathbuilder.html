@@ -66,10 +66,10 @@ Without scripts only that textarea shows.
 <div class="pb-level" data-line="{{$n}}">
   <p class="field-label">{{if $isFile}}{{t $l "builder.file"}}{{else}}{{t $l "builder.folder" (add $n 1)}}{{end}}</p>
   <div class="path-blocks">
-    {{range $b, $block := .line}}<button type="button" data-act="open" data-block="{{$b}}" data-key="b-{{$r}}-{{$n}}-{{$b}}" aria-expanded="false" aria-controls="pb-set-{{$r}}-{{$n}}-{{$b}}">{{template "pb-label" (list $l $block)}}</button>{{end}}
+    {{range $b, $block := .line}}<button type="button" data-act="open" data-live="b-{{$r}}-{{$n}}-{{$b}}" data-block="{{$b}}" data-key="b-{{$r}}-{{$n}}-{{$b}}" aria-expanded="false" aria-controls="pb-set-{{$r}}-{{$n}}-{{$b}}">{{template "pb-label" (list $l $block)}}</button>{{end}}
     <button type="button" class="btn btn-quiet pb-plus" data-act="plus" data-key="plus-{{$r}}-{{$n}}" aria-expanded="false" aria-controls="pb-add-{{$r}}-{{$n}}" aria-label="{{t $l "builder.add"}}" title="{{t $l "builder.add"}}">+</button>
   </div>
-  {{with .flaw}}<div class="callout callout-warn" role="alert">{{template "flaw" (list $l .)}}</div>{{end}}
+  <div class="pb-flaw" data-live="line-{{$r}}-{{$n}}">{{with .flaw}}<div class="callout callout-warn" role="alert">{{template "flaw" (list $l .)}}</div>{{end}}</div>
   {{range $b, $block := .line}}<div class="pb-settings" id="pb-set-{{$r}}-{{$n}}-{{$b}}" data-block="{{$b}}" hidden>{{template "pb-settings" (dict "v" $v "id" (print $r "-" $n "-" $b) "block" $block "first" (eq $b 0) "lastBlock" (eq (add $b 1) (len $.line)) "top" (eq $n 0) "bottom" $isFile)}}</div>{{end}}
   <div class="pb-adder" id="pb-add-{{$r}}-{{$n}}" hidden>{{template "pb-add" (dict "v" $v "at" (print $r "-" $n))}}
     {{if not $isFile}}<div class="btn-row"><button type="button" class="btn btn-quiet" data-act="line-remove" data-key="lrm-{{$r}}-{{$n}}">{{t $l "builder.line.remove"}}</button></div>{{end}}</div>

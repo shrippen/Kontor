@@ -241,3 +241,30 @@ func TestSpeedJoin(t *testing.T) {
 		t.Errorf("%d blocks took %v, more than %v", blocks, took, budget)
 	}
 }
+
+// Where a block is once the line is read anew.
+func TestPlaceOf(t *testing.T) {
+	text := func(s string) model.PathBlock { return model.PathBlock{Kind: model.BlockText, Text: s} }
+	raw := func(s string) model.PathBlock { return model.PathBlock{Kind: model.BlockRaw, Raw: s} }
+	field := model.PathBlock{Kind: model.BlockField, Field: "album"}
+	for name, c := range map[string]struct {
+		line     []model.PathBlock
+		at, want int
+	}{
+		"as it was":       {[]model.PathBlock{text("a"), field}, 1, 1},
+		"after an empty":  {[]model.PathBlock{text(""), field}, 1, 0},
+		"gone itself":     {[]model.PathBlock{text(""), field}, 0, -1},
+		"after two":       {[]model.PathBlock{raw("$year - "), field}, 1, 2},
+		"text after text": {[]model.PathBlock{field, text("a"), text("b")}, 2, 1},
+		"past the texts":  {[]model.PathBlock{text("a"), raw(""), text("b"), field}, 3, 1},
+		"unreadable line": {[]model.PathBlock{field, raw("%if{")}, 1, 0},
+		"its own field":   {[]model.PathBlock{field, {Kind: model.BlockField, Field: "year", Before: "[", After: "] "}}, 1, 2},
+		"joined to text":  {[]model.PathBlock{text("a"), {Kind: model.BlockField, Field: "year", Before: "["}}, 1, 1},
+		"half typed":      {[]model.PathBlock{text("x"), {Kind: model.BlockField, Field: "genre"}, raw("$"), {Kind: model.BlockField, Field: "disc"}}, 3, -1},
+		"not there":       {[]model.PathBlock{field}, 1, -1},
+	} {
+		if got := PlaceOf(c.line, c.at, model.MusicWords); got != c.want {
+			t.Errorf("%s: %d, want %d", name, got, c.want)
+		}
+	}
+}
