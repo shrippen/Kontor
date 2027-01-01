@@ -9,6 +9,7 @@ package supply
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -42,6 +43,9 @@ var (
 	ErrNoSource = model.Unavailable("no repository of plugins is named")
 	// ErrBusy means a version is just put in place.
 	ErrBusy = model.Unavailable("a plugin is just put in place; try again in a moment")
+	// ErrSwitched means another repository was named while the one before was
+	// asked.
+	ErrSwitched = model.Unavailable("another repository was named meanwhile")
 	// ErrNoOffer means the repository has no such package.
 	ErrNoOffer = model.NotFound("the repository has no package of this plugin")
 	// ErrStale means a sign-in took too long or is another one.
@@ -72,6 +76,8 @@ var Hows = []How{Token, SignIn, Open}
 
 // Source is the repository and the access to it, all sealed together.
 type Source struct {
+	// ID is another for each source named: an access is for its own alone.
+	ID       string      `json:"id"`
 	Kind     Kind        `json:"kind"`
 	Address  string      `json:"address"`
 	How      How         `json:"how"`
@@ -124,6 +130,7 @@ type Service struct {
 	offers  []offer
 	looked  time.Time
 	looking bool
+	turn    int // another for each source: what was asked before counts no more
 	failed  string
 	job     Job
 	attempt attempt
@@ -226,7 +233,7 @@ func (s *Service) Save(source Source) error {
 	if err != nil {
 		return err
 	}
-	source.Address, source.Grant = repo.Address(), forge.Grant{}
+	source.Address, source.Grant, source.ID = repo.Address(), forge.Grant{}, rand.Text()
 	if source.How == SignIn && (source.ClientID == "" || source.Kind != forge.Gitea) {
 		return ErrNoClient
 	}
@@ -270,6 +277,8 @@ func (s *Service) clear() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.offers, s.looked, s.failed, s.attempt = nil, time.Time{}, "", attempt{}
+	s.looking = false
+	s.turn++
 }
 
 // Begin starts a sign-in and returns the address where the owner says yes;
@@ -329,13 +338,17 @@ func (s Source) login(repo forge.Repo, back string) forge.Login {
 	return forge.Login{Repo: repo, ClientID: s.ClientID, Secret: s.Secret, Return: back}
 }
 
-// access proves who asks, with an access that still holds.
-func (s *Service) access(ctx context.Context) (string, error) {
+// access proves who asks the source with this ID, with an access that still
+// holds.
+func (s *Service) access(ctx context.Context, id string) (string, error) {
 	s.renewing.Lock()
 	defer s.renewing.Unlock()
 	source, repo, err := s.repo()
 	if err != nil {
 		return "", err
+	}
+	if source.ID != id {
+		return "", ErrSwitched
 	}
 	switch source.How {
 	case Token:
@@ -360,9 +373,10 @@ func (s *Service) access(ctx context.Context) (string, error) {
 }
 
 func (s *Service) client() (*forge.Client, error) {
-	_, repo, err := s.repo()
+	source, repo, err := s.repo()
 	if err != nil {
 		return nil, err
 	}
-	return forge.New(repo, s.access, s.HTTP), nil
+	access := func(ctx context.Context) (string, error) { return s.access(ctx, source.ID) }
+	return forge.New(repo, access, s.HTTP), nil
 }

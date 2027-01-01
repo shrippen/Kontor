@@ -21,11 +21,17 @@ import (
 //
 //	package ─► .new/<name> ─► <name> ─► .old/<name>
 //	                             └─ data/ goes along
+//
+// What goes for good is first moved to .gone: removing it takes long.
 type Shelf struct{ dir string }
 
 const (
-	newFolder = ".new"
-	oldFolder = ".old"
+	newFolder  = ".new"
+	oldFolder  = ".old"
+	goneFolder = ".gone"
+	// swapMark, after the name of a plugin in .old, says that its swap is under
+	// way; no plugin may be named so.
+	swapMark = ".swap"
 
 	maxEntries  = 50_000
 	maxUnpacked = 2 << 30
@@ -114,12 +120,28 @@ func (s Shelf) swap(name, from, out string) error {
 		return os.Rename(from, place)
 	}
 
-	if err := os.RemoveAll(out); err != nil {
+	if err := s.putAside(out); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(out), folderMode); err != nil {
+	for _, folder := range []string{filepath.Dir(out), filepath.Dir(s.mark(name))} {
+		if err := os.MkdirAll(folder, folderMode); err != nil {
+			return err
+		}
+	}
+	if err := os.WriteFile(s.mark(name), nil, fileMode); err != nil {
 		return err
 	}
+	if err := exchange(place, from, out); err != nil {
+		return err
+	}
+	return os.Remove(s.mark(name))
+}
+
+func (s Shelf) mark(name string) string { return s.past(name) + swapMark }
+
+// exchange moves place to out and from to place, with data/ staying at place.
+// If it fails, all is as before, but for the mark.
+func exchange(place, from, out string) error {
 	if err := os.Rename(place, out); err != nil {
 		return err
 	}
@@ -132,6 +154,25 @@ func (s Shelf) swap(name, from, out string) error {
 	}
 	return nil
 }
+
+// putAside moves a folder, if it is there, to where Sweep removes it.
+func (s Shelf) putAside(path string) error {
+	if !there(path) {
+		return nil
+	}
+	gone := filepath.Join(s.dir, goneFolder)
+	if err := os.MkdirAll(gone, folderMode); err != nil {
+		return err
+	}
+	room, err := os.MkdirTemp(gone, "")
+	if err != nil {
+		return err
+	}
+	return os.Rename(path, filepath.Join(room, "plugin"))
+}
+
+// Sweep removes what was put aside. Plugins may work meanwhile.
+func (s Shelf) Sweep() error { return os.RemoveAll(filepath.Join(s.dir, goneFolder)) }
 
 // moveData hands data/ on, if there is one.
 func moveData(from, to string) error {
@@ -151,14 +192,23 @@ func (s Shelf) Repair() error {
 		errs = append(errs, err)
 	}
 	for _, entry := range kept {
-		if name := entry.Name(); !there(filepath.Join(s.place(name), manifest)) && s.HasBefore(name) {
-			errs = append(errs, s.restore(name))
+		name, swapping := strings.CutSuffix(entry.Name(), swapMark)
+		if !swapping {
+			continue // a plugin that is gone was removed by the owner
 		}
+		err := error(nil)
+		if !there(filepath.Join(s.place(name), manifest)) && s.HasBefore(name) {
+			err = s.restore(name)
+		}
+		if err == nil {
+			err = os.Remove(s.mark(name))
+		}
+		errs = append(errs, err)
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err // data/ may still lie in .new
 	}
-	return os.RemoveAll(filepath.Join(s.dir, newFolder))
+	return errors.Join(os.RemoveAll(filepath.Join(s.dir, newFolder)), s.Sweep())
 }
 
 // restore puts the kept version in the empty place, with data/ from wherever

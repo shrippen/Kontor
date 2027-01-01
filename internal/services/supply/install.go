@@ -138,6 +138,9 @@ func (s *Service) install(ctx context.Context, client *forge.Client, o offer) er
 func (s *Service) swap(ctx context.Context, work func() error) error {
 	err := s.Plugins.Still(ctx, work)
 	s.Plugins.Reload()
+	if err := s.shelf.Sweep(); err != nil {
+		slog.Warn("remove the version before the last", "err", err)
+	}
 	return err
 }
 

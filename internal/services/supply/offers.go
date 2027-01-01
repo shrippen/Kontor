@@ -77,8 +77,12 @@ func newer(a, b string) bool {
 }
 
 // Look asks the repository for new versions and waits for the answer. Without
-// a source it does nothing.
+// a source it does nothing. What a source says that is no longer named does not
+// count.
 func (s *Service) Look(ctx context.Context) error {
+	s.mu.Lock()
+	turn := s.turn
+	s.mu.Unlock()
 	client, err := s.client()
 	if errors.Is(err, ErrNoSource) {
 		return nil
@@ -93,6 +97,9 @@ func (s *Service) Look(ctx context.Context) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.turn != turn {
+		return nil
+	}
 	s.looked, s.failed = s.Now(), ""
 	if err != nil {
 		s.failed = err.Error()
@@ -113,13 +120,16 @@ func (s *Service) AskNow() error {
 		return nil
 	}
 	s.looking = true
+	turn := s.turn
 	s.start(func(ctx context.Context) {
 		if err := s.Look(ctx); err != nil {
 			slog.Warn("look for new plugins", "err", err)
 		}
 		s.mu.Lock()
-		s.looking = false
-		s.mu.Unlock()
+		defer s.mu.Unlock()
+		if s.turn == turn {
+			s.looking = false
+		}
 	})
 	return nil
 }

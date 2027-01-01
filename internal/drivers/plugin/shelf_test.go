@@ -124,8 +124,8 @@ func TestShelfRepair(t *testing.T) {
 		return out
 	}
 	for name, tree := range map[string]folders{
-		"old moved away":         with(".old/one/data/session"),
-		"data handed on":         with(".new/one/data/session"),
+		"old moved away":         with(".old/one/data/session", ".old/one.swap"),
+		"data handed on":         with(".new/one/data/session", ".old/one.swap"),
 		"only unpacked":          {"one/plugin.yaml": "p", "one/run": "old", "one/data/session": "s", ".new/one/half": "x"},
 		"back, not yet put away": {"one/plugin.yaml": "p", "one/run": "old", "one/data/session": "s", ".new/one/run": "new"},
 	} {
@@ -159,6 +159,9 @@ func TestShelfRepairBesideKontor(t *testing.T) {
 	install(t, shelf, "1")
 	install(t, shelf, "2")
 	if err := os.RemoveAll(shelf.place("one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, oldFolder, "one.swap"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "one", dataFolder), 0o700); err != nil {
@@ -256,5 +259,36 @@ func TestUnpackRefusesDamage(t *testing.T) {
 		if _, err := shelf.Unpack(name, bytes.NewReader(whole)); !errors.Is(err, ErrPackage) {
 			t.Errorf("the name %q: %v", name, err)
 		}
+	}
+}
+
+// A plugin whose folder the owner removed stays away: no swap took it.
+func TestShelfRemovedByHand(t *testing.T) {
+	shelf, _ := newTestShelf(t)
+	install(t, shelf, "1")
+	install(t, shelf, "2")
+	if err := os.RemoveAll(shelf.place("one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := shelf.Repair(); err != nil {
+		t.Fatal(err)
+	}
+	if there(shelf.place("one")) {
+		t.Error("it is back")
+	}
+}
+
+// The version before the last is put aside whole, and removed later.
+func TestShelfSweep(t *testing.T) {
+	shelf, dir := newTestShelf(t)
+	for _, version := range []string{"1", "2", "3"} {
+		install(t, shelf, version)
+	}
+	gone, err := filepath.Glob(filepath.Join(dir, ".gone", "*", "plugin", "run"))
+	if err != nil || len(gone) != 1 || textOf(t, gone[0]) != "1" {
+		t.Errorf("put aside: %q %v", gone, err)
+	}
+	if err := shelf.Sweep(); err != nil || there(filepath.Join(dir, ".gone")) {
+		t.Error("it is left", err)
 	}
 }

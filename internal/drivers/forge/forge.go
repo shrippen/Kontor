@@ -343,6 +343,10 @@ func failed(status int) error {
 // to may carry a key.
 func withoutAddress(err error) error {
 	if quoting := (*url.Error)(nil); errors.As(err, &quoting) {
+		// A redirect that is no address is quoted once more, as text.
+		if strings.Contains(quoting.Err.Error(), "Location header") {
+			return errRedirect
+		}
 		return quoting.Err
 	}
 	return err

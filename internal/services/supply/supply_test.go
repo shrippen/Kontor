@@ -91,6 +91,8 @@ type server struct {
 	tags     []string          // the newest first
 	token    string            // the access that is taken
 	renewals int
+	seen     []string            // what proved who asks
+	before   func(*http.Request) // each answer
 }
 
 func newServer(t *testing.T) *server {
@@ -102,8 +104,12 @@ func newServer(t *testing.T) *server {
 }
 
 func (s *server) answer(w http.ResponseWriter, r *http.Request) {
+	if s.before != nil {
+		s.before(r)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.seen = append(s.seen, r.Header.Get("Authorization"))
 	if r.URL.Path == "/login/oauth/access_token" {
 		s.renewals++
 		s.token = fmt.Sprintf("access%d", s.renewals)

@@ -252,3 +252,15 @@ func TestRenew(t *testing.T) {
 		t.Errorf("nothing to renew with: %v", err)
 	}
 }
+
+// A redirect nobody can read is not quoted: it may carry a key.
+func TestRedirectNotQuoted(t *testing.T) {
+	server := serve(t, map[string]http.HandlerFunc{"/file": func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", "https://store.example:bad/x?sig=SECRET")
+		w.WriteHeader(http.StatusFound)
+	}})
+	err := New(repoAt(t, Gitea, server.URL+"/me/x"), nil, nil).Load(context.Background(), File{address: server.URL + "/file"}, &bytes.Buffer{}, 100)
+	if !errors.Is(err, errRedirect) || strings.Contains(err.Error(), "SECRET") {
+		t.Errorf("%v", err)
+	}
+}
