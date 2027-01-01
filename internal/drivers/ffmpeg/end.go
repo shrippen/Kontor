@@ -19,15 +19,18 @@ const (
 )
 
 // EndLevel is how loud the last moment of a file is, in dBFS: 0 is full
-// scale, digital silence -200. Only the end is decoded.
+// scale, digital silence -200. Only the end is decoded, unless ffmpeg does not
+// find it: then all of the file is.
 func (c *Client) EndLevel(ctx context.Context, file string) (float64, error) {
-	jump := []string{"-sseof", "-" + seconds(endSought)}
-	data, err := c.part(ctx, file, jump, smallRate, endChannels, "-c:a", "pcm_f32le", "-f", "f32le")
+	data, err := c.last(ctx, file, "-sseof", "-"+seconds(endSought))
+	// Of a VBR MP3 without a frame count ffmpeg may guess far too long: the
+	// jump then lands behind the file and gives nothing.
+	if err == nil && len(data) < floatBytes {
+		data, err = c.last(ctx, file)
+	}
 	if err != nil {
 		return 0, err
 	}
-	heard := endChannels * floatBytes * int(endHeard.Seconds()*smallRate)
-	data = data[max(0, len(data)-heard):]
 	if len(data) < floatBytes {
 		return 0, fmt.Errorf("%w: no sound at the end", errDecode)
 	}
@@ -39,3 +42,30 @@ func (c *Client) EndLevel(ctx context.Context, file string) (float64, error) {
 	}
 	return 10 * math.Log10(square/float64(samples)+noPower), nil
 }
+
+// last decodes what the switches before the input name and keeps the last
+// moment of it.
+func (c *Client) last(ctx context.Context, file string, part ...string) ([]byte, error) {
+	out := &tail{size: endChannels * floatBytes * int(endHeard.Seconds()*smallRate)}
+	err := c.stream(ctx, file, part, smallRate, endChannels, out, "-c:a", "pcm_f32le", "-f", "f32le")
+	return out.end(), err
+}
+
+// tail keeps the end of what is written to it, so that a long file does not
+// fill the memory.
+type tail struct {
+	data []byte
+	size int
+}
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.data = append(t.data, p...)
+	// Moved to the front only now and then, not at every write.
+	if len(t.data) > 2*t.size {
+		t.data = append(t.data[:0], t.end()...)
+	}
+	return len(p), nil
+}
+
+// end is the last size bytes, or all there are.
+func (t *tail) end() []byte { return t.data[max(0, len(t.data)-t.size):] }

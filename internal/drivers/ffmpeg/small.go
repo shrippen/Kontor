@@ -64,16 +64,20 @@ func (c *Client) mono(ctx context.Context, file string, start, length time.Durat
 // part decodes what the switches before the input name to this rate and number
 // of channels, written as the output switches say.
 func (c *Client) part(ctx context.Context, file string, part []string, rate, channels int, output ...string) ([]byte, error) {
-	args := append([]string{"-nostdin", "-loglevel", "error", "-protocol_whitelist", "file"}, part...)
-	args = append(args, "-i", "file:"+file, "-map", "0:a:0", "-ac", strconv.Itoa(channels), "-ar", strconv.Itoa(rate))
-	cmd := program.Command(ctx, c.program, append(append(args, output...), "-")...)
 	var out bytes.Buffer
-	cmd.Stdout = &out
-
-	if err := failure(ctx, cmd.Run()); err != nil {
+	if err := c.stream(ctx, file, part, rate, channels, &out, output...); err != nil {
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// stream is part, written to out as it is decoded.
+func (c *Client) stream(ctx context.Context, file string, part []string, rate, channels int, out io.Writer, output ...string) error {
+	args := append([]string{"-nostdin", "-loglevel", "error", "-protocol_whitelist", "file"}, part...)
+	args = append(args, "-i", "file:"+file, "-map", "0:a:0", "-ac", strconv.Itoa(channels), "-ar", strconv.Itoa(rate))
+	cmd := program.Command(ctx, c.program, append(append(args, output...), "-")...)
+	cmd.Stdout = out
+	return failure(ctx, cmd.Run())
 }
 
 func seconds(d time.Duration) string { return fmt.Sprintf("%.3f", d.Seconds()) }

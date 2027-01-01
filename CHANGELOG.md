@@ -48,6 +48,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Music plays on after you upload a file.
 - The inbox says when it is not clear which file is which track, as that lowers the percentage.
 - Replacing an album judges an MP3 that ends mid-way through a piece as the damage check does: if its end has faded out, it no longer counts as damaged.
+- The damage check now also hears the end of an MP3 for which ffmpeg guesses a far too long length; one that has faded out no longer counts as damaged.
 - The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
 - Audiobooks: the inbox refuses a part of a series with a semicolon, which would read as two.
@@ -121,6 +122,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Die Musik läuft weiter, nachdem du eine Datei hochgeladen hast.
 - Der Eingang sagt, wenn sich die Dateien den Titeln nicht eindeutig zuordnen lassen, denn das senkt den Prozentwert.
 - Beim Ersetzen eines Albums gilt für eine MP3, die mitten in einem Stück endet, dasselbe Urteil wie in der Schadensprüfung: Ist ihr Ende ausgeklungen, gilt sie nicht mehr als beschädigt.
+- Die Schadensprüfung hört jetzt auch das Ende einer MP3, deren Länge ffmpeg viel zu hoch schätzt; eine ausgeklungene gilt nicht mehr als beschädigt.
 - Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
 - Hörbücher: Der Eingang lehnt einen Teil einer Reihe mit Semikolon ab, weil er als zwei gelesen würde.
