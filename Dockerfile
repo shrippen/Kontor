@@ -1,9 +1,8 @@
-# syntax=docker/dockerfile:1
-
 # Static binary, no cgo: SQLite and TagLib run as Wasm. The build runs on
 # the host's platform and cross-compiles, so arm64 needs no emulation here.
 # Both images are named by their digest (of the index, for all platforms), so
-# that none put under the same tag gets in unseen. RELEASE.md renews them.
+# that none put under the same tag gets in unseen. RELEASE.md renews them; that
+# of Go has to go along with the version in go.mod.
 FROM --platform=$BUILDPLATFORM golang:1.27-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 WORKDIR /src
 COPY go.mod go.sum ./
