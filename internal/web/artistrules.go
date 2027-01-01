@@ -68,5 +68,5 @@ func (s *server) showArtistRules(w http.ResponseWriter, r *http.Request, data ar
 		return
 	}
 	data.listed(effects)
-	s.render(w, r, "namen", "artists.title", data)
+	s.renderAs(w, r, data.status(), "namen", "artists.title", data)
 }

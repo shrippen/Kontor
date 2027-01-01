@@ -331,8 +331,13 @@ func TestServeStopNavidromeHangs(t *testing.T) {
 	t.Cleanup(func() { close(hang) }) // before the server is closed
 	kontor(t, "preview", "new album")
 	a := opened(t)
+	// Applied before the stop, so that no time of a change counts against its
+	// limit; Navidrome still has to hear of it.
+	if err := a.changes.Apply(1); err != nil {
+		t.Fatal(err)
+	}
 	release := make(chan struct{})
-	begun := held(t, a.queue, release, func() error { return a.changes.Apply(1) })
+	begun := held(t, a.queue, release, func() error { return nil })
 	log := logs(t)
 
 	ctx, cancel := context.WithCancel(context.Background())

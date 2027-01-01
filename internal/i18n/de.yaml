@@ -999,6 +999,7 @@ rules.move: Alt → neu
 rules.try: Ausprobieren
 rules.reset: Regeln aus kontor.yaml zeigen
 rules.wrong: "So gehen die Regeln nicht:"
+rules.broken: "Nicht gespeichert: So, wie sie ist, geht kontor.yaml nicht. Berichtige die Datei und speichere dann noch einmal."
 rules.result: Ergebnis
 rules.now: "Heutige Regeln: %s von %s Alben liegen richtig."
 rules.then: "Diese Regeln: %s von %s Alben lägen richtig."

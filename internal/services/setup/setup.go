@@ -37,6 +37,9 @@ var (
 	ErrRefused = errors.New("these settings do not work")
 	// ErrBroken means kontor.yaml does not work by itself, whatever the draft.
 	ErrBroken = model.Unavailable("kontor.yaml does not work as it stands")
+	// ErrUnread means the section to change cannot be found in kontor.yaml as it
+	// stands: no text put there is to blame.
+	ErrUnread = errors.New("the section cannot be read")
 	// ErrNoKey means keys cannot be stored.
 	ErrNoKey = crypto.ErrNoKey
 	// ErrNoLibrary means there is no library of this number.
@@ -270,7 +273,7 @@ func (s *Service) StageSection(key, text, stamp string) error {
 	defer s.mu.Unlock()
 	have, err := s.section(key)
 	if err != nil {
-		return err
+		return errors.Join(err, ErrUnread)
 	}
 	if have.Stamp != stamp {
 		return ErrOutdated

@@ -29,6 +29,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Albums of several discs list their tracks under a head for each disc, with its name if it has one, instead of numbers like “2.1”.
 - Tidier pages: heads of number columns match the others, numbers no longer take a third of a table, rows with a play button are level, headings keep clear of the text above, and each section has one yellow button.
 - Lists in “Maintenance” show the cover beside each album and book.
+- Settings: in a window about 1050 px wide the list of the areas and the preview of the path builder no longer slide below the header while the page scrolls.
 - Books in the wrong folder show the old and the new folder in one line, with the new part marked.
 - “Duplicate tracks” lists the tracks of the same two albums in one table, a column for each album.
 - Path builder: with a “$” alone in a line, the preview no longer marks an equal field before the one meant.
@@ -47,6 +48,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Settings: an entry that does not work now marks every field it is about, also for audiobook libraries.
 - What you type into the search of the library is no longer lost when you start picking or click a filter, or type before the page is ready.
 - Music plays on after you upload a file.
+- “Try again” right after a failed handover no longer leaves a download waiting.
 - The inbox says when it is not clear which file is which track, as that lowers the percentage.
 - The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
@@ -58,6 +60,7 @@ Text ihres Releases auf Gitea und GitHub.
 - What you ask for in the inbox is no longer dropped if the inbox is not mounted when its turn comes: it runs once the inbox is back.
 - If the disk of the inbox goes while Kontor works on it, no album gets the blame for it.
 - `kontor preview` works with `read_only: true` on a new install, where there is no trash yet.
+- Rules pages: if `kontor.yaml` cannot be read, saving names the file instead of the rules you typed, and keeps these.
 - The inbox says when storing from `auto` did not work and Kontor tries it again.
 - The API names when a failed preview is tried again (`next_preview`).
 - The preview of an album says when its genres are missing as Last.fm did not answer, and why.
@@ -120,6 +123,8 @@ Text ihres Releases auf Gitea und GitHub.
 - Auswahl sowie Vorschau und Einlagern im Eingang geben nach 20 Sekunden ohne Antwort auf und sagen das; nichts wird doppelt gesendet.
 - Was du in die Suche der Bibliothek tippst, geht nicht mehr verloren, wenn du „Auswählen“ oder einen Filter anklickst oder tippst, bevor die Seite fertig ist.
 - Die Musik läuft weiter, nachdem du eine Datei hochgeladen hast.
+- Einstellungen: In einem rund 1050 px breiten Fenster verschwinden die Liste der Bereiche und die Vorschau des Pfad-Baukastens beim Rollen nicht mehr unter dem Kopf.
+- „Neu versuchen“ gleich nach einer gescheiterten Übergabe lässt einen Download nicht mehr auf „wartet“ stehen.
 - Der Eingang sagt, wenn sich die Dateien den Titeln nicht eindeutig zuordnen lassen, denn das senkt den Prozentwert.
 - Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
@@ -131,6 +136,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Ein Auftrag im Eingang geht nicht mehr verloren, wenn der Eingang nicht eingehängt ist, sobald er an die Reihe kommt: Er läuft, wenn der Eingang wieder da ist.
 - Verschwindet die Platte des Eingangs, während Kontor darin arbeitet, bekommt kein Album mehr die Schuld dafür.
 - `kontor preview` geht mit `read_only: true` auch bei einer neuen Installation, in der es noch keinen Papierkorb gibt.
+- Regelseiten: Lässt sich `kontor.yaml` nicht lesen, nennt das Speichern die Datei statt der getippten Regeln als Ursache und behält diese.
 - Der Eingang sagt, wenn das Einlagern aus `auto` nicht geklappt hat und Kontor es wieder versucht.
 - Die API nennt, wann eine gescheiterte Vorschau wieder versucht wird (`next_preview`).
 - Die Vorschau eines Albums sagt, wenn Genres fehlen, weil Last.fm nicht geantwortet hat, und warum.

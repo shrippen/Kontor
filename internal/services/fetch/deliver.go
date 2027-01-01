@@ -205,6 +205,8 @@ func (s *Service) Hand(id int64) error {
 			s.mu.Lock()
 			s.leave(id, mine)
 			s.mu.Unlock()
+			// "Try again" after a failed handover was passed over until here.
+			s.poke()
 		}()
 		s.handHeld(d)
 	})
