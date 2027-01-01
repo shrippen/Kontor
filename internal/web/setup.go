@@ -234,7 +234,7 @@ func (s *server) stageFields(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	set, err := s.Setup.Settings()
+	set, dropped, err := s.drafted()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -248,6 +248,10 @@ func (s *server) stageFields(w http.ResponseWriter, r *http.Request) {
 		if path, ok := strings.CutPrefix(name, fieldPrefix); ok {
 			values[path] = sent[len(sent)-1]
 		}
+	}
+	if dropped {
+		s.showSetup(w, r, topic, values, setupData{Trouble: "setup.dropped", Status: http.StatusConflict})
+		return
 	}
 	err = s.Setup.Stage(topicFields(topic, set), values, shown)
 	s.staged(w, r, topic, values, setupData{}, err)

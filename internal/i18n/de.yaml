@@ -2628,6 +2628,7 @@ problem.busy: "Ein anderer Lauf von Kontor schreibt gerade. Versuch es später n
 problem.folder: "Ein Musikordner fehlt. Ist die Platte eingehängt?"
 problem.ending: "Die Endung einer Datei passt nicht zum Inhalt. Korrigier sie zuerst unter Wartung."
 problem.notags: "In den Tags fehlt etwas, das deine Ordnerregeln für den Pfad brauchen."
+problem.rules.comments: "Nicht vorgemerkt: Der Text unterscheidet sich nur in Kommentaren oder Schreibweise. Wenn nur Kommentare neu sind, ändere sie in kontor.yaml selbst."
 problem.rule.merge: "Die Regeln gelten. Nur der Baukasten kann sie wegen „<<“ nicht ändern: Ändere den Abschnitt als Text."
 problem.rule: "Die Ordnerregeln ergeben keinen gültigen Pfad. Prüf sie in kontor.yaml."
 problem.twofiles: "Zwei Dateien bekämen denselben Namen: „%s“. Prüf die Tags der Titel."
@@ -3043,6 +3044,7 @@ setup.books.library: "Hörbuch-Bibliothek"
 setup.books.new: "Neue Bibliothek"
 setup.books.add: "Hinzufügen"
 setup.books.rules: "Pfadregeln"
+setup.books.rules.shared: 'Diese Regeln teilen sich in kontor.yaml etwas mit einer anderen Stelle (Anker „&“, „*“). Ändere sie dort.'
 setup.books.rules.sub: "So heißen Ordner und Dateien dieser Bibliothek."
 setup.books.rules.move: 'Bücher, die schon da sind, bleiben liegen. Unter „Wartung“ kannst du sie danach umziehen lassen.'
 setup.books.remove: "„%s“ aus Kontor nehmen"

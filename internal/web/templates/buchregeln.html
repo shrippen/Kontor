@@ -3,7 +3,8 @@
 <p class="sub"><a href="/einstellungen/hoerbuecher">{{t $l "setup.t.hoerbuecher"}}</a> · {{t $l "setup.books.rules.sub"}}</p></div></div>
 {{template "setup-open" $}}
 <div class="stack">
-{{if .Stale}}<p class="callout callout-warn" role="alert" id="ergebnis">{{t $l "rules.stale"}} <a href="/einstellungen/hoerbuecher">{{t $l "rules.reset"}}</a></p>{{end}}
+{{if .Dropped}}<p class="callout callout-warn" role="alert">{{t $l "setup.dropped"}}</p>{{end}}
+{{if .Shared}}<p class="callout">{{t $l "setup.books.rules.shared"}}</p>{{else}}{{if .Stale}}<p class="callout callout-warn" role="alert" id="ergebnis">{{t $l "rules.stale"}} <a href="/einstellungen/hoerbuecher">{{t $l "rules.reset"}}</a></p>{{end}}
 {{if .Wrong}}<div class="callout callout-danger" role="alert" id="ergebnis"><p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .Wrong)}}</div>{{end}}
 <form class="stack" method="post" action="/einstellungen/buchregeln#ergebnis"><input type="hidden" name="nummer" value="{{.Number}}"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="stand" value="{{.Stamp}}">
   {{template "path-builder-box" (list $l "books" "regeln")}}
@@ -13,7 +14,7 @@
   </div></details>
   <div class="btn-row"><button class="btn btn-accent">{{t $l "setup.stage"}}</button><a class="btn btn-quiet" href="/einstellungen/buchregeln?nummer={{.Number}}">{{t $l "rules.reset"}}</a><span class="sub">{{t $l "setup.stage.hint"}}</span></div>
 </form>
-<p class="sub">{{t $l "setup.books.rules.move"}}</p>
+<p class="sub">{{t $l "setup.books.rules.move"}}</p>{{end}}
 </div>
 {{template "setup-close"}}
 <script src="/static/pathbuilder.js" defer></script>

@@ -34,6 +34,9 @@ var (
 	// ErrSection means the text cannot take the place of "paths:" without
 	// touching the rest of the file.
 	ErrSection = errors.New("the rules do not fit into kontor.yaml")
+	// ErrComments means a text says the same with other comments: no change, and
+	// nobody would know they were not saved.
+	ErrComments = fmt.Errorf("%w: only comments differ", ErrSection)
 )
 
 // Section is one part of kontor.yaml, "paths:", "tags:" or "artist_language:",

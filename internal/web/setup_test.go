@@ -240,3 +240,66 @@ func TestSetupBookRules(t *testing.T) {
 		t.Error(code)
 	}
 }
+
+// A draft that no longer fits kontor.yaml is dropped and the page says so,
+// whatever was asked for.
+func TestSetupDraftGone(t *testing.T) {
+	b := newSetupBench(t, folderLines+shelfLines)
+	for path, form := range map[string][]string{
+		"/einstellungen/import":     {"f.tidy", "true", "v.tidy", "false"},
+		"/einstellungen/buchregeln": {"nummer", "0", "name", "Bücher", "regeln", "paths: {}"},
+	} {
+		b.send("/einstellungen/import", http.StatusOK, "f.sure", "93")
+		b.write(folderLines + "\"sure\": 80\n" + shelfLines)
+		if body := b.send(path, http.StatusConflict, form...); !strings.Contains(body, "verworfen") {
+			t.Error(path, "does not say it")
+		}
+		b.write(folderLines + shelfLines)
+	}
+	b.send("/einstellungen/import", http.StatusOK, "f.sure", "93")
+	b.write(folderLines + "\"sure\": 80\n" + shelfLines)
+	b.shows("/einstellungen/buchregeln?nummer=0", "de", "verworfen", "$author/$title")
+}
+
+func (b setupBench) write(text string) {
+	b.t.Helper()
+	if err := os.WriteFile(b.path, []byte(text), 0o600); err != nil {
+		b.t.Fatal(err)
+	}
+}
+
+// Rules shared by an anchor are not taken apart: the page says where they are.
+func TestSetupBookRulesShared(t *testing.T) {
+	b := newSetupBench(t, folderLines+`libraries:
+  - { name: A, kind: audiobook, library: /b/a, trash: /b/ta, paths: &r { rules: [{ path: $author/$title }] } }
+  - { name: B, kind: audiobook, library: /b/b, trash: /b/tb, paths: *r }
+`)
+	if body := b.shows("/einstellungen/buchregeln?nummer=1", "de", "kontor.yaml", "Anker"); strings.Contains(body, "<textarea") {
+		t.Error("offers a form")
+	}
+}
+
+// Sent for a library that is gone, rules never land in the one that has its
+// number now, not with a second click either.
+func TestSetupBookRulesMoved(t *testing.T) {
+	rules := "paths: { rules: [{ path: $author/$title }] } }\n"
+	b := newSetupBench(t, folderLines+"libraries:\n  - { name: A, kind: audiobook, library: /b/a, trash: /b/ta, "+rules+"  - { name: B, kind: audiobook, library: /b/b, trash: /b/tb, "+rules)
+	stampOf := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`)
+	stamp := stampOf.FindStringSubmatch(b.shows("/einstellungen/buchregeln?nummer=0", "de"))[1]
+	b.send("/einstellungen/bibliothek-entfernen", http.StatusOK, "nummer", "0", "name", "A")
+	body := b.send("/einstellungen/buchregeln", http.StatusConflict, "nummer", "0", "name", "A", "stand", stamp, "regeln", "paths: {rules: [{path: $title/$title}]}")
+	if !strings.Contains(body, `name="name" value="A"`) {
+		t.Error("the form is for the other library now")
+	}
+}
+
+// Comments alone cannot be taken into the draft; that is said.
+func TestSetupOnlyComments(t *testing.T) {
+	b := newSetupBench(t, folderLines+shelfLines)
+	stampOf := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`)
+	stamp := stampOf.FindStringSubmatch(b.shows("/einstellungen/buchregeln?nummer=0", "de"))[1]
+	body := b.send("/einstellungen/buchregeln", http.StatusBadRequest, "nummer", "0", "name", "Bücher", "stand", stamp, "regeln", "paths:\n  # mine\n  rules:\n    - path: $author/$title\n")
+	if !strings.Contains(body, "nur in Kommentaren") || !strings.Contains(body, "# mine") {
+		t.Error("it is not said")
+	}
+}
