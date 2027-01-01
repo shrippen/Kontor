@@ -370,6 +370,9 @@ func TestBuilderTextLocksInBrowser(t *testing.T) {
 	if got := b.eval(`{ const at = document.querySelector("[data-again]").getBoundingClientRect(); document.elementFromPoint(at.x + 5, at.y + 5)?.matches("[data-again]") }`); got != true {
 		t.Error("the way on is out of sight")
 	}
+	if got, _ := b.eval(`getComputedStyle(document.querySelector(".pb-grid")).opacity`).(string); got == "1" {
+		t.Error("the locked builder looks usable")
+	}
 	if got := b.eval(`document.querySelector("textarea[name=regeln]").readOnly`); got != false {
 		t.Error("the text is locked as well")
 	}
@@ -399,6 +402,71 @@ func TestBuilderPendingGuardsInBrowser(t *testing.T) {
 	b.wait(`!` + builderText + `.includes("Sampler")`)
 	if b.eval(`document.querySelector("textarea[name=regeln]").readOnly`) != false {
 		t.Error("the text stays locked")
+	}
+}
+
+// The answer to what was typed leaves the field gone to alone: its cursor, and
+// a choice that is open.
+func TestBuilderCursorInBrowser(t *testing.T) {
+	demand(t)
+	b := newBuilderSite(t).open(t, "rules:\n  - when: {albumtypes: soundtrack, comp: abc}\n    path: $album/$title\n  - path: $year/$title\n")
+	b.eval(`window.choice = ` + keyed("cf-0-comp"))
+	b.retype("ch-0-albumtypes", "X")
+	b.eval(`{ const el = ` + keyed("ch-0-comp") + `; el.focus(); el.setSelectionRange(1, 2); }`)
+	b.wait(builderText + `.includes("soundtrackX")`)
+	time.Sleep(slowAnswer / 4)
+	b.call("Input.insertText", map[string]any{"text": "Z"})
+	b.wait(builderText + `.includes("aZc")`)
+	if b.eval(`window.choice.isConnected`) != true {
+		t.Error("an open choice would have closed")
+	}
+
+	b.retype("ch-0-albumtypes", "Y")
+	b.key("Enter", 13, false)
+	b.wait(builderText + `.includes("soundtrackXY")`)
+	time.Sleep(slowAnswer / 4)
+	b.call("Input.insertText", map[string]any{"text": "W"})
+	b.wait(builderText + `.includes("soundtrackXYW")`)
+}
+
+// A block moved beside a text is one with it, and that one is open.
+func TestBuilderTextsJoinInBrowser(t *testing.T) {
+	demand(t)
+	b := newBuilderSite(t).open(t, "rules:\n  - path: a $year b/$title\n")
+	b.click("b-0-0-2")
+	b.click("a-0-0-2-left")
+	b.wait(builderText + `.includes("a  b$year/$title")`)
+	b.wait(keyed("b-0-0-0") + `.getAttribute("aria-expanded") === "true"`)
+	if got := b.eval(keyed("b-0-0-1") + `.getAttribute("aria-expanded")`); got != "false" {
+		t.Error("the year is open")
+	}
+}
+
+// As text, a field goes to the end of the line, and can be chosen twice.
+func TestBuilderTextAddInBrowser(t *testing.T) {
+	demand(t)
+	b := newBuilderSite(t).open(t, "rules:\n  - path: $album/$title\n")
+	b.click("mode-0")
+	for _, want := range []string{"$title$genre", "$title$genre$genre"} {
+		b.eval(`{ const el = ` + keyed("more-path-0") + `; el.value = "field:genre"; el.dispatchEvent(new Event("change", {bubbles: true})); }`)
+		b.wait(builderText + `.includes("` + want + `")`)
+		if got := b.eval(keyed("more-path-0") + `.value`); got != "" {
+			t.Errorf("the choice stays at %v", got)
+		}
+	}
+}
+
+// A change the builder cannot make is not taken for made: nothing is sent.
+func TestBuilderRefusedInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, "rules:\n  - &r {when: {comp: '1'}, path: a/$title}\n  - <<: *r\n    path: b/$title\n  - path: c/$title\n")
+	b.click("remove-0")
+	b.eval(`[...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "Ausprobieren").click()`)
+	b.wait(`document.querySelector('[data-live="wrong"] .callout')`)
+	time.Sleep(slowAnswer / 2)
+	if got := site.sentRules(); len(got) != 0 {
+		t.Errorf("sent without the change: %q", got)
 	}
 }
 

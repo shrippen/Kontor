@@ -15,7 +15,7 @@ import (
 // rules and sends them; the server alone reads and writes the language of the
 // paths and answers with the markup.
 //
-//	{words, section, rules?} ─► Build ─► {text, rules, html, counting}
+//	{words, section, rules?} ─► Build ─► {text, rules, html, refused, counting}
 const (
 	builderPath  = rulesPath + "/bausteine"
 	builderField = "modell"
@@ -33,6 +33,7 @@ type builderReply struct {
 	Text     string             `json:"text"`
 	Rules    []model.RuleBlocks `json:"rules"`
 	HTML     string             `json:"html"`
+	Refused  bool               `json:"refused"`  // the text is without the change
 	Counting bool               `json:"counting"` // the preview is not there yet
 }
 
@@ -85,7 +86,7 @@ func (s *server) buildRules(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(builderReply{Text: built.Text, Rules: rules, HTML: html.String(), Counting: built.Counting})
+	json.NewEncoder(w).Encode(builderReply{Text: built.Text, Rules: rules, HTML: html.String(), Refused: built.Refused, Counting: built.Counting})
 }
 
 func builderViewOf(lang i18n.Lang, built library.Built) builderView {
