@@ -4,6 +4,8 @@ services:
     # release line: 1.2.3 (exact), 1.2 (patches) or 1 (minor updates).
     image: ghcr.io/shrippen/kontor:${KONTOR_TAG:-latest}
     restart: unless-stopped
+    # No program in there may gain rights it did not start with.
+    security_opt: ["no-new-privileges:true"]
     # Only for a proxy with HTTPS on this machine, see README.md.
     ports: ["127.0.0.1:8080:8080"]
     volumes:
