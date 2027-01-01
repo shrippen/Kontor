@@ -220,6 +220,7 @@ func (s *Service) Section(key string) (settings.Section, error) {
 	return s.section(key)
 }
 
+// section is Section; s.mu is held.
 func (s *Service) section(key string) (settings.Section, error) {
 	data, err := s.file()
 	if err != nil {

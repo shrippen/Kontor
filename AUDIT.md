@@ -102,7 +102,7 @@ Behoben: #483
 - **Beleg:** `internal/services/library/example.go:74-103` und `:127`; `internal/services/library/builder.go:170`, `:196-231` und `:234-258`; Anzeige ohne Warnung `internal/web/templates/pathbuilder.html:24-26`.
 
 ### 12. Regeltexte kommen auf zwei Wegen in den Entwurf der Einstellungen, einer davon mit Lücke.
-Behoben: mit diesem Bericht
+Behoben: #486
 
 - **Was ist:** Beim Speichern prüft Kontor, ob der Text noch der ist, den man gesehen hat. Bei den Regeln der Hörbücher geschehen Prüfen und Übernehmen in einem Zug. Bei den Regeln der Musik, den Tag-Regeln und den Künstlernamen wird dazwischen kurz freigegeben. Speichern zwei Fenster genau gleichzeitig, kann eine Änderung unbemerkt verloren gehen.
 - **Was es kostet:** Der Fall ist selten. Wer einen weiteren Abschnitt baut, findet aber zwei Vorbilder, und eines ist falsch.
@@ -145,7 +145,6 @@ Sicherheitsaudit am 01.01.2027, Stand a88eed5e. Geprüft wurden alle Eingänge u
 Nummern des Berichts vom 31.12.2026. Abgelehnt wurde keiner der Funde.
 
 - **Nr. 1, Hörzahlen für Konzerte:** behoben, sie werden auch ohne „Entdecken“ gelesen (`cmd/kontor/wireoutside.go`, `wireDiscover`).
-- **Nr. 1, Konzerte hängen an „Entdecken“:** in den Diensten behoben; die Konzerte lassen die Hörzahlen selbst lesen. Die Verdrahtung gehört zu Teil A.
 - **Nr. 2, Listen nach 200 Einträgen:** behoben, die genannten Seiten nutzen den Baustein zum Blättern.
 - **Nr. 3, Schnellsuche und Player:** behoben. Für das Senden gilt Fund 6.
 - **Nr. 4, Dienste der Reihe nach fragen:** behoben. Entdecken, Konzerte, Hörbuchreihen und Beobachten nutzen `internal/services/rounds`; die zwei Ausnahmen stehen in `ARCHITECTURE.md`.
@@ -157,8 +156,7 @@ Nummern des Berichts vom 31.12.2026. Abgelehnt wurde keiner der Funde.
 - **Nr. 10, Namen von Feldern und Adressen:** im Programm weitgehend behoben. `/wartung` steht dort noch mehrfach als Text; für Vorlagen und Skripte gilt Fund 1.
 - **Nr. 11, „Zu viele Anfragen“:** behoben, ein gemeinsamer Fehler und ein Muster für MusicBrainz-Nummern.
 - **Nr. 12, lange Zeilen in Vorlagen:** weitgehend behoben, noch 3 Zeilen über 600 Zeichen (vorher 13), die längste hat 936. Adressen zu MusicBrainz baut jetzt eine Funktion.
-- **Nr. 13, Regeln lesen:** die gemeinsame Lesefunktion ist da. Die Ordnerlisten habe ich nicht nachgeprüft.
+- **Nr. 13, Regeln lesen:** behoben (#445), eine gemeinsame Lesefunktion und eine gemeinsame Grundliste der Ordner.
 - **Nr. 14, kleine Doppelungen:** der Teil bei den Wartungshinweisen ist behoben.
-- **Nr. 15, nur vom Test benutzte Funktionen:** behoben bis auf das vereinbarte `library.Scan`.
 - **Nr. 15, nur vom Test benutzt:** behoben bis auf das Einlesen (`internal/services/library/library.go:75`), das wie vereinbart bleibt. Weiteren Code, den nichts aufruft, fand das Werkzeug nicht.
 - **Nr. 16, Themenliste:** behoben.
