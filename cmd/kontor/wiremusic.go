@@ -72,9 +72,11 @@ func wireInbox(b *base) (*prepare.Planner, *inbox.Service) {
 	useSound(prep, set)
 	useFingerprint(prep, set, b.acoustID, b.outside)
 	prep.UseJudge(judge)
-	// Without ffmpeg a replacement says that nobody measured it (Z-12).
+	// Without ffmpeg a replacement says that nobody measured it (Z-12), and an
+	// old MP3 that may be cut counts as cut (E-13).
 	if spectrum, err := ffmpeg.New(ffmpeg.Program); err == nil {
 		prep.UseSpectrum(spectrum)
+		prep.UseEars(spectrum)
 	}
 	return prep, inbox.New(prep, b.folders, b.changes, repos.NewMatches(b.db), albums, b.rules, b.queue)
 }

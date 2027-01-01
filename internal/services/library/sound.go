@@ -2,8 +2,10 @@ package library
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
+	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files/scan"
 	"kontor/internal/model"
 )
@@ -35,10 +37,22 @@ func (s *Service) CheckSound(ctx context.Context) (checked, damaged int, err err
 	return checked, damaged, err
 }
 
+// UseEars lets the damage check listen to the end of an MP3 that does not say
+// how long it is. Call it before the pages are served.
+func (s *Service) UseEars(ears scan.Ears) { s.ears = ears }
+
 // checkFile reads a file and says whether it is damaged.
 func (s *Service) checkFile(ctx context.Context, file model.AlbumFile) (model.Damage, error) {
-	found, now, err := scan.Check(s.folders, placeOf(file))
-	if err != nil {
+	found, now, err := scan.CheckByEar(ctx, s.folders, placeOf(file), s.ears)
+	switch {
+	case err != nil && ctx.Err() != nil:
+		return found, ctx.Err()
+	case errors.Is(err, ffmpeg.ErrStopped):
+		return found, errLater // killed: that says nothing of the file
+	case errors.Is(err, scan.ErrUnheard):
+		slog.Warn("listen to the end of a file", "folder", file.Folder, "file", file.Name, "err", err)
+		err = nil // it stays as it was found
+	case err != nil:
 		slog.Warn("check a file for damage", "folder", file.Folder, "file", file.Name, "err", err)
 	}
 	if err != nil && found != model.Unread {
@@ -48,9 +62,6 @@ func (s *Service) checkFile(ctx context.Context, file model.AlbumFile) (model.Da
 	// another link, out of the library): the next run reads it.
 	if now.Size != file.Size || !now.Changed.Equal(file.Changed) {
 		return found, errLater
-	}
-	if found == model.Cut {
-		return s.byEar(ctx, file)
 	}
 	return found, nil
 }

@@ -50,3 +50,21 @@ func TestEndLevelOutOfPhase(t *testing.T) {
 		t.Errorf("%.1f %v", level, err)
 	}
 }
+
+// The end is found although a jump near the guessed end lands behind the file.
+func TestEndLevelGuessedTooLong(t *testing.T) {
+	client, err := New(Program)
+	if err != nil {
+		t.Skip(err)
+	}
+	dir := t.TempDir()
+	loud, faded := filepath.Join(dir, "loud.mp3"), filepath.Join(dir, "faded.mp3")
+	testkit.Guessed(t, loud, testkit.Loud)
+	testkit.Guessed(t, faded, testkit.Faded)
+
+	high, err := client.EndLevel(context.Background(), loud)
+	low, err2 := client.EndLevel(context.Background(), faded)
+	if err != nil || err2 != nil || high < -30 || low > -60 {
+		t.Errorf("loud %.1f %v, faded %.1f %v", high, err, low, err2)
+	}
+}

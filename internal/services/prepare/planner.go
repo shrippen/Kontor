@@ -62,6 +62,7 @@ type Planner struct {
 	tempo    Tempo       // nil: no BPM
 	keys     Keys        // nil: no key
 	spectrum Spectrum    // nil: replacements are not measured
+	ears     scan.Ears   // nil: an old MP3 of no told length stays cut
 	judge    Judge       // of replacements
 	genres   Genres      // nil: no genres are asked for
 	archive  Archive     // nil: no cover is asked for

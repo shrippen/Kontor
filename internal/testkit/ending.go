@@ -37,3 +37,23 @@ func Broken(t *testing.T, path string, end Ending) {
 	check(t, err)
 	check(t, os.WriteFile(path, data[:len(data)-midFrame], 0o644))
 }
+
+// Guessed writes an MP3 of changing bit rate that does not say how long it is:
+// silence and then noise, so that who goes by the first bit rate takes it for
+// far longer. It skips the test without ffmpeg.
+func Guessed(t *testing.T, path string, end Ending) {
+	t.Helper()
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip(err)
+	}
+	noise := "anoisesrc=r=44100:d=20:a=0.5:seed=1,aformat=channel_layouts=stereo"
+	if end == Faded {
+		noise += ",afade=t=out:st=17:d=2"
+	}
+	out, err := exec.Command("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=3",
+		"-f", "lavfi", "-i", noise, "-filter_complex", "concat=v=0:a=1",
+		"-q:a", "4", "-write_xing", "0", "-id3v2_version", "0", path).CombinedOutput()
+	if err != nil {
+		t.Fatal(err, string(out))
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -349,30 +350,56 @@ func oggCRC(data []byte) (c uint32) {
 	return c
 }
 
-// Untold says whether a file is Cut by what an MP3 that does not say how long
-// it is cannot tell: it ends inside a frame, and only its sound can say how
-// much lacks.
-func Untold(folders files.Folders, place model.Place) (bool, error) {
+// isUntold says whether a file is Cut by what an MP3 that does not say how
+// long it is cannot tell: it ends inside a frame, and only its sound can say
+// how much lacks.
+func isUntold(folders files.Folders, place model.Place) (untold bool, err error) {
+	err = withMP3(folders, place, func(f *os.File, start, size int64) error {
+		_, untold, err = checkMP3(f, start, size)
+		return err
+	})
+	return untold, err
+}
+
+// Recount takes the length and the bit rate of an MP3 that does not say how
+// long it is from its frames: what TagLib says of one with a changing bit rate
+// is a guess from the first. Others stay as they are.
+func Recount(folders files.Folders, track *model.Track) error {
+	return withMP3(folders, track.Place, func(f *os.File, start, size int64) error {
+		w, err := mp3Window(f, start, size)
+		if err != nil {
+			return err
+		}
+		if long, bytes := w.countMP3(start); long > 0 {
+			track.Length = long
+			track.Audio.Bitrate = int(math.Round(float64(bytes) * 8 / 1000 / long.Seconds()))
+		}
+		return w.err
+	})
+}
+
+// withMP3 opens a file and says where its sound begins and how large it is;
+// do is not called if it is no MP3.
+func withMP3(folders files.Folders, place model.Place, do func(f *os.File, start, size int64) error) error {
 	abs, err := folders.Abs(place)
 	if err != nil {
-		return false, err
+		return err
 	}
 	if ext, err := soundExt(abs); err != nil || ext != ".mp3" {
-		return false, err
+		return err
 	}
 	f, err := files.Open(abs)
 	if err != nil {
-		return false, err
+		return err
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		return false, err
+		return err
 	}
 	start, err := afterID3(f)
 	if err != nil {
-		return false, err
+		return err
 	}
-	_, untold, err := checkMP3(f, start, info.Size())
-	return untold, err
+	return do(f, start, info.Size())
 }
