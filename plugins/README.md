@@ -19,6 +19,8 @@ Papierkorb, andere Plugins, `/proc`, `/tmp`. Signale an Kontor sind erst ab Linu
 - Bei bekannten Pfaden sieht es Größe und Zeiten und ändert Rechte, Zeiten, Attribute.
 - `inotify` verrät ihm Namen neuer Dateien auch in gesperrten Ordnern.
 - Zurückgehaltene Downloads kann es per Hardlink aus `dir` nachträglich ändern.
+- Kontor beendet nur seine Prozessgruppe: Ein Kind mit eigener Sitzung (`setsid`) läuft weiter, ebenso
+  gesperrt, mit Netz.
 - Unix-Sockets mit Pfad erreicht es, etwa die anderer Dienste.
 - Das Netz ist offen, auch zu `localhost` und ins Heimnetz.
 - Sitzung und Einstellungen aus der Anfrage kennt es.

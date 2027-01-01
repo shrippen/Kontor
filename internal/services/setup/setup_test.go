@@ -152,6 +152,17 @@ func TestSaveGuarded(t *testing.T) {
 	}
 }
 
+// Who may change where MusicBrainz is asked decides what the tags become.
+func TestMusicBrainzGuarded(t *testing.T) {
+	b := newBench(t, plain)
+	b.must(b.stage("musicbrainz.url", "http://127.0.0.1:9/"))
+	b.refuse = errors.New("wrong")
+	if err := b.save(); !errors.Is(err, b.refuse) {
+		t.Error("saved without the password:", err)
+	}
+	b.holds(plain)
+}
+
 // Nothing Kontor could not start with gets into the draft.
 func TestStageRefused(t *testing.T) {
 	b := newBench(t, plain)
@@ -280,6 +291,27 @@ func TestKeysRefused(t *testing.T) {
 	b.Keys = NewRing(names, func(string) string { return "" }, "", b.store)
 	if err := b.StageKey("KEY_A", "x"); !errors.Is(err, ErrNoKey) || b.CanKeep() {
 		t.Error(err)
+	}
+}
+
+// Two windows that save at the same moment: one of them is told.
+func TestStageSectionAtOnce(t *testing.T) {
+	for range 200 {
+		b := newBench(t, plain+"artist_language:\n  default: script\n")
+		have, err := b.Section(settings.ArtistsKey)
+		b.must(err)
+
+		start, results := make(chan struct{}), make(chan error)
+		for _, value := range []string{"original", "en"} {
+			go func() {
+				<-start
+				results <- b.StageSection(settings.ArtistsKey, "artist_language:\n  default: "+value+"\n", have.Stamp)
+			}()
+		}
+		close(start)
+		if a, b := <-results, <-results; !errors.Is(errors.Join(a, b), ErrOutdated) {
+			t.Fatalf("an edit was lost without a word: %v, %v", a, b)
+		}
 	}
 }
 
