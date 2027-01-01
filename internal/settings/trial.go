@@ -12,7 +12,7 @@ import (
 // Settings saved on a page take effect with a restart. Should Kontor not start
 // with them, no page is left to put them right, so the version before comes back:
 //
-//	save ─► TryOut ─► restart ─► Starting ─┬─ runs ──► Settle
+//	TryOut ─► save ─► restart ─► Starting ─┬─ runs ──► Settle
 //	                                      └─ fails ─► TakeBack ─► restart
 //
 // A start that ended without either, as after a crash, counts as failed.
@@ -29,8 +29,18 @@ type trial struct {
 	Why    string `yaml:"why,omitempty"` // they were taken back
 }
 
-// TryOut notes that kontor.yaml is new, and where the version before is.
-func TryOut(configDir, before string) error { return writeTrial(configDir, trial{Before: before}) }
+// TryOut notes that kontor.yaml is new, and where the version before is. Saved
+// again before anyone tried it, the way back stays the version that ran.
+func TryOut(configDir, before string) error {
+	on, err := readTrial(configDir)
+	if err != nil {
+		return err
+	}
+	if on.Before != "" && !on.Tried && on.Why == "" {
+		return nil
+	}
+	return writeTrial(configDir, trial{Before: before})
+}
 
 // Starting tells whether the settings are on trial, and that they are being
 // tried now. Those that were before are taken back.
@@ -73,11 +83,7 @@ func TakeBack(configDir string, why error) error {
 		return err
 	}
 
-	part := path + partExt
-	if err := os.Remove(part); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if err := errors.Join(write(part, data, info.Mode()), os.Rename(part, path)); err != nil {
+	if err := swapIn(path, data, info.Mode(), nil); err != nil {
 		return err
 	}
 	on.Why = why.Error()
@@ -123,10 +129,5 @@ func writeTrial(configDir string, on trial) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(configDir, trialName)
-	part := path + partExt
-	if err := os.Remove(part); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return errors.Join(write(part, data, 0o600), os.Rename(part, path))
+	return swapIn(filepath.Join(configDir, trialName), data, 0o600, nil)
 }

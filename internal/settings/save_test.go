@@ -3,9 +3,11 @@ package settings
 import (
 	"errors"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -44,8 +46,7 @@ func saveOf(dir, key, text, stamp string, now time.Time) error {
 	if _, err := SectionOf(fresh, key); err != nil {
 		return err
 	}
-	_, err = Replace(dir, old, fresh, now)
-	return err
+	return Replace(dir, old, fresh, now)
 }
 
 // config writes a settings file into a folder of its own.
@@ -149,6 +150,8 @@ func TestReadSectionUnread(t *testing.T) {
 	}
 }
 
+func noted(string) error { return nil }
+
 // Rights the umask would take stay, and a change made at the last moment is
 // not written over.
 func TestReplace(t *testing.T) {
@@ -157,7 +160,7 @@ func TestReplace(t *testing.T) {
 	if err := os.Chmod(path, 0o664); err != nil {
 		t.Fatal(err)
 	}
-	if err := replace(path, []byte(old), []byte("new\n"), time.Now()); err != nil {
+	if err := replace(path, []byte(old), []byte("new\n"), time.Now(), noted); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o664 {
@@ -165,7 +168,7 @@ func TestReplace(t *testing.T) {
 	}
 
 	later := time.Now().Add(time.Minute)
-	if err := replace(path, []byte("what was read\n"), []byte("newer\n"), later); !errors.Is(err, ErrOutdated) {
+	if err := replace(path, []byte("what was read\n"), []byte("newer\n"), later, noted); !errors.Is(err, ErrOutdated) {
 		t.Error(err)
 	}
 	if got := content(t, path); got != "new\n" {
@@ -245,5 +248,34 @@ func TestReadGenreRules(t *testing.T) {
 	}
 	if _, err := ReadTags("genres: {mpa: {}}"); err == nil {
 		t.Error("an unknown key")
+	}
+}
+
+// A new file the disk did not take whole never gets the place of the old one:
+// the way back of settings that keep Kontor from starting (trial.go).
+func TestSwapInFullDisk(t *testing.T) {
+	path := filepath.Join(config(t, old), FileName)
+	var was syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &was); err != nil {
+		t.Fatal(err)
+	}
+	signal.Ignore(syscall.SIGXFSZ)
+	defer signal.Reset(syscall.SIGXFSZ)
+	small := syscall.Rlimit{Cur: 8, Max: was.Max}
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &small); err != nil {
+		t.Fatal(err)
+	}
+	err := swapIn(path, []byte("longer than eight bytes\n"), 0o600, nil)
+	if back := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &was); back != nil {
+		t.Fatal(back)
+	}
+	if err == nil {
+		t.Error("a file cut short was taken")
+	}
+	if got := content(t, path); got != old {
+		t.Errorf("holds %q", got)
+	}
+	if _, err := os.Stat(path + partExt); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the part stays:", err)
 	}
 }

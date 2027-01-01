@@ -352,11 +352,7 @@ func (s *Service) write() error {
 	if err != nil {
 		return err
 	}
-	before, err := settings.Replace(s.Dir, data, fresh, s.now())
-	if err != nil {
-		return err
-	}
-	return settings.TryOut(s.Dir, before)
+	return settings.Replace(s.Dir, data, fresh, s.now())
 }
 
 // sealed are the changed keys, encrypted; an empty one is to go.
