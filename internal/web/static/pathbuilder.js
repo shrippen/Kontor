@@ -328,6 +328,7 @@
     builder.refused = reply.refused;
     const whole = builder.locked || reply.refused;
     builder.locked = builder.dirty = false;
+    builder.focus = undefined; // done: "once more" after a later change stays put
     path.tell(builder);
     if (!live || whole) focus = path.replaced(builder, block, reply.place, focus);
     path.take(builder, reply, live && !whole, focus);

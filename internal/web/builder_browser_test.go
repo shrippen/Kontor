@@ -223,6 +223,25 @@ func TestBuilderTypeAfterFailInBrowser(t *testing.T) {
 	b.wait(builderText + `.includes(" - ($album/$title")`)
 }
 
+// "Once more" after typing failed does not go back to an action done before.
+func TestBuilderAgainFocusInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, builderRules)
+	b.click("remove-0") // done: the focus goes to "+ rule"
+	b.wait(`document.activeElement.dataset.key === "rule-add"`)
+	site.fail.Store(true)
+	b.retype("ch-0-comp", "2")
+	b.wait(`document.querySelector("[data-lost-said]")`)
+
+	site.fail.Store(false)
+	b.eval(onceMore)
+	b.wait(`!document.querySelector("[data-again]")`)
+	if got := b.eval(`document.activeElement.dataset.key ?? ""`); got == "rule-add" {
+		t.Error("the focus is back at the action before")
+	}
+}
+
 // "+ rule" in an empty text gives the one rule no condition; one the last rule
 // has is shown and can be removed.
 func TestBuilderLastRuleInBrowser(t *testing.T) {
