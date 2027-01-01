@@ -28,6 +28,7 @@ const short = 64 << 10
 // it stops between two blocks, such an MP3 also a gap of whole blocks. So may
 // a WAV written into a pipe, and RF64. Zeros in place of sound do not show in
 // M4A, M4B and WAV: there they may be silence.
+// A FLAC or MP3 that lacks only its last moment is Frayed.
 // Other formats are always Whole.
 func check(abs string) (model.Damage, error) {
 	f, err := files.Open(abs)
@@ -203,17 +204,17 @@ func checkOgg(f *os.File, start int64) (model.Damage, error) {
 	in := bufio.NewReaderSize(io.NewSectionReader(f, start, 1<<62), short)
 	space := make([]byte, oggHead+255+255*255)
 	next := map[uint32]uint32{} // the number due, by stream
-	open := 0                   // streams that have not ended
+	open := map[uint32]bool{}   // streams that have not ended
 	for {
 		page, err := oggPage(in, space)
-		if err == io.EOF && len(next) > 0 && open == 0 {
+		if err == io.EOF && len(next) > 0 && len(open) == 0 {
 			return model.Whole, nil
 		}
 		if err != nil {
 			return cutOr(err)
 		}
 		if page == nil {
-			return oggRest(in, len(next), open)
+			return oggRest(in, len(next), len(open))
 		}
 
 		stream, number := binary.LittleEndian.Uint32(page[14:]), binary.LittleEndian.Uint32(page[18:])
@@ -223,10 +224,11 @@ func checkOgg(f *os.File, start int64) (model.Damage, error) {
 		}
 		next[stream] = number + 1
 		if !known {
-			open++
+			open[stream] = true
 		}
+		// Some encoders mark several pages as the last.
 		if page[5]&last != 0 {
-			open--
+			delete(open, stream)
 		}
 	}
 }

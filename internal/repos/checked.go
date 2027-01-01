@@ -38,10 +38,20 @@ func (r *Albums) SetChecked(file model.AlbumFile, found model.Damage) error {
 }
 
 // Damaged returns the files found damaged that are still the same, by
-// folder.
+// folder. Those that lack only their last moment are none.
 func (r *Albums) Damaged() (map[string][]model.Damaged, error) {
-	return grouped(r.db, "SELECT c.folder, c.name, c.damage FROM checked c JOIN files f ON "+sameFile+" WHERE c.damage <> '' ORDER BY c.folder, c.name",
-		nil, func(row scanner) (string, model.Damaged, error) {
+	return r.found("c.damage <> '' AND c.damage <> ?")
+}
+
+// Frayed is Damaged for the files that lack only their last moment.
+func (r *Albums) Frayed() (map[string][]model.Damaged, error) {
+	return r.found("c.damage = ?")
+}
+
+// found returns the checks that fit where, whose value is Frayed.
+func (r *Albums) found(where string) (map[string][]model.Damaged, error) {
+	return grouped(r.db, "SELECT c.folder, c.name, c.damage FROM checked c JOIN files f ON "+sameFile+" WHERE "+where+" ORDER BY c.folder, c.name",
+		[]any{model.Frayed}, func(row scanner) (string, model.Damaged, error) {
 			var folder string
 			var d model.Damaged
 			err := row.Scan(&folder, &d.File, &d.What)

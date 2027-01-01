@@ -232,12 +232,17 @@ func (s *Service) marker() (func(*twin), error) {
 	if err != nil {
 		return nil, err
 	}
+	frayed, err := s.albums.Frayed()
+	if err != nil {
+		return nil, err
+	}
 	cuts, err := s.lib.Cutoffs(model.CutAll)
 	if err != nil {
 		return nil, err
 	}
 	return func(one *twin) {
 		markDamaged(one, damaged)
+		markFrayed(one, frayed)
 		markDoubted(one, cuts)
 	}, nil
 }
@@ -419,6 +424,18 @@ func markDamaged(one *twin, damaged map[string][]model.Damaged) {
 			named := func(song model.SongFile) bool { return song.Folder == folder && song.Name == file.File }
 			if i := slices.IndexFunc(one.songs, named); i >= 0 {
 				one.release.Songs[i].Damaged = true
+			}
+		}
+	}
+}
+
+// markFrayed notes the songs that lack only their last moment.
+func markFrayed(one *twin, frayed map[string][]model.Damaged) {
+	for _, folder := range one.folders {
+		for _, file := range frayed[folder] {
+			named := func(song model.SongFile) bool { return song.Folder == folder && song.Name == file.File }
+			if i := slices.IndexFunc(one.songs, named); i >= 0 {
+				one.release.Songs[i].Frayed = true
 			}
 		}
 	}

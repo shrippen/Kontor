@@ -25,7 +25,7 @@ func (s *Service) CheckSound(ctx context.Context) (checked, damaged int, err err
 		if err := s.albums.SetChecked(file, found); err != nil {
 			return err
 		}
-		if found != model.Whole {
+		if found != model.Whole && found != model.Frayed {
 			damaged++
 		}
 		return nil
