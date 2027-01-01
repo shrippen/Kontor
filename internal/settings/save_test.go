@@ -3,6 +3,7 @@ package settings
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"reflect"
@@ -250,24 +251,33 @@ func TestReadGenreRules(t *testing.T) {
 	}
 }
 
+// fullDiskEnv is set in the process whose files must stay small.
+const fullDiskEnv = "KONTOR_TEST_FULL_DISK"
+
 // A new file the disk did not take whole never gets the place of the old one:
-// the way back of settings that keep Kontor from starting (trial.go).
+// the way back of settings that keep Kontor from starting (trial.go). The limit
+// counts for the whole process, also for the log "go test" writes meanwhile, so
+// the test calls itself.
 func TestSwapInFullDisk(t *testing.T) {
+	if os.Getenv(fullDiskEnv) != "" {
+		swapInFullDisk(t)
+		return
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestSwapInFullDisk$")
+	cmd.Env = append(os.Environ(), fullDiskEnv+"=1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+func swapInFullDisk(t *testing.T) {
 	path := filepath.Join(config(t, old), FileName)
-	var was syscall.Rlimit
-	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &was); err != nil {
-		t.Fatal(err)
-	}
 	signal.Ignore(syscall.SIGXFSZ)
-	defer signal.Reset(syscall.SIGXFSZ)
-	small := syscall.Rlimit{Cur: 8, Max: was.Max}
-	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &small); err != nil {
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 8, Max: 8}); err != nil {
 		t.Fatal(err)
 	}
+
 	err := swapIn(path, []byte("longer than eight bytes\n"), 0o600, nil)
-	if back := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &was); back != nil {
-		t.Fatal(back)
-	}
 	if err == nil {
 		t.Error("a file cut short was taken")
 	}
