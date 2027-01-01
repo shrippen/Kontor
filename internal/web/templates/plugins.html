@@ -6,7 +6,7 @@
 <p class="callout" data-live-reload hidden><a href="/einstellungen/plugins">{{t $l "fetch.page"}}</a></p>
 {{with .Supply.Job}}{{if .Busy}}<p class="callout" role="status">{{t $l (print "plugins.job." .State) .Name}}</p>
 {{else if eq .State "done"}}<p class="callout callout-ok" role="status">{{if .Version}}{{t $l "plugins.job.done" .Name .Version}}{{else}}{{t $l "plugins.job.back" .Name}}{{end}}</p>
-{{else if eq .State "failed"}}<div class="callout callout-danger stack" role="alert"><p><strong>{{if .Version}}{{t $l "plugins.job.failed" .Name}}{{else}}{{t $l "plugins.job.stays" .Name}}{{end}}</strong></p>{{template "problem" (list $l (plainText $l .Why))}}</div>{{end}}{{end}}
+{{else if eq .State "failed"}}<div class="callout callout-danger stack" role="alert"><p><strong>{{if .Stuck}}{{t $l "plugins.job.stuck" .Name}}{{else if .Version}}{{t $l "plugins.job.failed" .Name}}{{else}}{{t $l "plugins.job.stays" .Name}}{{end}}</strong></p>{{template "problem" (list $l (plainText $l .Why))}}</div>{{end}}{{end}}
 
 {{if .Supply.Offers}}<h2 class="h-label">{{t $l "plugins.offers"}}</h2>
 {{range .Supply.Offers}}<form class="setting" method="post" action="/einstellungen/plugins/einspielen"><input type="hidden" name="name" value="{{.Name}}"><b>{{.Name}} {{.Version}}</b><span>{{if not .There}}{{t $l "plugins.offer.new"}}{{else if .Newer}}{{t $l "plugins.offer.newer" .There}}{{else}}{{t $l "plugins.offer.same" .There}}{{end}}</span><span class="ctl"><button class="btn {{if .Newer}}btn-accent{{else}}btn-quiet{{end}} btn-sm"{{if $s.Job.Busy}} disabled{{end}}>{{if .Newer}}{{t $l "plugins.put"}}{{else}}{{t $l "plugins.again"}}{{end}}</button></span></form>

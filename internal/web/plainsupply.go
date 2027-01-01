@@ -20,5 +20,6 @@ var supplyWordings = []wording{
 	says("problem.package.sum", `the package does not fit its checksum`),
 	says("problem.package.other", `the plugin in the package is another`),
 	says("problem.package.big", `the file is too big`),
+	says("problem.package.stuck", `a swap of this plugin stuck halfway`),
 	says("problem.package", `the package is damaged or holds what none may`),
 }

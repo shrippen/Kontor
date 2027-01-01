@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -322,5 +323,67 @@ func TestShelfBackRemoved(t *testing.T) {
 	}
 	if err := shelf.Back("one"); !errors.Is(err, ErrNoneBefore) || there(shelf.place("one")) {
 		t.Errorf("back: %v", err)
+	}
+}
+
+// Killed or stuck at any point, a swap loses no data/: it ends up in place, or
+// Repair leaves it where it is and says so.
+func TestShelfRepairKeepsData(t *testing.T) {
+	for name, files := range map[string]map[string]string{
+		"only data was there":   {".old/one/other": "x", ".new/one/plugin.yaml": "p", ".new/one/data/session": "s"},
+		"put back by the owner": {"one/plugin.yaml": "p", ".new/one/plugin.yaml": "p", ".new/one/data/session": "s"},
+		"and kept in the old":   {"one/plugin.yaml": "p", ".old/one/plugin.yaml": "p", ".old/one/data/session": "s"},
+		"another data is there": {"one/plugin.yaml": "p", "one/data/other": "o", ".new/one/data/session": "s"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			shelf, dir := newTestShelf(t)
+			files[".old/one.swap"] = ""
+			for path, text := range files {
+				full := filepath.Join(dir, path)
+				if err := errors.Join(os.MkdirAll(filepath.Dir(full), 0o755), os.WriteFile(full, []byte(text), 0o600)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := shelf.Repair()
+			if there(filepath.Join(dir, "one/data/session")) {
+				if err != nil {
+					t.Error(err)
+				}
+				return
+			}
+			if err == nil || !there(filepath.Join(dir, ".new/one/data/session")) {
+				t.Errorf("the session is gone: %v", err)
+			}
+		})
+	}
+}
+
+// While a swap is stuck nothing else is done to the plugin.
+func TestShelfStuck(t *testing.T) {
+	shelf, _ := newTestShelf(t)
+	install(t, shelf, "1")
+	install(t, shelf, "2")
+	if err := os.WriteFile(shelf.mark("one"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, unpacked := shelf.Unpack("one", packed(t, version1("3")...))
+	for what, err := range map[string]error{"unpack": unpacked, "put": shelf.Put("one"), "back": shelf.Back("one"), "discard": shelf.Discard("one")} {
+		if !errors.Is(err, ErrStuck) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+}
+
+// A package cannot fill the disk with folders, nor the memory with its
+// plugin.yaml.
+func TestShelfUnpackBounds(t *testing.T) {
+	shelf, _ := newTestShelf(t)
+	for name, files := range map[string][]tar.Header{
+		"deep":     append(version1("1"), file(strings.Repeat("d/", 200)+"f", "")),
+		"manifest": {file("plugin.yaml", "command: [./run]\n#"+strings.Repeat("x", 2<<20)), {Name: "run", Linkname: "1", Mode: 0o755}},
+	} {
+		if _, err := shelf.Unpack("one", packed(t, files...)); !errors.Is(err, ErrPackage) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

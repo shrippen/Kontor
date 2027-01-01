@@ -3246,6 +3246,8 @@ plugins.job.testing: "%s wird ausgepackt und eingesperrt ausprobiert …"
 plugins.job.waiting: "%s ist bereit. Kontor tauscht es, sobald kein Plugin mehr arbeitet."
 plugins.job.done: "%s %s ist eingespielt. Anmeldung und Einstellungen sind geblieben."
 plugins.job.back: "Die vorige Fassung von %s läuft wieder."
+plugins.job.stuck: '%s ist gerade nicht eingespielt.'
+problem.package.stuck: 'Der Tausch blieb auf halbem Weg stecken. Starte Kontor neu: Dann kommt die Fassung zurück, die da war. Hilft das nicht, steht der Grund im Protokoll.'
 plugins.job.stays: '„%s“ ließ sich nicht zurückholen; die Fassung, die da war, bleibt.'
 problem.git.switched: 'Die Quelle wurde inzwischen neu gespeichert. Such noch einmal.'
 plugins.job.failed: "%s wurde nicht eingespielt; die Fassung, die da war, bleibt."

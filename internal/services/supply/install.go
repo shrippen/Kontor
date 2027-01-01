@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"kontor/internal/drivers/forge"
+	"kontor/internal/drivers/plugin"
 )
 
 const (
@@ -48,6 +49,7 @@ type Job struct {
 	Name, Version string
 	State         State
 	Why           string
+	Stuck         bool // the place is empty until Kontor starts again
 }
 
 // Busy says whether it is at work.
@@ -76,6 +78,7 @@ func (s *Service) begin(job Job, work func(context.Context) error) error {
 		s.job.State = Done
 		if err != nil {
 			s.job.State, s.job.Why = Failed, err.Error()
+			s.job.Stuck = errors.Is(err, plugin.ErrStuck)
 		}
 	})
 	return nil

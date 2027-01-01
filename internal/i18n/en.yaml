@@ -3246,6 +3246,8 @@ plugins.job.testing: "Unpacking %s and trying it, locked in …"
 plugins.job.waiting: "%s is ready. Kontor swaps it once no plugin works."
 plugins.job.done: "%s %s is in place. Sign-in and settings stayed."
 plugins.job.back: "The version before of %s runs again."
+plugins.job.stuck: '%s is not in place at the moment.'
+problem.package.stuck: 'The swap stuck halfway. Start Kontor again: the version that was there then comes back. If not, the log has the reason.'
 plugins.job.stays: '"%s" could not be put back; the version that was there stays.'
 problem.git.switched: 'The source was saved anew meanwhile. Search again.'
 plugins.job.failed: "%s was not put in place; the version that was there stays."

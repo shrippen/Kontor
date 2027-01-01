@@ -33,7 +33,8 @@ const (
 	// way; no plugin may be named so.
 	swapMark = ".swap"
 
-	maxEntries  = 50_000
+	maxEntries  = 50_000 // the folders they need included
+	maxDepth    = 64
 	maxUnpacked = 2 << 30
 
 	folderMode  = 0o755
@@ -48,7 +49,8 @@ var (
 	// ErrNoneBefore means there is no version to go back to.
 	ErrNoneBefore = errors.New("there is no version before")
 
-	errStuck = errors.New("a swap of this plugin stuck halfway: start Kontor again")
+	// ErrStuck means a swap failed and could not be taken back: Repair goes on.
+	ErrStuck = errors.New("a swap of this plugin stuck halfway")
 
 	packageName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 )
@@ -86,6 +88,9 @@ func (s Shelf) Unpack(name string, from io.Reader) (Plugin, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return out, fmt.Errorf("%w: no %s", ErrPackage, manifest)
 	}
+	if errors.Is(err, errManifest) {
+		return out, fmt.Errorf("%w: %w", ErrPackage, err)
+	}
 	return out, err
 }
 
@@ -93,7 +98,7 @@ func (s Shelf) Unpack(name string, from io.Reader) (Plugin, error) {
 // stuck halfway data/ may lie there: then only Repair may.
 func (s Shelf) Discard(name string) error {
 	if there(s.mark(name)) {
-		return errStuck
+		return ErrStuck
 	}
 	return os.RemoveAll(s.fresh(name))
 }
@@ -105,6 +110,9 @@ func (s Shelf) Put(name string) error { return s.swap(name, s.fresh(name), s.pas
 // Back puts the version before in place again, and keeps the one that was. A
 // plugin the owner removed stays away.
 func (s Shelf) Back(name string) error {
+	if there(s.mark(name)) {
+		return ErrStuck
+	}
 	if !s.HasBefore(name) || !there(s.place(name)) {
 		return ErrNoneBefore
 	}
@@ -120,6 +128,9 @@ func (s Shelf) HasBefore(name string) bool {
 }
 
 func (s Shelf) swap(name, from, out string) error {
+	if there(s.mark(name)) {
+		return ErrStuck
+	}
 	// What a describe left there; the real one is in the plugin in use.
 	if err := os.RemoveAll(filepath.Join(from, dataFolder)); err != nil {
 		return err
@@ -142,8 +153,8 @@ func (s Shelf) swap(name, from, out string) error {
 		return errors.Join(err, os.Remove(s.mark(name)))
 	}
 	err = exchange(place, from, out)
-	if err != nil && !there(place) {
-		return err // stuck halfway: the mark has Repair go on
+	if errors.Is(err, ErrStuck) {
+		return err // the mark has Repair go on
 	}
 	if err != nil && aside != "" {
 		err = errors.Join(err, os.Rename(aside, out))
@@ -154,7 +165,7 @@ func (s Shelf) swap(name, from, out string) error {
 func (s Shelf) mark(name string) string { return s.past(name) + swapMark }
 
 // exchange moves place to out and from to place, with data/ staying at place.
-// If it fails, all is as before, or place is empty.
+// If it fails, all is as before, or it is ErrStuck.
 func exchange(place, from, out string) error {
 	if err := os.Rename(place, out); err != nil {
 		return err
@@ -166,10 +177,17 @@ func exchange(place, from, out string) error {
 	if err == nil {
 		return nil
 	}
-	if back := moveData(from, out); back != nil {
-		return errors.Join(err, back)
+	var back error
+	if there(filepath.Join(from, dataFolder)) {
+		back = moveData(from, out)
 	}
-	return errors.Join(err, os.Rename(out, place))
+	if back == nil {
+		back = os.Rename(out, place)
+	}
+	if back != nil {
+		return fmt.Errorf("%w: %w, then %w", ErrStuck, err, back)
+	}
+	return err
 }
 
 // putAside moves a folder, if it is there, to where Sweep removes it, and
@@ -215,19 +233,35 @@ func (s Shelf) Repair() error {
 		if !swapping {
 			continue // a plugin that is gone was removed by the owner
 		}
-		err := error(nil)
-		if !there(filepath.Join(s.place(name), manifest)) && s.HasBefore(name) {
-			err = s.restore(name)
-		}
-		if err == nil {
-			err = os.Remove(s.mark(name))
-		}
-		errs = append(errs, err)
+		errs = append(errs, s.mend(name))
 	}
 	if err := errors.Join(errs...); err != nil {
 		return err // data/ may still lie in .new
 	}
 	return errors.Join(os.RemoveAll(filepath.Join(s.dir, newFolder)), s.Sweep())
+}
+
+// mend ends the swap of one plugin. data/ comes to where the plugin is; while
+// it does not, all stays, the mark too.
+func (s Shelf) mend(name string) error {
+	place := s.place(name)
+	if !there(filepath.Join(place, manifest)) && there(s.past(name)) {
+		if err := s.restore(name); err != nil {
+			return err
+		}
+	}
+	for _, from := range []string{s.fresh(name), s.past(name)} {
+		if there(filepath.Join(place, dataFolder)) {
+			break
+		}
+		if err := moveData(from, place); err != nil {
+			return err
+		}
+	}
+	if there(filepath.Join(s.fresh(name), dataFolder)) {
+		return fmt.Errorf("%w: %s has another data/ by now", ErrStuck, name)
+	}
+	return os.Remove(s.mark(name))
 }
 
 // restore puts the kept version in the empty place, with data/ from wherever
@@ -266,9 +300,9 @@ func unpack(from io.Reader, dir string) error {
 	defer root.Close()
 
 	var links []string
-	left := int64(maxUnpacked)
 	in := tar.NewReader(packed)
-	for count := 0; ; count++ {
+	room := allowance{bytes: maxUnpacked, entries: maxEntries, folders: map[string]bool{".": true}}
+	for {
 		head, err := in.Next()
 		if err == io.EOF {
 			break
@@ -276,11 +310,12 @@ func unpack(from io.Reader, dir string) error {
 		if err != nil {
 			return fmt.Errorf("%w: %w", ErrPackage, err)
 		}
-		if left -= head.Size; count >= maxEntries || head.Size < 0 || left < 0 {
-			return fmt.Errorf("%w: too much", ErrPackage)
+		name := path.Clean(head.Name)
+		if err := room.take(name, head.Size); err != nil {
+			return err
 		}
 		if head.Typeflag == tar.TypeSymlink {
-			links = append(links, path.Clean(head.Name))
+			links = append(links, name)
 		}
 		if err := putEntry(root, head, in); err != nil {
 			return err
@@ -292,6 +327,28 @@ func unpack(from io.Reader, dir string) error {
 		if _, err := root.Stat(link); err != nil {
 			return fmt.Errorf("%w: the link %q leads nowhere inside", ErrPackage, link)
 		}
+	}
+	return nil
+}
+
+// allowance is what a package may still bring; folders are those it has.
+type allowance struct {
+	bytes   int64
+	entries int
+	folders map[string]bool
+}
+
+func (a *allowance) take(name string, size int64) error {
+	if strings.Count(name, "/") > maxDepth {
+		return fmt.Errorf("%w: too deep", ErrPackage)
+	}
+	a.entries--
+	for above := path.Dir(name); !a.folders[above] && above != "/"; above = path.Dir(above) {
+		a.folders[above] = true
+		a.entries--
+	}
+	if a.bytes -= size; size < 0 || a.bytes < 0 || a.entries < 0 {
+		return fmt.Errorf("%w: too much", ErrPackage)
 	}
 	return nil
 }
