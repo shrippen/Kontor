@@ -64,7 +64,7 @@ func (s *Service) begin(job Job, work func(context.Context) error) error {
 		return ErrBusy
 	}
 	s.job = job
-	s.start(func(ctx context.Context) {
+	s.beside.Start(func(ctx context.Context) {
 		ctx, stop := context.WithTimeout(ctx, installTime)
 		defer stop()
 		err := work(ctx)

@@ -77,7 +77,7 @@ func (s *Service) seek(artist, title string, sought aim) error {
 		}
 	}
 	s.asking++
-	s.start(func(ctx context.Context) {
+	s.beside.Start(func(ctx context.Context) {
 		defer func() {
 			s.mu.Lock()
 			s.asking--

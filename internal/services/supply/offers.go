@@ -121,7 +121,7 @@ func (s *Service) AskNow() error {
 	}
 	s.looking = true
 	turn := s.turn
-	s.start(func(ctx context.Context) {
+	s.beside.Start(func(ctx context.Context) {
 		if err := s.Look(ctx); err != nil {
 			slog.Warn("look for new plugins", "err", err)
 		}

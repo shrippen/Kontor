@@ -24,6 +24,7 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/background"
 	"kontor/internal/services/change"
 )
 
@@ -90,11 +91,9 @@ type Service struct {
 	exposed   error // why plugins are not fully walled in, set at the start
 	wake      chan struct{}
 	saving    sync.Mutex // one change of a plugin's sealed access at a time
-	wg        sync.WaitGroup
+	beside    background.Group
 
 	mu      sync.Mutex // guards all below
-	ctx     context.Context
-	closed  bool
 	sources map[string]*source
 	broken  string // plugins that could not be read
 	loading bool
@@ -118,7 +117,7 @@ func New(parts Parts) *Service {
 		downloads: parts.Downloads, plugins: parts.Plugins, albums: parts.Albums, matches: parts.Matches,
 		vault: crypto.NewVault(crypto.Plugins, parts.Secret), changes: parts.Changes, name: parts.Name, dir: parts.Dir, mode: parts.Mode,
 		staging: plugin.NewStaging(parts.Staging), staged: files.Folders{model.RootStaging: parts.Staging}, folders: parts.Inbox,
-		wake: make(chan struct{}, 1), ctx: context.Background(),
+		wake:    make(chan struct{}, 1),
 		sources: map[string]*source{}, running: map[int64]*working{}, lanes: map[string]bool{},
 	}
 	s.exposed = plugin.CheckWalls(parts.Keep...)
@@ -128,9 +127,7 @@ func New(parts Parts) *Service {
 // Serve reads the plugins and starts downloads until ctx ends; it returns
 // once no plugin of its runs is left.
 func (s *Service) Serve(ctx context.Context) {
-	s.mu.Lock()
-	s.ctx = ctx
-	s.mu.Unlock()
+	s.beside.Use(ctx)
 	if s.exposed != nil {
 		slog.Warn("plugins are not fully walled in", "err", s.exposed)
 	}
@@ -152,10 +149,7 @@ func (s *Service) Serve(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
-			s.mu.Lock()
-			s.closed = true
-			s.mu.Unlock()
-			s.wg.Wait()
+			s.beside.End()
 			return
 		case <-s.wake:
 		}
@@ -168,19 +162,6 @@ func (s *Service) poke() {
 	case s.wake <- struct{}{}:
 	default:
 	}
-}
-
-// start runs work beside the caller; s.mu is held.
-func (s *Service) start(work func(context.Context)) {
-	if s.closed {
-		return
-	}
-	ctx := s.ctx
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
-		work(ctx)
-	}()
 }
 
 // dispatch starts the oldest waiting download of every free lane.
@@ -214,7 +195,7 @@ func (s *Service) dispatch(ctx context.Context) error {
 		run, cancel := context.WithCancel(ctx)
 		mine := &working{cancel}
 		s.running[d.ID], s.lanes[d.Plugin] = mine, true
-		s.start(func(context.Context) {
+		s.beside.Start(func(context.Context) {
 			defer s.finish(d, mine)
 			defer cancel()
 			s.run(run, d)

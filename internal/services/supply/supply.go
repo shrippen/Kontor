@@ -22,6 +22,7 @@ import (
 	"kontor/internal/drivers/forge"
 	"kontor/internal/drivers/plugin"
 	"kontor/internal/model"
+	"kontor/internal/services/background"
 )
 
 const (
@@ -117,14 +118,12 @@ type Service struct {
 	vault    crypto.Vault
 	shelf    plugin.Shelf
 	shelfErr error
-	wg       sync.WaitGroup
+	beside   background.Group
 	// renewing is held while the access is read or changed: a renewed one may
 	// end the one before.
 	renewing sync.Mutex
 
 	mu      sync.Mutex // guards all below
-	ctx     context.Context
-	closed  bool
 	offers  []offer
 	looked  time.Time
 	looking bool
@@ -146,7 +145,7 @@ func New(p Parts) *Service {
 	if p.Now == nil {
 		p.Now = time.Now
 	}
-	s := &Service{Parts: p, vault: crypto.NewVault(crypto.Supply, p.Secret), ctx: context.Background()}
+	s := &Service{Parts: p, vault: crypto.NewVault(crypto.Supply, p.Secret)}
 	// Plugins work in their own folders, so theirs must hold there too.
 	if dir, err := filepath.Abs(p.Dir); err == nil {
 		s.Dir = dir
@@ -164,29 +163,7 @@ func (s *Service) Repair() error {
 }
 
 // Serve lets background work end with ctx; it returns once none is left.
-func (s *Service) Serve(ctx context.Context) {
-	s.mu.Lock()
-	s.ctx = ctx
-	s.mu.Unlock()
-	<-ctx.Done()
-	s.mu.Lock()
-	s.closed = true
-	s.mu.Unlock()
-	s.wg.Wait()
-}
-
-// start runs work beside the caller; s.mu is held.
-func (s *Service) start(work func(context.Context)) {
-	if s.closed {
-		return
-	}
-	ctx := s.ctx
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
-		work(ctx)
-	}()
-}
+func (s *Service) Serve(ctx context.Context) { s.beside.Serve(ctx) }
 
 // source reads what is stored; ErrNoSource if nothing is.
 func (s *Service) source() (Source, error) {

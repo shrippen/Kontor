@@ -46,7 +46,7 @@ func (s *Service) Reload() {
 		return
 	}
 	s.loading = true
-	s.start(func(ctx context.Context) {
+	s.beside.Start(func(ctx context.Context) {
 		found, broken := s.read(ctx)
 
 		s.mu.Lock()
@@ -353,7 +353,7 @@ func (s *Service) SignIn(name string) error {
 		return ErrNoPlugin
 	}
 	src.login = Login{State: LoginRunning}
-	s.start(func(ctx context.Context) { s.signIn(ctx, name, src.plugin, access) })
+	s.beside.Start(func(ctx context.Context) { s.signIn(ctx, name, src.plugin, access) })
 	return nil
 }
 
