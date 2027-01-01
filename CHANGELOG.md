@@ -46,6 +46,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Selecting albums and previewing or storing in the inbox give up after 20 seconds without an answer and say so; nothing is sent twice.
 - What you type into the search of the library is no longer lost when you start picking or click a filter, or type before the page is ready.
 - Music plays on after you upload a file.
+- “Try again” right after a failed handover no longer leaves a download waiting.
 - The inbox says when it is not clear which file is which track, as that lowers the percentage.
 - The inbox no longer calls an album stored that was removed outside of Kontor, if an earlier one of the same name was stored.
 - Audiobooks: Kontor reads the publisher audiobookshelf writes into the files. After the update it reads all audiobooks once more; the files stay as they are.
@@ -118,6 +119,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Auswahl sowie Vorschau und Einlagern im Eingang geben nach 20 Sekunden ohne Antwort auf und sagen das; nichts wird doppelt gesendet.
 - Was du in die Suche der Bibliothek tippst, geht nicht mehr verloren, wenn du „Auswählen“ oder einen Filter anklickst oder tippst, bevor die Seite fertig ist.
 - Die Musik läuft weiter, nachdem du eine Datei hochgeladen hast.
+- „Neu versuchen“ gleich nach einer gescheiterten Übergabe lässt einen Download nicht mehr auf „wartet“ stehen.
 - Der Eingang sagt, wenn sich die Dateien den Titeln nicht eindeutig zuordnen lassen, denn das senkt den Prozentwert.
 - Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
 - Hörbücher: Kontor liest den Verlag, den audiobookshelf in die Dateien schreibt. Nach dem Update liest es alle Hörbücher einmal neu; die Dateien bleiben, wie sie sind.
