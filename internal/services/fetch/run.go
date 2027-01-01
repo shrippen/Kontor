@@ -351,6 +351,6 @@ func (s *Service) seal(ctx context.Context, id int64) bool {
 	if ctx.Err() != nil {
 		return false
 	}
-	s.running[id] = nil
+	s.running[id].cancel = nil
 	return true
 }

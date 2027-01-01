@@ -61,6 +61,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Signed out, the search from anywhere says so. A list of tracks or chapters that does not come is given up after two minutes, and its button is free again.
 - A file whose tags are far too large no longer fills the memory: Kontor names it as unreadable and goes on.
 - Loudness of an album with several discs: a run you stop while it is written counts it as done.
+- Handing over a held download just as its run ends: deleting it in that moment no longer removes files that are on their way into the inbox.
 - In the inbox, retries of failed previews no longer pause for good if the queue was full at the wrong moment.
 - Files that stay in the inbox because the library has them already are no longer shown as a failure.
 - The damage check and the writing of tags no longer load a whole file into the memory.
@@ -127,6 +128,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Abgemeldet sagt die Suche über alles das jetzt. Eine Liste mit Titeln oder Kapiteln, die nicht kommt, wird nach zwei Minuten aufgegeben, und ihr Knopf ist wieder frei.
 - Eine Datei mit viel zu großen Tags füllt nicht mehr den Arbeitsspeicher: Kontor meldet sie als unlesbar und macht weiter.
 - Lautheit eines Albums mit mehreren CDs: Hältst du den Lauf an, während es geschrieben wird, zählt es als erledigt.
+- Übergibst du einen zurückgehaltenen Download genau, während sein Lauf endet, entfernt Löschen in diesem Moment keine Dateien mehr, die gerade in den Eingang gehen.
 - Im Eingang bleiben Wiederholungen gescheiterter Vorschauen nicht mehr stehen, wenn die Warteschlange im falschen Moment voll war.
 - Dateien, die im Eingang bleiben, weil die Bibliothek sie schon hat, zeigt Kontor nicht mehr als Fehler.
 - Die Schadensprüfung und das Schreiben von Tags laden keine ganze Datei mehr in den Speicher.
