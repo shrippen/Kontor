@@ -6,7 +6,7 @@ The image is `ghcr.io/shrippen/kontor`, made and signed by the job `image` in `.
 
 1. Audit, if the skill `release-changelog` asks for one.
 2. On a branch: in `CHANGELOG.md` turn `[Unreleased]` into `## [X.Y.Z] — YYYY-MM-DD`; check with `scripts/release-notes.sh --check` and `scripts/release-notes.sh X.Y.Z`. No version in the code: the image gets it from the tag.
-3. On the same branch, the page `docs/index.html` (GitHub Pages from `docs/` on `main`): the section of `CHANGELOG.md` as a new entry at the top of `#changes`, in both languages, with its date and the compare link; the version in the footer.
+3. On the same branch, the page `docs/index.html` (GitHub Pages from `docs/` on `main`): the section of `CHANGELOG.md` as a new entry at the top of `#changes`, in both languages, with its date and the compare link; the version in the footer. Read the other sections too: what the release changed in use (settings, pages, install steps) has to be right there. The screenshots come from `demo/shots.json` (skill `demo-screenshots`) once the tag is there.
 4. PR, review, merge on Gitea. The page is live from then on and names `latest`: go on with the tag at once.
 5. `git tag vX.Y.Z <merge commit> && git push origin vX.Y.Z`. A tag like `vX.Y.Z-rc1` never becomes `latest`; it needs a section of its own in `CHANGELOG.md`.
 6. Check the run on GitHub, then the image: `docker run --rm --pull always ghcr.io/shrippen/kontor:X.Y.Z version` prints `X.Y.Z`, and `docker manifest inspect ghcr.io/shrippen/kontor:X.Y.Z` names amd64 and arm64.
