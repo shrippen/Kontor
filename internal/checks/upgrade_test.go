@@ -78,6 +78,7 @@ func TestShortfallsCloser(t *testing.T) {
 		want      []model.Doubt
 	}{
 		"whole for damaged":         {one(spoiled(track("A", "", flac, 50))), one(track("A", "", flac, 200)), nil},
+		"whole for frayed":          {model.AlbumCopy{Tracks: []model.Track{track("A", "", flac, 200)}, Frayed: []bool{true}}, one(track("A", "", flac, 200)), nil},
 		"unread, by name":           {one(unread("01 - A.mp3")), one(track("A", "", flac, 200)), nil},
 		"unread, by number":         {one(unread("02.mp3")), one(numbered("2", track("A", "", flac, 200))), nil},
 		"unread, by Track n":        {one(unread("Track 02.mp3")), one(numbered("2", track("A", "", flac, 200))), nil},

@@ -25,7 +25,8 @@ const copyLeeway = 7 * time.Second
 // length; a guest that may hide a version is warned of (see maybeOther). A
 // track of old with a Problem is not whole: its length tells nothing,
 // and a whole one counts as better; lesser quality is warned of all the same
-// (a damaged FLAC for a whole MP3).
+// (a damaged FLAC for a whole MP3). For a frayed track of old, one of the same
+// quality counts as better.
 func Shortfalls(old, next model.AlbumCopy) (out []model.Doubt) {
 	_, wasFake := Faked(old.Cuts)
 	_, isFake := Faked(next.Cuts)
@@ -40,7 +41,7 @@ func Shortfalls(old, next model.AlbumCopy) (out []model.Doubt) {
 		if maybeOther(track, next.Tracks[at]) {
 			out = append(out, model.Doubt{Kind: model.DoubtOther, Name: calledAs(track)})
 		}
-		if track.Problem != "" {
+		if track.Problem != "" || i < len(old.Frayed) && old.Frayed[i] {
 			gained++
 		}
 		was, is := songOf(track), songOf(next.Tracks[at])

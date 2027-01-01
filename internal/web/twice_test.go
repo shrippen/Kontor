@@ -179,8 +179,27 @@ func TestTwiceBetterPage(t *testing.T) {
 	inOrder(t, w.stage(t, albumcare.StagePlanned), "Das andere ist beschädigt.", "Heile Titel in besserer Fassung gehen mit.")
 }
 
+// An album with a title that lacks its last moment is said to at its side, and
+// no whole one is proposed to go for it.
+func TestTwiceFrayedPage(t *testing.T) {
+	w := doubleAlbums(t)
+	w.checkedAs(t, "Bo/Sea", "Tide.flac", model.Frayed)
+	postLocation(t, w.server, "/wartung/doppelte/alben", nil)
+	page := w.stage(t, albumcare.StagePlanned)
+	inOrder(t, page, "<small>Bei einem Titel fehlt der letzte Augenblick</small>")
+	if strings.Count(page, "fehlt der letzte Augenblick</small>") != 1 {
+		t.Error("said of both albums")
+	}
+}
+
 // cut marks a file as damaged, as the nightly check would.
 func (w manyWorld) cut(t *testing.T, folder, name string) {
+	t.Helper()
+	w.checkedAs(t, folder, name, model.Cut)
+}
+
+// checkedAs keeps what the nightly check would have found of a file.
+func (w manyWorld) checkedAs(t *testing.T, folder, name string, found model.Damage) {
 	t.Helper()
 	files, err := w.albums.Unchecked(t.Context())
 	if err != nil {
@@ -188,7 +207,7 @@ func (w manyWorld) cut(t *testing.T, folder, name string) {
 	}
 	for _, file := range files {
 		if file.Folder == folder && file.Name == name {
-			if err := w.albums.SetChecked(file, model.Cut); err != nil {
+			if err := w.albums.SetChecked(file, found); err != nil {
 				t.Fatal(err)
 			}
 		}

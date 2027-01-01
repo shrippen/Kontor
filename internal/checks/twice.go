@@ -16,7 +16,9 @@ import (
 // lossless one by itself, nor a lossy one by its format: the owner chooses.
 // Which of two stays: the undamaged one, then the one that holds more, the complete one, lossless before
 // lossy, more bits, then a studio album before a compilation; else the owner says,
-// also where the one to go has a title in a better version.
+// also where the one to go has a title in a better version. A title that lacks
+// only its last moment is no damage: of equals the whole one stays, and where
+// more would speak for the frayed one, the owner says.
 // One that lies in a larger one of lesser quality, or a studio album in a larger
 // compilation, gets no proposal: it is likely there on purpose.
 
@@ -40,6 +42,7 @@ type Song struct {
 	Rate    int // sample rate, 0: unknown
 	Depth   int // bit depth, 0: unknown or lossy
 	Damaged bool
+	Frayed  bool // it lacks only its last moment: worse than whole, not Damaged
 }
 
 // Bar is why two albums that look alike get no proposal; the texts are
@@ -76,6 +79,7 @@ const (
 	ByBitrate  Why = "bitrate"
 	ByStudio   Why = "studio"
 	ByDamage   Why = "damage"
+	ByFrayed   Why = "frayed"
 )
 
 // Spare is a release that may go because another holds all of it.
@@ -268,12 +272,15 @@ func hasBetter(a, b Release) bool {
 	})
 }
 
-// better compares two files of one recording: lossless beats lossy, then bits
-// and sample rate, or the bitrate of two lossy ones.
+// better compares two files of one recording: lossless beats lossy, then whole
+// beats frayed, then bits and sample rate, or the bitrate of two lossy ones.
 func better(s, t Song) bool {
 	lossless := isLossless(s.Codec)
 	if lossless != isLossless(t.Codec) {
 		return lossless
+	}
+	if s.Frayed != t.Frayed {
+		return t.Frayed
 	}
 	if lossless {
 		return t.Depth > 0 && s.Depth > t.Depth || t.Rate > 0 && s.Rate > t.Rate
@@ -313,7 +320,7 @@ func best(x int, others []int, releases []Release, covers func(a, b int) bool) (
 		if order <= 0 {
 			continue
 		}
-		either := covers(x, y) && why != ByDamage && !releases[y].Left
+		either := covers(x, y) && !oneWay(why) && !releases[y].Left
 		if out.Stays >= 0 {
 			// Of two as good, one that holds more: that offers to remove no other.
 			_, better := judge(releases[y], releases[out.Stays], covers(y, out.Stays), covers(out.Stays, y))
@@ -341,11 +348,17 @@ func best(x int, others []int, releases []Release, covers func(a, b int) bool) (
 	return Spare{}, noSpare
 }
 
+// oneWay says whether the step tells one apart as the worse, so that the other
+// never goes instead.
+func oneWay(why Why) bool { return why == ByDamage || why == ByFrayed }
+
 // judge says which of two stays: above 0 a, below 0 b, 0 either. aHolds says
 // that a holds all of b.
 func judge(a, b Release, aHolds, bHolds bool) (Why, int) {
 	why, order := rank(a, b, aHolds, bHolds)
-	if order > 0 && outshines(a, b) || order < 0 && outshines(b, a) {
+	// No whole one goes by itself for one with more frayed titles.
+	frays := why != ByDamage && order*cmp.Compare(frayed(a), frayed(b)) > 0
+	if frays || order > 0 && outshines(a, b) || order < 0 && outshines(b, a) {
 		return ByOwner, 0
 	}
 	return why, order
@@ -382,6 +395,7 @@ func rank(a, b Release, aHolds, bHolds bool) (Why, int) {
 		{ByRate, ofLossless(a, b, func(s Song) int { return s.Rate })},
 		{ByBitrate, bitrates(a, b)},
 		{ByStudio, cmp.Compare(studio(a), studio(b))},
+		{ByFrayed, cmp.Compare(frayed(b), frayed(a))},
 	} {
 		if step.order == 0 {
 			continue
@@ -398,6 +412,16 @@ func rank(a, b Release, aHolds, bHolds bool) (Why, int) {
 		return step.why, step.order
 	}
 	return ByOwner, 0
+}
+
+// frayed counts the files that lack their last moment.
+func frayed(r Release) (n int) {
+	for _, s := range r.Songs {
+		if s.Frayed {
+			n++
+		}
+	}
+	return n
 }
 
 // ofSound says whether a step trusts what the format claims.
