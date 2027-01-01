@@ -64,6 +64,8 @@ var (
 	// ErrTooBig means a file is bigger than allowed.
 	ErrTooBig = errors.New("the file is too big")
 
+	// errPlain is a file by http from a server asked by https.
+	errPlain    = errors.New("the Git server offers a file without encryption")
 	errRedirect = errors.New("the Git server redirects to where nobody should follow")
 )
 
@@ -273,6 +275,9 @@ func (c *Client) Load(ctx context.Context, file File, out io.Writer, most int64)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, file.address, nil)
 	if err != nil {
 		return ErrAnswer
+	}
+	if strings.HasPrefix(c.repo.base, "https:") && req.URL.Scheme != "https" {
+		return errPlain
 	}
 	header, err := c.header(ctx)
 	if err != nil {

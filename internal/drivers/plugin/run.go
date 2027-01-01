@@ -171,7 +171,7 @@ func (p Plugin) run(ctx context.Context, ask request, seen func(reply), into any
 	exit := cmd.Start()
 	if exit == nil {
 		exit = cmd.Wait()
-		// Nothing of the plugin outlives its request.
+		// Of the plugin only a child with a session of its own outlives this.
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	}
 	// The last line may lack its newline.

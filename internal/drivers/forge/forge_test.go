@@ -150,6 +150,25 @@ func TestAccessStays(t *testing.T) {
 	}
 }
 
+// A release of a server asked by https may link its files by http, where
+// anybody on the way could swap package and checksum.
+func TestLoadEncrypted(t *testing.T) {
+	asked := false
+	client := New(repoAt(t, GitLab, "https://git.example/me/x"), asOwner, &http.Client{Transport: trip(func(*http.Request) (*http.Response, error) {
+		asked = true
+		return nil, errors.New("not reached")
+	})})
+	err := client.Load(context.Background(), File{address: "http://files.example/p"}, &bytes.Buffer{}, 100)
+	if !errors.Is(err, errPlain) || asked {
+		t.Errorf("asked %v: %v", asked, err)
+	}
+}
+
+// trip answers in the place of the network.
+type trip func(*http.Request) (*http.Response, error)
+
+func (f trip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func TestFollowRefuses(t *testing.T) {
 	ask := func(address string) *http.Request {
 		return httptest.NewRequest(http.MethodGet, address, nil)

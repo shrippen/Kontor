@@ -8,6 +8,7 @@ var supplyWordings = []wording{
 	says("problem.git.busy", `the Git server: too many requests`),
 	says("problem.git.status", `the Git server: status `),
 	says("problem.git.norepo", `the Git server shows no such repository`),
+	says("problem.git.plain", `the Git server offers a file without encryption`),
 	says("problem.git.answer", `the Git server (?:answers in an unknown way|redirects to where)`),
 	says("problem.git.signin", `the Git server gives no access any more`),
 	says("problem.git.stale", `this sign-in is over`),

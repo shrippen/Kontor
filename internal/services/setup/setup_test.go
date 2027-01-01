@@ -152,6 +152,17 @@ func TestSaveGuarded(t *testing.T) {
 	}
 }
 
+// Who may change where MusicBrainz is asked decides what the tags become.
+func TestMusicBrainzGuarded(t *testing.T) {
+	b := newBench(t, plain)
+	b.must(b.stage("musicbrainz.url", "http://127.0.0.1:9/"))
+	b.refuse = errors.New("wrong")
+	if err := b.save(); !errors.Is(err, b.refuse) {
+		t.Error("saved without the password:", err)
+	}
+	b.holds(plain)
+}
+
 // Nothing Kontor could not start with gets into the draft.
 func TestStageRefused(t *testing.T) {
 	b := newBench(t, plain)
