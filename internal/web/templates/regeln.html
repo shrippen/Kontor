@@ -18,7 +18,7 @@
 
 {{if .Done}}<section id="ergebnis" class="stack"><h2 class="h-label">{{t $l "rules.result"}}</h2>
   {{if .Edited}}<p class="callout callout-warn">{{t $l "rules.edited"}}</p>{{end}}
-  {{if .Broken}}<p class="callout callout-warn" role="alert">{{t $l "rules.broken"}}</p>{{end}}
+  {{with .Broken}}<div class="callout callout-warn" role="alert"><p>{{t $l "rules.broken"}}</p>{{template "flaw" (list $l .)}}</div>{{end}}
   <div class="panel-grid">
     <div><p>{{t $l "rules.now" (num $l .FitsNow) (num $l .Albums)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .FitsNow .Albums}}%"></i></div></div>
     <div><p>{{t $l "rules.then" (num $l .Fits) (num $l .Albums)}}</p><div class="progress-bar" aria-hidden="true"><i style="--p:{{percent .Fits .Albums}}%"></i></div></div>

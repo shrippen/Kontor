@@ -7,7 +7,6 @@ import (
 
 	"kontor/internal/services/library"
 	"kontor/internal/services/setup"
-	"kontor/internal/settings"
 )
 
 // The page that tries path rules on the library (S-02) and writes them into
@@ -29,7 +28,7 @@ type rulesData struct {
 	Waits    bool   // kontor.yaml has other rules than those in use
 	Unread   bool   // the rules in kontor.yaml could not be read
 	Stale    bool   // kontor.yaml was changed since; nothing was saved
-	Broken   bool   // kontor.yaml does not work by itself; nothing was saved
+	Broken   string // why kontor.yaml does not work by itself and nothing was saved, or ""
 	Dropped  bool   // the draft no longer fitted kontor.yaml; nothing was saved
 	Wrong    string // why the rules do not work, or ""
 	Done     bool
@@ -50,7 +49,7 @@ func (d rulesData) Open() bool { return d.Done || d.Stale || d.Dropped || d.Wron
 // status is that of the page: nothing was saved as the draft is gone or
 // kontor.yaml is broken.
 func (d rulesData) status() int {
-	if d.Broken || d.Dropped && d.Tried != "" {
+	if d.Broken != "" || d.Dropped && d.Tried != "" {
 		return http.StatusConflict
 	}
 	return http.StatusOK
@@ -131,9 +130,9 @@ func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave
 	// A kontor.yaml that is broken is no reason to stop: these rules may mend it.
 	err := page.save(data.Text, data.Stamp)
 	switch {
-	case errors.Is(broken, setup.ErrBroken) && (errors.Is(err, setup.ErrRefused) || errors.Is(err, settings.ErrSection)):
-		// These rules work, or they had failed before the file was read.
-		data.Broken = true
+	case errors.Is(broken, setup.ErrBroken) && (errors.Is(err, setup.ErrRefused) || errors.Is(err, setup.ErrUnread)):
+		// Rules that do not work had failed before, or fit into no file.
+		data.Broken = brokenBy(broken)
 		page.tried(data)
 		return
 	case errors.Is(err, library.ErrRules):
@@ -157,6 +156,12 @@ func (s *server) saveRules(w http.ResponseWriter, r *http.Request) {
 		tried: func(data rulesData) { s.showTried(w, r, data) },
 		show:  func(data rulesData) { s.renderRules(w, r, data) },
 	})
+}
+
+// brokenBy is what is wrong with kontor.yaml, in the words of an ErrBroken.
+func brokenBy(err error) string {
+	_, why, _ := strings.Cut(err.Error(), setup.ErrRefused.Error())
+	return strings.TrimSpace(why)
 }
 
 // whyWrong is what is wrong with rules, in the words of the error.

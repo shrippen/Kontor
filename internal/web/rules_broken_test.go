@@ -12,6 +12,7 @@ import (
 func TestRulesFileUnreadable(t *testing.T) {
 	const (
 		broken = folderLines + "sure: [\n"
+		why    = "did not find expected node content"
 		file   = "geht kontor.yaml nicht"
 		rules  = "So gehen die Regeln nicht"
 	)
@@ -29,12 +30,34 @@ func TestRulesFileUnreadable(t *testing.T) {
 			t.Error(c.page, "trying complains")
 		}
 		body := b.send(c.page+"-speichern", http.StatusConflict, "regeln", c.right, "probiert", c.right, "stand", stamp)
-		if !strings.Contains(body, file) || strings.Contains(body, rules) || !strings.Contains(body, c.typed) {
+		if !strings.Contains(body, file) || !strings.Contains(body, why) || strings.Contains(body, rules) || !strings.Contains(body, c.typed) {
 			t.Error(c.page, "saving:", body[strings.Index(body, "<main"):])
 		}
 		body = b.send(c.page+"-speichern", http.StatusOK, "regeln", c.wrong, "probiert", c.wrong, "stand", stamp)
 		if !strings.Contains(body, rules) || strings.Contains(body, file) {
 			t.Error(c.page, "wrong rules:", body[strings.Index(body, "<main"):])
 		}
+	}
+}
+
+// A file that can be read and does not work says what is wrong with it. It is
+// not to blame for a text that no file would take.
+func TestRulesFileInvalid(t *testing.T) {
+	const page, right = "/einstellungen/pfade", "paths:\n  rules:\n    - path: $albumartist/Typed/$title\n"
+	b := newSetupBench(t, folderLines)
+	stamp := b.stamp(page, regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`))
+	for file, why := range map[string]string{"sure: 12\n": "von 80 bis 100", "nosuchkey: 1\n": "field nosuchkey not found"} {
+		b.write(folderLines + file)
+		body := b.send(page+"-speichern", http.StatusConflict, "regeln", right, "probiert", right, "stand", stamp)
+		if !strings.Contains(body, "geht kontor.yaml nicht") || !strings.Contains(body, why) {
+			t.Errorf("%q: %s", file, body[strings.Index(body, "<main"):])
+		}
+	}
+
+	b.write(folderLines + "sure: 12\n")
+	quoted := strings.Replace(right, "paths:", `"paths":`, 1)
+	body := b.send(page+"-speichern", http.StatusOK, "regeln", quoted, "probiert", quoted, "stand", stamp)
+	if !strings.Contains(body, "So gehen die Regeln nicht") || strings.Contains(body, "geht kontor.yaml nicht") {
+		t.Error("quoted:", body[strings.Index(body, "<main"):])
 	}
 }

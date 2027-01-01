@@ -36,6 +36,7 @@ var neverShown = map[string]string{
 	"services/setup.ErrBadKey":    "the settings say setup.key.bad (web/setup.go, staged)",
 	"services/setup.ErrRefused":   "the settings say setup.wrong, and then the words of the error",
 	"services/setup.ErrNoLibrary": "only a stale page asks for it; the 404 page says it",
+	"services/setup.ErrUnread":    "the cause is beside it (settings.ErrSection, no such file)",
 	"settings.errNotStarted":      "the settings say setup.back, and then the words of the error",
 
 	// The database: copies are made in the log, restored by command.

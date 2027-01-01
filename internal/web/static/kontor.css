@@ -91,7 +91,7 @@ tr[data-item]:focus,li[data-item]:focus{outline:2px solid var(--focus);outline-o
 .no-pick{flex:none;width:20px}
 .strip-covers .cover b{white-space:normal;overflow-wrap:anywhere}
 /* What came new stays clear of the header and the bars below. */
-[data-news]{scroll-margin-block:5rem}
+[data-news]{scroll-margin-block:6rem}
 .tag-table{table-layout:fixed}.tag-table td{overflow-wrap:anywhere}
 .book-hints{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}.book-hints>.pill{white-space:normal}
 .series-shelf{display:flex;flex-wrap:wrap;gap:1.8rem 2.4rem}
