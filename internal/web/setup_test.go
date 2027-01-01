@@ -197,3 +197,18 @@ func TestSetupTwoTabs(t *testing.T) {
 		"v.libraries.0.trash", "/b/trash", "f.libraries.0.trash", "/b/other")
 	b.shows("/einstellungen/hoerbuecher", "de", "Kinder", "/k/trash")
 }
+
+// What no longer fits together is said, not an error of the server.
+func TestSetupNoLongerFits(t *testing.T) {
+	b := newSetupBench(t, folderLines+"backup: /o/x\n")
+	b.send("/einstellungen/ordner", http.StatusOK, "f.backup", "", "f.library", "/o")
+	b.send("/einstellungen/verwerfen", http.StatusBadRequest, "was", "backup")
+	b.shows("/einstellungen/speichern", "de", "/o/x")
+
+	if err := os.WriteFile(b.path, []byte(folderLines+"artist_images: /o/pictures\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, body := get(t, b.server, "/einstellungen/speichern", "de"); code >= http.StatusInternalServerError {
+		t.Error(code, noText.FindString(body))
+	}
+}

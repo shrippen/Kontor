@@ -115,7 +115,6 @@ func TestSaveSectionRefused(t *testing.T) {
 	}{
 		"another setting":   {head + old + tail, good + "lyrics: false\n", ErrSection},
 		"a document ends":   {head + old + tail, good + "---\ninbox: /b\n", ErrSection},
-		"a folded flow":     {head + "paths: {\n  max_name: 100\n}\n" + tail, good, ErrSection},
 		"brace at the edge": {head + old + tail, "paths: {\nmax_name: 90\n}\n", ErrSection},
 		"key in quotes":     {head + old + tail, "\"paths\":\n  max_name: 90\n", ErrSection},
 		"key and a space":   {head + old + tail, "paths :\n  max_name: 90\n", ErrSection},

@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -67,11 +68,19 @@ type Service struct {
 	bases map[string]string // what they were in the file
 	keys  map[string]string // the changed keys; "": removed
 	stamp int               // of the draft: another after each change
+
+	count atomic.Int64 // sections and keys changed; read without mu
 }
 
 // New returns the service.
 func New(p Parts) *Service {
 	return &Service{Parts: p, now: time.Now, parts: settings.Parts{}, bases: map[string]string{}, keys: map[string]string{}}
+}
+
+// changed notes that the draft is another; s.mu is held.
+func (s *Service) changed() {
+	s.stamp++
+	s.count.Store(int64(len(s.parts) + len(s.keys)))
 }
 
 // file is kontor.yaml as it stands.
@@ -194,7 +203,7 @@ func (s *Service) keep(data []byte, parts settings.Parts) error {
 		bases[key] = base
 	}
 	s.parts, s.bases = parts, bases
-	s.stamp++
+	s.changed()
 	return nil
 }
 
@@ -293,7 +302,7 @@ func (s *Service) Drop(key string) error {
 	defer s.mu.Unlock()
 	if _, ok := s.keys[key]; ok {
 		delete(s.keys, key)
-		s.stamp++
+		s.changed()
 		return nil
 	}
 	data, err := s.file()
@@ -314,7 +323,7 @@ func (s *Service) DropAll() {
 
 func (s *Service) clear() {
 	s.parts, s.bases, s.keys = settings.Parts{}, map[string]string{}, map[string]string{}
-	s.stamp++
+	s.changed()
 }
 
 // Save writes the draft the owner saw, that of stamp, and has Kontor restart.
@@ -342,13 +351,14 @@ func (s *Service) Save(stamp int, confirm func() error) error {
 	if err != nil {
 		return err
 	}
-	if len(s.parts) > 0 {
-		if err := s.write(); err != nil {
+	// The keys first: should kontor.yaml fail then, all can be saved again.
+	if len(sealed) > 0 {
+		if err := s.Store.Put(sealed); err != nil {
 			return err
 		}
 	}
-	if len(sealed) > 0 {
-		if err := s.Store.Put(sealed); err != nil {
+	if len(s.parts) > 0 {
+		if err := s.write(); err != nil {
 			return err
 		}
 	}
@@ -402,7 +412,7 @@ func (s *Service) StageKey(name, value string) error {
 	} else {
 		s.keys[name] = value
 	}
-	s.stamp++
+	s.changed()
 	return nil
 }
 

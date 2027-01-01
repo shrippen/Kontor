@@ -51,12 +51,9 @@ func (s *Service) Plan() (Plan, error) {
 	return s.plan()
 }
 
-// Count is how many sections and keys the draft changes.
-func (s *Service) Count() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.parts) + len(s.keys)
-}
+// Count is how many sections and keys the draft changes. Every page asks it, so
+// it does not wait for who holds the draft and asks the disks.
+func (s *Service) Count() int { return int(s.count.Load()) }
 
 func (s *Service) plan() (Plan, error) {
 	out := Plan{Stamp: s.stamp}
