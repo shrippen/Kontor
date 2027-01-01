@@ -137,7 +137,7 @@ func (s *server) stageTried(w http.ResponseWriter, r *http.Request, page ruleSta
 		page.tried(data)
 		return
 	case errors.Is(err, library.ErrRules):
-		data.Wrong = whyWrong(err)
+		data.Wrong = reasonOf(err, library.ErrRules)
 	case errors.Is(err, library.ErrOutdated):
 		data.Stale = true
 	case err != nil:
@@ -166,9 +166,10 @@ func brokenBy(err error) string {
 	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(why), settings.ErrSection.Error()))
 }
 
-// whyWrong is what is wrong with rules, in the words of the error.
-func whyWrong(err error) string {
-	return strings.TrimSpace(strings.TrimPrefix(err.Error(), library.ErrRules.Error()))
+// reasonOf is what is wrong in the words of an error, without those of the error
+// it was refused as.
+func reasonOf(err, as error) string {
+	return strings.TrimSpace(strings.TrimPrefix(err.Error(), as.Error()))
 }
 
 func (s *server) tryRules(w http.ResponseWriter, r *http.Request) {
@@ -183,7 +184,7 @@ func (s *server) tryRules(w http.ResponseWriter, r *http.Request) {
 func (s *server) tried(w http.ResponseWriter, r *http.Request, data *rulesData, err error) bool {
 	switch {
 	case errors.Is(err, library.ErrRules):
-		data.Wrong = whyWrong(err)
+		data.Wrong = reasonOf(err, library.ErrRules)
 	case err != nil:
 		s.fail(w, r, err)
 		return false

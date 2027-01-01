@@ -47,19 +47,19 @@ func defaultPreferRelease() PreferRelease {
 
 func (p PreferRelease) check() error {
 	if unknown, found := unlisted(p.Status, releaseStates); found {
-		return fmt.Errorf("prefer_release: status: one of %s, got %q", strings.Join(releaseStates, ", "), unknown)
+		return fault(faultStatus, fmt.Errorf("prefer_release: status: one of %s, got %q", strings.Join(releaseStates, ", "), unknown), "prefer_release.status")
 	}
 	if unknown, found := unlisted(p.Format, releaseFormats); found {
-		return fmt.Errorf("prefer_release: format: one of %s, got %q", strings.Join(releaseFormats, ", "), unknown)
+		return fault(faultFormat, fmt.Errorf("prefer_release: format: one of %s, got %q", strings.Join(releaseFormats, ", "), unknown), "prefer_release.format")
 	}
 	for _, code := range p.Country {
 		upper := strings.ToUpper(code)
 		if !isCountry(upper) && !slices.Contains(releaseAreas, upper) {
-			return fmt.Errorf("prefer_release: country: %q is no two-letter country code such as DE or XW", code)
+			return fault(faultCountry, fmt.Errorf("prefer_release: country: %q is no two-letter country code such as DE or XW", code), "prefer_release.country")
 		}
 	}
 	if p.Date != DateEarliest && p.Date != DateLatest {
-		return fmt.Errorf("prefer_release: date: %s or %s, got %q", DateEarliest, DateLatest, p.Date)
+		return fault(faultDate, fmt.Errorf("prefer_release: date: %s or %s, got %q", DateEarliest, DateLatest, p.Date), "prefer_release.date")
 	}
 	return nil
 }

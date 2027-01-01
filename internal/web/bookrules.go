@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 
 	"kontor/internal/services/setup"
 	"kontor/internal/settings"
@@ -105,7 +104,7 @@ func (s *server) stageBookRules(w http.ResponseWriter, r *http.Request) {
 	err = s.Setup.StageBookRules(number, data.Name, sent.Text, sent.Stamp)
 	switch {
 	case errors.Is(err, setup.ErrRefused):
-		data.Wrong = strings.TrimSpace(strings.TrimPrefix(err.Error(), setup.ErrRefused.Error()))
+		data.Wrong = reasonOf(err, setup.ErrRefused)
 		s.showBookRules(w, r, http.StatusBadRequest, data)
 	case errors.Is(err, setup.ErrOutdated):
 		data.Stale = true

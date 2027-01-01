@@ -73,6 +73,7 @@ type Parts struct {
 	Runs      Runs
 	Chores    func() []model.Chore // the runs of Kontor itself that are at work
 	Setup     *setup.Service
+	SignInKey string // of the keys in Setup, that of the sign-in; the others are of services
 	Supply    *supply.Service
 	Version   string // of the program, as the build names it
 }

@@ -37,6 +37,8 @@ Behoben: #483
 - **Beleg:** `docs/index.html` (Abschnitte „Path rules“ und „Install“), `docs/shots/rules-de.webp`, `RELEASE.md` Schritt 3, Bildliste `demo/shots.json`.
 
 ### 3. Welches Feld der Einstellungen falsch ist, erkennt die Seite am englischen Fehlertext.
+Behoben: #496
+
 - **Was ist:** Die Prüfung liefert nur einen Satz. Die Seite vergleicht dessen Anfang mit dem Namen des Felds und markiert es dann rot. Bei mehreren Fehlern passt das nicht, und kein Feld wird markiert: falsche Uhrzeiten, die beiden Fristen für Antworten, ineinander liegende Ordner, unvollständige Angaben zu Ort oder Anmeldedienst und alle Fehler einer Hörbuch-Bibliothek. Den verständlichen Satz dazu sucht eine zweite Tabelle, wieder am Wortlaut. Dasselbe Muster wurde beim Eingang im letzten Audit behoben (dort Fund 6).
 - **Was es kostet:** Wer einen Fehlertext umformuliert, ändert das Verhalten der Seite. Jede neue Einstellung braucht einen passenden Satzanfang.
 - **Vorschlag:** Der Fehler nennt die betroffenen Felder und seine Art selbst; die Seite liest nur das.
@@ -82,9 +84,9 @@ Behoben: #495
 - **Vorschlag:** Je eine gemeinsame Funktion oder ein gemeinsamer Wert. **Aufwand:** je klein. **Risiko:** gering.
 - **Passwort bestätigen:** Die Zuordnung von Fehler zu Meldung steht zweimal da und weicht schon ab: Bei zu vielen Versuchen antwortet die eine Seite mit dem Code für „zu viele Anfragen“, die andere mit dem für „nicht angemeldet“. `internal/web/setup.go:392-398`, `internal/web/pluginpage.go:138-143`.
 - **Antwort an ein Skript:** Derselbe Block steht sechsmal da, obwohl die API eine Funktion dafür hat. `internal/web/builder.go:93`, `fetch.go:53`, `inboxlive.go:61`, `pluginpage.go:118`, `scanstate.go:42`, `setup.go:414`; vorhanden `internal/web/api.go:124`.
-- **Grund aus dem Fehlertext schneiden:** dreimal. `internal/web/setup.go:269`, `bookrules.go:86`, `rules.go:136`.
-- **Name des Schlüssels für den Anmeldedienst:** zweimal festgelegt, obwohl `ARCHITECTURE.md` dafür nur `wire.go` vorsieht. `cmd/kontor/wire.go:68`, `internal/web/setup.go:212`.
-- **Pfadregeln einer neuen Hörbuch-Bibliothek:** eine Kopie der Beispieldatei; kein Test hält beide gleich. `internal/settings/fields.go:274`, `kontor.example.yaml:86-90`.
+- **Grund aus dem Fehlertext schneiden:** dreimal (behoben: #496). `internal/web/setup.go:269`, `bookrules.go:86`, `rules.go:136`.
+- **Name des Schlüssels für den Anmeldedienst:** zweimal festgelegt, obwohl `ARCHITECTURE.md` dafür nur `wire.go` vorsieht (behoben: #496). `cmd/kontor/wire.go:68`, `internal/web/setup.go:212`.
+- **Pfadregeln einer neuen Hörbuch-Bibliothek:** eine Kopie der Beispieldatei; kein Test hält beide gleich (behoben: #496). `internal/settings/fields.go:274`, `kontor.example.yaml:86-90`.
 
 ### 9. Ob eine Datei beschädigt ist, entscheidet Kontor je nach Stelle verschieden.
 - **Was ist:** Manche MP3 sagen nicht, wie lang sie sind, und enden mitten in einem Stück. Die nächtliche Prüfung hört dann das Ende ab: Ist es ausgeklungen, fehlt nur der letzte Moment, und die Datei gilt nicht als beschädigt. Soll ein Album ersetzt werden, wird dieselbe Bibliotheksdatei ohne dieses Abhören geprüft und gilt als abgeschnitten. Ihre Länge zählt dann beim Zuordnen der Titel nicht. Hörbücher haben eine dritte Regel: Schon eine Datei, der nur der letzte Moment fehlt, verhindert dort die Übernahme.
@@ -119,6 +121,8 @@ Behoben: #486
 - **Beleg:** `internal/services/setup/setup.go:233-262`; richtig `internal/services/setup/bookrules.go:35-60`.
 
 ### 13. Das Verschlüsseln gespeicherter Zugänge ist dreimal eingerichtet.
+Behoben: #491
+
 - **Was ist:** Die Schlüssel fremder Dienste, die Zugänge der Plugins und der Zugang zum Git-Server werden mit demselben Baustein verschlüsselt. Den Rest baut jeder Dienst selbst: den Hauptschlüssel prüfen, „fehlt“ melden, „mit anderem Schlüssel gespeichert“ erkennen. Nur die Plugins unterscheiden einen fehlenden von einem zu schwachen Schlüssel. Der Fehler „kein Schlüssel“ ist dreimal angelegt, mit zwei Wortlauten.
 - **Was es kostet:** Ein vierter Zugang kopiert das wieder. Ein Wechsel des Hauptschlüssels müsste drei Stellen kennen.
 - **Vorschlag:** Ein kleiner gemeinsamer Tresor mit den Zuständen „fehlt“, „zu schwach“, „passt nicht“ und einem Fehler. Was gespeichert wird und wo, bleibt beim Dienst.
