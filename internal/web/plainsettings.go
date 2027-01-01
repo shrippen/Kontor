@@ -5,6 +5,7 @@ const folderKey = `inbox|library|trash|artist_images|libraries: [^\n]*?: (?:libr
 // settingWordings say what is wrong with kontor.yaml, on the pages of the
 // settings. Those of settings.checkFolders name two folders by their keys.
 var settingWordings = []wording{
+	says("problem.set.broken", `kontor\.yaml does not work as it stands`),
 	says("problem.set.in.backup", `backup lies in |(?:inbox|library|trash|artist_images|libraries: [^\n]*?) lies in backup`),
 	says("problem.set.copy.first", `database_copy is the folder of the first copy`),
 	says("problem.set.copy.in", `database_copy lies in `),

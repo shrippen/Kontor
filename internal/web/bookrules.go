@@ -41,7 +41,7 @@ func (s *server) bookRulesPage(w http.ResponseWriter, r *http.Request) {
 // showBookRules shows the rules of the draft, or those sent. Those sent stay with
 // the name they were sent for: the number may be another library's by now.
 func (s *server) showBookRules(w http.ResponseWriter, r *http.Request, status int, data bookRulesData) {
-	_, dropped, err := s.drafted()
+	_, dropped, err := s.Setup.Fitted()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -75,7 +75,7 @@ func (s *server) stageBookRules(w http.ResponseWriter, r *http.Request) {
 		number = -1 // there is none
 	}
 	data := bookRulesData{Number: number, Name: r.PostForm.Get("name"), Text: sent.Text, Stamp: sent.Stamp}
-	_, dropped, err := s.drafted()
+	_, dropped, err := s.Setup.Fitted()
 	if err != nil {
 		s.fail(w, r, err)
 		return

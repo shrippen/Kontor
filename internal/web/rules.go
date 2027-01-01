@@ -78,8 +78,8 @@ func (s *server) renderRules(w http.ResponseWriter, r *http.Request, data rulesD
 // startRules is the form of a page of rules before anything was sent; false if
 // it answered.
 func (s *server) startRules(w http.ResponseWriter, r *http.Request, read func() (library.RuleText, error)) (rulesData, bool) {
-	// A kontor.yaml that cannot be read is told by the text (Unread).
-	_, dropped, _ := s.drafted()
+	// The rules show even while kontor.yaml does not work; saving tells that.
+	_, dropped, _ := s.Setup.Fitted()
 	text, err := read()
 	if err != nil {
 		s.fail(w, r, err)
@@ -117,8 +117,11 @@ func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave
 		page.tried(data)
 		return
 	}
-	// What was typed stays in the form, to be saved without the rest.
-	if _, dropped, _ := s.drafted(); dropped {
+	// What was typed stays in the form.
+	if _, dropped, err := s.Setup.Fitted(); err != nil {
+		s.fail(w, r, err)
+		return
+	} else if dropped {
 		data.Dropped = true
 		page.show(data)
 		return

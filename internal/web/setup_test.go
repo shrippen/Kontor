@@ -321,6 +321,33 @@ func (b setupBench) stamp(page string, stampOf *regexp.Regexp) string {
 	return found[1]
 }
 
+// While kontor.yaml itself does not work, as of a slip by hand, the draft is not
+// at fault: it waits until the file is right again.
+func TestSetupFileBroken(t *testing.T) {
+	b := newSetupBench(t, folderLines+shelfLines)
+	b.send("/einstellungen/import", http.StatusOK, "f.tidy", "false")
+	b.write(folderLines + "sure: 12\n" + shelfLines)
+
+	said := "So, wie sie ist, geht kontor.yaml nicht"
+	form := []string{"stand", "1", "passwort", password, "regeln", "tags: {}", "probiert", "tags: {}"}
+	for _, page := range []string{"/einstellungen/speichern", "/einstellungen/tagregeln-speichern", "/einstellungen/import"} {
+		if body := b.send(page, http.StatusConflict, form...); !strings.Contains(body, said) {
+			t.Error(page, "does not say it")
+		}
+	}
+	for _, page := range []string{"/einstellungen/pfade", "/einstellungen/tagregeln", "/einstellungen/kuenstlernamen", "/einstellungen/import", "/einstellungen/buchregeln?nummer=0"} {
+		if _, body := get(t, b.server, page, "de"); strings.Contains(body, "verworfen") {
+			t.Error(page, "blames the draft")
+		}
+	}
+	if b.setup.Count() != 1 {
+		t.Error("the draft is gone")
+	}
+
+	b.write(folderLines + shelfLines)
+	b.shows("/einstellungen/speichern", "de", "1 Änderung ist vorgemerkt")
+}
+
 // A library that was only in a draft is gone with it: its rules lead to the
 // list of the libraries, which says why.
 func TestSetupNewLibraryGone(t *testing.T) {
