@@ -87,3 +87,67 @@ func TestPutRefusesBig(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// The comment behind a reference stays at its place when that is spelled out.
+func TestPutKeepsComments(t *testing.T) {
+	const text = `libraries:
+  - name: A
+    paths: &r
+      # by title
+      rules:
+        - path: a
+  - name: B
+    paths: *r # same as A
+    trash: /tb
+  - name: C
+    paths: *r # as A, too
+`
+	const want = `libraries:
+  - name: A
+    paths:
+      # by title
+      rules:
+        - path: new
+  - name: B
+    paths:
+      # same as A
+      # by title
+      rules:
+        - path: a
+    trash: /tb
+  - name: C
+    paths:
+      # as A, too
+      # by title
+      rules:
+        - path: a
+`
+	if out, err := Put(text, []string{"libraries", "0", "paths", "rules", "0", "path"}, scalar("new")); err != nil || out != want {
+		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// A name in the new value is none of the section: what refers to the same one
+// there keeps its value.
+func TestPutSameName(t *testing.T) {
+	const text = "libraries:\n  - { name: A, paths: &r { rules: [{ path: a }] } }\n  - { name: B, paths: { rules: [{ path: b }] } }\n  - { name: C, paths: *r }\n"
+	node, err := RulesNode("paths: &r\n  rules:\n    - path: new\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Put(text, []string{"libraries", "1", "paths"}, node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Libraries []Library `yaml:"libraries"`
+	}
+	if err := yaml.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"a", "new", "a"} {
+		if have := got.Libraries[i].Paths.Rules[0].Path; have != want {
+			t.Errorf("entry %d is %q, want %q\n%s", i, have, want, out)
+		}
+	}
+}

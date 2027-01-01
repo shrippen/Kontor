@@ -3,6 +3,7 @@ package settings
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -64,11 +65,16 @@ func SpellOut(node *yaml.Node) (*yaml.Node, error) {
 }
 
 // spelledOut is SpellOut of what is known to be small enough; an alias keeps its
-// comments.
+// comments. The one behind it goes above a map or list: these span lines, and
+// yaml would write it behind the last.
 func spelledOut(node *yaml.Node) *yaml.Node {
 	if node.Kind == yaml.AliasNode {
 		out := spelledOut(node.Alias)
 		out.HeadComment, out.LineComment, out.FootComment = node.HeadComment, node.LineComment, node.FootComment
+		if out.Style&yaml.FlowStyle == 0 && len(out.Content) > 0 && out.LineComment != "" {
+			first := out.Content[0]
+			first.HeadComment, out.LineComment = strings.TrimSpace(out.LineComment+"\n"+first.HeadComment), ""
+		}
 		return out
 	}
 

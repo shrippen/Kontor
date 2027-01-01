@@ -110,6 +110,14 @@ func Put(section string, path []string, value *yaml.Node) (string, error) {
 		}
 		doc = *spelled
 	}
+	if value != nil {
+		// A name in it could be one of the section too, and take its references.
+		spelled, err := SpellOut(value)
+		if err != nil {
+			return "", err
+		}
+		value = spelled
+	}
 	if err := put1(doc.Content[0], path, value); err != nil {
 		return "", err
 	}
