@@ -70,6 +70,7 @@ var menuOf = map[string]menuEntry{
 	"namen":         "",
 	"buchregeln":    "",
 	"einstellungen": "",
+	"plugins":       "",
 	"neustart":      "",
 	"eintraege":     menuUpkeep,
 	"lautheit":      menuUpkeep,

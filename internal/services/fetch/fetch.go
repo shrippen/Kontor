@@ -104,6 +104,8 @@ type Service struct {
 	running map[int64]context.CancelFunc
 	lanes   map[string]bool // busy ones; "" is "one after the other"
 	found   search
+	asking  int // searches of the owner under way, older ones too
+	stills  int // who waits for the plugins to rest; no download starts then
 }
 
 // New returns the service.
@@ -182,7 +184,7 @@ func (s *Service) start(work func(context.Context)) {
 func (s *Service) dispatch(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.mode == ReadOnly || s.loading || ctx.Err() != nil {
+	if s.mode == ReadOnly || s.loading || s.stills > 0 || ctx.Err() != nil {
 		return nil
 	}
 	open, err := s.openLanes()

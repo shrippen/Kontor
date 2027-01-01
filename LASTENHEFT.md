@@ -123,6 +123,7 @@
 | P-05 | Vor der Übergabe Titelzahl, Längen und Lesbarkeit prüfen; Durchgefallenes mit Begründung zurückhalten (gebaut: „Trotzdem übergeben“ oder „Löschen“, #88) | M | 5 |
 | P-06 | Einzelnes Album oder URL von Hand holen (gebaut: Suche mit Trefferliste oder Adresse, #88) | M | 5 |
 | P-07 | Nie laden, was schon in gleicher oder besserer Qualität da ist (gebaut: nach Künstler, Titel und Titelzahl; „Trotzdem holen“, #88) | M | 5 |
+| P-08 | Plugins aus einem privaten Git-Repo holen und erneuern, mit Anmeldung (#478, Eigentümer 01.01.2027) (gebaut: Einstellungen → Plugins; Releases von Gitea, Forgejo, GitHub, GitLab; Token oder OAuth; nachts suchen, einspielen auf Klick, zurück zur vorigen Fassung) | S | 5 |
 
 ## Allgemein
 

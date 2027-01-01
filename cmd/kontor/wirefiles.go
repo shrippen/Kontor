@@ -6,10 +6,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"kontor/internal/services/supply"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"kontor/internal/drivers/lyrics"
 	"kontor/internal/drivers/rsync"
@@ -79,6 +81,13 @@ func newFetch(b *base) *fetch.Service {
 		Downloads: repos.NewDownloads(d), Plugins: repos.NewPlugins(d), Albums: repos.NewAlbums(d), Matches: repos.NewMatches(d),
 		Changes: b.changes, Inbox: set.Folders(), Name: b.rules.Paths.Name, Dir: filepath.Join(abs, pluginDir), Staging: filepath.Join(abs, stagingDir),
 		Secret: os.Getenv(secretEnv), Mode: mode, Keep: ownFolders(abs, set),
+	})
+}
+
+// newSupply wires what gets the plugins from the owner's Git server.
+func newSupply(b *base, plugins *fetch.Service) *supply.Service {
+	return supply.New(supply.Parts{
+		Store: repos.NewSecrets(b.db), Secret: os.Getenv(secretEnv), Dir: filepath.Join(b.dir, pluginDir), Plugins: plugins, Arch: runtime.GOARCH,
 	})
 }
 

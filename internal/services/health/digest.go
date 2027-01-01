@@ -243,6 +243,11 @@ func (s *Service) digest(from, to time.Time) (string, error) {
 		lines = append(lines, counted("report.waiting", waiting.All))
 	}
 	lines = named(lines, "report.failed", happened.Failed)
+	if s.From.Plugins != nil {
+		if n := s.From.Plugins(); n > 0 {
+			lines = append(lines, counted("report.plugins", n))
+		}
+	}
 	if len(warnings) > 0 {
 		lines = append(lines, i18n.T(reportLang, "report.warnings"))
 		lines = append(lines, warnings...)

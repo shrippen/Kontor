@@ -39,6 +39,31 @@ Plugin-Ordner) oder das Python selbst in den Plugin-Ordner legen. Eines aus `~/.
 `/opt` startet nicht. Temporäres gehört nach `TMPDIR`; der Plugin-Ordner ist außer `data/` nur
 lesbar.
 
+## Paket für ein Release
+
+Unter „Einstellungen“, „Plugins“ holt Kontor Plugins aus den Releases eines Git-Repos (Gitea,
+Forgejo, GitHub, GitLab). Am Release hängen zwei Dateien:
+
+| Datei | Inhalt |
+|---|---|
+| `<name>_<version>_linux_<amd64\|arm64>.tar.gz` | der Plugin-Ordner, ohne Ordner davor: `plugin.yaml`, Programm und alles, was es braucht |
+| dieselbe mit `.sha256` am Ende | was `sha256sum <datei>` schreibt |
+
+- `<name>` besteht aus `a-z`, `0-9` und `-`. `describe` nennt genau diesen Namen und diese Version.
+- Im Archiv sind nur Dateien, Ordner und relative Links, die darin bleiben; kein `data/`. Gepackt
+  höchstens 500 MB, entpackt 2 GB, 50.000 Dateien und Ordner, 64 Ordner tief.
+- `plugin.yaml` hat höchstens 64 KiB (auch bei einem Plugin, das du von Hand hinlegst). `plugins/<name>`
+  ist ein Ordner, kein Link.
+- Kontors Image ist Alpine (musl) ohne Python. Das Paket muss an jedem Ort laufen.
+- Je Plugin zählt das neueste Release mit einem Paket für den Rechner. Entwürfe und Vorabversionen
+  zählen nicht.
+
+Kontor vergleicht die Prüfsumme, packt neben dem alten aus, lässt `describe` eingesperrt antworten und
+tauscht erst dann. `data/` zieht mit um. Die Fassung davor bleibt in `plugins/.old/`.
+
+Die Prüfsumme liegt auf demselben Server wie das Paket: Sie zeigt Übertragungsfehler, keinen
+Einbruch dort.
+
 ## plugin.yaml
 
 ```yaml

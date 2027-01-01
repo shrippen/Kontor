@@ -181,7 +181,7 @@
 
 {{/* setup-open and setup-close are the frame of every page of the settings: the list of them and
      what waits to be saved. They take the whole view. */}}
-{{define "setup-open"}}{{$l := .Lang}}<div class="settings"><nav class="settings-nav" aria-label="{{t $l "setup.title"}}">{{range .SetupTabs}}<a href="{{.Link}}"{{if .On}} aria-current="page"{{end}}>{{t $l .Text}}</a>{{end}}</nav>
+{{define "setup-open"}}{{$l := .Lang}}<div class="settings"><nav class="settings-nav" aria-label="{{t $l "setup.title"}}">{{range .SetupTabs}}<a href="{{.Link}}"{{if .On}} aria-current="page"{{end}}>{{t $l .Text}}{{with .Count}} <span class="count">{{.}}</span>{{end}}</a>{{end}}</nav>
 <div class="settings-main">{{if and .Drafts (ne .Page "neustart")}}<div class="callout stack" role="status"><p><strong>{{many $l "setup.waiting" .Drafts}}</strong> {{t $l "setup.waiting.why"}}</p>
 <div class="btn-row"><a class="btn btn-accent" href="/einstellungen/speichern">{{t $l "setup.save.go"}}</a><form method="post" action="/einstellungen/verwerfen"><button class="btn btn-quiet">{{t $l "setup.drop"}}</button></form></div></div>{{end}}{{end}}
 {{define "setup-close"}}</div></div>{{end}}

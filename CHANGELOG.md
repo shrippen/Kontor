@@ -8,6 +8,7 @@ Text ihres Releases auf Gitea und GitHub.
 ### English
 
 #### New
+- Plugins from your own Git server: name a repository (Gitea, Forgejo, GitHub or GitLab, with a token or, for Gitea and Forgejo, by OAuth). Kontor looks for new versions each night, puts one in place on a click, and can go back to the one before.
 - Settings: the gear in the header leads to everything `kontor.yaml` holds and to the keys of other services. Changes are collected and saved together; Kontor then restarts by itself, and goes back to the old settings should it not start with the new ones.
 - Path rules can be put together from blocks, one line per folder, with a preview beside them; those of audiobooks too. The text stays for everything else.
 - “Maintenance” starts the first step right in the list (cover, lyrics, ending, comparing, tags), and that page leads on to the next album.
@@ -70,6 +71,7 @@ Text ihres Releases auf Gitea und GitHub.
 ### Deutsch
 
 #### Neu
+- Plugins vom eigenen Git-Server: ein Repo angeben (Gitea, Forgejo, GitHub oder GitLab, mit Token, bei Gitea und Forgejo auch über OAuth). Kontor sucht jede Nacht nach neuen Fassungen, spielt sie auf Klick ein und kann zur vorigen zurück.
 - Einstellungen: Das Zahnrad im Kopf führt zu allem, was in `kontor.yaml` steht, und zu den Schlüsseln anderer Dienste. Änderungen werden gesammelt und zusammen gespeichert; Kontor startet dann selbst neu und nimmt die alten Einstellungen zurück, falls es mit den neuen nicht startet.
 - Pfadregeln lassen sich aus Bausteinen zusammensetzen, eine Zeile je Ordner, mit Vorschau daneben; auch die der Hörbücher. Der Text bleibt für alles andere.
 - „Wartung“ tut den ersten Schritt gleich in der Liste (Cover, Liedtexte, Endung, Abgleich, Tags), und die Seite führt zum nächsten Album.

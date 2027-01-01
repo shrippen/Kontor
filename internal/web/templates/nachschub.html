@@ -4,9 +4,7 @@
 {{template "news-tabs" $}}
 <div class="stack"{{if .Busy}} data-live="{{.Stamp}}" data-of="{{t $l "fetch.of" "%d" "%t"}}"{{end}}>
 {{if .ReadOnly}}<p class="callout callout-warn">{{t $l "fetch.readonly"}}</p>{{end}}
-{{if .Exposed}}<p class="callout callout-warn">{{t $l "fetch.exposed"}}</p>{{end}}
-{{with .Key}}<p class="callout callout-warn">{{t $l (print "fetch.key." .)}}</p>{{end}}
-{{with .Broken}}{{template "problem" (list $l (led "fetch.broken" (plainText $l .)))}}{{end}}
+{{if and (not .Plugins) (not .Loading)}}<p class="callout">{{t $l "plugins.none"}} <a href="/einstellungen/plugins">{{t $l "plugins.manage"}}</a></p>{{end}}
 <p class="callout" data-live-reload hidden><a href="/neues/holen">{{t $l "fetch.page"}}</a></p>
 
 <h2 class="h-label">{{t $l "fetch.queue"}}</h2>
@@ -76,33 +74,7 @@
   </tr>{{end}}</tbody>
 </table></div></details>{{end}}
 
-<h2 class="h-label">{{t $l "fetch.plugins"}}</h2>
-{{if .Loading}}<p class="callout" aria-live="polite">{{t $l "fetch.loading"}}</p>
-{{else if not .Plugins}}<p class="callout">{{t $l "fetch.noplugins"}}</p>{{end}}
-{{range .Plugins}}{{$p := .}}<div class="callout">
-  <p><strong>{{.Name}}</strong>{{with .Version}} · {{.}}{{end}} <span class="pill" data-state="{{if .Failed}}failed{{else if .Enabled}}ok{{else}}off{{end}}">{{t $l (print "fetch.enabled." (str .Enabled))}}</span>{{if .SignedIn}} <span class="pill" data-state="ok">{{t $l "fetch.signedin"}}</span>{{end}}</p>
-  {{with .Failed}}{{template "problem" (list $l (plainText $l .))}}{{end}}
-  {{if .Locked}}<p class="callout callout-warn">{{t $l "fetch.locked"}}</p>{{end}}
-  <form class="btn-row" method="post">
-    {{if not .First}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/hoch" aria-label="{{t $l "fetch.up" .Name}}">↑</button>{{end}}
-    {{if not .Last}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/runter" aria-label="{{t $l "fetch.down" .Name}}">↓</button>{{end}}
-    {{if .Enabled}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/aus">{{t $l "fetch.off"}}</button>{{else}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/an">{{t $l "fetch.on"}}</button>{{end}}
-    {{if .CanAuth}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/anmelden"{{if or $v.Key.Locks (eq .Login.State "running")}} disabled{{end}}>{{t $l "fetch.signin"}}</button>{{end}}
-    {{if .Kept}}<button class="btn btn-danger btn-sm" formaction="/nachschub/plugin/{{.Name}}/vergessen"{{if eq .Login.State "running"}} disabled{{end}}>{{t $l "fetch.forget"}}</button>{{end}}
-  </form>
-  {{if eq .Login.State "running"}}<p class="callout reasons" role="status">{{t $l "fetch.signin.wait"}}
-    {{if .Login.URL}}<br>{{if .Login.Link}}<a href="{{.Login.URL}}" target="_blank" rel="noopener noreferrer">{{.Login.URL}}</a>{{else}}{{.Login.URL}}{{end}}{{end}}
-    {{with .Login.Code}}<br><code>{{.}}</code>{{end}}</p>{{end}}
-  {{with .Login.Failed}}{{template "problem" (list $l (led "fetch.signin.failed" (plainText $l .)))}}{{end}}
-  {{if .Fields}}<details class="fold"><summary>{{t $l "fetch.settings"}}</summary>
-    <form class="panel-grid" method="post" action="/nachschub/plugin/{{.Name}}/speichern">
-      {{range .Fields}}<label class="field"><span class="field-label">{{.Label}}</span>
-        {{if .Secret}}<input class="input" type="password" name="f.{{.Key}}" autocomplete="new-password"{{if .Set}} placeholder="{{t $l "fetch.set"}}"{{end}}{{if $v.Key.Locks}} disabled{{end}}>
-        {{else}}<input class="input" type="text" name="f.{{.Key}}" value="{{.Value}}" autocomplete="off"{{if $v.Key.Locks}} disabled{{end}}>{{end}}</label>{{end}}
-      <div class="btn-row wide"><button class="btn btn-outline btn-sm"{{if $v.Key.Locks}} disabled{{end}}>{{t $l "fetch.save"}}</button></div>
-    </form></details>{{end}}
-</div>{{end}}
-<form class="btn-row" method="post" action="/nachschub/plugins"><button class="btn btn-outline btn-sm">{{t $l "fetch.reload"}}</button></form>
+<p class="sub"><a href="/einstellungen/plugins">{{t $l "plugins.manage"}}</a></p>
 </div>
 {{if .Busy}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/nachschub.js" defer></script>{{end}}
 {{end}}{{end}}

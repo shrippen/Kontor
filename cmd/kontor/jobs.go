@@ -188,6 +188,34 @@ func (a *app) renewVolumes(ctx context.Context) {
 	})
 }
 
+// lookForPlugins asks the owner's Git server for new versions: after the
+// start, then each night, or each day without quiet hours (#478).
+func (a *app) lookForPlugins(ctx context.Context) {
+	look := func(ctx context.Context) {
+		if err := a.supply.Look(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("look for new plugins", "err", err)
+		}
+	}
+	look(ctx)
+	if !a.set.CheckHours.Off() {
+		a.quietly(ctx, look)
+		return
+	}
+	tick := time.NewTicker(pluginBeat)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			look(ctx)
+		}
+	}
+}
+
+// pluginBeat is how often that is without quiet hours.
+const pluginBeat = 24 * time.Hour
+
 // quietly runs work once in each span of quiet hours; its ctx ends with them.
 func (a *app) quietly(ctx context.Context, work func(hours context.Context)) {
 	if a.set.CheckHours.Off() {

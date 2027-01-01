@@ -32,8 +32,6 @@ func (s *server) fetchRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+fetchPath+"/adresse", s.fetchAddress)
 	mux.HandleFunc("POST "+fetchPath+"/treffer", s.fetchTake)
 	mux.HandleFunc("POST "+fetchPath+"/eintrag/{id}/{was}", s.fetchEntry)
-	mux.HandleFunc("POST "+fetchPath+"/plugins", s.fetchReload)
-	mux.HandleFunc("POST "+fetchPath+"/plugin/{name}/{was}", s.fetchPlugin)
 }
 
 func (s *server) fetchPage(w http.ResponseWriter, r *http.Request) {
@@ -117,27 +115,22 @@ func (s *server) fetchEntry(w http.ResponseWriter, r *http.Request) {
 	s.toFetch(w, r, do(id))
 }
 
-func (s *server) fetchReload(w http.ResponseWriter, r *http.Request) {
-	s.Fetch.Reload()
-	s.toFetch(w, r, nil)
-}
-
 // fetchPlugin does what a button of a plugin asks for.
 func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	switch r.PathValue("was") {
 	case "hoch":
-		s.toFetch(w, r, s.Fetch.Move(name, fetch.Up))
+		s.goOn(w, r, pluginsPath, s.Fetch.Move(name, fetch.Up))
 	case "runter":
-		s.toFetch(w, r, s.Fetch.Move(name, fetch.Down))
+		s.goOn(w, r, pluginsPath, s.Fetch.Move(name, fetch.Down))
 	case "an":
-		s.toFetch(w, r, s.Fetch.Enable(name, fetch.On))
+		s.goOn(w, r, pluginsPath, s.Fetch.Enable(name, fetch.On))
 	case "aus":
-		s.toFetch(w, r, s.Fetch.Enable(name, fetch.Off))
+		s.goOn(w, r, pluginsPath, s.Fetch.Enable(name, fetch.Off))
 	case "anmelden":
-		s.toFetch(w, r, s.Fetch.SignIn(name))
+		s.goOn(w, r, pluginsPath, s.Fetch.SignIn(name))
 	case "vergessen":
-		s.toFetch(w, r, s.Fetch.Forget(name))
+		s.goOn(w, r, pluginsPath, s.Fetch.Forget(name))
 	case "speichern":
 		s.saveSettings(w, r, name)
 	default:
@@ -155,7 +148,7 @@ func (s *server) saveSettings(w http.ResponseWriter, r *http.Request, name strin
 			values[field] = r.PostForm.Get(key)
 		}
 	}
-	s.toFetch(w, r, s.Fetch.Save(name, values))
+	s.goOn(w, r, pluginsPath, s.Fetch.Save(name, values))
 }
 
 // fetchReason says why a source or its download did not do.

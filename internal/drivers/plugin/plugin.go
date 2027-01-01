@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -84,11 +85,24 @@ func Find(dir string) ([]Plugin, error) {
 	return found, errors.Join(broken...)
 }
 
+// maxManifest is far more than a command needs.
+const maxManifest = 64 << 10
+
+var errManifest = errors.New(manifest + " is too long")
+
 // read reads the plugin.yaml of one folder, e.g. "command: [./run]".
 func read(dir string) (Plugin, error) {
-	text, err := os.ReadFile(filepath.Join(dir, manifest))
+	file, err := os.Open(filepath.Join(dir, manifest))
 	if err != nil {
 		return Plugin{}, err
+	}
+	defer file.Close()
+	text, err := io.ReadAll(io.LimitReader(file, maxManifest+1))
+	if err != nil {
+		return Plugin{}, err
+	}
+	if len(text) > maxManifest {
+		return Plugin{}, errManifest
 	}
 
 	var content struct {

@@ -72,7 +72,9 @@ def environment(root, proxy_port, authority):
             "TMPDIR": str(root / "home"), "KONTOR_CONFIG": str(root / "config"), "GOMAXPROCS": "8",
             "HTTP_PROXY": proxy, "HTTPS_PROXY": proxy, "SSL_CERT_FILE": str(authority),
             "SSL_CERT_DIR": str(root / "certs/none"),
-            "KONTOR_TICKETMASTER_KEY": "demo"}
+            "KONTOR_TICKETMASTER_KEY": "demo",
+            # Seals what is entered in the demo; worth nothing elsewhere.
+            "KONTOR_SECRET_KEY": "demo-only-7Qm2xK9vL4tR8wZ1nB6cY3hF5jD0"}
 
 
 def write_cli(root, env):
