@@ -366,6 +366,10 @@ func TestBuilderTextLocksInBrowser(t *testing.T) {
 		t.Errorf("the field takes %q", got)
 	}
 	b.wait(`document.querySelector("[data-again]")`)
+	b.eval(`scrollTo(0, document.querySelector("[data-rule='2']").getBoundingClientRect().top + scrollY)`)
+	if got := b.eval(`{ const at = document.querySelector("[data-again]").getBoundingClientRect(); document.elementFromPoint(at.x + 5, at.y + 5)?.matches("[data-again]") }`); got != true {
+		t.Error("the way on is out of sight")
+	}
 	if got := b.eval(`document.querySelector("textarea[name=regeln]").readOnly`); got != false {
 		t.Error("the text is locked as well")
 	}
