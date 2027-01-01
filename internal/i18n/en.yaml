@@ -902,7 +902,8 @@ builder.rule.up: Move rule up
 builder.rule.down: Move rule down
 builder.rule.remove: Remove rule
 builder.when: Applies to
-builder.when.rest: "Applies to all other albums"
+builder.when.rest.books: "Applies to all other audiobooks"
+builder.when.rest.music: "Applies to all other albums"
 builder.when.field: Field
 builder.when.has: contains
 builder.when.value: Text

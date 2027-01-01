@@ -36,7 +36,7 @@ Without scripts only that textarea shows.
     </div>
   </div>
   <div class="pb-when stack">
-    {{if and $last (not $rule.When)}}<p><b>{{t $l "builder.when.rest"}}</b></p>{{else}}<p class="field-label">{{t $l "builder.when"}}</p>
+    {{if and $last (not $rule.When)}}<p><b>{{t $l (print "builder.when.rest." $v.Words)}}</b></p>{{else}}<p class="field-label">{{t $l "builder.when"}}</p>
     {{range $c, $cond := $rule.When}}<div class="pb-cond">
       <select class="select" aria-label="{{t $l "builder.when.field"}}" data-cond="{{$c}}" data-set="field" data-key="cf-{{$r}}-{{$cond.Field}}">{{range $v.Fields}}{{if or (eq .Name $cond.Field) (not (index $rule.Used .Name))}}<option value="{{.Name}}"{{if eq .Name $cond.Field}} selected{{end}}>{{t $l (print "path.field." .Name)}}</option>{{end}}{{end}}</select>
       <span>{{t $l "builder.when.has"}}</span>

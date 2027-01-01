@@ -903,7 +903,8 @@ builder.rule.up: Regel nach oben
 builder.rule.down: Regel nach unten
 builder.rule.remove: Regel entfernen
 builder.when: Gilt für
-builder.when.rest: "Gilt für alle anderen Alben"
+builder.when.rest.books: "Gilt für alle anderen Hörbücher"
+builder.when.rest.music: "Gilt für alle anderen Alben"
 builder.when.field: Feld
 builder.when.has: enthält
 builder.when.value: Text
