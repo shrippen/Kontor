@@ -24,6 +24,7 @@ const (
 	rulesKey   = "rules"
 	whenKey    = "when"
 	pathKey    = "path"
+	mergeTag   = "!!merge" // of the key "<<"
 	yamlIndent = 2
 )
 
@@ -102,6 +103,12 @@ func WriteRules(text string, rules []model.RuleBlocks, of model.PathWords) (stri
 	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
 		return "", err
 	}
+	// A changed node would leave the aliases of its anchor behind.
+	merged := false
+	doc = *spelledOut(&doc, &merged)
+	if merged {
+		return "", fmt.Errorf("%w: \"<<\" is not taken apart, change the text", ErrRule)
+	}
 	root, err := sectionNode(&doc)
 	if err != nil {
 		return "", err
@@ -125,6 +132,24 @@ func WriteRules(text string, rules []model.RuleBlocks, of model.PathWords) (stri
 		return "", fmt.Errorf("write the rules: %w", err)
 	}
 	return strings.TrimRight(out.String(), "\n") + "\n", nil
+}
+
+// spelledOut copies a document with what each alias stands for in its place and
+// without anchors; merged tells of a "<<" key. ReadPaths has refused the
+// documents whose aliases have no end.
+func spelledOut(node *yaml.Node, merged *bool) *yaml.Node {
+	if node.Kind == yaml.AliasNode {
+		out := spelledOut(node.Alias, merged)
+		out.HeadComment, out.LineComment, out.FootComment = node.HeadComment, node.LineComment, node.FootComment
+		return out
+	}
+	out := *node
+	out.Anchor, out.Content = "", make([]*yaml.Node, len(node.Content))
+	for i, child := range node.Content {
+		*merged = *merged || child.Tag == mergeTag
+		out.Content[i] = spelledOut(child, merged)
+	}
+	return &out
 }
 
 // sectionNode is the mapping that holds "rules": below "paths:" or the

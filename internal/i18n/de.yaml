@@ -890,6 +890,7 @@ rules.shadowed: "Regel %d (%s) greift nie: Regel %d kommt zuerst und nimmt alles
 rules.idle: "Regel %d (%s) greift bei keinem deiner %s Alben (am ersten Titel gemessen)."
 rules.idle.last: "Regel %d (ohne Bedingung) greift bei keinem deiner %s Alben (am ersten Titel gemessen)."
 rules.edit: Abschnitt als Text
+builder.undone: "Der Baukasten erreicht Kontor nicht. Die letzte Änderung ist zurückgenommen."
 builder.lost: "Der Baukasten erreicht Kontor nicht. Deine letzte Änderung steht noch nicht im Text."
 builder.unread: "So ist der Text keine Liste von Regeln; der Baukasten wartet."
 builder.preview: Vorschau

@@ -171,12 +171,7 @@ legend.h-label{width:100%;margin-bottom:.7rem}
 .pb-cond{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:.5rem;align-items:center}
 .pb-level{display:flex;flex-direction:column;gap:.4rem;min-width:0}
 .pb-level>.field-label{margin:0}
-.pb-chips,.pb-fields{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
-.pb-fields{gap:.8rem;align-items:flex-end}
-.pb-chip{flex-wrap:wrap;text-transform:none;letter-spacing:0}
-.pb-chip code{overflow-wrap:anywhere}
-.pb-chip small{color:var(--fg3)}
-.pb-lit{white-space:pre-wrap;font-family:var(--font-mono);color:var(--fg3)}
+.pb-fields{display:flex;flex-wrap:wrap;gap:.8rem;align-items:flex-end}
 .pb-settings,.pb-adder{display:flex;flex-direction:column;gap:.6rem;padding:.6rem;background:var(--bg1)}
 .pb-settings[hidden],.pb-adder[hidden]{display:none}
 .pb-add>.select{width:auto}

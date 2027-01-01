@@ -1,0 +1,247 @@
+package web_test
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"kontor/internal/repos"
+	"kontor/internal/services/library"
+	"kontor/internal/testkit"
+)
+
+const (
+	// builderPath answers the builder, builderForm takes its form.
+	builderPath = "/wartung/regeln/bausteine"
+	builderForm = "/wartung/regeln"
+	// slowAnswer leaves time to act before the builder is answered.
+	slowAnswer = 2 * time.Second
+
+	// builderRules are two rules with a condition and the last one; its
+	// second line is year, album and disc.
+	builderRules = "rules:\n  - when: {albumtypes: soundtrack}\n    path: Soundtracks/$album/$title\n  - when: {comp: '1'}\n    path: Sampler/$album/$title\n  - path: $albumartist/$year$album$disc/$title\n"
+)
+
+// builderSite serves the page of the rules; its answers to the builder can be
+// made to fail or to take long, and what the form posts is kept.
+type builderSite struct {
+	server     *httptest.Server
+	fail, slow atomic.Bool
+
+	mu     sync.Mutex
+	posted []url.Values
+}
+
+func newBuilderSite(t *testing.T) *builderSite {
+	t.Helper()
+	d := testkit.Database(t)
+	site := &builderSite{server: serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t)))}
+	inner := site.server.Config.Handler
+	site.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == builderForm {
+			body, _ := io.ReadAll(r.Body)
+			form, _ := url.ParseQuery(string(body))
+			site.mu.Lock()
+			site.posted = append(site.posted, form)
+			site.mu.Unlock()
+			r.Body = io.NopCloser(strings.NewReader(string(body)))
+		}
+		if r.URL.Path == builderPath && site.slow.Load() {
+			time.Sleep(slowAnswer)
+		}
+		if r.URL.Path == builderPath && site.fail.Load() {
+			http.Error(w, "gone", http.StatusInternalServerError)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	})
+	return site
+}
+
+func (s *builderSite) sentRules() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	for _, form := range s.posted {
+		out = append(out, form.Get("regeln"))
+	}
+	return out
+}
+
+const builderText = `document.querySelector("textarea[name=regeln]").value`
+
+// open shows the builder of the text.
+func (s *builderSite) open(t *testing.T, text string) *chromeTab {
+	t.Helper()
+	b := signedIn(t, s.server, builderForm)
+	b.wait(`window.kontorPath && document.querySelector("textarea[name=regeln]")`)
+	const grid = `document.querySelector("[data-path-builder] .pb-grid")`
+	b.wait(grid) // that of the text of the page
+	b.eval(`window.first = ` + grid + `; const area = document.querySelector("textarea[name=regeln]"); area.value = ` + strconv.Quote(text) + `; area.dispatchEvent(new Event("input", {bubbles: true}))`)
+	b.wait(grid + ` !== window.first`)
+	return b
+}
+
+func keyed(key string) string { return `document.querySelector('[data-key="` + key + `"]')` }
+
+// click clicks a control of the builder, shown or not.
+func (b *chromeTab) click(key string) {
+	b.t.Helper()
+	b.wait(keyed(key))
+	b.eval(keyed(key) + `.click()`)
+}
+
+// retype puts text at the end of a field, as typing does.
+func (b *chromeTab) retype(key, text string) {
+	b.t.Helper()
+	b.eval(`const el = ` + keyed(key) + `; el.focus(); el.setSelectionRange(el.value.length, el.value.length)`)
+	b.call("Input.insertText", map[string]any{"text": text})
+}
+
+// A suggestion is not taken by leaving the line with Tab, or by Enter.
+func TestBuilderSuggestInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	for _, key := range []struct {
+		name string
+		code int
+	}{{"Tab", 9}, {"Enter", 13}} {
+		b := site.open(t, builderRules)
+		b.click("mode-2")
+		b.eval(keyed("path-2") + `.value = "x/"`)
+		b.retype("path-2", "$album")
+		b.wait(keyed("path-2") + `.getAttribute("aria-expanded") === "true"`)
+		b.key(key.name, key.code, false)
+		if got := b.eval(keyed("path-2") + `.value`); got != "x/$album" {
+			t.Errorf("%s made %q of x/$album", key.name, got)
+		}
+	}
+}
+
+// Sent right after a change, the form has it; if the builder gets no answer,
+// nothing is sent.
+func TestBuilderSubmitInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	const try = `[...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "Ausprobieren").click()`
+	change := func(b *chromeTab) {
+		b.click("b-2-0-0")
+		b.eval(`const el = ` + keyed("a-2-0-0-case") + `; el.value = "upper"; el.dispatchEvent(new Event("change", {bubbles: true}))`)
+		b.eval(try)
+		time.Sleep(2 * slowAnswer)
+	}
+
+	b := site.open(t, builderRules)
+	site.slow.Store(true)
+	change(b)
+	if got := site.sentRules(); len(got) != 1 || !strings.Contains(got[0], "%upper{$albumartist}") {
+		t.Errorf("sent right after the change: %q", got)
+	}
+
+	site.slow.Store(false)
+	b = site.open(t, builderRules)
+	site.fail.Store(true)
+	change(b)
+	if got := site.sentRules(); len(got) != 1 {
+		t.Errorf("sent although the builder failed: %q", got[1:])
+	}
+}
+
+// A click that begins while a typed field is still unsent is not lost to the
+// new builder.
+func TestBuilderClickInBrowser(t *testing.T) {
+	demand(t)
+	b := newBuilderSite(t).open(t, "rules:\n  - path: a - $album/$title\n")
+	b.click("b-0-0-0")
+	b.retype("a-0-0-0-text", "x")
+
+	b.pointer("mousePressed", keyed("b-0-0-1"))
+	time.Sleep(slowAnswer / 2) // the field is left, its answer comes
+	b.pointer("mouseReleased", keyed("b-0-0-1"))
+	time.Sleep(slowAnswer / 2)
+	if got := b.eval(keyed("b-0-0-1") + `.getAttribute("aria-expanded")`); got != "true" {
+		t.Errorf("the block is not open: %v", got)
+	}
+}
+
+// What is done while the answer is not there or does not come never hits
+// another block or rule than the one shown.
+func TestBuilderLateAnswerInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, builderRules)
+
+	// A failed "remove" is taken back, so a second one removes no neighbour.
+	b.click("b-2-1-0")
+	site.fail.Store(true)
+	b.click("a-2-1-0-remove")
+	b.wait(`document.querySelector("[data-lost-said]")`)
+	b.click("a-2-1-0-remove")
+	time.Sleep(slowAnswer / 2)
+	site.fail.Store(false)
+	b.click("a-2-1-0-remove")
+	b.wait(builderText + `.includes("$albumartist/$album$disc/$title")`)
+
+	// A second "remove rule" before the answer removes no further one.
+	site.slow.Store(true)
+	b.click("remove-0")
+	b.click("remove-0")
+	time.Sleep(2 * slowAnswer)
+	if got, _ := b.eval(builderText).(string); !strings.Contains(got, "Sampler") || strings.Contains(got, "Soundtracks") {
+		t.Errorf("after two clicks on the first rule: %s", got)
+	}
+}
+
+// What is typed after a failed "remove" lands in the block shown.
+func TestBuilderTypeAfterFailInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, "rules:\n  - path: $year - $album/$title\n")
+	b.click("b-0-0-0")
+	site.fail.Store(true)
+	b.click("a-0-0-0-remove")
+	b.wait(`document.querySelector("[data-lost-said]")`)
+
+	site.fail.Store(false)
+	b.click("b-0-0-1")
+	b.retype("a-0-0-1-text", "(")
+	b.wait(builderText + `.includes("$year - ($album/$title")`)
+}
+
+// "+ rule" in an empty text gives the one rule no condition; one the last rule
+// has is shown and can be removed.
+func TestBuilderLastRuleInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, "rules: []\n")
+	b.click("rule-add")
+	b.wait(builderText + `.includes("path:")`)
+	if got, _ := b.eval(builderText).(string); strings.Contains(got, "when") {
+		t.Errorf("a condition for the only rule: %s", got)
+	}
+
+	b = site.open(t, "rules:\n  - when: {comp: '1'}\n    path: $album/$title\n")
+	b.click("cr-0-comp")
+	b.wait(`!` + builderText + `.includes("when")`)
+}
+
+// The blocks are Kante's, not chips of Kontor's own, and a finger finds them.
+func TestBuilderBlocksInBrowser(t *testing.T) {
+	demand(t)
+	const finger = 44 // px
+	b := newBuilderSite(t).open(t, builderRules)
+	b.window(390, 844)
+	if got := b.eval(keyed("b-2-1-0") + `.matches(".path-blocks > button:not(.btn)")`); got != true {
+		t.Error("the block is not one of Kante")
+	}
+	if got, _ := b.eval(keyed("b-2-1-0") + `.getBoundingClientRect().height`).(float64); got < finger {
+		t.Errorf("the block is %v px high", got)
+	}
+}

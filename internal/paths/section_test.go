@@ -1,6 +1,7 @@
 package paths
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -109,5 +110,37 @@ func TestFieldTwice(t *testing.T) {
 	rules[0].When = append(rules[0].When, model.PathCondition{Field: "albumtypes"})
 	if got, err := WriteRules(section, rules, model.MusicWords); err == nil {
 		t.Error("one condition replaced the other:", got)
+	}
+}
+
+// A changed rule leaves no alias without its anchor behind: the text stays
+// readable, and a merge key is refused.
+func TestSectionAnchors(t *testing.T) {
+	const text = "rules:\n  - when: &w { comp: \"1\" }\n    path: a/$title\n  - when: *w\n    path: b/$title\n  - path: c/$title\n"
+	rules, err := ReadRules(text, model.MusicWords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules[0].When[0].Has = "0"
+	got, err := WriteRules(text, rules, model.MusicWords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := ReadRules(got, model.MusicWords)
+	if err != nil {
+		t.Fatalf("%v in:\n%s", err, got)
+	}
+	if again[0].When[0].Has != "0" || again[1].When[0].Has != "1" {
+		t.Errorf("conditions changed:\n%s", got)
+	}
+
+	const merged = "rules:\n  - &r { when: { comp: \"1\" }, path: a/$title }\n  - <<: *r\n    path: b/$title\n  - path: c/$title\n"
+	rules, err = ReadRules(merged, model.MusicWords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules[1].When = nil
+	if got, err := WriteRules(merged, rules, model.MusicWords); !errors.Is(err, ErrRule) {
+		t.Errorf("merge key: %v\n%s", err, got)
 	}
 }

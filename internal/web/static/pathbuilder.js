@@ -9,7 +9,11 @@
 // window.kontorPath holds the parts; "builder" is the state of the page shown:
 // root, source (the textarea), words, rules (null: to be read), open and
 // adding ("rule-line-block" and "rule-line" shown), asText (rules), dirty and
-// holding (the form).
+// holding (the form), before and undo (a change the page does not show).
+//
+// What changes the form of the lists (a block or rule gone, new or moved, a
+// choice) locks the builder until the answer, as the page names blocks and
+// rules by their place; without an answer it is taken back.
 
 // ---- the rules: what controls change in them
 (function () {
@@ -86,7 +90,7 @@
       for (const line of rule.querySelectorAll("[data-line]")) {
         const at = r + "-" + line.dataset.line;
         for (const panel of line.querySelectorAll(".pb-settings")) panel.hidden = open !== at + "-" + panel.dataset.block;
-        for (const chip of line.querySelectorAll(".pb-chip")) chip.setAttribute("aria-expanded", String(open === at + "-" + chip.dataset.block));
+        for (const chip of line.querySelectorAll(".path-blocks > [data-block]")) chip.setAttribute("aria-expanded", String(open === at + "-" + chip.dataset.block));
         line.querySelector(".pb-adder").hidden = adding !== at;
         line.querySelector(".pb-plus").setAttribute("aria-expanded", String(adding === at));
       }
@@ -99,15 +103,17 @@
     (find(key) ?? find("b-" + open) ?? find("plus-" + adding))?.focus();
   }
 
-  function lost({ root }) {
+  function lost({ root }, undone) {
     root.hidden = false;
-    if (root.querySelector("[data-lost-said]")) return;
-    const said = document.createElement("p");
-    said.className = "callout callout-warn";
-    said.setAttribute("role", "alert");
-    said.dataset.lostSaid = "";
-    said.textContent = root.dataset.lost;
-    root.prepend(said);
+    let said = root.querySelector("[data-lost-said]");
+    if (!said) {
+      said = document.createElement("p");
+      said.className = "callout callout-warn";
+      said.setAttribute("role", "alert");
+      said.dataset.lostSaid = "";
+      root.prepend(said);
+    }
+    said.textContent = undone ? root.dataset.undone : root.dataset.lost;
   }
 
   // swapLive replaces what is marked data-live, leaving what is typed in; false
@@ -165,6 +171,45 @@
   window.kontorPath.released = () => up;
 })();
 
+// ---- the lock: a change the page does not show yet
+(function () {
+  // reset puts a choice back to what the answer showed.
+  function reset(el) {
+    if (el.options) el.selectedIndex = Math.max(0, [...el.options].findIndex((option) => option.defaultSelected));
+    else el.checked = el.defaultChecked;
+  }
+
+  // keep notes, before a control changes the rules, how to take that back.
+  function keep(builder, el) {
+    const rules = structuredClone(builder.rules), asText = new Set(builder.asText);
+    const { open, adding, dirty } = builder;
+    builder.before = () => {
+      Object.assign(builder, { rules, asText, open, adding, dirty });
+      reset(el);
+      window.kontorPath.shown(builder);
+    };
+  }
+
+  function lock(builder) {
+    builder.undo = builder.before;
+    builder.root.setAttribute("aria-busy", "true");
+  }
+
+  function unlock(builder) {
+    builder.undo = null;
+    builder.root.removeAttribute("aria-busy");
+  }
+
+  // guard swallows what would act on the locked builder; Tab still leaves.
+  function guard(builder, event) {
+    if (!builder.undo || event.key === "Tab") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+
+  Object.assign(window.kontorPath, { reset, keep, lock, unlock, guard });
+})();
+
 // ---- asking the server
 //
 // builder.dirty: a change of the rules is not in the textarea yet.
@@ -194,13 +239,19 @@
       reply = await res.json();
     } catch {
       if (signal.aborted || window.pageSignal?.aborted) return;
-      window.kontorPath.lost(builder);
+      const { undo } = builder;
+      window.kontorPath.unlock(builder);
+      undo?.();
+      window.kontorPath.lost(builder, Boolean(undo));
       return false;
     }
     await window.kontorPath.released();
     if (signal.aborted || !root.isConnected) return;
     builder.dirty = false;
-    window.kontorPath.take(builder, reply, live, focus);
+    // A locked builder shows the old lists: all of it is new.
+    const whole = Boolean(builder.undo);
+    window.kontorPath.unlock(builder);
+    window.kontorPath.take(builder, reply, live && !whole, focus);
     if (reply.counting) timer = setTimeout(ask, RECOUNT_MS, builder, true);
     return true;
   }
@@ -209,6 +260,12 @@
   function send(builder, live, focus) {
     builder.dirty = builder.rules !== null;
     return ask(builder, live, focus);
+  }
+
+  // act sends a change of the lists, see above.
+  function act(builder, focus) {
+    window.kontorPath.lock(builder);
+    return send(builder, false, focus);
   }
 
   function later(builder, live) {
@@ -225,7 +282,7 @@
     return true;
   }
 
-  Object.assign(window.kontorPath, { send, later, settle, stop });
+  Object.assign(window.kontorPath, { send, act, later, settle, stop });
 })();
 
 // ---- the suggestions in the line of text
@@ -336,7 +393,7 @@
   function shift(builder, { r, n, b }, by) {
     move(builder.rules[r].levels[n], b, by);
     builder.open = `${r}-${n}-${b + by}`;
-    path.send(builder, false, `a-${builder.open}-${by < 0 ? "left" : "right"}`);
+    path.act(builder, `a-${builder.open}-${by < 0 ? "left" : "right"}`);
   }
 
   // carry takes a block into the line above or below.
@@ -347,7 +404,7 @@
     const at = by < 0 ? to.length : 0;
     to.splice(at, 0, block);
     builder.open = `${r}-${n + by}-${at}`;
-    path.send(builder, false, "b-" + builder.open);
+    path.act(builder, "b-" + builder.open);
   }
 
   // add puts a block at the end of a line, or into the one line of text.
@@ -358,7 +415,7 @@
     line.push(path.newBlock(what));
     builder.adding = "";
     builder.open = `${r}-${n}-${line.length - 1}`;
-    path.send(builder, false, "b-" + builder.open);
+    path.act(builder, "b-" + builder.open);
   }
 
   const blocks = {
@@ -381,7 +438,7 @@
     remove(builder, { r, n, b }) {
       builder.rules[r].levels[n].splice(b, 1);
       builder.open = "";
-      path.send(builder, false, `plus-${r}-${n}`);
+      path.act(builder, `plus-${r}-${n}`);
     },
     "line-add"(builder, { r }) {
       const lines = builder.rules[r].levels;
@@ -389,12 +446,12 @@
       lines.splice(n, 0, []);
       builder.adding = `${r}-${n}`;
       builder.open = "";
-      path.send(builder, false, `add-${r}-${n}-text`);
+      path.act(builder, `add-${r}-${n}-text`);
     },
     "line-remove"(builder, { r, n }) {
       builder.rules[r].levels.splice(n, 1);
       builder.open = builder.adding = "";
-      path.send(builder, false, `ladd-${r}`);
+      path.act(builder, `ladd-${r}`);
     },
   };
 
@@ -424,31 +481,34 @@
       path.shown(builder);
       if (builder.asText.has(r)) builder.root.querySelector(`[data-key="path-${r}"]`)?.focus();
     },
-    "rule-up"(builder, { r }) { moveRule(builder, r, -1); path.send(builder, false, `up-${r - 1}`); },
-    "rule-down"(builder, { r }) { moveRule(builder, r, 1); path.send(builder, false, `down-${r + 1}`); },
+    "rule-up"(builder, { r }) { moveRule(builder, r, -1); path.act(builder, `up-${r - 1}`); },
+    "rule-down"(builder, { r }) { moveRule(builder, r, 1); path.act(builder, `down-${r + 1}`); },
     "rule-remove"(builder, { r }) {
       builder.rules.splice(r, 1);
       builder.asText.clear();
       builder.open = builder.adding = "";
-      path.send(builder, false, "rule-add");
+      path.act(builder, "rule-add");
     },
     // A new rule starts as a copy of the last, before it.
     "rule-add"(builder) {
       const { rules, words } = builder;
       const levels = structuredClone(rules.at(-1)?.levels ?? FRESH);
       const at = Math.max(0, rules.length - 1);
+      const field = DEFAULT_COND[words];
+      // The only rule is the last one: it takes all that is left.
+      const when = rules.length ? [{ field, has: "" }] : [];
       builder.asText.delete(at);
-      rules.splice(at, 0, { from: -1, when: [{ field: DEFAULT_COND[words], has: "" }], path: "", levels });
+      rules.splice(at, 0, { from: -1, when, path: "", levels });
       builder.open = builder.adding = "";
-      path.send(builder, false, `ch-${at}-${DEFAULT_COND[words]}`);
+      path.act(builder, when.length ? `ch-${at}-${field}` : "plus-0-0");
     },
     "cond-add"(builder, { r }, { dataset: { field } }) {
       (builder.rules[r].when ??= []).push({ field, has: "" });
-      path.send(builder, false, `ch-${r}-${field}`);
+      path.act(builder, `ch-${r}-${field}`);
     },
     "cond-remove"(builder, { r, c }) {
       builder.rules[r].when.splice(c, 1);
-      path.send(builder, false, `cadd-${r}`);
+      path.act(builder, `cadd-${r}`);
     },
   });
 })();
@@ -475,28 +535,46 @@
   path.hold = hold;
 })();
 
-// ---- the events of the page shown
+// ---- a button pressed, a choice made
 (function () {
   const path = window.kontorPath;
+
+  // stale: a line of text was changed and the blocks shown are not yet those of
+  // it; they are asked for instead.
+  function stale(builder, el) {
+    if (!el.closest('[data-view="blocks"]') || builder.rules[path.where(el).r].levels) return false;
+    path.send(builder, false);
+    return true;
+  }
 
   function clicked(builder, event) {
     const option = event.target.closest('[role="option"]');
     if (option) return path.pick(builder, option.closest(".combo-search").querySelector("input"), option);
     const button = event.target.closest("[data-act]");
-    if (!button || !builder.rules) return;
+    if (!button || !builder.rules || stale(builder, button)) return;
+    path.keep(builder, button);
     if (button.dataset.act === "add") return path.add(builder, button, button.dataset.add);
     path.actions[button.dataset.act](builder, path.where(button), button);
   }
 
   // "change" of a typed field: it is left, so the whole builder may be new.
   function changed(builder, el) {
-    if (!builder.rules) return;
+    if (builder.undo) return path.reset(el);
+    if (!builder.rules || stale(builder, el)) return;
+    path.keep(builder, el);
     if (el.matches("[data-add-more]")) return el.value && path.add(builder, el, el.value);
     if (el.matches("[data-typed]")) return path.send(builder, false);
     if (!path.change(builder, el)) return;
     // The conditions come back sorted: the field names its control.
-    path.send(builder, false, el.dataset.set === "field" ? `cf-${path.where(el).r}-${el.value}` : undefined);
+    path.act(builder, el.dataset.set === "field" ? `cf-${path.where(el).r}-${el.value}` : el.dataset.key);
   }
+
+  Object.assign(path, { clicked, changed });
+})();
+
+// ---- the events of the page shown
+(function () {
+  const path = window.kontorPath;
 
   // escape closes what is open and gives the focus back.
   function escape(builder, el) {
@@ -520,7 +598,10 @@
   function wire(builder) {
     const { root, source } = builder;
     source.form.addEventListener("submit", (event) => path.hold(builder, event), { signal: window.pageSignal });
-    root.addEventListener("click", (event) => clicked(builder, event));
+    for (const type of ["click", "mousedown", "keydown", "beforeinput"]) {
+      root.addEventListener(type, (event) => path.guard(builder, event), true);
+    }
+    root.addEventListener("click", (event) => path.clicked(builder, event));
     // A press on a suggestion leaves the focus in the line.
     root.addEventListener("mousedown", (event) => { if (event.target.closest('[role="option"]')) event.preventDefault(); });
     root.addEventListener("input", (event) => {
@@ -529,10 +610,11 @@
       if (el.matches("[data-path]")) path.suggest(el);
       path.later(builder, true);
     });
-    root.addEventListener("change", (event) => changed(builder, event.target));
+    root.addEventListener("change", (event) => path.changed(builder, event.target));
     root.addEventListener("focusout", (event) => { if (event.target.matches("[data-path]")) path.close(event.target); });
     root.addEventListener("keydown", (event) => pressed(builder, event));
     source.addEventListener("input", () => {
+      path.unlock(builder); // the text counts: nothing to take back
       builder.rules = null;
       builder.open = builder.adding = "";
       path.later(builder, false);
@@ -542,7 +624,7 @@
   const root = document.querySelector("[data-path-builder]");
   const source = root?.closest("form")?.elements[root.dataset.source];
   if (!source) return;
-  const builder = { root, source, words: root.dataset.words, rules: null, open: "", adding: "", asText: new Set(), dirty: false, holding: false };
+  const builder = { root, source, words: root.dataset.words, rules: null, open: "", adding: "", asText: new Set(), dirty: false, holding: false, before: null, undo: null };
   wire(builder);
   window.pageSignal?.addEventListener("abort", path.stop);
   path.send(builder, false);
