@@ -18,7 +18,8 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
   error at every step, a crash before, during and after every step (`services/change`).
 - **No download plugin here** (owner, 26.12.2026): neither code nor name of one, in no file, commit
   or test. Kontor is public; plugins live elsewhere and speak `plugins/README.md`.
-- `make check` before every commit. Nothing is merged while it is red.
+- `make check` before every commit; of `internal/web` only the tests of what changed (`-run`), as
+  the full run takes long and much memory: the CI does it. Nothing is merged while it is red.
 - Export a name only if another block needs it.
 
 ## Learned
@@ -44,6 +45,8 @@ the plan in `KONZEPT.md`, the requirements in `LASTENHEFT.md`.
 - The owner's rules are in beets' syntax in `kontor.yaml`; never put a rule into the code. Their
   `%if{year,…}` is always true (`year`, not `$year`), so a missing year is `[0000]`. The same
   holds for the artist in soundtrack names.
+- Tests run on a tmpfs (`TMPDIR` and `GOTMPDIR` below `/run/claude/kontor`): ZFS, on the owner's
+  machine, refuses names that are not UTF-8, which some tests make.
 - staticcheck: v0.8.2 is the first that reads Go 1.27 (Andon's 2026.2.1 does not).
 
 ## Repository (this project)

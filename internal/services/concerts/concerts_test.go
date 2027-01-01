@@ -335,6 +335,21 @@ func TestPlacesFail(t *testing.T) {
 	}
 }
 
+// A place asked for long ago counts on while MusicBrainz does not answer.
+func TestOldPlaceStays(t *testing.T) {
+	w := collection(t, 1, 1)
+	w.mb.found = []model.Concert{{Source: model.ServiceMusicBrainz, ID: "m", Artist: id(1), Date: "2028-07-01", Venue: model.Venue{ID: place(1)}}}
+	w.mb.places = []model.Venue{{ID: place(1), At: near()}}
+	w.run(t, start)
+
+	w.mb.lost = errors.New("gone")
+	later := start.Add(placesFor + time.Hour)
+	w.run(t, later)
+	if got := w.see(t, later); len(w.mb.placed) != 2 || len(got.Concerts) != 1 || got.Unplaced != 0 {
+		t.Error(w.mb.placed, got.Concerts, got.Unplaced)
+	}
+}
+
 // Without a name Ticketmaster cannot be asked, so it has not been.
 func TestNamelessNotAsked(t *testing.T) {
 	w := collection(t, 0, 0)
