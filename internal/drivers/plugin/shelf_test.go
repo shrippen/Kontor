@@ -292,3 +292,35 @@ func TestShelfSweep(t *testing.T) {
 		t.Error("it is left", err)
 	}
 }
+
+// A swap that fails leaves all as it was: the version before too, and no mark
+// by which Repair would bring back what the owner removes later.
+func TestShelfFailedSwap(t *testing.T) {
+	shelf, _ := newTestShelf(t)
+	install(t, shelf, "1")
+	install(t, shelf, "2")
+
+	// Nothing was unpacked: the swap fails once the plugin was moved away.
+	if err := shelf.Put("one"); err == nil {
+		t.Fatal("put nothing in place")
+	}
+	if got := textOf(t, filepath.Join(shelf.place("one"), "run")); got != "2" {
+		t.Errorf("in place: %q", got)
+	}
+	if !shelf.HasBefore("one") || there(shelf.mark("one")) {
+		t.Error("the version before is gone, or the mark is left")
+	}
+}
+
+// There is no way back for a plugin whose folder the owner removed.
+func TestShelfBackRemoved(t *testing.T) {
+	shelf, _ := newTestShelf(t)
+	install(t, shelf, "1")
+	install(t, shelf, "2")
+	if err := os.RemoveAll(shelf.place("one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := shelf.Back("one"); !errors.Is(err, ErrNoneBefore) || there(shelf.place("one")) {
+		t.Errorf("back: %v", err)
+	}
+}

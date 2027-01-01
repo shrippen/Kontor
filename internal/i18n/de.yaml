@@ -3247,7 +3247,7 @@ plugins.job.waiting: "%s ist bereit. Kontor tauscht es, sobald kein Plugin mehr 
 plugins.job.done: "%s %s ist eingespielt. Anmeldung und Einstellungen sind geblieben."
 plugins.job.back: "Die vorige Fassung von %s läuft wieder."
 plugins.job.stays: '„%s“ ließ sich nicht zurückholen; die Fassung, die da war, bleibt.'
-problem.git.switched: 'Inzwischen gilt ein anderes Repo. Such dort noch einmal.'
+problem.git.switched: 'Die Quelle wurde inzwischen neu gespeichert. Such noch einmal.'
 plugins.job.failed: "%s wurde nicht eingespielt; die Fassung, die da war, bleibt."
 plugins.source: "Woher sie kommen"
 plugins.source.sub: "Kontor fragt dein Repo jede Nacht nach neuen Fassungen und sagt es dir. Eingespielt wird nur, wenn du es anklickst."

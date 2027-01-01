@@ -2,6 +2,7 @@ package supply_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -86,5 +87,52 @@ func TestSwitchWhileLoading(t *testing.T) {
 	defer b.server.mu.Unlock()
 	if slices.Contains(b.server.seen, "Bearer NEW") {
 		t.Errorf("the old server saw %q", b.server.seen)
+	}
+}
+
+// A code is for the server it came from: named another while the sign-in waited
+// for a renewal, that one never sees it.
+func TestSwitchWhileSigningIn(t *testing.T) {
+	b, other := newBench(t), newServer(t)
+	source := supply.Source{Kind: forge.Gitea, Address: b.server.URL + "/me/plugins", How: supply.SignIn, ClientID: "id", Secret: "s"}
+	if err := b.Save(source); err != nil {
+		t.Fatal(err)
+	}
+	to, err := b.Begin("https://kontor/back")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, state, _ := strings.Cut(to, "state=")
+	if err := b.End(context.Background(), state, "code"); err != nil {
+		t.Fatal(err)
+	}
+	if to, err = b.Begin("https://kontor/back"); err != nil {
+		t.Fatal(err)
+	}
+	_, state, _ = strings.Cut(to, "state=")
+
+	// The access is over at once: the look renews it, and is held there.
+	asked, release := b.server.held("/access_token")
+	if err := b.AskNow(); err != nil {
+		t.Fatal(err)
+	}
+	<-asked
+	source.Address = other.URL + "/me/plugins"
+	saved, ended := make(chan error, 1), make(chan error, 1)
+	go func() { saved <- b.Save(source) }()
+	time.Sleep(50 * time.Millisecond) // it waits first
+	go func() { ended <- b.End(context.Background(), state, "code") }()
+	time.Sleep(50 * time.Millisecond)
+	release()
+	if err := <-saved; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-ended; !errors.Is(err, supply.ErrStale) {
+		t.Errorf("signed in: %v", err)
+	}
+	other.mu.Lock()
+	defer other.mu.Unlock()
+	if other.renewals != 0 {
+		t.Error("the other server got the code")
 	}
 }

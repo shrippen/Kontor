@@ -3247,7 +3247,7 @@ plugins.job.waiting: "%s is ready. Kontor swaps it once no plugin works."
 plugins.job.done: "%s %s is in place. Sign-in and settings stayed."
 plugins.job.back: "The version before of %s runs again."
 plugins.job.stays: '"%s" could not be put back; the version that was there stays.'
-problem.git.switched: 'Another repository counts by now. Search there again.'
+problem.git.switched: 'The source was saved anew meanwhile. Search again.'
 plugins.job.failed: "%s was not put in place; the version that was there stays."
 plugins.source: "Where they come from"
 plugins.source.sub: "Kontor asks your repository each night for new versions and tells you. They are put in place only when you click."

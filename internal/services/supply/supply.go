@@ -138,8 +138,9 @@ type Service struct {
 
 type attempt struct {
 	forge.Attempt
-	back  string
-	until time.Time
+	source string // its ID: the code is for no other
+	back   string
+	until  time.Time
 }
 
 // New returns the service. Call Repair before the plugins are read.
@@ -291,7 +292,7 @@ func (s *Service) Begin(back string) (string, error) {
 	if source.How != SignIn {
 		return "", ErrNoClient
 	}
-	made := attempt{Attempt: forge.NewAttempt(), back: back, until: s.Now().Add(attemptLasts)}
+	made := attempt{Attempt: forge.NewAttempt(), source: source.ID, back: back, until: s.Now().Add(attemptLasts)}
 	s.mu.Lock()
 	s.attempt = made
 	s.mu.Unlock()
@@ -316,6 +317,9 @@ func (s *Service) End(ctx context.Context, state, code string) error {
 	source, repo, err := s.repo()
 	if err != nil {
 		return err
+	}
+	if source.ID != made.source {
+		return ErrStale // another was named while this waited
 	}
 	grant, err := source.login(repo, made.back).Redeem(ctx, s.HTTP, code, made.Attempt)
 	if err != nil {

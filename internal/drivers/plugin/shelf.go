@@ -48,6 +48,8 @@ var (
 	// ErrNoneBefore means there is no version to go back to.
 	ErrNoneBefore = errors.New("there is no version before")
 
+	errStuck = errors.New("a swap of this plugin stuck halfway: start Kontor again")
+
 	packageName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 )
 
@@ -87,16 +89,23 @@ func (s Shelf) Unpack(name string, from io.Reader) (Plugin, error) {
 	return out, err
 }
 
-// Discard removes what was unpacked and not put in place.
-func (s Shelf) Discard(name string) error { return os.RemoveAll(s.fresh(name)) }
+// Discard removes what was unpacked and not put in place. After a swap that
+// stuck halfway data/ may lie there: then only Repair may.
+func (s Shelf) Discard(name string) error {
+	if there(s.mark(name)) {
+		return errStuck
+	}
+	return os.RemoveAll(s.fresh(name))
+}
 
 // Put puts the unpacked plugin in the place of the one that is there, which is
 // kept. Nobody may use either. If it fails, all is as before.
 func (s Shelf) Put(name string) error { return s.swap(name, s.fresh(name), s.past(name)) }
 
-// Back puts the version before in place again, and keeps the one that was.
+// Back puts the version before in place again, and keeps the one that was. A
+// plugin the owner removed stays away.
 func (s Shelf) Back(name string) error {
-	if !s.HasBefore(name) {
+	if !s.HasBefore(name) || !there(s.place(name)) {
 		return ErrNoneBefore
 	}
 	if err := s.swap(name, s.past(name), s.fresh(name)); err != nil {
@@ -120,9 +129,6 @@ func (s Shelf) swap(name, from, out string) error {
 		return os.Rename(from, place)
 	}
 
-	if err := s.putAside(out); err != nil {
-		return err
-	}
 	for _, folder := range []string{filepath.Dir(out), filepath.Dir(s.mark(name))} {
 		if err := os.MkdirAll(folder, folderMode); err != nil {
 			return err
@@ -131,16 +137,24 @@ func (s Shelf) swap(name, from, out string) error {
 	if err := os.WriteFile(s.mark(name), nil, fileMode); err != nil {
 		return err
 	}
-	if err := exchange(place, from, out); err != nil {
-		return err
+	aside, err := s.putAside(out)
+	if err != nil {
+		return errors.Join(err, os.Remove(s.mark(name)))
 	}
-	return os.Remove(s.mark(name))
+	err = exchange(place, from, out)
+	if err != nil && !there(place) {
+		return err // stuck halfway: the mark has Repair go on
+	}
+	if err != nil && aside != "" {
+		err = errors.Join(err, os.Rename(aside, out))
+	}
+	return errors.Join(err, os.Remove(s.mark(name)))
 }
 
 func (s Shelf) mark(name string) string { return s.past(name) + swapMark }
 
 // exchange moves place to out and from to place, with data/ staying at place.
-// If it fails, all is as before, but for the mark.
+// If it fails, all is as before, or place is empty.
 func exchange(place, from, out string) error {
 	if err := os.Rename(place, out); err != nil {
 		return err
@@ -149,26 +163,31 @@ func exchange(place, from, out string) error {
 	if err == nil {
 		err = os.Rename(from, place)
 	}
-	if err != nil {
-		return errors.Join(err, moveData(from, out), os.Rename(out, place))
+	if err == nil {
+		return nil
 	}
-	return nil
+	if back := moveData(from, out); back != nil {
+		return errors.Join(err, back)
+	}
+	return errors.Join(err, os.Rename(out, place))
 }
 
-// putAside moves a folder, if it is there, to where Sweep removes it.
-func (s Shelf) putAside(path string) error {
+// putAside moves a folder, if it is there, to where Sweep removes it, and
+// returns where that is.
+func (s Shelf) putAside(path string) (string, error) {
 	if !there(path) {
-		return nil
+		return "", nil
 	}
 	gone := filepath.Join(s.dir, goneFolder)
 	if err := os.MkdirAll(gone, folderMode); err != nil {
-		return err
+		return "", err
 	}
 	room, err := os.MkdirTemp(gone, "")
 	if err != nil {
-		return err
+		return "", err
 	}
-	return os.Rename(path, filepath.Join(room, "plugin"))
+	aside := filepath.Join(room, "plugin")
+	return aside, os.Rename(path, aside)
 }
 
 // Sweep removes what was put aside. Plugins may work meanwhile.
