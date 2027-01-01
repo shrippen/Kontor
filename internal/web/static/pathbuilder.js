@@ -62,11 +62,20 @@
   const typed = new WeakMap();
   const taken = (el) => typed.get(el) ?? el.defaultValue;
 
+  // undivided takes "/" out of a field: it divides folders, so no name has it.
+  function undivided(el) {
+    const at = el.selectionStart - el.value.slice(0, el.selectionStart).split("/").length + 1;
+    if (!el.value.includes("/")) return;
+    el.value = el.value.replaceAll("/", "");
+    el.setSelectionRange(at, at);
+  }
+
   // change takes a control of the builder into the rules; false if it has
   // none there.
   function change(builder, el) {
     const { r, n, b, c } = where(el);
     const rule = builder.rules[r];
+    if (["text", "before", "after", "raw"].includes(el.dataset.set)) undivided(el);
     if (el.matches("[data-typed]")) {
       typed.set(el, el.value);
       builder.behind = true;
@@ -243,11 +252,31 @@
   Object.assign(window.kontorPath, { tell, retyped, guard });
 })();
 
+// ---- the block in use: another place in the answer, if its line was typed in
+(function () {
+  // inUse is the "rule-line-block" that is open or gets the focus.
+  function inUse({ rules, open }, focus) {
+    return (rules && (open || focus?.match(/^[ab]-(\d+-\d+-\d+)/)?.[1])) || undefined;
+  }
+
+  // replaced notes the new place of the block and returns the key to focus.
+  function replaced(builder, block, place, focus) {
+    if (!block) return focus;
+    const line = block.replace(/-\d+$/, "");
+    const now = place < 0 ? "" : `${line}-${place}`;
+    if (builder.open === block) builder.open = now;
+    if (!/^[ab]-/.test(focus ?? "")) return focus;
+    return now ? focus.replace(block, now) : "plus-" + line;
+  }
+
+  Object.assign(window.kontorPath, { inUse, replaced });
+})();
+
 // ---- asking the server
 (function () {
   // fetched is the answer to what the rules, or else the text, give.
-  async function fetched({ root, words, rules }, section, signal) {
-    const body = new URLSearchParams({ modell: JSON.stringify({ words, section, rules }) });
+  async function fetched({ root, words, rules }, section, signal, block) {
+    const body = new URLSearchParams({ modell: JSON.stringify({ words, section, rules, at: block?.split("-").map(Number) }) });
     const limits = [signal, window.pageSignal, AbortSignal.timeout(window.kontorLive.ANSWER_MS)];
     const res = await fetch(root.dataset.url, { method: "POST", body, redirect: "manual", signal: AbortSignal.any(limits.filter(Boolean)) });
     if (!res.ok) throw new Error(res.status);
@@ -273,14 +302,14 @@
   async function ask(builder, live, focus) {
     stop();
     asking = new AbortController();
-    const { signal } = asking;
-    const section = builder.source.value;
+    const { signal } = asking, section = builder.source.value;
+    const block = path.inUse(builder, focus);
     builder.failed = false;
     path.tell(builder);
 
     let reply;
     try {
-      reply = await path.fetched(builder, section, signal);
+      reply = await path.fetched(builder, section, signal, block);
     } catch {
       if (signal.aborted || window.pageSignal?.aborted) return;
       builder.failed = true;
@@ -300,6 +329,7 @@
     const whole = builder.locked || reply.refused;
     builder.locked = builder.dirty = false;
     path.tell(builder);
+    if (!live || whole) focus = path.replaced(builder, block, reply.place, focus);
     path.take(builder, reply, live && !whole, focus);
     if (reply.counting) timer = setTimeout(ask, RECOUNT_MS, builder, true);
     return true;
@@ -457,30 +487,18 @@
     [list[i], list[i + by]] = [list[i + by], list[i]];
   }
 
-  // join makes one of texts side by side, as the server reads them, and returns
-  // where the block at is then.
-  function join(line, at) {
-    for (let i = line.length - 1; i > 0; i--) {
-      if (line[i].kind !== "text" || line[i - 1].kind !== "text") continue;
-      line[i - 1].text += line[i].text;
-      line.splice(i, 1);
-      if (i <= at) at--;
-    }
-    return at;
-  }
-
-  Object.assign(window.kontorPath, { move, join });
+  Object.assign(window.kontorPath, { move });
 })();
 
 // ---- what the buttons do with blocks and lines
 (function () {
   const path = window.kontorPath;
-  const { move, join } = path;
+  const { move } = path;
 
   function shift(builder, { r, n, b }, by) {
     const line = builder.rules[r].levels[n];
     move(line, b, by);
-    builder.open = `${r}-${n}-${join(line, b + by)}`;
+    builder.open = `${r}-${n}-${b + by}`;
     path.act(builder, `a-${builder.open}-${by < 0 ? "left" : "right"}`);
   }
 
@@ -489,9 +507,8 @@
     const lines = builder.rules[r].levels;
     const [block] = lines[n].splice(b, 1);
     const to = lines[n + by];
-    let at = by < 0 ? to.length : 0;
+    const at = by < 0 ? to.length : 0;
     to.splice(at, 0, block);
-    at = join(to, at);
     builder.open = `${r}-${n + by}-${at}`;
     path.act(builder, "b-" + builder.open);
   }
@@ -503,7 +520,7 @@
     const line = builder.rules[r].levels[n];
     line.push(path.newBlock(what));
     builder.adding = "";
-    builder.open = `${r}-${n}-${join(line, line.length - 1)}`;
+    builder.open = `${r}-${n}-${line.length - 1}`;
     path.act(builder, "b-" + builder.open);
   }
 

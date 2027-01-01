@@ -442,6 +442,56 @@ func TestBuilderTextsJoinInBrowser(t *testing.T) {
 	}
 }
 
+// Emptied or taken apart, a block gives the others another place: what opens is
+// still what was clicked.
+func TestBuilderPlacesInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	for name, step := range map[string]struct{ path, field, value, click, open, label string }{
+		"emptied":     {"x - $year$album$disc/$title", "text", "", "b-0-0-1", "b-0-0-0", "Jahr"},
+		"last":        {"x - $year$album$disc/$title", "text", "", "b-0-0-3", "b-0-0-2", "Disc"},
+		"taken apart": {"%if{$year,a,b}$album/$title", "raw", "$year - ", "b-0-0-1", "b-0-0-2", "Album"},
+		"texts meet":  {"a%if{$year,a,b}b$album/$title", "raw", "", "b-0-0-3", "b-0-0-1", "Album"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := site.open(t, "rules:\n  - path: '"+step.path+"'\n")
+			at := "0-0-0"
+			if name == "texts meet" {
+				at = "0-0-1"
+			}
+			b.click("b-" + at)
+			b.eval(`{ const el = ` + keyed("a-"+at+"-"+step.field) + `; el.focus(); el.value = ` + strconv.Quote(step.value) + `; el.dispatchEvent(new InputEvent("input", {bubbles: true})); }`)
+			b.click(step.click)
+			b.wait(keyed(step.open) + `?.getAttribute("aria-expanded") === "true" && ` + keyed(step.open) + `.textContent.includes("` + step.label + `")`)
+			if got := b.eval(`document.activeElement.dataset.key`); got != step.open {
+				t.Errorf("the focus is at %v", got)
+			}
+		})
+	}
+}
+
+// A fault of a line goes with what made it.
+func TestBuilderFaultGoesInBrowser(t *testing.T) {
+	demand(t)
+	b := newBuilderSite(t).open(t, "rules:\n  - path: '%foo{$album}/$title'\n")
+	b.click("b-0-0-0")
+	b.wait(`document.querySelector("[data-line] .callout")`)
+	b.eval(`{ const el = ` + keyed("a-0-0-0-raw") + `; el.value = "$album"; el.dispatchEvent(new InputEvent("input", {bubbles: true})); }`)
+	b.wait(`!document.querySelector("[data-line] .callout")`)
+}
+
+// The divider of folders cannot be in a text: the field does not take it.
+func TestBuilderDividerInBrowser(t *testing.T) {
+	demand(t)
+	b := newBuilderSite(t).open(t, "rules:\n  - path: a $album/$title\n")
+	b.click("b-0-0-0")
+	b.retype("a-0-0-0-text", "C/D")
+	b.wait(builderText + `.includes("a CD$album/$title")`)
+	if got := b.eval(keyed("a-0-0-0-text") + `.value`); got != "a CD" {
+		t.Errorf("the field says %q", got)
+	}
+}
+
 // As text, a field goes to the end of the line, and can be chosen twice.
 func TestBuilderTextAddInBrowser(t *testing.T) {
 	demand(t)

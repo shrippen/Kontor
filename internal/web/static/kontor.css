@@ -178,6 +178,7 @@ legend.h-label{width:100%;margin-bottom:.7rem}
 .pb-settings,.pb-adder{display:flex;flex-direction:column;gap:.6rem;padding:.6rem;background:var(--bg1)}
 .pb-settings[hidden],.pb-adder[hidden]{display:none}
 .pb-add>.select{width:auto}
+.pb-flaw:empty{display:none}
 .pb-path{font-family:var(--font-mono)}
 .pb-textmode[hidden],.pb-blocks[hidden]{display:none}
 .pb-combo{align-self:stretch}

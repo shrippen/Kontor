@@ -225,10 +225,31 @@ func JoinBlocks(lines [][]model.PathBlock, of model.PathWords) string {
 	return strings.Join(out, levelSep)
 }
 
+// PlaceOf tells where the block at i of a line is once the line was written and
+// read again, as an empty block goes, texts side by side become one and a raw
+// block may become several; -1 if it is gone.
+func PlaceOf(line []model.PathBlock, i int, of model.PathWords) int {
+	if i < 0 || i >= len(line) {
+		return -1
+	}
+	read := func(blocks []model.PathBlock) []model.PathBlock {
+		return lineBlocks(JoinBlocks([][]model.PathBlock{blocks}, of), wordsOf(of))
+	}
+	own, before := read(line[i:i+1]), read(line[:i])
+	if len(own) == 0 {
+		return -1
+	}
+	at := len(before)
+	if at > 0 && own[0].Kind == model.BlockText && before[at-1].Kind == model.BlockText {
+		at--
+	}
+	return min(at, len(read(line))-1)
+}
+
 // source is the text of a block.
 func source(block model.PathBlock, words vocabulary) string {
 	if block.Raw != "" && (block.Kind == model.BlockRaw || same(block, words)) {
-		return block.Raw
+		return oneLine(block.Raw)
 	}
 	switch block.Kind {
 	case model.BlockText:

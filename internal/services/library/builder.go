@@ -88,6 +88,16 @@ func (s *Service) Build(words model.PathWords, text string, changed []model.Rule
 	return out, err
 }
 
+// BlockAt tells where the block at rule, line and place is once the rules were
+// written and read again; -1 if it is gone.
+func (*Service) BlockAt(words model.PathWords, rules []model.RuleBlocks, at [3]int) int {
+	rule, line := at[0], at[1]
+	if rule < 0 || rule >= len(rules) || line < 0 || line >= len(rules[rule].Levels) {
+		return -1
+	}
+	return paths.PlaceOf(rules[rule].Levels[line], at[2], words)
+}
+
 // put writes changed rules into the text. Rules that are refused leave it as it
 // is and are said in Wrong, a text the builder cannot change in Kept.
 func (b *Built) put(changed []model.RuleBlocks) error {
