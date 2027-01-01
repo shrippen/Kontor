@@ -55,14 +55,14 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
   .nav-out{display:none}
 }
 @media(min-width:641px) and (max-width:1000px){.nav-inner.is-wrap>.nav-links{order:1;flex:1 0 100%}}
-[data-item]{scroll-margin-top:5rem}
+[data-item]{scroll-margin-top:6rem}
 /* What a key scrolls to stays above the menu of a phone. */
 @media(max-width:640px){html{scroll-padding-bottom:calc(var(--h-l) + 1rem + env(safe-area-inset-bottom,0px))}}
 tr[data-item]:focus,li[data-item]:focus{outline:2px solid var(--focus);outline-offset:-2px}
 .signin{max-width:22rem;margin:4rem auto}
 .scan-strip{max-width:var(--max-w-wide);margin:0 auto;padding:.8rem var(--gutter) 0;overflow-wrap:anywhere}
-#liste{scroll-margin-top:5rem;margin-top:2rem}
-#wartet{scroll-margin-top:5rem}
+#liste{scroll-margin-top:6rem;margin-top:2rem}
+#wartet{scroll-margin-top:6rem}
 .edit-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
 .edit-track{border:0;border-top:1px solid var(--bg2);margin:0;padding:.7rem 0;min-width:0}
 .edit-track>legend{padding:0;color:var(--fg3);font-size:.85rem;overflow-wrap:anywhere}
@@ -118,7 +118,7 @@ ul.reasons{padding-left:1.2rem;margin:.3rem 0 .8rem}
 :is(#bereit,#deins){margin-block:1.6rem}
 legend.h-label{width:100%;margin-bottom:.7rem}
 .cover-cell .pill,.table .pill,.reasons .pill{white-space:normal;overflow-wrap:anywhere}
-.cover-cell>.btn-row{margin-top:.5rem}.cover-cell>p{margin:.5rem 0 0}.cover-cell[id]{scroll-margin-top:5rem}
+.cover-cell>.btn-row{margin-top:.5rem}.cover-cell>p{margin:.5rem 0 0}.cover-cell[id]{scroll-margin-top:6rem}
 .watch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:.9rem;padding:.4rem 0}
 .watch-since{max-width:22rem}
 .plain{border:0;margin:0;padding:0;min-width:0}
@@ -131,8 +131,8 @@ legend.h-label{width:100%;margin-bottom:.7rem}
 .entry-steps{margin:0;padding-left:1.4rem;line-height:2}
 .entry-from{display:block;color:var(--fg2);font-size:.85em}
 .entry-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,24rem);gap:2rem;align-items:start}
-.entry-layout [id]{scroll-margin-top:5rem}
-.entry-result{position:sticky;top:5rem;max-height:calc(100dvh - 6rem)}
+.entry-layout [id]{scroll-margin-top:6rem}
+.entry-result{position:sticky;top:6rem;max-height:calc(100dvh - 7rem)}
 .entry-body{flex:1 1 auto;min-height:8rem;overflow:auto;padding:.6rem .8rem;border:1px solid var(--bg2);background:var(--bg-panel);scrollbar-width:thin;scrollbar-color:var(--fg3) transparent}
 .entry-body h3{margin:1.1rem 0 .3rem}
 .entry-listing{list-style:none;margin:0;padding:0;font-size:.88rem}
@@ -163,9 +163,9 @@ legend.h-label{width:100%;margin-bottom:.7rem}
    screens. */
 .pb-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1.8rem;align-items:start}
 /* Below the header, which sticks too. */
-.pb-preview{position:sticky;top:5rem;max-height:calc(100dvh - 6rem);overflow-y:auto;min-width:0}
+.pb-preview{position:sticky;top:6rem;max-height:calc(100dvh - 7rem);overflow-y:auto;min-width:0}
 .pb[data-locked]:not([aria-busy])>.pb-grid{opacity:.4}
-.pb>[data-lost-said]{position:sticky;top:5rem;z-index:5}
+.pb>[data-lost-said]{position:sticky;top:6rem;z-index:5}
 @media(max-width:940px){.pb-grid{grid-template-columns:minmax(0,1fr)}.pb-preview{position:static;max-height:none}}
 .pb-rule{border-top:2px solid var(--bg2);padding-top:.9rem}
 .pb-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem}
@@ -189,7 +189,7 @@ legend.h-label{width:100%;margin-bottom:.7rem}
   .pb-cond{grid-template-columns:minmax(0,1fr) auto}
 }
 .rules-text{height:auto;font-family:var(--font-mono);font-size:.85rem;line-height:1.5;white-space:pre;overflow-x:auto}
-#ergebnis{scroll-margin-top:5rem}
+#ergebnis{scroll-margin-top:6rem}
 .arrival-text{height:auto;line-height:1.5}
 .arrival-said{display:block;white-space:pre-line;max-height:16rem;overflow:auto}
 .arrival-cover{display:block;max-width:12rem}
@@ -277,7 +277,7 @@ dialog.quick{margin-block:4vh auto}
 /* The signs of the header stand close, so that it stays one line on a laptop. */
 @media(min-width:1001px){.nav-inner.is-wrap .nav-tools{column-gap:.3rem}}
 @media(min-width:1001px) and (max-width:1320px){.nav-inner.is-wrap .nav-links{column-gap:.9rem}}
+/* Below the header, which sticks too and has two lines from 1010 to 1100px. */
+.settings-nav{top:6rem}
 /* Kante puts the list of the settings below them on a phone: there nobody looks for it. */
-/* Below the header, which sticks too. */
-.settings-nav{top:5rem}
 @media(max-width:48rem){.settings-nav{order:0;flex-flow:row wrap}}

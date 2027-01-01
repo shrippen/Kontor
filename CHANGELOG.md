@@ -29,6 +29,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Albums of several discs list their tracks under a head for each disc, with its name if it has one, instead of numbers like “2.1”.
 - Tidier pages: heads of number columns match the others, numbers no longer take a third of a table, rows with a play button are level, headings keep clear of the text above, and each section has one yellow button.
 - Lists in “Maintenance” show the cover beside each album and book.
+- Settings: in a window about 1050 px wide the list of the areas and the preview of the path builder no longer slide below the header while the page scrolls.
 - Books in the wrong folder show the old and the new folder in one line, with the new part marked.
 - “Duplicate tracks” lists the tracks of the same two albums in one table, a column for each album.
 - Path builder: with a “$” alone in a line, the preview no longer marks an equal field before the one meant.
@@ -120,6 +121,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Auswahl sowie Vorschau und Einlagern im Eingang geben nach 20 Sekunden ohne Antwort auf und sagen das; nichts wird doppelt gesendet.
 - Was du in die Suche der Bibliothek tippst, geht nicht mehr verloren, wenn du „Auswählen“ oder einen Filter anklickst oder tippst, bevor die Seite fertig ist.
 - Die Musik läuft weiter, nachdem du eine Datei hochgeladen hast.
+- Einstellungen: In einem rund 1050 px breiten Fenster verschwinden die Liste der Bereiche und die Vorschau des Pfad-Baukastens beim Rollen nicht mehr unter dem Kopf.
 - „Neu versuchen“ gleich nach einer gescheiterten Übergabe lässt einen Download nicht mehr auf „wartet“ stehen.
 - Der Eingang sagt, wenn sich die Dateien den Titeln nicht eindeutig zuordnen lassen, denn das senkt den Prozentwert.
 - Der Eingang nennt ein Album nicht mehr „eingelagert“, das außerhalb von Kontor entfernt wurde, wenn ein früheres mit demselben Namen eingelagert wurde.
