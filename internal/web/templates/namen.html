@@ -1,10 +1,11 @@
 {{define "page"}}{{$l := .Lang}}{{with .Data}}
 <div class="page-head"><div><h1 class="page-title">{{t $l "artists.title"}}</h1>
-<p class="sub"><a href="/wartung">{{t $l "nav.upkeep"}}</a> · {{t $l "artists.sub"}}</p></div></div>
+<p class="sub"><a href="/einstellungen">{{t $l "setup.title"}}</a> · {{t $l "artists.sub"}}</p></div></div>
+{{template "setup-open" $}}
 <div class="stack">
 {{if .Waits}}<p class="callout">{{t $l "rules.waits"}}</p>{{end}}
 {{if .Unread}}<p class="callout callout-warn">{{t $l "artists.unread"}}</p>{{end}}
-{{if .Stale}}<p class="callout callout-warn" id="ergebnis">{{t $l "rules.stale"}} <a href="/wartung/kuenstlernamen">{{t $l "rules.reset"}}</a></p>{{end}}
+{{if .Stale}}<p class="callout callout-warn" id="ergebnis">{{t $l "rules.stale"}} <a href="/einstellungen/kuenstlernamen">{{t $l "rules.reset"}}</a></p>{{end}}
 {{if .Wrong}}<div class="callout callout-warn" id="ergebnis">{{if .Edited}}<p>{{t $l "rules.edited"}}</p>{{end}}<p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .Wrong)}}</div>{{end}}
 
 <section{{if .Done}} id="ergebnis"{{end}} class="stack">
@@ -12,7 +13,7 @@
   {{if and .Edited (not .Wrong)}}<p class="callout callout-warn">{{t $l "rules.edited"}}</p>{{end}}
   {{if and .Done .Stamp}}<textarea form="rules-form" name="probiert" hidden>
 {{.Text}}</textarea>
-  <div class="btn-row"><button class="btn btn-accent" form="rules-form" formaction="/wartung/kuenstlernamen-speichern#ergebnis">{{t $l "rules.save"}}</button></div>
+  <div class="btn-row"><button class="btn btn-accent" form="rules-form" formaction="/einstellungen/kuenstlernamen-speichern#ergebnis">{{t $l "rules.save"}}</button></div>
   <p class="sub">{{t $l "rules.save.hint"}}</p>{{end}}
   {{if .Effects}}<div class="table-wrap"><table class="table cards-sm">
     <thead><tr><th>{{t $l "artists.artist"}}</th><th>{{t $l "artists.country"}}</th><th>{{t $l "tagrules.now"}}</th>{{if .Done}}<th>{{t $l "tagrules.then"}}</th>{{end}}</tr></thead>
@@ -26,11 +27,12 @@
 </section>
 {{template "know" (list $l (t $l "artists.about") (t $l "artists.values") (t $l "artists.when") (t $l "artists.saving"))}}
 
-<details class="fold"{{if .Open}} open{{end}}><summary>{{t $l "rules.edit"}}</summary><div class="body"><form class="stack" id="rules-form" method="post" action="/wartung/kuenstlernamen#ergebnis">
+<details class="fold"{{if .Open}} open{{end}}><summary>{{t $l "rules.edit"}}</summary><div class="body"><form class="stack" id="rules-form" method="post" action="/einstellungen/kuenstlernamen#ergebnis">
   <label class="field"><span class="field-label">{{t $l "artists.text"}}</span><textarea class="input rules-text" name="regeln" rows="8" spellcheck="false" autocomplete="off" required>
 {{.Text}}</textarea></label>
   {{if .Stamp}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
-  <div class="btn-row"><button class="btn {{if and .Done .Stamp}}btn-outline{{else}}btn-accent{{end}}">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/wartung/kuenstlernamen">{{t $l "rules.reset"}}</a></div>
+  <div class="btn-row"><button class="btn {{if and .Done .Stamp}}btn-outline{{else}}btn-accent{{end}}">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/einstellungen/kuenstlernamen">{{t $l "rules.reset"}}</a></div>
 </form></div></details>
 </div>
+{{template "setup-close"}}
 {{end}}{{end}}

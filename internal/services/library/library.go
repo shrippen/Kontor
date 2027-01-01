@@ -37,7 +37,7 @@ type Service struct {
 	marks     *repos.Mark
 	folders   files.Folders
 	rules     *paths.Rules
-	config    string // the folder of kontor.yaml; "": its rules cannot be saved
+	config    RuleStore // nil: rules cannot be saved
 	progress  progress
 	edits     edits
 	guards    guards

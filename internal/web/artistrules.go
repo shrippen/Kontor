@@ -10,8 +10,8 @@ import (
 // The page of the names of artists: try the rules, then write them into
 // kontor.yaml. It changes no file of music.
 const (
-	artistRulesPath = "/wartung/kuenstlernamen"
-	artistRulesSave = "/wartung/kuenstlernamen-speichern"
+	artistRulesPath = "/einstellungen/kuenstlernamen"
+	artistRulesSave = "/einstellungen/kuenstlernamen-speichern"
 )
 
 type artistRulesData struct {

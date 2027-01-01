@@ -57,13 +57,13 @@ func healthOf(t *testing.T, d *sql.DB, folders files.Folders) *health.Service {
 func TestHealthReport(t *testing.T) {
 	server := site(t)
 	service := healths[server]
-	if _, body := get(t, server, "/gesundheit", "de"); !strings.Contains(body, "report: daily oder weekly") {
+	if _, body := get(t, server, "/gesundheit", "de"); !strings.Contains(body, "unter „Zeiten und Berichte“") {
 		t.Error("off is not told")
 	}
 
 	service.Every = model.ReportWeekly
 	_, body := get(t, server, "/gesundheit", "de")
-	for _, want := range []string{"KONTOR_NOTIFY_URL", "montags um 8 Uhr", "Nichts zu melden", "noch nie"} {
+	for _, want := range []string{"fehlt die Adresse für Nachrichten", "montags um 8 Uhr", "Nichts zu melden", "noch nie"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
 		}
@@ -74,7 +74,7 @@ func TestHealthReport(t *testing.T) {
 		return model.Happened{Albums: []string{"Ann – <Fog>"}}, nil
 	}
 	_, body = get(t, server, "/gesundheit", "en")
-	if !strings.Contains(body, "Kontor: Wochenbericht") || !strings.Contains(body, "- Ann – &lt;Fog&gt;") || strings.Contains(body, "KONTOR_NOTIFY_URL") {
+	if !strings.Contains(body, "Kontor: Wochenbericht") || !strings.Contains(body, "- Ann – &lt;Fog&gt;") || strings.Contains(body, "fehlt die Adresse für Nachrichten") {
 		t.Error("no preview")
 	}
 }

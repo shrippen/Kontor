@@ -30,37 +30,13 @@ var neverShown = map[string]string{
 	"drivers/ticketmaster":   "log: the page of the concerts says which source failed and how",
 	"drivers/ffmpeg.ErrBusy": "the player's request answers 503 (web/listen.go)",
 
-	// Settings but those the pages of the rules read and save.
-	"settings.Settings.check":             "start: kontor.yaml is refused",
-	"settings.Settings.checkNavidrome":    "start",
-	"settings.Settings.checkLibraries":    "start",
-	"settings.checkReport":                "start",
-	"settings.checkSources":               "start",
-	"settings.checkAgain":                 "start",
-	"settings.checkFolders":               "start",
-	"settings.errAddress":                 "start",
-	"settings.errLogin":                   "start",
-	"settings.Settings.checkDatabaseCopy": "start; later only logged (cmd/kontor/mirror.go)",
-	"settings.Settings.CheckCopy":         "start; later only logged (cmd/kontor/mirror.go)",
-	"settings.Settings.checkBackup":       "start",
-	"settings.Settings.apart":             "start",
-	"settings.errSlow":                    "start and the log",
-	"settings.resolved":                   "start and the log",
-	"settings.Hours.UnmarshalText":        "start: not part of the rules",
-	"settings.clock":                      "start: not part of the rules",
-	"settings.MusicBrainz.check":          "start",
-	"settings.errMusicBrainzURL":          "start",
-	"settings.errWholePace":               "start",
-	"settings.errPublicPace":              "start",
-	"settings.errOIDCWhole":               "start",
-	"settings.errOIDCIssuer":              "start",
-	"settings.errOIDCURL":                 "start",
-	"settings.PreferRelease.check":        "start",
-	"settings.errProxy":                   "start",
-	"settings.Proxy.UnmarshalText":        "start",
-	"settings.ErrOutdated":                "the page of the rules says rules.edited (errors.Is)",
-	"settings.Concerts.UnmarshalYAML":     "start",
-	"settings.Concerts.check":             "start",
+	// Settings.
+	"settings.resolved":           "the cause is beside it (no such file, permission)",
+	"settings.ErrOutdated":        "the page of the rules says rules.edited (errors.Is)",
+	"services/setup.ErrBadKey":    "the settings say setup.key.bad (web/setup.go, staged)",
+	"services/setup.ErrRefused":   "the settings say setup.wrong, and then the words of the error",
+	"services/setup.ErrNoLibrary": "only a stale page asks for it; the 404 page says it",
+	"settings.errNotStarted":      "the settings say setup.back, and then the words of the error",
 
 	// The database: copies are made in the log, restored by command.
 	"db.ErrUnmarked": "log (cmd/kontor/mirror.go)",
@@ -141,6 +117,7 @@ var arrivesFrom = map[string]string{
 
 // arrivesAs are errors a page only gets wrapped, by their words.
 var arrivesAs = map[string]string{
+	"%s lies in %s":                                   "trash lies in library",
 	"%d audio streams":                                "the m4b is wrong: 2 audio streams",
 	"%s long, the files %s":                           "the m4b is wrong: 1h long, the files 2h",
 	"%d chapters, not %d":                             "the m4b is wrong: 1 chapters, not 2",

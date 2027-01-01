@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -16,6 +15,38 @@ const (
 	tail = "\n# about tags\ntags:\n  keep: [GENRE]\n"
 	old  = "paths:\n  # by artist\n  rules:\n    - path: $a/$b\n\n  max_name: 100\n"
 )
+
+// readOf and saveOf do with a file what services/setup does with the draft.
+func readOf(dir, key string) (Section, error) {
+	data, err := os.ReadFile(filepath.Join(dir, FileName))
+	if err != nil {
+		return Section{}, err
+	}
+	return SectionOf(data, key)
+}
+
+func saveOf(dir, key, text, stamp string, now time.Time) error {
+	old, err := os.ReadFile(filepath.Join(dir, FileName))
+	if err != nil {
+		return err
+	}
+	have, err := SectionOf(old, key)
+	if err != nil {
+		return err
+	}
+	if have.Stamp != stamp {
+		return ErrOutdated
+	}
+	fresh, err := Patch(old, Parts{key: text})
+	if err != nil {
+		return err
+	}
+	if _, err := SectionOf(fresh, key); err != nil {
+		return err
+	}
+	_, err = Replace(dir, old, fresh, now)
+	return err
+}
 
 // config writes a settings file into a folder of its own.
 func config(t *testing.T, text string) string {
@@ -52,11 +83,11 @@ func TestSaveSection(t *testing.T) {
 		"none yet":     {head, text, head + saved},
 	} {
 		dir := config(t, c.file)
-		section, err := ReadSection(dir)
+		section, err := readOf(dir, PathsKey)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if err := SaveSection(dir, c.text, section.Stamp, now); err != nil {
+		if err := saveOf(dir, PathsKey, c.text, section.Stamp, now); err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
 		}
@@ -93,11 +124,11 @@ func TestSaveSectionRefused(t *testing.T) {
 		"unknown to rules":  {head + old + tail, "paths:\n  pfad: x\n", ErrSection},
 	} {
 		dir := config(t, c.file)
-		section, _ := ReadSection(dir)
+		section, _ := readOf(dir, PathsKey)
 		if name == "rules changed" {
 			section.Stamp = "other"
 		}
-		if err := SaveSection(dir, c.text, section.Stamp, time.Now()); !errors.Is(err, c.want) {
+		if err := saveOf(dir, PathsKey, c.text, section.Stamp, time.Now()); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
 		if got := content(t, filepath.Join(dir, FileName)); got != c.file {
@@ -112,7 +143,7 @@ func TestSaveSectionRefused(t *testing.T) {
 // Rules written in a way the page cannot find again are no part of their own.
 func TestReadSectionUnread(t *testing.T) {
 	for _, text := range []string{"\"paths\":\n  max_name: 90\n", "paths :\n  max_name: 90\n", "paths: {\nmax_name: 90\n}\n"} {
-		if got, err := ReadSection(config(t, head+text)); !errors.Is(err, ErrSection) {
+		if got, err := readOf(config(t, head+text), PathsKey); !errors.Is(err, ErrSection) {
 			t.Errorf("%q: %+v %v", text, got, err)
 		}
 	}
@@ -145,48 +176,17 @@ func TestReplace(t *testing.T) {
 	}
 }
 
-// Of two saves at once one wins; the other is told that the rules changed.
-func TestSaveSectionTwice(t *testing.T) {
-	for range 20 {
-		dir := config(t, head+old)
-		section, err := ReadSection(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		texts := []string{"paths:\n  max_name: 80\n", "paths:\n  max_name: 90\n"}
-		errs := make([]error, len(texts))
-		var both sync.WaitGroup
-		for i, text := range texts {
-			both.Go(func() {
-				errs[i] = SaveSection(dir, text, section.Stamp, time.Now().Add(time.Duration(i)*time.Minute))
-			})
-		}
-		both.Wait()
-
-		won := 0
-		if errs[0] != nil {
-			won = 1
-		}
-		if errs[won] != nil || !errors.Is(errs[1-won], ErrOutdated) {
-			t.Fatal(errs)
-		}
-		if got := content(t, filepath.Join(dir, FileName)); got != head+texts[won] {
-			t.Fatalf("%q, want the rules of %d", got, won)
-		}
-	}
-}
-
 // A link to the file stays one.
 func TestSaveSectionLink(t *testing.T) {
 	real, dir := config(t, head+old), t.TempDir()
 	if err := os.Symlink(filepath.Join(real, FileName), filepath.Join(dir, FileName)); err != nil {
 		t.Fatal(err)
 	}
-	section, err := ReadSection(dir)
+	section, err := readOf(dir, PathsKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveSection(dir, "paths:\n  max_name: 90\n", section.Stamp, time.Now()); err != nil {
+	if err := saveOf(dir, PathsKey, "paths:\n  max_name: 90\n", section.Stamp, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Lstat(filepath.Join(dir, FileName)); err != nil || info.Mode()&os.ModeSymlink == 0 {
@@ -205,22 +205,22 @@ func TestSaveTagSection(t *testing.T) {
 		if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		section, err := ReadTagSection(dir)
+		section, err := readOf(dir, TagsKey)
 		if err != nil {
 			t.Fatal(name, err)
 		}
-		if err := SaveTagSection(dir, "remove: [B]", section.Stamp, time.Now()); err != nil {
+		if err := saveOf(dir, TagsKey, "remove: [B]", section.Stamp, time.Now()); err != nil {
 			t.Fatal(name, err)
 		}
-		got, err := ReadTagSection(dir)
+		got, err := readOf(dir, TagsKey)
 		if data, _ := os.ReadFile(path); err != nil || got.Text != "tags:\n  remove: [B]\n" || !strings.HasPrefix(string(data), "inbox: /in\n") ||
 			name == "with" && !strings.HasSuffix(string(data), "# c\nlyrics: true\n") {
 			t.Errorf("%s: %q, %v", name, data, err)
 		}
-		if err := SaveTagSection(dir, "remove: [C]", section.Stamp, time.Now().Add(time.Second)); !errors.Is(err, ErrOutdated) {
+		if err := saveOf(dir, TagsKey, "remove: [C]", section.Stamp, time.Now().Add(time.Second)); !errors.Is(err, ErrOutdated) {
 			t.Errorf("%s: outdated: %v", name, err)
 		}
-		if err := SaveTagSection(dir, "paths: {}", got.Stamp, time.Now().Add(time.Second)); err == nil {
+		if err := saveOf(dir, TagsKey, "paths: {}", got.Stamp, time.Now().Add(time.Second)); err == nil {
 			t.Errorf("%s: saved another section", name)
 		}
 	}

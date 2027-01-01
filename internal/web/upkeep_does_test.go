@@ -107,7 +107,7 @@ func TestUpkeepDoesMusic(t *testing.T) {
 	if len(kinds) < 2 {
 		t.Fatalf("kinds %q", kinds)
 	}
-	tools := []string{"/wartung/ordner", "/wartung/regeln", "/wartung/eintraege"}
+	tools := []string{"/wartung/ordner", "/wartung/eintraege"}
 	// The first finding and these two search right from the list.
 	searches := map[string][]string{
 		"cover":    {"/albumcover-suchen/Ann/Fog: ", "/albumcover-suchen/Ann/Sea: "},

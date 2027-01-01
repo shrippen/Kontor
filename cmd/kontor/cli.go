@@ -102,6 +102,9 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return restore(out, args[1:], time.Now())
 	}
 
+	if args[0] == "serve" {
+		return serveOnTrial(ctx)
+	}
 	a, err := open()
 	if err != nil {
 		return err
@@ -109,11 +112,8 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	defer a.db.Close()
 
 	err = a.do(ctx, out, args[0], args[1:])
-	// A failed command may still have finished an interrupted change. The
-	// server tells by itself.
-	if args[0] != "serve" {
-		a.tellNow(ctx)
-	}
+	// A failed command may still have finished an interrupted change.
+	a.tellNow(ctx)
 	return err
 }
 
@@ -154,8 +154,6 @@ func (a *app) do(ctx context.Context, out io.Writer, command string, args []stri
 // plain handles the commands without arguments.
 func (a *app) plain(ctx context.Context, out io.Writer, command string) error {
 	switch command {
-	case "serve":
-		return a.serve(ctx)
 	case "changes":
 		return a.list(out)
 	case "adopt":

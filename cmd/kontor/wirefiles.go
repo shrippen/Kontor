@@ -40,7 +40,7 @@ func wireChanges(b *base) (*change.Service, change.Libraries, *library.Refresh, 
 	log := repos.NewChanges(d)
 	changes := change.New(log, repos.NewMark(d), writer, folders)
 
-	refresh := newRefresh(set)
+	refresh := newRefresh(set, b.keys)
 	if refresh != nil {
 		changes.OnApplied(refresh.Changed)
 	}

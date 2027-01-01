@@ -127,7 +127,7 @@ listen: ":8080"
 # give the provider url + /anmelden/oidc/zurueck as redirect URI, the flow
 # "authorization code" with PKCE (S256) and the scopes openid and email. The
 # issuer must be https (but on the same machine). The client secret comes from
-# KONTOR_OIDC_SECRET, never from this file.
+# the settings page or KONTOR_OIDC_SECRET, never from this file.
 # allowed: who may sign in, each by its "sub" or its e-mail address; an address
 # counts only if the provider sends it in the ID token as verified, also
 # where the provider's "sub" is that address. Empty:
@@ -232,7 +232,7 @@ key: true
 
 # On import, ask Last.fm for the genres of each track that has none, once per
 # album: up to five, only names MusicBrainz knows as genres, else those of the
-# album artist. Needs an API key in KONTOR_LASTFM_KEY, never in this file;
+# album artist. Needs an API key (settings page or KONTOR_LASTFM_KEY), never in this file;
 # without one no genres are asked for. Last.fm serves them, like similar
 # artists (discover), only to keys of a Pro account.
 genres: true

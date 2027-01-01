@@ -97,7 +97,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 | **Papierkorb** | Von der Wartung aus. Oben je Bibliothek der Pfad, dass nur von Hand geleert wird, wann gezählt wurde und was keine eigene Zeile hat; ein fehlender Ordner oder einer, dessen Dateien mit dem Gerät verschwanden, wird als möglicherweise nicht eingehängt genannt; je Änderung Grund, Datum, Zahl und Größe, „Zurücklegen“ oder warum nicht, offene mit Zustand und Link; Filter nach Bibliothek und Grund |
 | **Verlauf** | Je Zeile, was geschehen ist („Orchard Road eingelagert“); Vergangenheit nur, wenn es fertig ist oder war (zurückgenommen, mit Etikett), sonst „einlagern“ mit Etikett. Oben Suche beim Tippen, Art und Zustand; ein Durchgang bleibt eine Zeile, passt nur ein Teil, sagt sie „Treffer: 2 von 48“ und klappt nur diese auf |
 | **Änderung** | Woher, wohin und Zahlen; je Angabe eine Zeile; verschiedene alte Werte immer offen; Technisches und einzelne Dateien eingeklappt |
-| **Einstellungen** | Ordner, Schwelle, Quellen, Plugins, Navidrome (noch nicht skizziert) |
+| **Einstellungen** | Hinter dem Zahnrad im Kopf, mit der Zahl des Vorgemerkten. Links die Themen, auf dem Handy darüber; rechts die Felder, jedes mit einem Satz. „Vormerken“ sammelt über alle Themen, „Ansehen und speichern“ zeigt bisher → neu, sagt, was der Neustart bedeutet, und fragt bei Heiklem nach dem Passwort. Danach wartet die Seite, bis Kontor wieder da ist. Auch Pfadregeln, Tag-Regeln und Künstlernamen liegen hier |
 
 Unter 640 px wandert die Navigation nach unten, Filter klappen hinter einen Knopf mit der Zahl der
 gesetzten (ohne Skripte bleiben sie offen), und die Albumdetails stehen unter der Liste. Bis 940 px

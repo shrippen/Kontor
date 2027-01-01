@@ -138,7 +138,7 @@ func ReadArtistLanguage(text string) (ArtistLanguage, error) {
 	var file struct {
 		Artists ArtistLanguage `yaml:"artist_language"`
 	}
-	if err := decodeSection(text, artistsKey, &file, &file.Artists); err != nil {
+	if err := decodeSection(text, ArtistsKey, &file, &file.Artists); err != nil {
 		return ArtistLanguage{}, err
 	}
 	return file.Artists, file.Artists.check()
@@ -146,5 +146,5 @@ func ReadArtistLanguage(text string) (ArtistLanguage, error) {
 
 // Text writes the rules as they stand in kontor.yaml.
 func (a ArtistLanguage) Text() (string, error) {
-	return sectionText(artistsKey, a)
+	return sectionText(ArtistsKey, a)
 }

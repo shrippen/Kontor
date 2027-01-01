@@ -72,7 +72,7 @@ func TestDiscoverEmpty(t *testing.T) {
 	holds(t, w, "/entdecken", "MusicBrainz-ID")
 
 	w, _ = discoverWorld(t, annID)
-	holds(t, w, "/entdecken", "discover: true", "!Jetzt suchen")
+	holds(t, w, "/entdecken", "Die Vorschläge sind aus", "!Jetzt suchen")
 }
 
 func TestDiscoverPage(t *testing.T) {

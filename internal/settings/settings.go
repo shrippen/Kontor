@@ -2,6 +2,7 @@
 package settings
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -210,7 +211,7 @@ func ReadPaths(text string) (Paths, error) {
 	var file struct {
 		Paths Paths `yaml:"paths"`
 	}
-	if err := decodeSection(text, pathsKey, &file, &file.Paths); err != nil {
+	if err := decodeSection(text, PathsKey, &file, &file.Paths); err != nil {
 		return Paths{}, err
 	}
 	return file.Paths, nil
@@ -222,7 +223,7 @@ func ReadTags(text string) (Tags, error) {
 	var file struct {
 		Tags Tags `yaml:"tags"`
 	}
-	if err := decodeSection(text, tagsKey, &file, &file.Tags); err != nil {
+	if err := decodeSection(text, TagsKey, &file, &file.Tags); err != nil {
 		return Tags{}, err
 	}
 	return file.Tags, nil
@@ -244,7 +245,7 @@ func decodeSection(text, key string, file, section any) error {
 }
 
 // Text writes the rules as they stand in kontor.yaml.
-func (t Tags) Text() (string, error) { return sectionText(tagsKey, t) }
+func (t Tags) Text() (string, error) { return sectionText(TagsKey, t) }
 
 // sectionText writes value below the key of its section.
 func sectionText(key string, value any) (string, error) {
@@ -277,7 +278,7 @@ func strict(text string, into any) error {
 }
 
 // Text writes the rules as they stand in kontor.yaml.
-func (p Paths) Text() (string, error) { return sectionText(pathsKey, p) }
+func (p Paths) Text() (string, error) { return sectionText(PathsKey, p) }
 
 // PathRule is a path format for the albums that fit When.
 type PathRule struct {
@@ -344,24 +345,45 @@ func ListenOf(configDir string) (string, error) {
 	return set.Listen, err
 }
 
-func decoded(configDir string) (Settings, error) {
-	set := Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), PreferRelease: defaultPreferRelease(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, Discover: true, LoudnessTarget: defaultTarget, Tidy: true,
-		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1, MusicBrainz: defaultMusicBrainz()}
-	path := filepath.Join(configDir, FileName)
-
-	file, err := os.Open(path)
+// Check reads the text of a settings file as Load would from the config folder.
+func Check(configDir string, data []byte) (Settings, error) {
+	set, err := decodedFrom(bytes.NewReader(data))
 	if err != nil {
 		return set, err
 	}
+	return set, errors.Join(set.checkBackup(configDir), set.checkDatabaseCopy(configDir))
+}
+
+func decoded(configDir string) (Settings, error) {
+	path := filepath.Join(configDir, FileName)
+	file, err := os.Open(path)
+	if err != nil {
+		return defaults(), err
+	}
 	defer file.Close()
 
+	set, err := decodedFrom(file)
+	if err != nil {
+		return set, fmt.Errorf("%s: %w", path, err)
+	}
+	return set, nil
+}
+
+// defaults are the settings of an empty file.
+func defaults() Settings {
+	return Settings{ReadOnly: true, Listen: ":8080", ScanEvery: defaultScanEvery, CheckHours: defaultHours, Sure: defaultSure, QuietFor: defaultQuiet, SearchAgain: defaultAgain(), ArtistLanguage: DefaultArtistLanguage(), PreferRelease: defaultPreferRelease(), Lyrics: true, LyricsSources: slices.Clone(model.LyricSources), Loudness: true, Tempo: true, Key: true, Genres: true, Fingerprint: true, Discover: true, LoudnessTarget: defaultTarget, Tidy: true,
+		AnswersFor: defaultAnswersFor, MissesFor: defaultMissesFor, NavidromeLibrary: 1, MusicBrainz: defaultMusicBrainz()}
+}
+
+func decodedFrom(file io.Reader) (Settings, error) {
+	set := defaults()
 	dec := yaml.NewDecoder(file)
 	dec.KnownFields(true)
 	if err := dec.Decode(&set); err != nil && !errors.Is(err, io.EOF) {
-		return set, fmt.Errorf("%s: %w", path, err)
+		return set, err
 	}
 	if err := set.check(); err != nil {
-		return set, fmt.Errorf("%s: %w", path, err)
+		return set, err
 	}
 	set.MusicBrainz = set.MusicBrainz.slashed()
 	return set, nil

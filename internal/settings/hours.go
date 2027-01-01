@@ -72,3 +72,14 @@ func (h Hours) Next(now time.Time) (wait, left time.Duration) {
 func at(now time.Time, days int, clock time.Duration) time.Time {
 	return time.Date(now.Year(), now.Month(), now.Day()+days, 0, int(clock.Minutes()), 0, 0, now.Location())
 }
+
+// String writes the hours as in kontor.yaml.
+func (h Hours) String() string {
+	if h.Off() {
+		return ""
+	}
+	clock := func(at time.Duration) string {
+		return fmt.Sprintf("%02d:%02d", int(at.Hours()), int(at.Minutes())%60)
+	}
+	return clock(h.From) + "-" + clock(h.Till)
+}

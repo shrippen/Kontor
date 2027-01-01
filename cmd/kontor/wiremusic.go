@@ -3,8 +3,6 @@ package main
 // The wiring of the music.
 
 import (
-	"os"
-
 	"kontor/internal/checks"
 	"kontor/internal/drivers/coverart"
 	"kontor/internal/drivers/discogs"
@@ -51,7 +49,7 @@ func (a *app) wirePageWork(b *base, lib *library.Service) *lyricsrv.Service {
 	a.care = bookcare.New(a.books, a.originals)
 	a.words, a.sweeps = jobs.New(), jobs.New()
 	a.lyrics = wireLyrics(b, a.words, a.sweeps)
-	a.auth = newAuth(b.db, b.set.OIDC)
+	a.auth = newAuth(b.db, b.set.OIDC, b.keys)
 	return a.lyrics
 }
 
@@ -83,7 +81,7 @@ func wireInbox(b *base) (*prepare.Planner, *inbox.Service) {
 // wireEntries wires the entries the owner makes for what no release fits.
 func wireEntries(b *base) *waiting.Service {
 	entries := waiting.New(b.folders, repos.NewDrafts(b.db), repos.NewMatches(b.db), b.mb, b.queue)
-	if token := os.Getenv(discogsEnv); token != "" {
+	if token := b.keys.Get(discogsEnv); token != "" {
 		entries.UseDiscogs(discogs.New(nil, token))
 		b.outside.use(model.ServiceDiscogs, "")
 	}
@@ -93,7 +91,6 @@ func wireEntries(b *base) *waiting.Service {
 // wireLibrary wires the catalogue of the music.
 func wireLibrary(b *base) *library.Service {
 	lib := library.New(repos.NewAlbums(b.db), repos.NewMark(b.db), b.folders, b.rules.Paths)
-	lib.UseConfig(b.dir)
 	lib.UseChanges(b.changes, b.queue)
 	b.changes.OnApplied(lib.Changed)
 	return lib

@@ -178,3 +178,18 @@
 {{if .Card}}<p>{{t $l "care.next" (t $l (print "hint." .Kind)) (num $l .Left)}}</p><a class="{{if .Done}}btn btn-accent btn-sm{{end}}" href="{{.URL}}">{{or .Card.Title .Card.Folder}}{{with .Card.Artist}} – {{.}}{{end}}</a>
 {{else}}<p>{{t $l "care.next.last" (t $l (print "hint." .Kind))}}</p>{{end}}
 <a href="{{.List}}">{{t $l "care.list"}}</a></div>{{end}}{{end}}
+
+{{/* setup-open and setup-close are the frame of every page of the settings: the list of them and
+     what waits to be saved. They take the whole view. */}}
+{{define "setup-open"}}{{$l := .Lang}}<div class="settings"><nav class="settings-nav" aria-label="{{t $l "setup.title"}}">{{range .SetupTabs}}<a href="{{.Link}}"{{if .On}} aria-current="page"{{end}}>{{t $l .Text}}</a>{{end}}</nav>
+<div class="settings-main">{{if and .Drafts (ne .Page "neustart")}}<div class="callout stack" role="status"><p><strong>{{many $l "setup.waiting" .Drafts}}</strong> {{t $l "setup.waiting.why"}}</p>
+<div class="btn-row"><a class="btn btn-accent" href="/einstellungen/speichern">{{t $l "setup.save.go"}}</a><form method="post" action="/einstellungen/verwerfen"><button class="btn btn-quiet">{{t $l "setup.drop"}}</button></form></div></div>{{end}}{{end}}
+{{define "setup-close"}}</div></div>{{end}}
+
+{{/* setup-field is one setting: (language, field). */}}
+{{define "setup-field"}}{{$l := index . 0}}{{with index . 1}}{{$hint := print .Label ".hint"}}
+{{if eq .Kind "switch"}}<div class="setting{{if .Changed}} is-modified{{end}}"><b id="l-{{.Path}}">{{t $l .Label}}</b><span id="h-{{.Path}}">{{t $l $hint}}</span><span class="ctl"><input type="hidden" name="{{.Name}}" value="false"><label class="check"><input type="checkbox" name="{{.Name}}" value="true"{{if .On}} checked{{end}} aria-labelledby="l-{{.Path}}" aria-describedby="h-{{.Path}}"><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span></label></span></div>
+{{else}}<div class="field"><label for="f-{{.Path}}">{{t $l .Label}}{{if .Changed}} <span class="pill" data-state="run">{{t $l "setup.changed"}}</span>{{end}}</label>
+{{if eq .Kind "choice"}}{{$f := .}}<select class="select" id="f-{{.Path}}" name="{{.Name}}" autocomplete="off" aria-describedby="h-{{.Path}}">{{range .Choices}}<option value="{{.}}"{{if eq . $f.Value}} selected{{end}}>{{setupChoice $l $f.Label .}}</option>{{end}}</select>
+{{else}}<input class="input" type="text" id="f-{{.Path}}" name="{{.Name}}" value="{{.Value}}" maxlength="2000" autocomplete="off" spellcheck="false"{{if eq .Kind "number"}} inputmode="decimal"{{end}}{{if .Wrong}} aria-invalid="true"{{end}} aria-describedby="h-{{.Path}}">{{end}}
+<span class="field-hint{{if .Wrong}} is-error{{end}}" id="h-{{.Path}}">{{t $l $hint}}</span></div>{{end}}{{end}}{{end}}

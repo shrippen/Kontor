@@ -40,6 +40,6 @@
     },
     {"name": "music", "url": "/bibliothek", "settle": 2000},
     {"name": "book", "url": "/eingang/hoerbuch?folder=preview%2FAudiobooks%2FSieben+Sekunden", "settle": 2000},
-    {"name": "rules", "url": "/wartung/regeln", "settle": 2000}
+    {"name": "rules", "url": "/einstellungen/pfade", "settle": 2000}
   ]
 }

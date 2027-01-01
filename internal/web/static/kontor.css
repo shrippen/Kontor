@@ -243,3 +243,10 @@ dialog.quick{margin-block:4vh auto}
 .panel-grid[data-upload]{grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr))}
 /* On the phone the two filters of the history share a row. */
 @media(max-width:640px){.history-filter>.search{flex:1 0 100%}.history-filter>label:has(>.select){flex:1 1 0;min-width:0}.history-filter .select{width:100%}}
+/* A number needs no whole line. */
+.settings-main .input[inputmode=decimal]{max-width:12rem}
+/* The signs of the header stand close, so that it stays one line on a laptop. */
+@media(min-width:1001px){.nav-inner.is-wrap .nav-tools{column-gap:.3rem}}
+@media(min-width:1001px) and (max-width:1320px){.nav-inner.is-wrap .nav-links{column-gap:.9rem}}
+/* Kante puts the list of the settings below them on a phone: there nobody looks for it. */
+@media(max-width:48rem){.settings-nav{order:0;flex-flow:row wrap}}

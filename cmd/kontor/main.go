@@ -20,6 +20,7 @@ import (
 	"kontor/internal/drivers/plugin"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/settings"
 	"kontor/internal/web"
 )
 
@@ -56,6 +57,9 @@ func main() {
 	// Names of others reach both: none may steer the terminal.
 	out, errs := &visible{out: os.Stdout}, &visible{out: os.Stderr}
 	err := cmp.Or(run(ctx, os.Args[1:], out), out.flush())
+	if errors.Is(err, errAgain) {
+		err = startAgain()
+	}
 	if err != nil {
 		fmt.Fprintln(errs, "kontor:", err)
 		os.Exit(1)
@@ -108,11 +112,16 @@ func (a *app) serve(ctx context.Context) error {
 
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
+	if err := settings.Settle(a.config); err != nil {
+		slog.Error("the saved settings stay on trial", "err", err)
+	}
 	slog.Info("kontor runs", "version", version, "listen", a.set.Listen, "read_only", a.set.ReadOnly)
 
 	select {
 	case err = <-failed:
 	case <-ctx.Done():
+	case <-a.again:
+		err = a.untilQuiet(ctx)
 	}
 	cancel()
 	return cmp.Or(err, a.stop(server, tell))

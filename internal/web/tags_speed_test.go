@@ -40,6 +40,6 @@ func TestSpeedTagPages(t *testing.T) {
 	lib := library.New(albums, repos.NewMark(d), nil, rules(t))
 	lib.UseTags(settings.Tags{Keep: []string{"GENRE"}, Ignore: []string{"GENRES"}, Remove: []string{"COMMENT"}})
 	server := serve(t, d, lib)
-	timed(t, server, "/wartung/tagregeln")
+	timed(t, server, "/einstellungen/tagregeln")
 	timed(t, server, "/wartung/eintraege")
 }

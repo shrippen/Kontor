@@ -51,7 +51,7 @@ func TestLoadArtistLanguageWrong(t *testing.T) {
 // The page writes the section back as it reads it, also where there was none.
 func TestSaveArtistSection(t *testing.T) {
 	dir := config(t, head+old)
-	section, err := ReadArtistSection(dir)
+	section, err := readOf(dir, ArtistsKey)
 	if err != nil || section.Text != "" {
 		t.Fatalf("%q %v", section.Text, err)
 	}
@@ -59,17 +59,17 @@ func TestSaveArtistSection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveArtistSection(dir, text, section.Stamp, time.Now()); err != nil {
+	if err := saveOf(dir, ArtistsKey, text, section.Stamp, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	section, err = ReadArtistSection(dir)
+	section, err = readOf(dir, ArtistsKey)
 	if err != nil || section.Text != text || !reflect.DeepEqual(section.Artists, DefaultArtistLanguage()) {
 		t.Errorf("%q %+v %v", section.Text, section.Artists, err)
 	}
-	if err := SaveArtistSection(dir, "default: original\n", section.Stamp, time.Now().Add(time.Second)); err != nil {
+	if err := saveOf(dir, ArtistsKey, "default: original\n", section.Stamp, time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if section, err = ReadArtistSection(dir); err != nil || section.Artists.Default != model.NamesOriginal {
+	if section, err = readOf(dir, ArtistsKey); err != nil || section.Artists.Default != model.NamesOriginal {
 		t.Errorf("without the line: %+v %v", section, err)
 	}
 }

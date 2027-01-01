@@ -1,0 +1,181 @@
+package web_test
+
+import (
+	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"kontor/internal/repos"
+	"kontor/internal/services/library"
+	"kontor/internal/services/setup"
+	"kontor/internal/testkit"
+)
+
+// setupBench is a server with a kontor.yaml of its own.
+type setupBench struct {
+	t      *testing.T
+	server *httptest.Server
+	setup  *setup.Service
+	path   string
+}
+
+func newSetupBench(t *testing.T, text string, env ...string) setupBench {
+	t.Helper()
+	d, dir := testkit.Database(t), t.TempDir()
+	path := filepath.Join(dir, "kontor.yaml")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t))
+	out := useSetup(t, d, lib, dir, env...)
+	return setupBench{t, serve(t, d, lib), out, path}
+}
+
+// untouched says whether kontor.yaml is as it was.
+func (b setupBench) untouched() {
+	b.t.Helper()
+	if data, err := os.ReadFile(b.path); err != nil || string(data) != folderLines {
+		b.t.Errorf("kontor.yaml holds %q %v", data, err)
+	}
+}
+
+func (b setupBench) send(path string, want int, pairs ...string) string {
+	b.t.Helper()
+	form := url.Values{}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		form.Add(pairs[i], pairs[i+1])
+	}
+	code, body := send(b.t, b.server.URL, tokens[b.server], path, "", form)
+	if code != want {
+		b.t.Fatalf("%s: %d, want %d\n%s", path, code, want, body[strings.Index(body, "<main"):])
+	}
+	return body
+}
+
+func (b setupBench) shows(path, lang string, wants ...string) string {
+	b.t.Helper()
+	code, body := get(b.t, b.server, path, lang)
+	if code != http.StatusOK {
+		b.t.Fatal(path, code, body)
+	}
+	for _, want := range wants {
+		if !strings.Contains(body, want) {
+			b.t.Errorf("%s lacks %q", path, want)
+		}
+	}
+	return body
+}
+
+var (
+	setupTopic = regexp.MustCompile(`href="(/einstellungen/[a-z]+)"`)
+	noText     = regexp.MustCompile(`\b(?:setup|problem)\.[a-z]+[.a-z_A-Z]*`)
+)
+
+const shelfLines = "libraries:\n  - { name: Bücher, kind: audiobook, library: /b/books, trash: /b/trash, paths: { rules: [{ path: $author/$title }] } }\n"
+
+// Every page of the settings opens, in both languages, with a text for all.
+func TestSetupPages(t *testing.T) {
+	b := newSetupBench(t, folderLines+shelfLines, "KONTOR_LASTFM_KEY", "s3cret")
+	for _, lang := range []string{"de", "en"} {
+		start := b.shows("/einstellungen", lang)
+		links := setupTopic.FindAllStringSubmatch(start, -1)
+		if len(links) != 9 {
+			t.Fatalf("%q", links)
+		}
+		for _, link := range links {
+			body := b.shows(link[1], lang, `aria-current="page"`)
+			if found := noText.FindString(body); found != "" {
+				t.Errorf("%s: %s has no text", link[1], found)
+			}
+			if strings.Contains(body, "s3cret") {
+				t.Error(link[1], "shows a key")
+			}
+		}
+	}
+	b.shows("/einstellungen/dienste", "de", "KONTOR_LASTFM_KEY", "aus der Umgebung", "KONTOR_SECRET_KEY")
+	b.shows("/wartung/regeln", "de", "Pfadregeln") // the old address
+	if code, _ := get(t, b.server, "/einstellungen/nichts", "de"); code != http.StatusNotFound {
+		t.Error(code)
+	}
+}
+
+// Changes of two pages are saved together, after a look and the password.
+func TestSetupSave(t *testing.T) {
+	b := newSetupBench(t, folderLines)
+	b.send("/einstellungen/import", http.StatusOK, "f.sure", "92", "f.tidy", "false")
+	b.send("/einstellungen/ordner", http.StatusOK, "f.read_only", "false")
+	b.untouched()
+	b.shows("/", "de", "3 Änderungen sind vorgemerkt.", `href="/einstellungen"`)
+	page := b.shows("/einstellungen/speichern", "de", "Sicher ab", "92", "Nur lesen", `name="passwort"`, "startet Kontor neu")
+	stamp := draftStamp.FindStringSubmatch(page)[1]
+
+	b.send("/einstellungen/speichern", http.StatusUnauthorized, "stand", stamp, "passwort", "wrong one!")
+	b.untouched()
+	b.send("/einstellungen/speichern", http.StatusConflict, "stand", "0", "passwort", password)
+	b.untouched()
+
+	body := b.send("/einstellungen/speichern", http.StatusOK, "stand", stamp, "passwort", password)
+	for _, line := range []string{"sure: 92\n", "tidy: false\n", "read_only: false\n"} {
+		fileHolds(t, b.path, line)
+	}
+	if n := *restarts[b.setup]; n != 1 {
+		t.Error("restarts", n)
+	}
+	boot := regexp.MustCompile(`data-boot="(\w+)"`).FindStringSubmatch(body)
+	if boot == nil || !strings.Contains(b.shows("/einstellungen/start", "de"), boot[1]) {
+		t.Error("the page cannot tell when Kontor is back:", body)
+	}
+}
+
+// What does not work is said in words, beside what was entered.
+func TestSetupWrong(t *testing.T) {
+	b := newSetupBench(t, folderLines)
+	body := b.send("/einstellungen/import", http.StatusBadRequest, "f.sure", "12", "f.tidy", "true")
+	for _, want := range []string{"geht von 80 bis 100", `value="12"`, `aria-invalid="true"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("lacks %q", want)
+		}
+	}
+	if strings.Count(body, `aria-invalid="true"`) != 1 {
+		t.Error("more than one field is marked")
+	}
+	body = b.send("/einstellungen/bibliothek", http.StatusBadRequest, "name", "a/b", "library", "/x", "trash", "/y")
+	if !strings.Contains(body, `value="a/b"`) || !strings.Contains(body, "kein „/“") {
+		t.Error(body)
+	}
+	if b.setup.Count() != 0 {
+		t.Error("something is in the draft")
+	}
+	// A setting of another page does not come along.
+	b.send("/einstellungen/import", http.StatusOK, "f.read_only", "false", "f.library", "/other")
+	if b.setup.Count() != 0 {
+		t.Error("the page of the import changes the folders")
+	}
+}
+
+func TestSetupKeysAndShelves(t *testing.T) {
+	b := newSetupBench(t, folderLines, "KONTOR_SECRET_KEY", base64.StdEncoding.EncodeToString([]byte("0aZ9kQ4mX7tR2wE8uY1iO5pL3sD6fGhJ")))
+	b.send("/einstellungen/schluessel", http.StatusOK, "name", "KONTOR_LASTFM_KEY", "wert", "s3cret")
+	for _, path := range []string{"/einstellungen/dienste", "/einstellungen/speichern"} {
+		if body := b.shows(path, "de", "Last.fm"); strings.Contains(body, "s3cret") {
+			t.Error(path, "shows the key")
+		}
+	}
+	b.send("/einstellungen/schluessel", http.StatusBadRequest, "name", "PATH", "wert", "x")
+	b.send("/einstellungen/bibliothek", http.StatusOK, "name", "Kinder", "library", "/k/kids", "trash", "/k/trash")
+	b.shows("/einstellungen/hoerbuecher", "de", "Kinder", "/k/kids")
+	b.shows("/einstellungen/speichern", "de", "Kinder", `name="passwort"`)
+	b.send("/einstellungen/verwerfen", http.StatusOK, "was", "libraries")
+	saveDraft(t, b.server)
+	b.untouched()
+
+	b.send("/einstellungen/import", http.StatusOK, "f.sure", "92", "f.key", "false", "f.key", "true")
+	b.send("/einstellungen/verwerfen", http.StatusOK)
+	b.shows("/einstellungen/speichern", "de", "nichts vorgemerkt")
+}

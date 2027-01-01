@@ -14,7 +14,7 @@ import (
 )
 
 // Navidrome with an address but without user or password is shown on health
-// as set wrong, and the page names what is lacking.
+// as set wrong, and the page says where to enter it.
 func TestNavidromeLoginOnHealth(t *testing.T) {
 	for _, unset := range []string{navidromeUserEnv, navidromePasswordEnv} {
 		t.Run(unset, func(t *testing.T) {
@@ -26,9 +26,9 @@ func TestNavidromeLoginOnHealth(t *testing.T) {
 			}
 		})
 	}
-	for _, lang := range []string{"de", "en"} {
+	for lang, page := range map[string]string{"de": "Einstellungen", "en": "settings"} {
 		said := i18n.T(i18n.Lang(lang), "health.misset.navidrome")
-		if !strings.Contains(said, navidromeUserEnv) || !strings.Contains(said, navidromePasswordEnv) {
+		if !strings.Contains(said, page) {
 			t.Errorf("%s: %q", lang, said)
 		}
 	}
@@ -53,8 +53,7 @@ func TestRefusedKeyOnHealth(t *testing.T) {
 				return &http.Response{StatusCode: c.status, Body: io.NopCloser(strings.NewReader(c.body))}, nil
 			})}
 
-			t.Setenv(lastfmKeyEnv, "s3cretkey")
-			newLastfm().Artist(context.Background(), "a")
+			newLastfm(keyring(lastfmKeyEnv, "s3cretkey")).Artist(context.Background(), "a")
 			if len(heard) == 0 || heard[len(heard)-1] != "lastfm key" {
 				t.Errorf("heard %q", heard)
 			}

@@ -42,7 +42,7 @@ func held(t *testing.T, queue *jobs.Queue, release <-chan struct{}, then func() 
 // served runs serve of an opened program until ctx ends.
 func served(ctx context.Context, a *app) <-chan error {
 	done := make(chan error, 1)
-	go func() { done <- a.do(ctx, io.Discard, "serve", nil) }()
+	go func() { done <- a.serve(ctx) }()
 	return done
 }
 

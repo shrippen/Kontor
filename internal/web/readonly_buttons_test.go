@@ -63,7 +63,7 @@ func TestReadOnlyNoMove(t *testing.T) {
 		"/album/Ann/Fog":        {`action="/umzug"`},
 		"/bibliothek?auswahl=1": {`action="/umzug"`},
 		"/wartung?art=folder":   {`action="/umzug"`},
-		"/wartung/regeln":       {`action="/umzug"`},
+		"/einstellungen/pfade":  {`action="/umzug"`},
 		"/durchgang":            {`action="/umzug/weiter"`, `action="/umzug/verwerfen"`},
 	}
 	for mode, want := range map[writing]bool{readOnly: false, readWrite: true} {
@@ -87,7 +87,7 @@ func TestRunningNotReadOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, form := range map[string]string{
-		"/album/Ann/Fog": "/umzug", "/bibliothek?auswahl=1": "/umzug", "/wartung?art=folder": "/umzug", "/wartung/regeln": "/umzug",
+		"/album/Ann/Fog": "/umzug", "/bibliothek?auswahl=1": "/umzug", "/wartung?art=folder": "/umzug", "/einstellungen/pfade": "/umzug",
 		"/auswahl/tags": "/auswahl/tags", "/wartung/schreibweisen": "/wartung/schreibweisen",
 	} {
 		body := page(t, server, path)
@@ -100,7 +100,7 @@ func TestRunningNotReadOnly(t *testing.T) {
 // Read-only the rules can still be tried: only the move is refused.
 func TestReadOnlyRulesSay(t *testing.T) {
 	server, _ := moveSite(t, readOnly)
-	if body := page(t, server, "/wartung/regeln"); !strings.Contains(body, "Umziehen ist gerade nicht möglich") {
+	if body := page(t, server, "/einstellungen/pfade"); !strings.Contains(body, "Umziehen ist gerade nicht möglich") {
 		t.Error("the page does not say what is refused")
 	}
 }

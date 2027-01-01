@@ -121,22 +121,31 @@ func (s *Service) HasPassword() (bool, error) {
 // SignIn checks the password and returns a new token for the cookie. from
 // is the sender; wrong passwords are counted for it.
 func (s *Service) SignIn(from Sender, password string) (string, error) {
-	hash, err := s.repo.Password()
-	if err != nil {
+	if err := s.Confirm(from, password); err != nil {
 		return "", err
 	}
+	return s.newSession(byPassword)
+}
+
+// Confirm checks the password alone, as before a change that weighs much.
+// Wrong ones count as at the sign-in.
+func (s *Service) Confirm(from Sender, password string) error {
+	hash, err := s.repo.Password()
+	if err != nil {
+		return err
+	}
 	if hash == "" {
-		return "", ErrNoPassword
+		return ErrNoPassword
 	}
 
 	if !s.book(from, s.now(), totalLimit) {
-		return "", ErrThrottled
+		return ErrThrottled
 	}
 	if !s.check(hash, password) {
-		return "", ErrWrong
+		return ErrWrong
 	}
 	s.clear(from.Name)
-	return s.newSession(byPassword)
+	return nil
 }
 
 // byPassword marks a sign-in that came with the password.

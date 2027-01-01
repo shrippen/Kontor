@@ -39,6 +39,7 @@ import (
 	"kontor/internal/services/menu"
 	"kontor/internal/services/originals"
 	"kontor/internal/services/prepare"
+	"kontor/internal/services/setup"
 	"kontor/internal/services/waiting"
 	"kontor/internal/settings"
 	"kontor/internal/web"
@@ -65,6 +66,11 @@ const (
 
 	oidcSecretEnv = "KONTOR_OIDC_SECRET"
 )
+
+// keyEnvs are the secrets the owner may also enter on the page of the settings.
+// One in the environment goes before.
+var keyEnvs = []string{lastfmKeyEnv, acoustidKeyEnv, acoustidUserEnv, discogsEnv, ticketmasterKeyEnv, notifyEnv,
+	navidromeUserEnv, navidromePasswordEnv, oidcSecretEnv}
 
 const (
 	defaultConfig = "/config"
@@ -126,6 +132,9 @@ type app struct {
 	due map[string]chan struct{} // has a library of them read again
 	outsideSearch
 	entries  *waiting.Service
+	setup    *setup.Service
+	keys     *setup.Ring
+	again    chan struct{} // has serve end and the program start anew
 	auth     *auth.Service
 	refresh  *library.Refresh // nil: Navidrome is not told
 	source   *musicbrainz.Client
@@ -183,6 +192,7 @@ type base struct {
 	queue   *jobs.Queue     // what the owner asks for of the music
 	changes *change.Service // of the music; wireChanges makes it
 	outside *outsideServices
+	keys    *setup.Ring
 
 	// One client each, so all share its pace.
 	mb       *musicbrainz.Client
@@ -197,8 +207,9 @@ func newBase(d *sql.DB, dir string, set settings.Settings, rules prepare.Rules) 
 	mb := musicbrainz.New(set.MusicBrainz.URL, version)
 	mb.PerSecond(int(set.MusicBrainz.PerSecond))
 
-	return &base{db: d, dir: dir, set: set, folders: set.Folders(), rules: rules, queue: jobs.New(), outside: &outsideServices{},
-		mb: mb, covers: coverart.New(nil, version), songs: newLyrics(d, set, nil), lastfm: newLastfm(), acoustID: newAcoustID(),
+	keys := setup.NewRing(keyEnvs, os.Getenv, os.Getenv(secretEnv), repos.NewSecrets(d))
+	return &base{db: d, dir: dir, set: set, keys: keys, folders: set.Folders(), rules: rules, queue: jobs.New(), outside: &outsideServices{},
+		mb: mb, covers: coverart.New(nil, version), songs: newLyrics(d, set, nil), lastfm: newLastfm(keys), acoustID: newAcoustID(keys),
 		shop: audible.New(nil)}
 }
 
@@ -216,7 +227,22 @@ func newApp(b *base) *app {
 		chores:   chores{hold: shortChore},
 		rescans:  make(chan struct{}, 1),
 		backedUp: make(chan struct{}, 1),
+		again:    make(chan struct{}, 1),
+		keys:     b.keys,
 	}
+}
+
+// newSetup wires what changes the settings. Rules no start could read are
+// refused there.
+func (a *app) newSetup(b *base) *setup.Service {
+	works := func(set settings.Settings) error {
+		_, err := readRules(set)
+		if err == nil {
+			_, err = readBookRules(set)
+		}
+		return err
+	}
+	return setup.New(setup.Parts{Dir: b.dir, Store: repos.NewSecrets(b.db), Keys: b.keys, Works: works, Restart: func() { ring(a.again) }})
 }
 
 func open() (*app, error) {
@@ -233,10 +259,12 @@ func open() (*app, error) {
 	// By topic; the order counts.
 	b := newBase(d, dir, set, rules)
 	out := newApp(b)
+	out.setup = out.newSetup(b)
 	b.changes, out.libraries, out.refresh, out.history = wireChanges(b)
 	out.changes = b.changes
 	lib, in := out.wireMusic(b)
 	out.books, out.originals, out.bookQueues, out.due = wireBooks(b, bookRules, out.libraries)
+	lib.UseConfig(out.setup)
 	useListening(lib, in, out.books)
 	words := out.wirePageWork(b, lib)
 
@@ -277,7 +305,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	return web.Handler(web.Parts{
 		Library: a.library, AlbumCare: a.albumCare, Books: a.books, Volumes: a.volumes, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
 		Fetch: a.fetch, Waiting: a.entries, Lyrics: a.lyrics, Auth: a.auth, Counts: counts, Health: a.health,
-		Version: version, Finds: a.finds, Concerts: a.concerts, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
+		Setup: a.setup, Version: version, Finds: a.finds, Concerts: a.concerts, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
 	})
 }
 

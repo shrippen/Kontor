@@ -65,12 +65,12 @@ func TestEntrySetupFolded(t *testing.T) {
 	const page = "/eingang/eintragen?folder=preview%2FOdd"
 	body := pageHas(t, server, "Nichts gefunden")
 	for range 500 {
-		if _, body = get(t, server, page, "de"); strings.Contains(body, "KONTOR_DISCOGS_TOKEN") {
+		if _, body = get(t, server, page, "de"); strings.Contains(body, "Discogs ist aus") {
 			break
 		}
 	}
 	before, _, _ := strings.Cut(body, "Weitere Quellen einrichten")
-	for _, hidden := range []string{"KONTOR_DISCOGS_TOKEN", "Lesezeichen"} {
+	for _, hidden := range []string{"Discogs ist aus", "Lesezeichen"} {
 		if strings.Contains(before, hidden) {
 			t.Errorf("open on the page: %q", hidden)
 		}
