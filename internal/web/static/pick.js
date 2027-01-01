@@ -73,7 +73,7 @@
     const size = fields.toString().length;
     under += size;
     try {
-      const res = await fetch(url, { method: "POST", body: fields, cache: "no-store", keepalive: under < KEPT_BYTES });
+      const res = await window.kontorLive.post(url, fields, { keepalive: under < KEPT_BYTES });
       if (!res.ok) throw new Error(res.status);
       const page = new DOMParser().parseFromString(await res.text(), "text/html");
       if (!page.querySelector("form[data-typing]")) throw window.kontorLive.SIGNED_OUT;

@@ -51,6 +51,8 @@ Behoben: #483
 - **Beleg:** Prüfung `internal/web/setup.go:180`, `internal/web/bookrules.go:45` und `:73`; ohne sie `internal/web/rules.go:69` und `:100-125`, `internal/services/library/trial.go:107-129`; der nicht behandelte Fehler entsteht in `internal/services/setup/setup.go` (`StageSection`, `keep`); alte Kommentare `internal/web/rules.go:11` und `:97`, `internal/web/tagrules.go:10`, `internal/web/artistrules.go:10`.
 
 ### 5. Der Pfad-Baukasten ist ein Skript mit vielen Aufgaben, nahe an der Größengrenze.
+Behoben: #495
+
 - **Was ist:** Die Datei hat 736 von 800 erlaubten Zeilen, einen Tag nach ihrer Entstehung. Sie enthält die Änderung der Regeln, die Anzeige, die Sperre, die Anfragen an den Server, die Vorschläge beim Tippen und alle Knöpfe. Die 16 Abschnitte reichen einander alles über ein gemeinsames Objekt. Der Zustand besteht aus 14 Werten, mehrere davon Ja/Nein-Schalter, die nur in bestimmten Kombinationen gelten.
 - **Was es kostet:** Die nächste größere Erweiterung erzwingt das Aufteilen mitten in anderer Arbeit. Wer einen Schalter ändert, muss die ganze Datei kennen.
 - **Vorschlag:** An den vorhandenen Abschnitten in drei Dateien teilen: Regeln und Knöpfe, Anfrage und Sperre, Vorschläge. Die Schalter der Sperre zu einem benannten Zustand zusammenfassen.
@@ -58,6 +60,8 @@ Behoben: #483
 - **Beleg:** `internal/web/static/pathbuilder.js:21-25` (Werte), Anlage des Zustands am Dateiende, Anfragen `:270-400`, Vorschläge `:420-525`; Tests `internal/web/builder_browser_test.go`.
 
 ### 6. Skripte, die etwas senden, haben keinen gemeinsamen Abruf.
+Behoben: #495
+
 - **Was ist:** Für das Lesen gibt es seit dem letzten Audit einen gemeinsamen Abruf mit Zeitgrenze, der eine Abmeldung erkennt. Er kann nicht senden. Baukasten, Albumauswahl und Eingang senden deshalb je auf eigene Art. Ist man abgemeldet, sagt der Baukasten „erreicht Kontor nicht“. Auswahl und Eingang haben keine Zeitgrenze.
 - **Was es kostet:** Jede Regel für Störungen muss an mehreren Stellen eingebaut werden, und das nächste Skript kopiert eine davon.
 - **Vorschlag:** Den gemeinsamen Abruf um das Senden erweitern und zuerst den Baukasten umstellen. Beim Eingang muss bleiben, dass nie zweimal gesendet wird.

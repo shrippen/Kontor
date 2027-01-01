@@ -6,24 +6,18 @@
 //	click, typing ─► rules ─► POST bausteine ─► textarea, rules, markup
 //	textarea typed ─► POST without rules ──────┘
 //
-// The page names blocks and rules by their place, so the rules in hand, the
-// controls shown and the textarea have to agree. One thing at a time sees to
-// that:
+// Three scripts, loaded in this order; window.kontorPath holds their parts:
 //
-//	shown ─ typing in a field ──────► dirty ─► answer, in the background ─► shown
-//	  └──── any other change, or the text ─► locked ─► answer ─────────────► shown
-//	                                            └─ none ─► "once more", or the text
+//	pathask.js      asking the server, and the lock meanwhile
+//	pathsuggest.js  what completes the line of text
+//	pathbuilder.js  the rules, the buttons and the events; starts the builder
 //
-// Typing changes one value and no place, so it may go on meanwhile. Locked, the
-// builder takes nothing. While a change is not in the textarea, nobody can
-// write there and the page is not swapped (data-unsaved, kontorLive.dirty).
-//
-// window.kontorPath holds the parts; "builder" is the state of the page shown:
-// root, source (the textarea), words, rules (null: to be read), open and
-// adding ("rule-line-block" and "rule-line" shown), asText (rules), locked,
-// dirty (a change is not in the textarea), failed (no answer came), refused (the
-// server could not make the change), behind (not every control shows what was
-// typed), focus (for "once more") and holding (the form).
+// "builder" is the state of the page shown: root, source (the textarea), words,
+// rules (null: to be read), open and adding ("rule-line-block" and "rule-line"
+// shown), asText (rules), state (of the lock, pathask.js), failed (no answer
+// came), refused (the server could not make the change), behind (not every
+// control shows what was typed), focus (for "once more") and holding (the
+// form).
 
 // ---- the rules: what controls change in them
 (function () {
@@ -101,382 +95,7 @@
     return true;
   }
 
-  window.kontorPath = { where, newBlock, asExpression, change, taken };
-})();
-
-// ---- the page: what is shown of the answer
-(function () {
-  // shown puts back what was open.
-  function shown(builder) {
-    const { root, open, adding, asText } = builder;
-    for (const rule of root.querySelectorAll("[data-rule]")) {
-      const r = rule.dataset.rule;
-      const text = asText.has(Number(r));
-      rule.querySelector('[data-view="blocks"]').hidden = text;
-      rule.querySelector('[data-view="text"]').hidden = !text;
-      rule.querySelector('[data-act="mode"]').setAttribute("aria-checked", String(text));
-      for (const line of rule.querySelectorAll("[data-line]")) {
-        const at = r + "-" + line.dataset.line;
-        for (const panel of line.querySelectorAll(".pb-settings")) panel.hidden = open !== at + "-" + panel.dataset.block;
-        for (const chip of line.querySelectorAll(".path-blocks > [data-block]")) chip.setAttribute("aria-expanded", String(open === at + "-" + chip.dataset.block));
-        line.querySelector(".pb-adder").hidden = adding !== at;
-        line.querySelector(".pb-plus").setAttribute("aria-expanded", String(adding === at));
-      }
-    }
-  }
-
-  // refocus gives the focus to the control of key, or to the block it was of;
-  // the cursor of a field goes to its end, or where it was (at).
-  function refocus({ root, open, adding }, key, at) {
-    const find = (k) => root.querySelector(`[data-key="${k}"]:not(:disabled)`);
-    const el = find(key) ?? find("b-" + open) ?? find("plus-" + adding);
-    el?.focus();
-    if (el?.matches("[data-typed]")) el.setSelectionRange(...(at ?? [el.value.length, el.value.length]));
-  }
-
-  // swapLive replaces what is marked data-live, leaving the controls; false if
-  // one of both has no rules to show.
-  function swapLive(root, next) {
-    if (!root.querySelector(".pb-grid") || !next.querySelector(".pb-grid")) return false;
-    const blocks = (part) => part.closest(".path-blocks")?.querySelectorAll("[data-block]").length;
-    for (const part of root.querySelectorAll("[data-live]")) {
-      const fresh = next.querySelector(`[data-live="${part.dataset.live}"]`);
-      // A line that lost a block names the others by another place.
-      if (fresh && blocks(fresh) === blocks(part)) part.replaceChildren(...fresh.childNodes);
-    }
-    return true;
-  }
-
-  // take puts an answer into the page.
-  function take(builder, reply, live, focus) {
-    const { root, source } = builder;
-    if (source.value !== reply.text) source.value = reply.text;
-    const next = new DOMParser().parseFromString(reply.html, "text/html");
-    root.querySelector("[data-lost-said]")?.remove();
-    // The examples of the page show in the preview now.
-    for (const card of document.querySelectorAll("[data-rules-card]")) card.hidden = true;
-    root.hidden = false;
-
-    if (live && swapLive(root, next)) {
-      // The rules in hand are now those of the text, each in its place.
-      builder.rules?.forEach((rule, i) => { rule.from = i; });
-      builder.rules ??= reply.rules;
-      return;
-    }
-
-    const had = focus === undefined && root.contains(document.activeElement) ? document.activeElement : null;
-    const key = focus ?? had?.dataset.key;
-    const at = had?.matches("[data-typed]") ? [had.selectionStart, had.selectionEnd] : undefined;
-    builder.rules = reply.rules;
-    builder.behind = false;
-    root.replaceChildren(...next.body.childNodes);
-    shown(builder);
-    if (key) refocus(builder, key, at);
-  }
-
-  Object.assign(window.kontorPath, { shown, refocus, take });
-})();
-
-// ---- the note that no answer came
-(function () {
-  // lost says that no answer came, and offers to ask once more.
-  function lost({ root, dirty }) {
-    root.hidden = false;
-    root.querySelector("[data-lost-said]")?.remove();
-    const said = document.createElement("div");
-    said.className = "callout callout-warn stack";
-    said.setAttribute("role", "alert");
-    said.dataset.lostSaid = "";
-    const text = document.createElement("p");
-    text.textContent = dirty ? root.dataset.lost : root.dataset.away;
-    const button = document.createElement("button");
-    Object.assign(button, { type: "button", className: "btn btn-outline", textContent: root.dataset.more });
-    button.dataset.again = "";
-    said.append(text, button);
-    root.prepend(said);
-  }
-
-  window.kontorPath.lost = lost;
-})();
-
-// ---- the pointer: a new builder under a pressed button would lose its click
-(function () {
-  let up = Promise.resolve(), release = null;
-
-  addEventListener("pointerdown", () => {
-    if (!release) up = new Promise((done) => { release = done; });
-  }, { capture: true, signal: window.pageSignal });
-  // The click follows the release in the same task: wait for the next one.
-  for (const name of ["pointerup", "pointercancel"]) {
-    addEventListener(name, () => setTimeout(() => {
-      release?.();
-      release = null;
-    }), { capture: true, signal: window.pageSignal });
-  }
-
-  window.kontorPath.released = () => up;
-})();
-
-// ---- the lock: a change the page does not show yet
-(function () {
-  // tell shows the state to the page around and to the reader.
-  function tell(builder) {
-    const { root, source, locked, dirty, failed } = builder;
-    root.toggleAttribute("data-unsaved", dirty);
-    root.toggleAttribute("data-locked", locked);
-    if (locked && !failed) root.setAttribute("aria-busy", "true");
-    else root.removeAttribute("aria-busy");
-    // Without an answer the text is the way left.
-    source.readOnly = dirty && !failed;
-  }
-
-  // retyped has the text count: a change still waiting is given up.
-  function retyped(builder) {
-    Object.assign(builder, { rules: null, open: "", adding: "", locked: true, dirty: false, focus: undefined });
-    tell(builder);
-  }
-
-  // The keys that act on a control: characters, Enter, arrows, erasing, Escape.
-  const ACTING = /^(.|Enter|Arrow[A-Za-z]+|Delete|Backspace|Escape)$/;
-
-  // guard swallows what would act on the locked builder. Tab, F5 and shortcuts
-  // stay the browser's; what they paste is refused as "beforeinput".
-  function guard(builder, event) {
-    if (!builder.locked || event.target.closest("[data-again]")) return;
-    const shortcut = event.ctrlKey || event.metaKey || event.altKey;
-    if (event.type === "keydown" && (shortcut || !ACTING.test(event.key))) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }
-
-  Object.assign(window.kontorPath, { tell, retyped, guard });
-})();
-
-// ---- the block in use: another place in the answer, if its line was typed in
-(function () {
-  // inUse is the "rule-line-block" that is open or gets the focus.
-  function inUse({ rules, open }, focus) {
-    return (rules && (open || focus?.match(/^[ab]-(\d+-\d+-\d+)/)?.[1])) || undefined;
-  }
-
-  // replaced notes the new place of the block and returns the key to focus.
-  function replaced(builder, block, place, focus) {
-    if (!block) return focus;
-    const line = block.replace(/-\d+$/, "");
-    const now = place < 0 ? "" : `${line}-${place}`;
-    if (builder.open === block) builder.open = now;
-    if (!/^[ab]-/.test(focus ?? "")) return focus;
-    return now ? focus.replace(block, now) : "plus-" + line;
-  }
-
-  Object.assign(window.kontorPath, { inUse, replaced });
-})();
-
-// ---- asking the server
-(function () {
-  // fetched is the answer to what the rules, or else the text, give.
-  async function fetched({ root, words, rules }, section, signal, block) {
-    const body = new URLSearchParams({ modell: JSON.stringify({ words, section, rules, at: block?.split("-").map(Number) }) });
-    const limits = [signal, window.pageSignal, AbortSignal.timeout(window.kontorLive.ANSWER_MS)];
-    const res = await fetch(root.dataset.url, { method: "POST", body, redirect: "manual", signal: AbortSignal.any(limits.filter(Boolean)) });
-    if (!res.ok) throw new Error(res.status);
-    return res.json();
-  }
-
-  window.kontorPath.fetched = fetched;
-})();
-
-// ---- when it is asked
-(function () {
-  const PAUSE = 300, RECOUNT_MS = 1000;
-  const path = window.kontorPath;
-  let timer = 0, asking = null; // asking aborts the request under way
-
-  function stop() {
-    clearTimeout(timer);
-    asking?.abort();
-  }
-
-  // ask brings page, rules and text together. live: a field is typed in, which
-  // stays as it is. True: done, false: no answer, undefined: outdated.
-  async function ask(builder, live, focus) {
-    stop();
-    asking = new AbortController();
-    const { signal } = asking, section = builder.source.value;
-    const block = path.inUse(builder, focus);
-    builder.failed = false;
-    path.tell(builder);
-
-    let reply;
-    try {
-      reply = await path.fetched(builder, section, signal, block);
-    } catch {
-      if (signal.aborted || window.pageSignal?.aborted) return;
-      builder.failed = true;
-      path.tell(builder);
-      path.lost(builder);
-      return false;
-    }
-    await path.released();
-    if (signal.aborted || !builder.root.isConnected) return;
-    // Going back, the browser fills in what was typed, without an event.
-    if (builder.source.value !== section) {
-      path.retyped(builder);
-      return ask(builder, false, focus);
-    }
-    // Rules the server could not change are shown as they are in the text.
-    builder.refused = reply.refused;
-    const whole = builder.locked || reply.refused;
-    builder.locked = builder.dirty = false;
-    path.tell(builder);
-    if (!live || whole) focus = path.replaced(builder, block, reply.place, focus);
-    path.take(builder, reply, live && !whole, focus);
-    if (reply.counting) timer = setTimeout(ask, RECOUNT_MS, builder, true);
-    return true;
-  }
-
-  // act sends a change that is more than typing.
-  function act(builder, focus) {
-    Object.assign(builder, { locked: true, dirty: builder.rules !== null, focus });
-    return ask(builder, false, focus);
-  }
-
-  // view shows what was opened or closed; first with what was typed elsewhere.
-  function view(builder, focus) {
-    if (builder.behind) return act(builder, focus);
-    path.shown(builder);
-    if (focus) path.refocus(builder, focus);
-  }
-
-  // typed sends what is typed in a field, after a pause.
-  function typed(builder, pause = PAUSE) {
-    stop();
-    builder.dirty = true;
-    builder.failed = false;
-    path.tell(builder);
-    timer = setTimeout(ask, pause, builder, true);
-  }
-
-  // text has the builder follow what is typed in the textarea.
-  function text(builder) {
-    stop();
-    path.retyped(builder);
-    timer = setTimeout(ask, PAUSE, builder, false);
-  }
-
-  Object.assign(path, { ask, act, view, typed, text, stop });
-})();
-
-// ---- before the form is sent
-(function () {
-  // settle gets every change into the textarea; false if that failed, was
-  // refused, or the page was left: its builder takes no answer any more.
-  async function settle(builder) {
-    const page = window.pageSignal; // a swap puts another one there
-    while (builder.dirty) {
-      const taken = await window.kontorPath.ask(builder, true);
-      if (taken === false || page?.aborted || !builder.root.isConnected) return false;
-    }
-    return !builder.refused;
-  }
-
-  Object.assign(window.kontorPath, { settle });
-})();
-
-// ---- the suggestions in the line of text
-(function () {
-  const NAME_CHAR = /^[A-Za-z0-9_]/;
-  const TOKEN = /(\$\{?|%)([A-Za-z_]*)$/; // what the suggestions complete
-  const path = window.kontorPath;
-
-  const listOf = (input) => input.parentElement.querySelector('[role="listbox"]');
-  const choices = (input) => [...listOf(input).querySelectorAll('[role="option"]:not([hidden])')];
-  const nameOf = (option) => option.dataset.insert.slice(1).replace("{", "");
-  const token = (input) => input.value.slice(0, input.selectionStart).match(TOKEN);
-
-  function close(input) {
-    listOf(input).hidden = true;
-    input.setAttribute("aria-expanded", "false");
-    input.removeAttribute("aria-activedescendant");
-  }
-
-  function mark(input, chosen) {
-    for (const option of choices(input)) option.setAttribute("aria-selected", String(option === chosen));
-    input.setAttribute("aria-activedescendant", chosen.id);
-    chosen.scrollIntoView({ block: "nearest" });
-  }
-
-  // suggest lists what completes the "$…" or "%…" before the cursor.
-  function suggest(input) {
-    const found = token(input);
-    if (!found) return close(input);
-    const [, sign, typed] = found;
-    const options = [...listOf(input).querySelectorAll('[role="option"]')];
-    const exact = (option) => Number(nameOf(option) !== typed.toLowerCase());
-    options.forEach((option, i) => {
-      option.dataset.at ??= i;
-      option.id ||= `${listOf(input).id}-${i}`;
-      option.setAttribute("aria-selected", "false");
-      option.hidden = option.dataset.insert[0] !== sign[0] || !nameOf(option).startsWith(typed.toLowerCase());
-    });
-    listOf(input).append(...options.sort((a, b) => exact(a) - exact(b) || a.dataset.at - b.dataset.at));
-    if (!choices(input).length) return close(input);
-    listOf(input).hidden = false;
-    input.setAttribute("aria-expanded", "true");
-    input.removeAttribute("aria-activedescendant");
-  }
-
-  // insert puts text at the cursor of the line, in place of what began it.
-  function insert(builder, input, text, replaced = 0) {
-    const from = input.selectionStart - replaced;
-    const after = input.value.slice(input.selectionEnd);
-    if (text.startsWith("$") && NAME_CHAR.test(after)) text = "${" + text.slice(1) + "}";
-    input.value = input.value.slice(0, from) + text + after;
-    input.focus();
-    input.setSelectionRange(from + text.length, from + text.length);
-    close(input);
-    path.change(builder, input);
-    path.typed(builder, 0);
-  }
-
-  function pick(builder, input, option) {
-    insert(builder, input, option.dataset.insert, token(input)?.[0].length ?? 0);
-  }
-
-  Object.assign(path, { close, suggest, insert, pick, mark, listOf, choices });
-})();
-
-// ---- the keys of the suggestions
-(function () {
-  const path = window.kontorPath;
-  const { close, pick, mark, listOf, choices } = path;
-
-  // take picks the chosen suggestion; without a choice the list closes and the
-  // key stays the line's.
-  function take(builder, input, chosen) {
-    if (!chosen) {
-      close(input);
-      return false;
-    }
-    pick(builder, input, chosen);
-    return true;
-  }
-
-  // listKey moves in the open suggestions; false for a key that is not theirs.
-  // Enter and Tab take only what the arrows chose.
-  function listKey(builder, event, input) {
-    if (listOf(input).hidden) return false;
-    const all = choices(input);
-    const at = all.findIndex((option) => option.getAttribute("aria-selected") === "true");
-    if (event.key === "Enter" || event.key === "Tab") return take(builder, input, all[at]);
-    if (event.key === "ArrowDown") mark(input, all[(at + 1) % all.length]);
-    else if (event.key === "ArrowUp") mark(input, all[(Math.max(at, 0) - 1 + all.length) % all.length]);
-    else if (event.key === "Escape") close(input);
-    else return false;
-    return true;
-  }
-
-  path.listKey = listKey;
+  Object.assign(window.kontorPath, { where, newBlock, asExpression, change, taken });
 })();
 
 // ---- lists of blocks and rules
@@ -626,7 +245,7 @@
   // hold keeps the form back until the textarea has the changes, then sends it
   // with the same button. Before swap.js, which leaves a prevented submit.
   async function hold(builder, event) {
-    if (!builder.dirty) return;
+    if (!path.unsaved(builder)) return;
     event.preventDefault();
     if (builder.holding) return;
     builder.holding = true;
@@ -658,9 +277,9 @@
   // A typed field that is left sends at once what is not sent yet; the controls
   // stay, as one of them may be just pressed.
   function changed(builder, el) {
-    if (builder.locked) return; // the answer brings the choice back
+    if (path.locked(builder)) return; // the answer brings the choice back
     if (el.matches("[data-add-more]")) return choose(builder, el);
-    if (el.matches("[data-typed]")) return builder.dirty && path.typed(builder, 0);
+    if (el.matches("[data-typed]")) return path.unsaved(builder) && path.typed(builder, 0);
     if (!path.change(builder, el)) return;
     // The conditions come back sorted: the field names its control.
     path.act(builder, el.dataset.set === "field" ? `cf-${path.where(el).r}-${el.value}` : el.dataset.key);
@@ -712,7 +331,7 @@
       const el = event.target;
       // A composed input cannot be refused before: it is taken back.
       if (!el.matches("[data-typed]")) return;
-      if (builder.locked) {
+      if (path.locked(builder)) {
         el.value = path.taken(el);
         return;
       }
@@ -729,7 +348,7 @@
   const root = document.querySelector("[data-path-builder]");
   const source = root?.closest("form")?.elements[root.dataset.source];
   if (!source) return;
-  const builder = { root, source, words: root.dataset.words, rules: null, open: "", adding: "", asText: new Set(), locked: true, dirty: false, failed: false, refused: false, behind: false, focus: undefined, holding: false };
+  const builder = { root, source, words: root.dataset.words, rules: null, open: "", adding: "", asText: new Set(), state: path.STATE.READING, failed: false, refused: false, behind: false, focus: undefined, holding: false };
   wire(builder);
   window.pageSignal?.addEventListener("abort", path.stop);
   path.ask(builder, false);

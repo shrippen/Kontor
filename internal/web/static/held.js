@@ -4,6 +4,7 @@
 (function () {
   const STAYS = ["/eingang/vorschau", "/eingang/einlagern"]; // what a row asks and stays for
   const { replaceRow, heldRows } = window.kontorHeldRows;
+  const { post, SIGN_IN, SIGNED_OUT } = window.kontorLive;
 
   // watch sends what the forms of the rows ask: asked is told before, sent
   // after. It returns the query of the page with the held rows, and replaces
@@ -31,7 +32,12 @@
       held.note(folder, body.get("change") ?? row.dataset.change, row);
       asked();
 
-      const res = await fetch(action, { method: "POST", body }).catch(() => null);
+      let res = null; // stays null without an answer
+      try {
+        res = await post(action, body);
+      } catch (e) {
+        if (e === SIGNED_OUT) return location.assign(SIGN_IN);
+      }
       sending.delete(folder);
       if (res?.redirected && new URL(res.url).pathname !== "/eingang") return location.assign(res.url);
       if (res?.ok && res.redirected) { // done: the server leads back to the list
