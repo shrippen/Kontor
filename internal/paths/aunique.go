@@ -2,6 +2,7 @@ package paths
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"kontor/internal/model"
@@ -43,6 +44,8 @@ func (c *Catalogue) Add(folder string, tags model.Tags) {
 // like returns the albums whose keys have the values have has: those in
 // the catalogue but self, and have.
 func (c *Catalogue) like(keys []string, have values, self string) []values {
+	// A field named twice tells no more apart, but each album is kept under it.
+	keys = slices.Compact(slices.Sorted(slices.Values(keys)))
 	spec := strings.Join(keys, " ")
 	groups, ok := c.groups[spec]
 	if !ok {

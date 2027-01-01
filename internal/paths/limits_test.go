@@ -39,12 +39,18 @@ func TestRulesRefuseBig(t *testing.T) {
 	longPath := rulesWith()
 	longPath.Rules[0].Path = "$albumartist/" + strings.Repeat("x", 5000)
 
+	var inStar strings.Builder
+	for first := 'a'; first <= 'w'; first++ {
+		inStar.WriteString(string(first) + strings.Repeat("x", 20) + "|")
+	}
+
 	for name, set := range map[string]settings.Paths{
 		"repeated":   rulesWith(settings.Replacement{Find: "(" + strings.Repeat("abc", 100) + "){1000}"}),
 		"together":   rulesWith(half, half),
 		"slow":       rulesWith(settings.Replacement{Find: ".{0,990}.{0,990}.{0,990}Z|.", Put: "a"}),
 		"deep":       {Rules: []settings.PathRule{{Path: strings.Repeat("a/", 20) + "$title"}}},
 		"still slow": rulesWith(settings.Replacement{Find: ".{0,160}.{0,160}.{0,160}Z|.", Put: "a"}),
+		"in a star":  rulesWith(settings.Replacement{Find: "(" + inStar.String() + "x)*Z|."}),
 		"long":       rulesWith(settings.Replacement{Find: strings.Repeat("a", 1001)}),
 		"put":        rulesWith(settings.Replacement{Find: "a", Put: strings.Repeat("b", 256)}),
 		"many":       rulesWith(many...),
@@ -107,6 +113,34 @@ func TestCatalogueKeepsFew(t *testing.T) {
 	}
 	if got := len(among.groups); got > 16 {
 		t.Errorf("%d tables are kept", got)
+	}
+}
+
+// A field named again tells no more albums apart, so a table holds it once.
+func TestCatalogueFieldOnce(t *testing.T) {
+	among := NewCatalogue()
+	among.Add("a", model.Tags{"ALBUM": {"x"}, "TITLE": {"a title"}})
+	have := values{"album": "x", "title": "a title"}
+	if got := among.like(strings.Fields(strings.Repeat("title album ", 300)), have, ""); len(got) != 2 {
+		t.Errorf("%d albums are alike", len(got))
+	}
+	for _, groups := range among.groups {
+		for id := range groups {
+			if len(id) > 20 {
+				t.Errorf("an album is kept under %d bytes", len(id))
+			}
+		}
+	}
+}
+
+// Plain words cost next to nothing, however many.
+func TestRulesTakeWords(t *testing.T) {
+	var words []settings.Replacement
+	for range 50 {
+		words = append(words, settings.Replacement{Find: `(?i) \(Anniversary Edition\)`})
+	}
+	if _, err := New(rulesWith(words...)); err != nil {
+		t.Error(err)
 	}
 }
 

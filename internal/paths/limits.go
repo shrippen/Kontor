@@ -21,9 +21,9 @@ const (
 	maxUnique = 8 // lists of fields %aunique compares by, each a table of all albums
 
 	// A pattern may look at the whole name from each letter on, so its time
-	// grows with steps x length x length: these keep an album to a second or two.
+	// grows with steps x length x length: these keep a path to a second or two.
 	maxWorking  = 512 // bytes of a name before the replacements
-	maxPatterns = 300 // steps of all patterns together
+	maxPatterns = 300 // steps of all patterns together, see stepsOf
 
 	maxReplace = 100  // replacements
 	maxFind    = 1000 // bytes of a pattern
@@ -78,23 +78,28 @@ func checkReplace(all []settings.Replacement) error {
 		if err != nil {
 			return fmt.Errorf("%w: replace: %w", ErrRule, err)
 		}
-		if steps += stepsOf(parsed); steps > maxPatterns {
+		if steps += stepsOf(parsed, false); steps > maxPatterns {
 			return fmt.Errorf("%w: replace: the patterns are too large", ErrRule)
 		}
 	}
 	return nil
 }
 
-// stepsOf is about how many steps a pattern has once its repetitions are
-// written out, as compiling does: "(ab){3}" -> 12
-// with one for the bracket and one for the repetition.
-func stepsOf(re *syntax.Regexp) int {
+// stepsOf is about how many steps of a pattern may be at work at once, with its
+// repetitions written out, as compiling does: "(ab){3}" -> 12 with one for the
+// bracket and one for the repetition. Text that is not repeated counts
+// nothing: no letter is the start of more than one try at it.
+func stepsOf(re *syntax.Regexp, repeated bool) int {
+	repeated = repeated || re.Op == syntax.OpRepeat || re.Op == syntax.OpStar || re.Op == syntax.OpPlus
 	steps := 1
 	if re.Op == syntax.OpLiteral {
-		steps = len(re.Rune)
+		steps = 0
+		if repeated {
+			steps = len(re.Rune)
+		}
 	}
 	for _, sub := range re.Sub {
-		steps += stepsOf(sub)
+		steps += stepsOf(sub, repeated)
 	}
 	if re.Op == syntax.OpRepeat {
 		steps *= max(re.Min, re.Max, 1)
