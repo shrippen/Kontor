@@ -167,6 +167,23 @@ func TestPickHints(t *testing.T) {
 	}
 }
 
+// On a wide screen the covers run on into the margin, in line with the title;
+// on a narrow one all stays within the page. Nothing is cut off at the side.
+func TestWallWide(t *testing.T) {
+	demand(t)
+	server, _ := wallSite(t, 30)
+	b := signedIn(t, server, "/bibliothek")
+	const edges = `(() => {
+		const at = (s) => document.querySelector(s).getBoundingClientRect(), wall = at(".cover-wall"), head = at(".page-head");
+		return [Math.abs(wall.left - head.left) < 2, wall.right > head.right + 100, document.documentElement.scrollWidth <= innerWidth].join();
+	})()`
+	for width, want := range map[int]string{1280: "false,false,true", 1920: "true,true,true"} {
+		b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": false})
+		b.wait(edges + ` === "` + want + `"`)
+	}
+	b.noErrors()
+}
+
 const searchBox = `document.querySelector("form[data-typing] input[type=search]")`
 
 // typeText types into what has the focus.

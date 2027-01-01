@@ -6,6 +6,17 @@ main{max-width:var(--max-w-wide);margin:0 auto;padding:1.6rem var(--gutter) 6rem
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1.8rem;margin-top:2rem;align-items:start}
 .filter-layout{margin-top:1.4rem}
 .facets{position:static;gap:1.2rem}
+/* On a wide screen the filters stand in the free margin and the covers run on
+   into it. The menu, the head and the search stay, so nothing jumps between pages.
+
+        | menu, head, search      |
+   filter | cover cover cover cover cover */
+:root{--free:clamp(0px,calc((100vw - var(--max-w-wide)) / 2 - 1rem),14.6rem)} /* 14.6rem: the filters and their gap (Kante) */
+@media(min-width:1281px){
+  .filter-layout{margin-left:calc(-1 * var(--free))}
+  [data-part="list"]>.cover-wall{margin-right:calc(-1 * var(--free))}
+  :not(.filter-main)>.stack>[data-part="list"]>.cover-wall{margin-left:calc(-1 * var(--free))}
+}
 .hero-album{margin:-1.6rem calc(50% - 50vw) 1.6rem}
 .shelf,.shelf-recent{margin-top:1.8rem}
 .shelf-recent>.strip-covers{margin-top:.8rem}
