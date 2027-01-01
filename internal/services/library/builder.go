@@ -1,0 +1,202 @@
+package library
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+	"sync"
+
+	"kontor/internal/model"
+	"kontor/internal/paths"
+	"kontor/internal/services/jobs"
+	"kontor/internal/settings"
+)
+
+// The builder of the path rules: a section of kontor.yaml taken apart, changed
+// and put together again, with what its rules do to one album of each kind.
+// Unlike Try it looks at no other album.
+//
+//	text, changed rules ─► Build ─► new text, rules as blocks, examples
+
+// askSample is the job that picks the albums of the builder.
+const askSample jobs.Kind = "sample"
+
+// PathField is a field a rule may name.
+type PathField = paths.Field
+
+// BuiltRule is a rule of the builder with what is wrong with it.
+type BuiltRule struct {
+	model.RuleBlocks
+	Wrong string   // why the rule does not work, or ""
+	Lines []string // why each folder cannot be read, or ""
+}
+
+// Built is a section as the builder shows it.
+type Built struct {
+	Words    model.PathWords
+	Text     string // of the section, with the changes
+	Unread   string // why it is no list of rules; then there are none
+	Wrong    string // why the rules do not work together
+	Rules    []BuiltRule
+	Examples []Example
+	Counting bool // the examples are not there yet
+	Fields   []PathField
+	Funcs    []string
+}
+
+// Build takes the section in text apart, after putting the changed rules into
+// it; nil changes nothing. What is wrong is told in Built, not as an error.
+func (s *Service) Build(words model.PathWords, text string, changed []model.RuleBlocks) (Built, error) {
+	out := Built{Words: words, Text: text, Fields: paths.Fields(words), Funcs: paths.Functions(words)}
+
+	var err error
+	if changed != nil {
+		out.Text, err = paths.WriteRules(text, changed, words)
+	}
+	var rules []model.RuleBlocks
+	if err == nil {
+		rules, err = paths.ReadRules(out.Text, words)
+	}
+	if err != nil {
+		out.Unread = err.Error()
+		return out, nil
+	}
+
+	flawed := false
+	for _, rule := range rules {
+		built := BuiltRule{RuleBlocks: rule, Lines: paths.LineFlaws(rule.Path, words)}
+		if err := paths.CheckRule(paths.RuleOf(rule, words), words); err != nil {
+			built.Wrong, flawed = err.Error(), true
+		}
+		out.Rules = append(out.Rules, built)
+	}
+	if flawed {
+		return out, nil
+	}
+
+	checked, err := checkedRules(words, out.Text)
+	if err != nil {
+		out.Wrong = err.Error()
+		return out, nil
+	}
+	out.Examples, err = s.preview(words, checked)
+	if errors.Is(err, ErrCounting) {
+		out.Counting, err = true, nil
+	}
+	return out, err
+}
+
+// checkedRules are the rules of the text, of the music or of books.
+func checkedRules(words model.PathWords, text string) (*paths.Rules, error) {
+	if words == model.MusicWords {
+		return rulesOf(text)
+	}
+	set, err := settings.ReadPaths(text)
+	if err != nil {
+		return nil, err
+	}
+	return paths.NewBooks(set)
+}
+
+// preview is what the rules do to one album of each kind; of audiobooks the
+// made-up ones.
+func (s *Service) preview(words model.PathWords, rules *paths.Rules) ([]Example, error) {
+	if words == model.BookWords {
+		return inventedBooks(rules)
+	}
+	picked, err := s.shown.samples.Get(s.shown.queue, s.shown.beat, askSample, "", s.pickSample)
+	if err != nil {
+		return nil, err
+	}
+	return picked.placed(rules)
+}
+
+func inventedBooks(rules *paths.Rules) ([]Example, error) {
+	var out []Example
+	for _, kind := range model.BookKinds {
+		tags := paths.Invented(kind)
+		to, err := place(rules, first{name: "1.m4b", tags: tags}, nil)
+		if err != nil {
+			return nil, err
+		}
+		e := Example{Kind: kind, Title: tags[model.TagAlbum][0], Artist: tags[model.TagArtist][0], New: to.dir, File: to.file, Rule: to.rule}
+		if to.rule > 0 {
+			e.When = rules.Condition(to.rule)
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// sample is an album of each kind of the library, and the others %aunique
+// compares them with.
+type sample struct {
+	mu     sync.Mutex // Catalogue keeps what it compared
+	among  *paths.Catalogue
+	albums map[model.ExampleKind]first
+	names  map[string]Example // by folder
+}
+
+// pickSample picks the album of each kind taken in last, as Try does.
+func (s *Service) pickSample() (*sample, error) {
+	firsts, among, err := s.firstTracks()
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(firsts, func(a, b first) int { return cmp.Compare(a.folder, b.folder) })
+	added, err := s.albums.Added()
+	if err != nil {
+		return nil, err
+	}
+	shut, err := s.albums.Shut()
+	if err != nil {
+		return nil, err
+	}
+	hidden := shut.Set()
+
+	latest, err := latestOfKind(firsts, added, func(i int) (bool, error) {
+		to, err := place(s.rules, firsts[i], among)
+		return to.dir != "" && !hidden.Touches(firsts[i].folder), err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &sample{among: among, albums: map[model.ExampleKind]first{}, names: map[string]Example{}}
+	for kind, i := range latest {
+		out.albums[kind] = firsts[i]
+	}
+	err = s.albums.Names(func(folder, artist, title string) {
+		out.names[folder] = Example{Artist: artist, Title: title}
+	})
+	return out, err
+}
+
+// placed is where rules want the albums of the sample.
+func (p *sample) placed(rules *paths.Rules) ([]Example, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	var out []Example
+	for _, kind := range model.ExampleKinds {
+		f, ok := p.albums[kind]
+		if !ok {
+			made, err := invented(rules, kind, p.among)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, made)
+			continue
+		}
+		to, err := place(rules, f, p.among)
+		if err != nil {
+			return nil, err
+		}
+		e := p.names[f.folder]
+		e.Kind, e.Folder, e.New, e.File, e.Rule = kind, f.folder, to.dir, to.file, to.rule
+		if to.rule > 0 {
+			e.When = rules.Condition(to.rule)
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}

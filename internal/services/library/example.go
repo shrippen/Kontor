@@ -44,6 +44,7 @@ type remembered struct {
 	queue    *jobs.Queue // nil: nothing is kept, and every page works it out
 	beat     func() (int64, error)
 	examples jobs.Once[Shown]
+	samples  jobs.Once[*sample] // of the builder, see builder.go
 }
 
 // UseJobs lets queue work the example out, and keep it until something is
@@ -69,15 +70,11 @@ func (s *Service) Shown(text string) (Shown, error) {
 // there is none. One in a folder that is not all seen is none, as the
 // maintenance leaves it alone.
 func examples(rules *paths.Rules, sorted []first, thens []spot, among *paths.Catalogue, added map[string]int64, users users, hidden model.ShutSet) ([]Example, error) {
-	latest := map[model.ExampleKind]int{} // kind → index in sorted
-	for i, f := range sorted {
-		if thens[i].dir == "" || hidden.Touches(f.folder) {
-			continue
-		}
-		kind := paths.KindOf(f.tags)
-		if at, ok := latest[kind]; !ok || added[f.folder] > added[sorted[at].folder] {
-			latest[kind] = i
-		}
+	latest, err := latestOfKind(sorted, added, func(i int) (bool, error) {
+		return thens[i].dir != "" && !hidden.Touches(sorted[i].folder), nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	out := make([]Example, 0, len(model.ExampleKinds))
@@ -97,6 +94,26 @@ func examples(rules *paths.Rules, sorted []first, thens []spot, among *paths.Cat
 		out = append(out, Example{Kind: kind, Folder: folder, New: to.dir, File: to.file, Rule: to.rule, When: rules.Condition(to.rule), Clash: clash})
 	}
 	return out, nil
+}
+
+// latestOfKind is for each kind the index of the album taken in last, among
+// those that will do.
+func latestOfKind(sorted []first, added map[string]int64, does func(int) (bool, error)) (map[model.ExampleKind]int, error) {
+	latest := map[model.ExampleKind]int{}
+	for i, f := range sorted {
+		kind := paths.KindOf(f.tags)
+		if at, ok := latest[kind]; ok && added[f.folder] <= added[sorted[at].folder] {
+			continue
+		}
+		ok, err := does(i)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			latest[kind] = i
+		}
+	}
+	return latest, nil
 }
 
 // invented is the example of a kind the library has no album of.

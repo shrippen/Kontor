@@ -46,7 +46,7 @@ var (
 		"library.many.plan", "library.many.run", "library.pictures", "library.spellings", "library.wanted",
 		"look", "lyrics.search", "lyrics.search.many", "lyrics.write", "musicbrainz",
 		"originals", "originals.read", "originals.retire", "originals.retire-all",
-		"preview", "recheck", "store", "tidy",
+		"preview", "recheck", "sample", "store", "tidy",
 		"volumes.all", "volumes.one",
 		"waiting.check", "waiting.discogs", "waiting.read", "watch.releases", "watch.search",
 	}
