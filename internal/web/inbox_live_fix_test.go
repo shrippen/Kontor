@@ -316,7 +316,7 @@ func TestFetchLiveNotes(t *testing.T) {
 	server := supplied(t)
 	down := broken(server, "/nachschub/stand")
 	shows(t, server, "<strong>fake</strong>")
-	send(t, server.URL, tokens[server], "/nachschub/plugin/fake/anmelden", "", nil)
+	send(t, server.URL, tokens[server], "/einstellungen/plugins/plugin/fake/anmelden", "", nil)
 	shows(t, server, "ABCD-EFGH")
 	b := signedIn(t, server, "/neues/holen")
 	b.wait(`document.readyState === "complete" && window.kontorLive`)

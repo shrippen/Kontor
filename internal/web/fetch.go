@@ -1,10 +1,8 @@
 package web
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
@@ -15,10 +13,6 @@ import (
 // of the news; its forms keep the address the page had of old.
 const (
 	fetchPath = "/nachschub"
-	// settingsLimit holds the settings of one plugin, a long secret included.
-	settingsLimit = 64 << 10
-	// settingField starts the name of a plugin's field in the form.
-	settingField = "f."
 	// betterKey asks a search for a lossless copy only.
 	betterKey = "besser"
 )
@@ -50,9 +44,7 @@ func (s *server) fetchState(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(struct {
+	apiAnswer(w, http.StatusOK, struct {
 		Stamp   string           `json:"stamp"`
 		Running []fetch.Progress `json:"running"`
 	}{stamp, running})
@@ -113,42 +105,6 @@ func (s *server) fetchEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.toFetch(w, r, do(id))
-}
-
-// fetchPlugin does what a button of a plugin asks for.
-func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	switch r.PathValue("was") {
-	case "hoch":
-		s.goOn(w, r, pluginsPath, s.Fetch.Move(name, fetch.Up))
-	case "runter":
-		s.goOn(w, r, pluginsPath, s.Fetch.Move(name, fetch.Down))
-	case "an":
-		s.goOn(w, r, pluginsPath, s.Fetch.Enable(name, fetch.On))
-	case "aus":
-		s.goOn(w, r, pluginsPath, s.Fetch.Enable(name, fetch.Off))
-	case "anmelden":
-		s.goOn(w, r, pluginsPath, s.Fetch.SignIn(name))
-	case "vergessen":
-		s.goOn(w, r, pluginsPath, s.Fetch.Forget(name))
-	case "speichern":
-		s.saveSettings(w, r, name)
-	default:
-		notFound(w, r)
-	}
-}
-
-func (s *server) saveSettings(w http.ResponseWriter, r *http.Request, name string) {
-	if !readForm(w, r, settingsLimit) {
-		return
-	}
-	values := map[string]string{}
-	for key := range r.PostForm {
-		if field, ok := strings.CutPrefix(key, settingField); ok {
-			values[field] = r.PostForm.Get(key)
-		}
-	}
-	s.goOn(w, r, pluginsPath, s.Fetch.Save(name, values))
 }
 
 // fetchReason says why a source or its download did not do.
