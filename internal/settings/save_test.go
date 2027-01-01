@@ -272,12 +272,20 @@ func TestSwapInFullDisk(t *testing.T) {
 
 func swapInFullDisk(t *testing.T) {
 	path := filepath.Join(config(t, old), FileName)
+	var was syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &was); err != nil {
+		t.Fatal(err)
+	}
 	signal.Ignore(syscall.SIGXFSZ)
-	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 8, Max: 8}); err != nil {
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: 8, Max: was.Max}); err != nil {
 		t.Fatal(err)
 	}
 
 	err := swapIn(path, []byte("longer than eight bytes\n"), 0o600, nil)
+	// With -cover the process still writes what it covered.
+	if back := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &was); back != nil {
+		t.Fatal(back)
+	}
 	if err == nil {
 		t.Error("a file cut short was taken")
 	}
