@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
 	"kontor/internal/services/library"
@@ -165,6 +166,52 @@ func TestPickHints(t *testing.T) {
 	if _, body := get(t, server, "/bibliothek?auswahl=1&q=beta", "de"); strings.Contains(body, drop) {
 		t.Error("nothing of the search is picked, yet it can be let go")
 	}
+}
+
+// On a wide screen the covers run on into the margin. The filters of the music
+// stand there once they fit, so that the covers begin below the title; those of
+// other pages stay. Nothing is cut off at the side.
+func TestWallWide(t *testing.T) {
+	demand(t)
+	d := testkit.Database(t)
+	var entries []model.Entry
+	for i := range 30 {
+		name := fmt.Sprintf("T%02d", i)
+		entries = append(entries, model.Entry{Album: model.Album{Folder: "Ann/" + name, Artist: "Ann", Title: name, Codec: "flac", Tracks: 1}})
+		book := model.BookEntry{Folder: "Ann/" + name, Format: "m4b", Audio: 1, Book: model.Book{Title: name, Authors: []string{"Ann"}}}
+		if err := repos.NewBooks(d, "novels").Put(book); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := repos.NewAlbums(d).Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	keep(t, bookFolders, d, map[string]files.Folders{"novels": testkit.Folders(t)})
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t)))
+	b := signedIn(t, server, "/bibliothek")
+
+	// How far the filters and the covers go beyond the head, -1: inside; then the px cut off at the side.
+	const beyond = `(() => {
+		const at = (s) => document.querySelector(s)?.getBoundingClientRect(), head = at(".page-head"), side = at(".filter-side"), wall = at(".cover-wall");
+		const way = (px) => Math.abs(px) < 2 ? 0 : Math.sign(px);
+		return [side && way(head.left - side.left), wall && way(head.left - wall.left), wall && way(wall.right - head.right), Math.max(0, document.documentElement.scrollWidth - innerWidth)].join();
+	})()`
+	for _, c := range []struct {
+		page  string
+		width int
+		want  string
+	}{
+		{"/bibliothek", 1280, "0,-1,0,0"}, {"/bibliothek", 1440, "0,-1,1,0"}, {"/bibliothek", 1780, "1,0,1,0"}, {"/bibliothek", 1920, "1,0,1,0"},
+		{"/hoerbuecher/novels", 1280, ",0,0,0"}, {"/hoerbuecher/novels", 1920, ",1,1,0"}, {"/wartung", 1920, "0,,,0"},
+	} {
+		b.call("Emulation.setDeviceMetricsOverride", map[string]any{"width": c.width, "height": 900, "deviceScaleFactor": 1, "mobile": false})
+		b.visit(server, c.page)
+		b.wait(`document.readyState === "complete"`)
+		if got := b.eval(beyond); got != c.want {
+			t.Errorf("%s at %d px: %v, want %s", c.page, c.width, got, c.want)
+		}
+	}
+	b.noErrors()
 }
 
 const searchBox = `document.querySelector("form[data-typing] input[type=search]")`
