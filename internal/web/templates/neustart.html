@@ -1,0 +1,21 @@
+{{define "page"}}{{$l := .Lang}}
+<div class="page-head"><div><h1 class="page-title">{{t $l .Title}}</h1>{{if not .Again}}
+<p class="sub">{{t $l "setup.save.sub"}}</p>{{end}}</div></div>
+{{template "setup-open" .}}{{if .Again}}
+<div class="callout" role="status" data-boot="{{.Data.Boot}}"><p>{{t $l "setup.again"}}</p><p hidden data-boot-late>{{t $l "setup.again.late"}}</p></div>
+<p><a class="btn btn-outline" href="/einstellungen">{{t $l "setup.again.open"}}</a></p>
+<script src="/static/restart.js" defer></script>
+{{else}}{{with .Data}}
+{{if .Trouble}}<p class="callout callout-danger" role="alert">{{t $l .Trouble}}</p>{{end}}
+{{if .Plan.Changes}}<div class="table-wrap"><table class="table cards-sm"><thead><tr><th>{{t $l "setup.save.what"}}</th><th>{{t $l "setup.save.was"}}</th><th>{{t $l "setup.save.now"}}</th><th><span class="sr-only">{{t $l "inbox.action"}}</span></th></tr></thead><tbody>
+{{range .Plan.Changes}}<tr><td data-label="{{t $l "setup.save.what"}}">{{setupWhat $l .}}{{if .Stale}} <span class="pill" data-state="failed">{{t $l "setup.save.isstale"}}</span>{{end}}</td>
+<td data-label="{{t $l "setup.save.was"}}">{{if eq .What "field"}}<span class="break">{{setupSaid $l . .Was}}</span>{{else}}{{or .Was "–"}}{{end}}</td>
+<td data-label="{{t $l "setup.save.now"}}">{{if eq .What "field"}}<strong class="break">{{setupSaid $l . .Now}}</strong>{{else if or (eq .What "key") (eq .What "keygone") (eq .What "rules")}}{{t $l (print "setup.save." .What)}}{{else}}{{or .Now "–"}}{{end}}</td>
+<td><form method="post" action="/einstellungen/verwerfen"><input type="hidden" name="was" value="{{.Key}}"><button class="btn btn-quiet btn-sm">{{t $l "setup.drop.one"}}</button></form></td></tr>{{end}}</tbody></table></div>
+<form class="stack" method="post" action="/einstellungen/speichern"><input type="hidden" name="stand" value="{{.Plan.Stamp}}">
+<div class="callout"><p>{{t $l "setup.save.about"}}</p></div>
+{{if .Plan.Guarded}}<div class="field"><label for="passwort">{{t $l "signin.password"}}</label><input class="input" id="passwort" aria-describedby="passwort-h" type="password" name="passwort" autocomplete="current-password" required><span class="field-hint" id="passwort-h">{{t $l "setup.save.password"}}</span></div>{{end}}
+<div class="btn-row"><button class="btn btn-accent"{{if .Plan.Stale}} disabled{{end}}>{{t $l "setup.save.do"}}</button><a class="btn btn-quiet" href="/einstellungen">{{t $l "setup.save.more"}}</a></div></form>
+{{else}}{{template "empty" (list (t $l "setup.save.none") "/einstellungen" (t $l "setup.title"))}}{{end}}
+{{end}}{{end}}{{template "setup-close"}}
+{{end}}

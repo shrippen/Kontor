@@ -122,7 +122,7 @@ func TestOIDCNobodyAndNone(t *testing.T) {
 	server, _ := withProvider(t)
 	var seen []*url.URL
 	client := browser(t, &seen)
-	if _, body := follow(t, client, server.URL+"/anmelden"); !strings.Contains(body, "oidc.allowed") || strings.Contains(body, "/anmelden/oidc") {
+	if _, body := follow(t, client, server.URL+"/anmelden"); !strings.Contains(body, "Anmeldung und Netz") || strings.Contains(body, "/anmelden/oidc") {
 		t.Errorf("page:\n%s", body)
 	}
 	for _, s := range []*httptest.Server{server, site(t)} {

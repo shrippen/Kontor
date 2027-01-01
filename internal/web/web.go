@@ -9,8 +9,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
@@ -28,6 +30,7 @@ import (
 	"kontor/internal/services/lyrics"
 	"kontor/internal/services/menu"
 	"kontor/internal/services/originals"
+	"kontor/internal/services/setup"
 	"kontor/internal/services/volumes"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
@@ -43,6 +46,7 @@ const coverAge = "private, max-age=3600"
 type server struct {
 	Parts
 	pages map[string]*template.Template
+	boot  string // another after each start; a page tells by it that one is over
 }
 
 // Parts are what the pages are made of.
@@ -67,12 +71,13 @@ type Parts struct {
 	Trusted   []netip.Prefix    // proxies that may name the sender of a request
 	Runs      Runs
 	Chores    func() []model.Chore // the runs of Kontor itself that are at work
-	Version   string               // of the program, as the build names it
+	Setup     *setup.Service
+	Version   string // of the program, as the build names it
 }
 
 // Handler returns all routes.
 func Handler(p Parts) http.Handler {
-	s := &server{Parts: p, pages: parse()}
+	s := &server{Parts: p, pages: parse(), boot: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+HealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		io.WriteString(w, "ok\n")
@@ -122,6 +127,7 @@ func Handler(p Parts) http.Handler {
 	s.discoverRoutes(mux)
 	s.concertRoutes(mux)
 	s.soundRoutes(mux)
+	s.setupRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
 	return guarded(swappable(limitBody(foreignGuard(s.guard(pagedRefusals(mux))), bodyTimeout)))
@@ -211,7 +217,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "kuenstler", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "konzerte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung", "ueber"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "buchregeln", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "kuenstler", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "konzerte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung", "ueber", "einstellungen", "neustart"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(versionedFS{templateFiles}, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/pathbuilder.html", "templates/"+page+".html"))
 	}
@@ -232,6 +238,9 @@ type view struct {
 	Keys  []keyHint // of the list "?" opens
 	// Activity is what Kontor does, for the sign in the header.
 	Activity load
+
+	Topic  string // of the settings, for a page of theirs
+	Drafts int    // changes of the settings that wait to be saved
 
 	Mark    string // the name of outCookie, for static/signedout.js
 	Version string // of the program
@@ -270,6 +279,9 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 	v.Shut = shut.Told()
 	v.Keys, v.Mark, v.Version = pageKeys(), outName(r), s.Version
 	s.count(&v)
+	if s.Setup != nil {
+		v.Drafts = s.Setup.Count()
+	}
 	if v.Page != signInView {
 		v.Activity = s.doing().load(v.Lang)
 	}

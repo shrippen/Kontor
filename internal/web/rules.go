@@ -11,8 +11,8 @@ import (
 // The page that tries path rules on the library (S-02) and writes them into
 // kontor.yaml (S-01). It moves no file.
 const (
-	rulesPath  = "/wartung/regeln"
-	rulesSave  = "/wartung/regeln-speichern"
+	rulesPath  = "/einstellungen/pfade"
+	rulesSave  = "/einstellungen/pfade-speichern"
 	rulesField = "regeln"
 	triedField = "probiert" // the rules the shown result is of
 	stampField = "stand"    // what a form started from; the tags use it too

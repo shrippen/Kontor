@@ -37,7 +37,7 @@ func TestHitTold(t *testing.T) {
 	for _, day := range []time.Duration{0, 30 * 24 * time.Hour} {
 		mb := testkit.Unpaced(musicbrainz.New(srv.URL, "test"))
 		a.newInbox(folders, mb, nil, repos.NewMatches(a.db), rules)
-		artists := newWatch(a.db, mb, a.inbox, a.fetch, &outsideServices{}) // a start of the program
+		artists := newWatch(a.db, mb, a.inbox, a.fetch, a.keys, &outsideServices{}) // a start of the program
 		now := time.Now().Add(2*time.Minute + day)
 		if err := a.inbox.Pass(context.Background(), now, inbox.OnlySearch); err != nil {
 			t.Fatal(err)

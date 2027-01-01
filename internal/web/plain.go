@@ -66,7 +66,7 @@ const (
 // but not before a cause of the system. Those of the pages come before the
 // stored ones, as some say more of them ("path rule 2 …: unknown field x"
 // before "path rule"); the general ones come last.
-var wordings = slices.Concat(composedWordings, causeWordings, pageWordings, storedWordings, restWordings)
+var wordings = slices.Concat(composedWordings, settingWordings, causeWordings, pageWordings, storedWordings, restWordings)
 
 // composedWordings say more than their cause, which comes with them.
 var composedWordings = []wording{
@@ -225,6 +225,7 @@ var restWordings = []wording{
 
 	says("problem.form.unreadable", `the form lacks a field`),
 	says("problem.nopick", `no folder chosen`),
+	says("problem.rules.comments", `the rules do not fit into kontor\.yaml: only comments differ`),
 	says("problem.rules.section", `the rules do not fit into kontor\.yaml`),
 	says("problem.rules.section", `more than one document`),
 	says("problem.newer", `change \d+ is newer and should go back first`),

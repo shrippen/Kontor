@@ -75,7 +75,7 @@ func gigAt(id string, days int, lat float64) model.Concert {
 func TestConcertsEmpty(t *testing.T) {
 	d := testkit.Database(t)
 	off := serve(t, d, libraryOf(t, d))
-	holds(t, off, "/konzerte", "latitude", "radius_km", "!Jetzt suchen", `href="/konzerte" aria-current="page"`, `href="/entdecken"`)
+	holds(t, off, "/konzerte", "Trage in den Einstellungen", "!Jetzt suchen", `href="/konzerte" aria-current="page"`, `href="/entdecken"`)
 
 	w, store, _ := concertWorld(t)
 	holds(t, w, "/konzerte", "Noch nicht gesucht", "Jetzt suchen", "Nur MusicBrainz")

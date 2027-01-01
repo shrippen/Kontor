@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/url"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -39,7 +38,7 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 	}
 	var send func(context.Context, string, string) error
 	// newWatch has told of an address that is none.
-	if client, err := notify.New(os.Getenv(notifyEnv), nil); err == nil {
+	if client, err := notify.New(a.keys.Get(notifyEnv), nil); err == nil {
 		send = sendReport(client)
 	}
 	out := health.New(health.Parts{

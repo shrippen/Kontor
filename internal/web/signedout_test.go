@@ -24,7 +24,7 @@ func TestBackSignedOutInBrowser(t *testing.T) {
 func TestBackKeepsTypedInBrowser(t *testing.T) {
 	demand(t)
 	server := site(t)
-	b := signedIn(t, server, "/wartung/regeln")
+	b := signedIn(t, server, "/einstellungen/pfade")
 	b.wait(`document.readyState === "complete" && document.querySelector("main textarea")`)
 	b.eval(`document.querySelector("main textarea").value = "half typed"`)
 	b.eval(`fetch("/stand").then((r) => r.text()).then(() => { document.title = "asked" })`)
@@ -32,7 +32,7 @@ func TestBackKeepsTypedInBrowser(t *testing.T) {
 	b.eval(`location.href = "/verlauf"`)
 	b.wait(`location.pathname === "/verlauf" && document.readyState === "complete"`)
 	b.eval(`history.back()`)
-	b.wait(`location.pathname === "/wartung/regeln" && document.querySelector("main textarea")?.value === "half typed"`)
+	b.wait(`location.pathname === "/einstellungen/pfade" && document.querySelector("main textarea")?.value === "half typed"`)
 }
 
 // The page names the mark that a sign-out of this request leaves: behind a

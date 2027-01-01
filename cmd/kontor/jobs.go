@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log/slog"
-	"os"
 	"time"
 
 	"kontor/internal/model"
@@ -260,7 +259,7 @@ func (a *app) watchInbox(ctx context.Context) {
 // tellNavidrome runs beside the server. stop asks a last time for what
 // waits and returns once that is done.
 func (a *app) tellNavidrome(ctx context.Context) (stop func()) {
-	if a.set.Navidrome != "" && (os.Getenv(navidromeUserEnv) == "" || os.Getenv(navidromePasswordEnv) == "") {
+	if a.set.Navidrome != "" && (a.keys.Get(navidromeUserEnv) == "" || a.keys.Get(navidromePasswordEnv) == "") {
 		slog.Warn("Navidrome is NOT told about changes: set " + navidromeUserEnv + " and " + navidromePasswordEnv)
 	}
 	if a.refresh == nil {

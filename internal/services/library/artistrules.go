@@ -40,7 +40,7 @@ func (s *Service) ArtistRulesText() (RuleText, error) {
 	}
 	return s.ruleText(ruleSection{
 		used:   s.source.names.Text,
-		read:   settings.ReadArtistSection,
+		key:    settings.ArtistsKey,
 		waits:  waits,
 		unread: "the rules of the artist names cannot be saved",
 	})
@@ -53,7 +53,7 @@ func (s *Service) SaveArtistRules(text, stamp string) error {
 		_, err := readArtistRules(text)
 		return err
 	}
-	return s.saveSection(settings.SaveArtistSection, check, text, stamp)
+	return s.saveSection(settings.ArtistsKey, check, text, stamp)
 }
 
 // readArtistRules reads the rules; ErrRules when they cannot be used.

@@ -47,7 +47,9 @@ var allowed = map[string][]string{
 	"internal/services/health": {"internal/repos", "internal/files"},
 
 	// It counts through functions cmd/kontor hands in and uses no other service.
-	"internal/services/menu":    {"internal/repos"},
+	"internal/services/menu": {"internal/repos"},
+	// It changes the settings; rules and restart come from cmd/kontor.
+	"internal/services/setup":   {"internal/crypto"},
 	"internal/services/auth":    {"internal/repos", "internal/drivers/oidc"},
 	"internal/services/library": {"internal/services/change", "internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/match", "internal/paths", "internal/plan"},
 
@@ -217,6 +219,9 @@ func TestBreach(t *testing.T) {
 	}
 }
 
+// anew runs Kontor itself again, which is to have its secrets.
+const anew = "cmd/kontor/again.go"
+
 // starters may start a program: program keeps the secrets of the environment
 // back, plugin has a sandbox, testkit is for tests.
 var starters = []string{"internal/drivers/program", "internal/drivers/plugin", "internal/testkit"}
@@ -234,6 +239,9 @@ func TestProgramsGetNoSecrets(t *testing.T) {
 			block, err := filepath.Rel(root, filepath.Dir(path))
 			if err != nil || slices.Contains(starters, filepath.ToSlash(block)) {
 				return err
+			}
+			if file, _ := filepath.Rel(root, path); filepath.ToSlash(file) == anew {
+				return nil
 			}
 			text, err := os.ReadFile(path)
 			for _, way := range waysToStart {

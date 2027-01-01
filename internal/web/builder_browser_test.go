@@ -19,8 +19,8 @@ import (
 
 const (
 	// builderPath answers the builder, builderForm takes its form.
-	builderPath = "/wartung/regeln/bausteine"
-	builderForm = "/wartung/regeln"
+	builderPath = "/einstellungen/pfade/bausteine"
+	builderForm = "/einstellungen/pfade"
 	// slowAnswer leaves time to act before the builder is answered.
 	slowAnswer = 2 * time.Second
 

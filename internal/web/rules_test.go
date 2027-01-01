@@ -32,14 +32,14 @@ func TestTryRules(t *testing.T) {
 	}
 	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
 
-	if _, body := get(t, server, "/wartung/regeln", "de"); !strings.Contains(body, "path: $albumartist/[$year] $album/$title") {
+	if _, body := get(t, server, "/einstellungen/pfade", "de"); !strings.Contains(body, "path: $albumartist/[$year] $album/$title") {
 		t.Error("the rules in use are missing:", body)
 	} else {
 		inOrder(t, body, ">Fog</a></h2>", "Heute", "Ann/[2001] Fog", "Mit diesen Regeln", "bleibt", `<details class="fold"><summary>Abschnitt als Text`, "<textarea")
 	}
 	try := func(text string) string {
 		t.Helper()
-		code, body := send(t, server.URL, tokens[server], "/wartung/regeln", "", url.Values{"regeln": {text}})
+		code, body := send(t, server.URL, tokens[server], "/einstellungen/pfade", "", url.Values{"regeln": {text}})
 		if code != http.StatusOK {
 			t.Fatal(code, body)
 		}
@@ -68,7 +68,7 @@ func TestRuleExamples(t *testing.T) {
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t)))
 	const text = "paths:\n  rules:\n    - when: {comp: '1'}\n      path: Sampler/$album/$title\n" +
 		"    - when: {comp: '1'}\n      path: b/$title\n    - path: $albumartist/$album/$title\n"
-	_, body := send(t, server.URL, tokens[server], "/wartung/regeln", "", url.Values{"regeln": {text}})
+	_, body := send(t, server.URL, tokens[server], "/einstellungen/pfade", "", url.Values{"regeln": {text}})
 	inOrder(t, body,
 		"Album", "erfunden", "Nordlicht/Salzwiesen/Ebbe.flac", "Nr. 3 · ohne Bedingung",
 		"Single oder EP", "Mehrere Discs", "Sampler", "Sampler/Küstenfunk/Ebbe.flac", "Nr. 1 · <code>comp: 1</code>", "Soundtrack",
@@ -82,43 +82,45 @@ func TestSaveRules(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "kontor.yaml")
 	const inUse = "paths:\n  # mine\n  rules:\n    - path: $albumartist/[$year] $album/$title\n"
-	if err := os.WriteFile(path, []byte("inbox: /in\n"+inUse+"\nlyrics: true\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(folderLines+inUse+"\nlyrics: true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t))
-	lib.UseConfig(dir)
+	useSetup(t, d, lib, dir)
 	server := serve(t, d, lib)
 
-	_, body := get(t, server, "/wartung/regeln", "de")
+	_, body := get(t, server, "/einstellungen/pfade", "de")
 	stamp := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`).FindStringSubmatch(body)
-	if len(stamp) != 2 || !strings.Contains(body, "# mine") || strings.Contains(body, "Sie gelten ab dem nächsten Start") {
+	if len(stamp) != 2 || !strings.Contains(body, "# mine") || strings.Contains(body, "Diese Regeln sind noch nicht in Kraft") {
 		t.Fatal(body)
 	}
 	const other = "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"
 	form := url.Values{"regeln": {other}, "stand": {stamp[1]}}
-	if _, body := send(t, server.URL, tokens[server], "/wartung/regeln", "", form); !strings.Contains(body, "In kontor.yaml speichern") {
+	if _, body := send(t, server.URL, tokens[server], "/einstellungen/pfade", "", form); !strings.Contains(body, ">Vormerken</button>") {
 		t.Error("tried rules cannot be saved:", body)
 	}
 	fileHolds(t, path, inUse) // trying writes nothing
 	save := func(text string) (int, string) {
-		return send(t, server.URL, tokens[server], "/wartung/regeln-speichern", "", url.Values{"regeln": {text}, "probiert": {text}, "stand": {stamp[1]}})
+		return send(t, server.URL, tokens[server], "/einstellungen/pfade-speichern", "", url.Values{"regeln": {text}, "probiert": {text}, "stand": {stamp[1]}})
 	}
 	if _, body := save("rules: [{path: a/$nonsense}]"); !strings.Contains(body, "So gehen die Regeln nicht") {
 		t.Error("wrong rules:", body)
 	}
-	if code, body := save(other); code != http.StatusOK || !strings.Contains(body, "Sie gelten ab dem nächsten Start") {
+	if code, body := save(other); code != http.StatusOK || !strings.Contains(body, "Diese Regeln sind noch nicht in Kraft") {
 		t.Error("no word of the restart:", code, body)
 	}
-	if data, err := os.ReadFile(path); err != nil || string(data) != "inbox: /in\n"+other+"\nlyrics: true\n" {
+	fileHolds(t, path, inUse) // kept for saving, no more
+	saveDraft(t, server)
+	if data, err := os.ReadFile(path); err != nil || string(data) != folderLines+other+"\nlyrics: true\n" {
 		t.Errorf("%q %v", data, err)
 	}
 	if _, body := save(inUse); !strings.Contains(body, "Nicht gespeichert") {
 		t.Error("an old form was saved:", body)
 	}
-	if err := os.WriteFile(path, []byte("\"paths\":\n  max_name: 90\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(folderLines+"\"paths\":\n  max_name: 90\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, body := get(t, server, "/wartung/regeln", "de"); !strings.Contains(body, "nicht lesen: Eine Einstellung") {
+	if _, body := get(t, server, "/einstellungen/pfade", "de"); !strings.Contains(body, "nicht lesen: Eine Einstellung") {
 		t.Error("the rules in use pass for those of the file:", body)
 	}
 }
@@ -130,13 +132,13 @@ func TestSaveWhatShows(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "kontor.yaml")
 	const inUse = "paths:\n  rules:\n    - path: $albumartist/[$year] $album/$title\n"
-	if err := os.WriteFile(path, []byte(inUse), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(folderLines+inUse), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	lib := library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t))
-	lib.UseConfig(dir)
+	useSetup(t, d, lib, dir)
 	server := serve(t, d, lib)
-	_, body := get(t, server, "/wartung/regeln", "de")
+	_, body := get(t, server, "/einstellungen/pfade", "de")
 	stamp := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`).FindStringSubmatch(body)
 	if len(stamp) != 2 {
 		t.Fatal(body)
@@ -144,8 +146,8 @@ func TestSaveWhatShows(t *testing.T) {
 
 	const tried = "paths:\n  rules:\n    - path: $albumartist/$album/$title"
 	const typed = "paths:\n  rules:\n    - path: $albumartist/$year/$album/$title"
-	_, body = send(t, server.URL, tokens[server], "/wartung/regeln", "", url.Values{"regeln": {tried}, "stand": {stamp[1]}})
-	inOrder(t, body, `name="probiert" hidden>`, `form="rules-form" formaction="/wartung/regeln-speichern#ergebnis"`, `id="rules-form"`, `name="regeln"`)
+	_, body = send(t, server.URL, tokens[server], "/einstellungen/pfade", "", url.Values{"regeln": {tried}, "stand": {stamp[1]}})
+	inOrder(t, body, `name="probiert" hidden>`, `form="rules-form" formaction="/einstellungen/pfade-speichern#ergebnis"`, `id="rules-form"`, `name="regeln"`)
 	if n := strings.Count(body, "btn-accent"); n != 1 {
 		t.Errorf("%d yellow buttons, want 1", n)
 	}
@@ -154,11 +156,12 @@ func TestSaveWhatShows(t *testing.T) {
 	}
 
 	save := url.Values{"regeln": {strings.ReplaceAll(typed, "\n", "\r\n")}, "probiert": {tried}, "stand": {stamp[1]}}
-	_, body = send(t, server.URL, tokens[server], "/wartung/regeln-speichern", "", save)
+	_, body = send(t, server.URL, tokens[server], "/einstellungen/pfade-speichern", "", save)
 	inOrder(t, body, `id="ergebnis"`, "seit dem Ausprobieren geändert", "Diese Regeln", `name="probiert" hidden>`+"\n"+typed)
 	fileHolds(t, path, inUse)
 	save.Set("probiert", typed)
-	send(t, server.URL, tokens[server], "/wartung/regeln-speichern", "", save)
+	send(t, server.URL, tokens[server], "/einstellungen/pfade-speichern", "", save)
+	saveDraft(t, server)
 	fileHolds(t, path, "$year/$album")
 }
 
@@ -199,16 +202,16 @@ func TestSpeedRules(t *testing.T) {
 	server := serve(t, d, lib)
 
 	// The page is not held up by the example, which comes once it is there.
-	within(t, "the rules, first opened", pageBudget, func() { get(t, server, "/wartung/regeln", "de") })
+	within(t, "the rules, first opened", pageBudget, func() { get(t, server, "/einstellungen/pfade", "de") })
 	until(t, func() bool {
-		_, body := get(t, server, "/wartung/regeln", "de")
+		_, body := get(t, server, "/einstellungen/pfade", "de")
 		return strings.Contains(body, `<h2><a href="/album/`)
 	})
-	timed(t, server, "/wartung/regeln")
+	timed(t, server, "/einstellungen/pfade")
 	form := url.Values{"regeln": {"rules: [{path: '$albumartist/$year $album%aunique{}/$title'}]"}}
 
 	within(t, "trying rules", time.Second, func() {
-		if code, body := send(t, server.URL, tokens[server], "/wartung/regeln", "", form); code != http.StatusOK || !strings.Contains(body, "Diese Regeln: 0 von") {
+		if code, body := send(t, server.URL, tokens[server], "/einstellungen/pfade", "", form); code != http.StatusOK || !strings.Contains(body, "Diese Regeln: 0 von") {
 			t.Error(code, body[:min(len(body), 2000)])
 		}
 	})

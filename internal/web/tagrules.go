@@ -10,8 +10,8 @@ import (
 // The page of the tag rules (S-05): try them, then write them into
 // kontor.yaml. It changes no file of music.
 const (
-	tagRulesPath = "/wartung/tagregeln"
-	tagRulesSave = "/wartung/tagregeln-speichern"
+	tagRulesPath = "/einstellungen/tagregeln"
+	tagRulesSave = "/einstellungen/tagregeln-speichern"
 	// genresRun previews the genre rules over the library.
 	genresRun = "/wartung/genres"
 )

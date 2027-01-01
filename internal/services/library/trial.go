@@ -7,7 +7,6 @@ import (
 	"path"
 	"reflect"
 	"slices"
-	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/paths"
@@ -58,9 +57,15 @@ type RuleText struct {
 	Unread bool
 }
 
-// UseConfig lets the owner save rules in the kontor.yaml of this folder. Call
-// it before use.
-func (s *Service) UseConfig(dir string) { s.config = dir }
+// RuleStore keeps the sections of rules, as services/setup does in the draft of
+// the settings. They take effect once that is saved.
+type RuleStore interface {
+	Section(key string) (settings.Section, error)
+	StageSection(key, text, stamp string) error
+}
+
+// UseConfig lets the owner save rules. Call it before use.
+func (s *Service) UseConfig(store RuleStore) { s.config = store }
 
 // RulesText returns the path rules of kontor.yaml, or those in use when its
 // part cannot be read.
@@ -68,7 +73,7 @@ func (s *Service) RulesText() (RuleText, error) {
 	used := s.rules.Settings()
 	return s.ruleText(ruleSection{
 		used:   used.Text,
-		read:   settings.ReadSection,
+		key:    settings.PathsKey,
 		waits:  func(section settings.Section) bool { return !reflect.DeepEqual(section.Paths, used) },
 		unread: "the path rules cannot be saved",
 	})
@@ -76,8 +81,8 @@ func (s *Service) RulesText() (RuleText, error) {
 
 // ruleSection tells how one section of rules in kontor.yaml is shown.
 type ruleSection struct {
-	used   func() (string, error) // the rules in use
-	read   func(dir string) (settings.Section, error)
+	used   func() (string, error)      // the rules in use
+	key    string                      // of the section
 	waits  func(settings.Section) bool // the file has other rules than those in use
 	unread string                      // logged when the section cannot be read
 }
@@ -86,10 +91,10 @@ type ruleSection struct {
 // cannot be read or has none.
 func (s *Service) ruleText(of ruleSection) (RuleText, error) {
 	text, err := of.used()
-	if err != nil || s.config == "" {
+	if err != nil || s.config == nil {
 		return RuleText{Text: text}, err
 	}
-	section, err := of.read(s.config)
+	section, err := s.config.Section(of.key)
 	if err != nil {
 		slog.Warn(of.unread, "err", err)
 		return RuleText{Text: text, Unread: true}, nil
@@ -97,26 +102,26 @@ func (s *Service) ruleText(of ruleSection) (RuleText, error) {
 	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: of.waits(section)}, nil
 }
 
-// SaveRules writes rules that work into kontor.yaml, for the next start; its
-// other settings and the version before stay. No album moves.
+// SaveRules stages rules that work; they take effect with the next start. No
+// album moves.
 func (s *Service) SaveRules(text, stamp string) error {
 	check := func() error {
 		_, err := s.Try(text)
 		return err
 	}
-	return s.saveSection(settings.SaveSection, check, text, stamp)
+	return s.saveSection(settings.PathsKey, check, text, stamp)
 }
 
-// saveSection puts text into kontor.yaml with save, if check finds that its
-// rules work.
-func (s *Service) saveSection(save func(dir, text, stamp string, now time.Time) error, check func() error, text, stamp string) error {
-	if s.config == "" || stamp == "" {
+// saveSection puts text into the section of key, if check finds that its rules
+// work.
+func (s *Service) saveSection(key string, check func() error, text, stamp string) error {
+	if s.config == nil || stamp == "" {
 		return ErrNoSave
 	}
 	if err := check(); err != nil {
 		return err
 	}
-	err := save(s.config, text, stamp, time.Now())
+	err := s.config.StageSection(key, text, stamp)
 	if errors.Is(err, settings.ErrSection) {
 		return errors.Join(ErrRules, err)
 	}

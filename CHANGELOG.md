@@ -8,6 +8,8 @@ Text ihres Releases auf Gitea und GitHub.
 ### English
 
 #### New
+- Settings: the gear in the header leads to everything `kontor.yaml` holds and to the keys of other services. Changes are collected and saved together; Kontor then restarts by itself, and goes back to the old settings should it not start with the new ones.
+- Path rules can be put together from blocks, one line per folder, with a preview beside them; those of audiobooks too. The text stays for everything else.
 - “Maintenance” starts the first step right in the list (cover, lyrics, ending, comparing, tags), and that page leads on to the next album.
 - The history can be searched by album, book, artist or folder, and filtered by kind and state.
 - Right after storing, the inbox row of an album offers “Undo”.
@@ -68,6 +70,8 @@ Text ihres Releases auf Gitea und GitHub.
 ### Deutsch
 
 #### Neu
+- Einstellungen: Das Zahnrad im Kopf führt zu allem, was in `kontor.yaml` steht, und zu den Schlüsseln anderer Dienste. Änderungen werden gesammelt und zusammen gespeichert; Kontor startet dann selbst neu und nimmt die alten Einstellungen zurück, falls es mit den neuen nicht startet.
+- Pfadregeln lassen sich aus Bausteinen zusammensetzen, eine Zeile je Ordner, mit Vorschau daneben; auch die der Hörbücher. Der Text bleibt für alles andere.
 - „Wartung“ tut den ersten Schritt gleich in der Liste (Cover, Liedtexte, Endung, Abgleich, Tags), und die Seite führt zum nächsten Album.
 - Der Verlauf lässt sich nach Album, Buch, Künstler oder Ordner durchsuchen und nach Art und Zustand filtern.
 - Gleich nach dem Einlagern bietet die Zeile im Eingang „Rückgängig“ an.

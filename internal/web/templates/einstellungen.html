@@ -1,0 +1,30 @@
+{{define "page"}}{{$l := .Lang}}{{$topic := .Topic}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "setup.title"}}</h1>
+<p class="sub">{{t $l (print "setup.t." .Topic ".sub")}}</p></div></div>
+{{template "setup-open" .}}{{with .Data}}
+{{if .Why}}<div class="callout callout-warn stack"><p><strong>{{t $l "setup.back"}}</strong> {{t $l "setup.back.why"}}</p>{{template "flaw" (list $l .Why)}}<form method="post" action="/einstellungen/gelesen"><button class="btn btn-outline btn-sm">{{t $l "setup.back.ok"}}</button></form></div>{{end}}
+{{if .Wrong}}<div class="callout callout-danger stack" role="alert" id="ergebnis"><p><strong>{{t $l "setup.wrong"}}</strong></p>{{template "flaw" (list $l .Wrong)}}</div>{{end}}
+{{if .Trouble}}<p class="callout callout-danger" role="alert" id="ergebnis">{{t $l .Trouble}}</p>{{end}}
+
+{{if or .Fields .Shelves}}<form class="stack" method="post" action="/einstellungen/{{$topic}}#ergebnis">
+{{range .Fields}}{{template "setup-field" (list $l .)}}{{end}}
+{{range .Shelves}}<h2 class="h-label">{{.Name}}</h2>{{range .Fields}}{{template "setup-field" (list $l .)}}{{end}}
+<p class="btn-row"><a class="btn btn-outline btn-sm" href="/einstellungen/buchregeln?nummer={{.Number}}">{{t $l "setup.books.rules"}}</a><button class="btn btn-quiet btn-sm" form="weg-{{.Number}}">{{t $l "setup.books.remove" .Name}}</button></p>{{end}}
+<div class="btn-row"><button class="btn btn-accent">{{t $l "setup.stage"}}</button><span class="sub">{{t $l "setup.stage.hint"}}</span></div>
+</form>{{end}}
+{{range .Shelves}}<form id="weg-{{.Number}}" method="post" action="/einstellungen/bibliothek-entfernen"><input type="hidden" name="nummer" value="{{.Number}}"><input type="hidden" name="name" value="{{.Name}}"></form>{{end}}
+
+{{if eq $topic "hoerbuecher"}}<form class="stack" method="post" action="/einstellungen/bibliothek#ergebnis"><h2 class="h-label">{{t $l "setup.books.new"}}</h2>
+<div class="field"><label for="neu-name">{{t $l "setup.f.libraries.name"}}</label><input class="input" id="neu-name" name="name" aria-describedby="neu-name-h" value="{{index .New "name"}}" maxlength="200" autocomplete="off" required><span class="field-hint" id="neu-name-h">{{t $l "setup.f.libraries.name.hint"}}</span></div>
+<div class="field"><label for="neu-library">{{t $l "setup.f.libraries.library"}}</label><input class="input" id="neu-library" name="library" aria-describedby="neu-library-h" value="{{index .New "library"}}" placeholder="/…" maxlength="2000" autocomplete="off" required><span class="field-hint" id="neu-library-h">{{t $l "setup.f.libraries.library.hint"}}</span></div>
+<div class="field"><label for="neu-trash">{{t $l "setup.f.libraries.trash"}}</label><input class="input" id="neu-trash" name="trash" aria-describedby="neu-trash-h" value="{{index .New "trash"}}" placeholder="/…" maxlength="2000" autocomplete="off" required><span class="field-hint" id="neu-trash-h">{{t $l "setup.f.libraries.trash.hint"}}</span></div>
+<div class="btn-row"><button class="btn btn-outline">{{t $l "setup.books.add"}}</button></div></form>{{end}}
+
+{{if .Keys}}<section class="stack" id="schluessel"><h2 class="h-label">{{t $l "setup.keys"}}</h2><p class="sub">{{t $l "setup.keys.sub"}}</p>
+{{if not .CanKeep}}<p class="callout callout-warn">{{t $l "setup.key.nokey"}}</p>{{end}}
+{{$can := .CanKeep}}{{range .Keys}}<form class="field" method="post" action="/einstellungen/schluessel#schluessel"><input type="hidden" name="name" value="{{.Name}}">
+<span class="field-label" id="k-{{.Name}}">{{t $l (print "setup.key." .Name)}} {{if .Pending}}<span class="pill" data-state="run">{{t $l (print "setup.key.pending." .Pending)}}</span>{{else}}<span class="pill" data-state="{{if eq .From "lost"}}failed{{else if eq .From "none"}}off{{else}}ok{{end}}">{{t $l (print "setup.key.from." .From)}}</span>{{end}}</span>
+{{if eq .From "env"}}<span class="field-hint">{{t $l "setup.key.env" .Name}}</span>{{else}}<div class="btn-row"><input class="input" type="password" name="wert" maxlength="4000" autocomplete="new-password" aria-labelledby="k-{{.Name}}"{{if not $can}} disabled{{end}}><button class="btn btn-outline"{{if not $can}} disabled{{end}}>{{t $l "setup.stage"}}</button>{{if or (eq .From "store") (eq .From "lost") .Pending}}<button class="btn btn-quiet" name="weg" value="1">{{t $l "setup.key.remove"}}</button>{{end}}</div><span class="field-hint">{{t $l (print "setup.key." .Name ".hint")}}</span>{{end}}</form>{{end}}</section>{{end}}
+{{if eq $topic "anmeldung"}}<p><a class="btn btn-outline" href="/zugang">{{t $l "setup.tokens"}}</a></p>{{end}}
+{{end}}{{template "setup-close"}}
+{{end}}

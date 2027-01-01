@@ -43,7 +43,7 @@ func (s *Service) UseTags(used settings.Tags) { s.tags = used }
 func (s *Service) TagRulesText() (RuleText, error) {
 	return s.ruleText(ruleSection{
 		used:   s.tags.Text,
-		read:   settings.ReadTagSection,
+		key:    settings.TagsKey,
 		waits:  func(section settings.Section) bool { return !sameTagRules(section.Tags, s.tags) },
 		unread: "the tag rules cannot be saved",
 	})
@@ -62,7 +62,7 @@ func (s *Service) SaveTagRules(text, stamp string) error {
 		_, err := readTagRules(text)
 		return err
 	}
-	return s.saveSection(settings.SaveTagSection, check, text, stamp)
+	return s.saveSection(settings.TagsKey, check, text, stamp)
 }
 
 // readTagRules reads tag rules; ErrRules when they cannot be used.

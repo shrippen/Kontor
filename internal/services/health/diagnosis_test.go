@@ -145,7 +145,7 @@ func secretWorld(t *testing.T) *Service {
 	broke := job
 	broke.State = JobFailed
 
-	service.UseDiagnosis(Diagnosis{Version: "1.2.3", Settings: set, Env: map[string]bool{"KONTOR_LASTFM_KEY": true},
+	service.UseDiagnosis(Diagnosis{Version: "1.2.3", Settings: set, Env: map[string]bool{"KONTOR_LASTFM_KEY": true}, Keys: map[string]string{"KONTOR_DISCOGS_TOKEN": "store"},
 		Machine: func() (Machine, bool) {
 			return Machine{Container: machine.Container, Programs: append(machine.Programs, []Program{
 				{Name: "ffmpeg", State: ProgramPresent, Says: "ffmpeg version 6.1.1 built by " + secret},

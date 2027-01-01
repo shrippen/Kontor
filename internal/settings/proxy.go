@@ -44,3 +44,11 @@ func (s Settings) Proxies() []netip.Prefix {
 	}
 	return out
 }
+
+// String writes the entry as in kontor.yaml, one address without a length.
+func (p Proxy) String() string {
+	if p.network.IsSingleIP() {
+		return p.network.Addr().String()
+	}
+	return p.network.String()
+}

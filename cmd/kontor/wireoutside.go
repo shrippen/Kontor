@@ -5,7 +5,6 @@ package main
 import (
 	"database/sql"
 	"log/slog"
-	"os"
 	"slices"
 
 	"kontor/internal/drivers/acoustid"
@@ -27,6 +26,7 @@ import (
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/library"
 	"kontor/internal/services/prepare"
+	"kontor/internal/services/setup"
 	"kontor/internal/services/volumes"
 	"kontor/internal/services/watch"
 	"kontor/internal/settings"
@@ -98,9 +98,9 @@ func (a *app) noteBuiltIn() {
 func wireArtists(b *base, in *inbox.Service) (*fetch.Service, *watch.Service) {
 	set, outside := b.set, b.outside
 	supply := newFetch(b)
-	artists := newWatch(b.db, b.mb, in, supply, outside)
+	artists := newWatch(b.db, b.mb, in, supply, b.keys, outside)
 	// An address without a login is shown on health, not left out.
-	switch client := newNavidrome(set); {
+	switch client := newNavidrome(set, b.keys); {
 	case client != nil:
 		artists.UseFavourites(client)
 		outside.use(model.ServiceNavidrome, set.Navidrome)
@@ -111,7 +111,7 @@ func wireArtists(b *base, in *inbox.Service) (*fetch.Service, *watch.Service) {
 }
 
 // newAuth wires the sign-in; it asks the provider nothing yet.
-func newAuth(d *sql.DB, set settings.OIDC) *auth.Service {
+func newAuth(d *sql.DB, set settings.OIDC, keys *setup.Ring) *auth.Service {
 	out := auth.New(repos.NewAuth(d))
 	if !set.On() {
 		return out
@@ -119,14 +119,14 @@ func newAuth(d *sql.DB, set settings.OIDC) *auth.Service {
 	if len(set.Allowed) == 0 {
 		slog.Warn("oidc.allowed is empty: nobody may sign in at the provider")
 	}
-	out.UseProvider(oidc.New(oidc.Config{Issuer: set.Issuer, ClientID: set.ClientID, Secret: os.Getenv(oidcSecretEnv), Return: set.Return()}), set.Allowed)
+	out.UseProvider(oidc.New(oidc.Config{Issuer: set.Issuer, ClientID: set.ClientID, Secret: keys.Get(oidcSecretEnv), Return: set.Return()}), set.Allowed)
 	return out
 }
 
 // newAcoustID is the one client of AcoustID, so all share its limit; nil
 // without both keys.
-func newAcoustID() *acoustid.Client {
-	key, user := os.Getenv(acoustidKeyEnv), os.Getenv(acoustidUserEnv)
+func newAcoustID(keys *setup.Ring) *acoustid.Client {
+	key, user := keys.Get(acoustidKeyEnv), keys.Get(acoustidUserEnv)
 	if key == "" || user == "" {
 		return nil // see noteKeys
 	}
@@ -136,13 +136,13 @@ func newAcoustID() *acoustid.Client {
 // noteKeys tells what imports go without for lack of a key. Only the server
 // says it: ahead of the answer of a command it is noise.
 func (a *app) noteKeys() {
-	if a.set.Genres && os.Getenv(lastfmKeyEnv) == "" {
+	if a.set.Genres && a.keys.Get(lastfmKeyEnv) == "" {
 		slog.Info("importing without genres: " + lastfmKeyEnv + " is not set")
 	}
-	if a.set.Concerts != nil && os.Getenv(ticketmasterKeyEnv) == "" {
+	if a.set.Concerts != nil && a.keys.Get(ticketmasterKeyEnv) == "" {
 		slog.Info("concerts from MusicBrainz alone: " + ticketmasterKeyEnv + " is not set")
 	}
-	keys := os.Getenv(acoustidKeyEnv) != "" && os.Getenv(acoustidUserEnv) != ""
+	keys := a.keys.Get(acoustidKeyEnv) != "" && a.keys.Get(acoustidUserEnv) != ""
 	if a.set.Fingerprint && !keys {
 		slog.Info("searching without fingerprints: " + acoustidKeyEnv + " and " + acoustidUserEnv + " are not both set")
 	}
@@ -171,7 +171,7 @@ func (a *app) wireDiscover(b *base) {
 		}
 	}
 	// The concerts weigh by the plays too, also without suggestions.
-	if client := newNavidrome(a.set); client != nil && (a.set.Discover || a.set.Concerts != nil) {
+	if client := newNavidrome(a.set, b.keys); client != nil && (a.set.Discover || a.set.Concerts != nil) {
 		parts.Player = client
 	}
 	a.finds = discover.New(parts)
@@ -192,7 +192,7 @@ func (a *app) wireConcerts(b *base) {
 	a.concertAsks = jobs.New()
 	parts := concerts.Parts{Store: repos.NewConcerts(d), Watched: repos.NewWatched(d), Plays: repos.NewDiscover(d), ReadPlays: a.finds.ReadPlays,
 		Albums: repos.NewAlbums(d), MusicBrainz: mb, Where: a.set.Concerts, Queue: a.concertAsks}
-	if key := os.Getenv(ticketmasterKeyEnv); key != "" && a.set.Concerts != nil {
+	if key := b.keys.Get(ticketmasterKeyEnv); key != "" && a.set.Concerts != nil {
 		parts.Tickets = ticketmaster.New(nil, version, key)
 		a.outside.use(model.ServiceTicketmaster, "")
 	}
@@ -201,8 +201,8 @@ func (a *app) wireConcerts(b *base) {
 
 // newLastfm is the one client of Last.fm, so all share its limit; nil without
 // a key.
-func newLastfm() *lastfm.Client {
-	key := os.Getenv(lastfmKeyEnv)
+func newLastfm(keys *setup.Ring) *lastfm.Client {
+	key := keys.Get(lastfmKeyEnv)
 	if key == "" {
 		return nil // see noteKeys
 	}
@@ -225,9 +225,9 @@ func useGenres(prep *prepare.Planner, set settings.Settings, fm *lastfm.Client, 
 // newWatch watches artists and sends the messages, also about what the inbox
 // found. Its run (artists.Run) asks every artist once a day, also while
 // read-only: it changes no music.
-func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service, getter watch.Getter, outside *outsideServices) *watch.Service {
+func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service, getter watch.Getter, keys *setup.Ring, outside *outsideServices) *watch.Service {
 	var sender watch.Sender
-	if address := os.Getenv(notifyEnv); address != "" {
+	if address := keys.Get(notifyEnv); address != "" {
 		client, err := notify.New(address, nil)
 		if err != nil {
 			slog.Warn("no messages are sent", "variable", notifyEnv, "err", err)
@@ -246,8 +246,8 @@ func newWatch(d *sql.DB, mb *musicbrainz.Client, in *inbox.Service, getter watch
 
 // newRefresh tells Navidrome about changes (A-07), or is nil: no address,
 // no login, or read-only, where nothing changes.
-func newRefresh(set settings.Settings) *library.Refresh {
-	client := newNavidrome(set)
+func newRefresh(set settings.Settings, keys *setup.Ring) *library.Refresh {
+	client := newNavidrome(set, keys)
 	if set.ReadOnly || client == nil {
 		return nil
 	}
@@ -255,8 +255,8 @@ func newRefresh(set settings.Settings) *library.Refresh {
 }
 
 // newNavidrome is nil without an address or a login.
-func newNavidrome(set settings.Settings) *navidrome.Client {
-	user, password := os.Getenv(navidromeUserEnv), os.Getenv(navidromePasswordEnv)
+func newNavidrome(set settings.Settings, keys *setup.Ring) *navidrome.Client {
+	user, password := keys.Get(navidromeUserEnv), keys.Get(navidromePasswordEnv)
 	if set.Navidrome == "" || user == "" || password == "" {
 		return nil
 	}
