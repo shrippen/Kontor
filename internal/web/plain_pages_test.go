@@ -233,6 +233,7 @@ func ruleErrors(t *testing.T) []saidAs {
 		{declared(t, "paths", "{ is not closed"), "Klammer"},
 		{declared(t, "paths", "%%%s needs {…}", "if"), "%if hat"},
 		{declared(t, "paths", "a folder without a name"), "braucht einen Namen"},
+		{paths.ErrMerge, "Baukasten"},
 		{declared(t, "paths", "%w %d: the last rule, and only the last, has no \\\"when\\\"", paths.ErrRule, 2), "letzte Regel"},
 		{declared(t, "paths", "%w: paths.rules is empty, see kontor.example.yaml", paths.ErrRule), "leer"},
 		{declared(t, "plan", "genre rules: empty name in drop"), "Genre-Regeln"},

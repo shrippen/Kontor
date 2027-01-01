@@ -10,7 +10,7 @@ Without scripts only that textarea shows.
 {{with .Unread}}<div class="callout callout-warn" data-live="unread" role="alert"><p>{{t $l "builder.unread"}}</p>{{template "flaw" (list $l .)}}</div>{{else}}
 <div class="pb-grid">
   <div class="pb-rules stack">
-    <div data-live="wrong">{{with .Wrong}}<div class="callout callout-warn" role="alert"><p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .)}}</div>{{end}}</div>
+    <div data-live="wrong">{{with .Kept}}<div class="callout callout-warn" role="alert">{{template "flaw" (list $l .)}}</div>{{end}}{{with .Wrong}}<div class="callout callout-warn" role="alert"><p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .)}}</div>{{end}}</div>
     {{range $i, $rule := .Rules}}{{template "pb-rule" (dict "v" $v "i" $i "rule" $rule "last" (eq (add $i 1) (len $v.Rules)))}}{{end}}
     <div class="btn-row"><button type="button" class="btn btn-outline" data-act="rule-add" data-key="rule-add">{{t $l "builder.rule.add"}}</button></div>
   </div>
