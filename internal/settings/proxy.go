@@ -12,7 +12,7 @@ import (
 type Proxy struct{ network netip.Prefix }
 
 // errProxy says what an entry of trusted_proxies has to be.
-var errProxy = errors.New("trusted_proxies: need an address or a network such as 172.18.0.5 or 172.18.0.0/16")
+var errProxy = fault(faultProxy, errors.New("trusted_proxies: need an address or a network such as 172.18.0.5 or 172.18.0.0/16"), "trusted_proxies")
 
 // UnmarshalText reads one entry. It refuses a network of every address, as
 // then anyone could name any sender.
@@ -30,7 +30,7 @@ func (p *Proxy) UnmarshalText(text []byte) error {
 		return fmt.Errorf("%w, got %q", errProxy, string(text))
 	}
 	if network.Bits() == 0 {
-		return fmt.Errorf("trusted_proxies: %q would trust every address; name only your proxy", entry)
+		return fault(faultProxyAll, fmt.Errorf("trusted_proxies: %q would trust every address; name only your proxy", entry), "trusted_proxies")
 	}
 	p.network = network.Masked()
 	return nil

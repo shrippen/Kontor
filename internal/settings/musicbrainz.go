@@ -21,9 +21,9 @@ const (
 
 // The errors name no address: it may hold a password.
 var (
-	errMusicBrainzURL = errors.New("musicbrainz: url: need an address such as " + publicMusicBrainz + ", without user, password or query")
-	errWholePace      = errors.New("musicbrainz: per_second: need a whole number")
-	errPublicPace     = errors.New("musicbrainz: per_second: musicbrainz.org allows 1; more only for a mirror of your own")
+	errMusicBrainzURL = fault(faultMirrorURL, errors.New("musicbrainz: url: need an address such as "+publicMusicBrainz+", without user, password or query"), "musicbrainz.url")
+	errWholePace      = fault(faultPace, errors.New("musicbrainz: per_second: need a whole number"), "musicbrainz.per_second")
+	errPublicPace     = fault(faultPublicPace, errors.New("musicbrainz: per_second: musicbrainz.org allows 1; more only for a mirror of your own"), "musicbrainz.per_second")
 )
 
 // MusicBrainz is the web service asked for releases.
@@ -59,7 +59,7 @@ func (m MusicBrainz) check() error {
 		return errMusicBrainzURL
 	}
 	if m.PerSecond < publicPace || m.PerSecond > maxPace {
-		return fmt.Errorf("musicbrainz: per_second: from %d to %d, got %d", publicPace, maxPace, m.PerSecond)
+		return fault(faultPace, fmt.Errorf("musicbrainz: per_second: from %d to %d, got %d", publicPace, maxPace, m.PerSecond), "musicbrainz.per_second")
 	}
 
 	// e.g. Beta.MusicBrainz.org.:443

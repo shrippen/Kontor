@@ -30,7 +30,7 @@ func (h *Hours) UnmarshalText(text []byte) error {
 		return err
 	}
 	if first == last {
-		return fmt.Errorf("need two different times, got %q", text)
+		return fault(faultHours, fmt.Errorf("need two different times, got %q", text), "check_hours")
 	}
 	*h = Hours{From: first, Till: last}
 	return nil
@@ -39,7 +39,7 @@ func (h *Hours) UnmarshalText(text []byte) error {
 func clock(text string) (time.Duration, error) {
 	at, err := time.Parse("15:04", strings.TrimSpace(text))
 	if err != nil {
-		return 0, fmt.Errorf("need hours such as 02:00-06:00, got %q", text)
+		return 0, fault(faultHours, fmt.Errorf("need hours such as 02:00-06:00, got %q", text), "check_hours")
 	}
 	return time.Duration(at.Hour())*time.Hour + time.Duration(at.Minute())*time.Minute, nil
 }

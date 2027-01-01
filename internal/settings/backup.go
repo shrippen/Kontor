@@ -24,7 +24,7 @@ func (s Settings) checkBackup(configDir string) error {
 		return nil
 	}
 	if !filepath.IsAbs(s.Backup) {
-		return fmt.Errorf("%s: need an absolute path, got %q", backupKey, s.Backup)
+		return fault(faultAbsolute, fmt.Errorf("%s: need an absolute path, got %q", backupKey, s.Backup), backupKey)
 	}
 	err := s.CheckBackup(configDir)
 	if errors.Is(err, errSlow) {
@@ -67,10 +67,10 @@ func (s Settings) apart(configDir string) error {
 			return err
 		}
 		if encloses(other, backup) || sameAbove(other, backup) {
-			return fmt.Errorf("%s lies in %s", backupKey, name)
+			return fault(faultInBackup, fmt.Errorf("%s lies in %s", backupKey, name), s.fieldsOf(backupKey, name)...)
 		}
 		if encloses(backup, other) || sameAbove(backup, other) {
-			return fmt.Errorf("%s lies in %s", name, backupKey)
+			return fault(faultInBackup, fmt.Errorf("%s lies in %s", name, backupKey), s.fieldsOf(name, backupKey)...)
 		}
 	}
 	return nil
@@ -81,7 +81,7 @@ const diskWait = 5 * time.Second
 
 // errSlow means a disk did not answer in time. That is no reason not to start:
 // the page on health tells of it.
-var errSlow = errors.New("a disk does not answer")
+var errSlow = fault(faultSlow, errors.New("a disk does not answer"))
 
 // inTime gives a check of the disk so long, else it is errSlow.
 func inTime(wait time.Duration, check func() error) error {
@@ -102,14 +102,14 @@ func (s Settings) checkDatabaseCopy(configDir string) error {
 		return nil
 	}
 	if !filepath.IsAbs(s.DatabaseCopy) {
-		return fmt.Errorf("database_copy: need an absolute path, got %q", s.DatabaseCopy)
+		return fault(faultAbsolute, fmt.Errorf("database_copy: need an absolute path, got %q", s.DatabaseCopy), "database_copy")
 	}
 	if filepath.Clean(s.DatabaseCopy) == filepath.Join(configDir, "backups") {
-		return errors.New("database_copy is the folder of the first copy")
+		return fault(faultCopyFirst, errors.New("database_copy is the folder of the first copy"), "database_copy")
 	}
 	for name, path := range s.notForCopies() {
 		if encloses(filepath.Clean(path), filepath.Clean(s.DatabaseCopy)) {
-			return fmt.Errorf("database_copy lies in %s", name)
+			return fault(faultCopyIn, fmt.Errorf("database_copy lies in %s", name), s.fieldsOf("database_copy", name)...)
 		}
 	}
 	err := inTime(diskWait, s.CheckCopy)
@@ -157,7 +157,7 @@ func (s Settings) CheckCopy() error {
 			return err
 		}
 		if encloses(outer, inner) || sameAbove(outer, inner) {
-			return fmt.Errorf("database_copy lies in %s", name)
+			return fault(faultCopyIn, fmt.Errorf("database_copy lies in %s", name), s.fieldsOf("database_copy", name)...)
 		}
 	}
 	return nil

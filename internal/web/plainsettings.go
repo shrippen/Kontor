@@ -2,8 +2,10 @@ package web
 
 const folderKey = `inbox|library|trash|artist_images|libraries: [^\n]*?: (?:library|trash)`
 
-// settingWordings say what is wrong with kontor.yaml, on the pages of the
-// settings. Those of settings.checkFolders name two folders by their keys.
+// settingWordings say what is wrong with kontor.yaml where only the words are
+// left, as for settings taken back or on the page of health. An error at hand
+// tells its sentence itself (settings.Fault). Those of settings.checkFolders
+// name two folders by their keys.
 var settingWordings = []wording{
 	says("problem.set.broken", `kontor\.yaml does not work as it stands`),
 	says("problem.set.in.backup", `backup lies in |(?:inbox|library|trash|artist_images|libraries: [^\n]*?) lies in backup`),
