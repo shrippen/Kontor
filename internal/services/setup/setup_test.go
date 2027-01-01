@@ -283,6 +283,27 @@ func TestKeysRefused(t *testing.T) {
 	}
 }
 
+// Two windows that save at the same moment: one of them is told.
+func TestStageSectionAtOnce(t *testing.T) {
+	for range 200 {
+		b := newBench(t, plain+"artist_language:\n  default: script\n")
+		have, err := b.Section(settings.ArtistsKey)
+		b.must(err)
+
+		start, results := make(chan struct{}), make(chan error)
+		for _, value := range []string{"original", "en"} {
+			go func() {
+				<-start
+				results <- b.StageSection(settings.ArtistsKey, "artist_language:\n  default: "+value+"\n", have.Stamp)
+			}()
+		}
+		close(start)
+		if a, b := <-results, <-results; !errors.Is(errors.Join(a, b), ErrOutdated) {
+			t.Fatalf("an edit was lost without a word: %v, %v", a, b)
+		}
+	}
+}
+
 // The text of whole sections goes the same way, and only into its own.
 func TestStageSection(t *testing.T) {
 	b := newBench(t, plain+"artist_language:\n  default: script\n")

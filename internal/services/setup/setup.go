@@ -217,6 +217,11 @@ func same(a, b settings.Settings, key string) bool {
 func (s *Service) Section(key string) (settings.Section, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.section(key)
+}
+
+// section is Section; s.mu is held.
+func (s *Service) section(key string) (settings.Section, error) {
 	data, err := s.file()
 	if err != nil {
 		return settings.Section{}, err
@@ -231,7 +236,10 @@ func (s *Service) Section(key string) (settings.Section, error) {
 // StageSection takes the text of a whole section into the draft. stamp is that
 // of the Section the owner started from.
 func (s *Service) StageSection(key, text, stamp string) error {
-	have, err := s.Section(key)
+	// Compared and taken under one lock: two windows may save at once.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	have, err := s.section(key)
 	if err != nil {
 		return err
 	}
@@ -239,8 +247,6 @@ func (s *Service) StageSection(key, text, stamp string) error {
 		return ErrOutdated
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	data, err := s.file()
 	if err != nil {
 		return err
