@@ -23,7 +23,7 @@ const (
 	// A pattern may look at the whole name from each letter on, so its time
 	// grows with steps x length x length: these keep a path to a second or two.
 	maxWorking  = 512 // bytes of a name before the replacements
-	maxPatterns = 300 // steps of all patterns together, see stepsOf
+	maxPatterns = 300 // steps of all patterns together, see counter
 
 	maxReplace = 100  // replacements
 	maxFind    = 1000 // bytes of a pattern
@@ -78,31 +78,39 @@ func checkReplace(all []settings.Replacement) error {
 		if err != nil {
 			return fmt.Errorf("%w: replace: %w", ErrRule, err)
 		}
-		if steps += stepsOf(parsed, false); steps > maxPatterns {
+		if steps += new(counter).steps(parsed); steps > maxPatterns {
 			return fmt.Errorf("%w: replace: the patterns are too large", ErrRule)
 		}
 	}
 	return nil
 }
 
-// stepsOf is about how many steps of a pattern may be at work at once, with its
-// repetitions written out, as compiling does: "(ab){3}" -> 12 with one for the
-// bracket and one for the repetition. Text that is not repeated counts
-// nothing: no letter is the start of more than one try at it.
-func stepsOf(re *syntax.Regexp, repeated bool) int {
-	repeated = repeated || re.Op == syntax.OpRepeat || re.Op == syntax.OpStar || re.Op == syntax.OpPlus
-	steps := 1
-	if re.Op == syntax.OpLiteral {
-		steps = 0
-		if repeated {
-			steps = len(re.Rune)
+// counter counts about how many steps of a pattern may be at work at once, with
+// its repetitions written out, as compiling does: "(ab){3}" -> 12 with one for
+// the bracket and one for the repetition. Text counts from the first repetition
+// on, which starts it again and again: "abc.*" -> 2, ".*abc" -> 5. Before that
+// each try has one step only.
+type counter struct {
+	repeats bool // a repetition has begun
+}
+
+func (c *counter) steps(re *syntax.Regexp) int {
+	switch re.Op {
+	case syntax.OpStar, syntax.OpPlus, syntax.OpQuest, syntax.OpRepeat:
+		c.repeats = true
+	case syntax.OpLiteral:
+		if c.repeats {
+			return len(re.Rune)
 		}
+		return 0
 	}
+
+	all := 1
 	for _, sub := range re.Sub {
-		steps += stepsOf(sub, repeated)
+		all += c.steps(sub)
 	}
 	if re.Op == syntax.OpRepeat {
-		steps *= max(re.Min, re.Max, 1)
+		all *= max(re.Min, re.Max, 1)
 	}
-	return steps
+	return all
 }

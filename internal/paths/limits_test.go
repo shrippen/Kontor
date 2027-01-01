@@ -2,6 +2,7 @@ package paths
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -45,16 +46,17 @@ func TestRulesRefuseBig(t *testing.T) {
 	}
 
 	for name, set := range map[string]settings.Paths{
-		"repeated":   rulesWith(settings.Replacement{Find: "(" + strings.Repeat("abc", 100) + "){1000}"}),
-		"together":   rulesWith(half, half),
-		"slow":       rulesWith(settings.Replacement{Find: ".{0,990}.{0,990}.{0,990}Z|.", Put: "a"}),
-		"deep":       {Rules: []settings.PathRule{{Path: strings.Repeat("a/", 20) + "$title"}}},
-		"still slow": rulesWith(settings.Replacement{Find: ".{0,160}.{0,160}.{0,160}Z|.", Put: "a"}),
-		"in a star":  rulesWith(settings.Replacement{Find: "(" + inStar.String() + "x)*Z|."}),
-		"long":       rulesWith(settings.Replacement{Find: strings.Repeat("a", 1001)}),
-		"put":        rulesWith(settings.Replacement{Find: "a", Put: strings.Repeat("b", 256)}),
-		"many":       rulesWith(many...),
-		"path":       longPath,
+		"repeated":      rulesWith(settings.Replacement{Find: "(" + strings.Repeat("abc", 100) + "){1000}"}),
+		"together":      rulesWith(half, half),
+		"slow":          rulesWith(settings.Replacement{Find: ".{0,990}.{0,990}.{0,990}Z|.", Put: "a"}),
+		"deep":          {Rules: []settings.PathRule{{Path: strings.Repeat("a/", 20) + "$title"}}},
+		"still slow":    rulesWith(settings.Replacement{Find: ".{0,160}.{0,160}.{0,160}Z|.", Put: "a"}),
+		"in a star":     rulesWith(settings.Replacement{Find: "(" + inStar.String() + "x)*Z|."}),
+		"behind a star": rulesWith(settings.Replacement{Find: ".*" + strings.Repeat("a", 400) + "Z|."}),
+		"long":          rulesWith(settings.Replacement{Find: strings.Repeat("a", 1001)}),
+		"put":           rulesWith(settings.Replacement{Find: "a", Put: strings.Repeat("b", 256)}),
+		"many":          rulesWith(many...),
+		"path":          longPath,
 	} {
 		if _, err := New(set); !errors.Is(err, ErrRule) {
 			t.Errorf("%s: %v", name, err)
@@ -124,6 +126,24 @@ func TestCatalogueFieldOnce(t *testing.T) {
 	if got := among.like(strings.Fields(strings.Repeat("title album ", 300)), have, ""); len(got) != 2 {
 		t.Errorf("%d albums are alike", len(got))
 	}
+	for _, groups := range among.groups {
+		for id := range groups {
+			if len(id) > 20 {
+				t.Errorf("an album is kept under %d bytes", len(id))
+			}
+		}
+	}
+}
+
+// Words of a tag are no fields, even where a rule takes them for some.
+func TestCatalogueFieldsAlone(t *testing.T) {
+	among := NewCatalogue()
+	among.Add("a", model.Tags{"ALBUM": {"x"}})
+	var words []string
+	for i := range 1000 {
+		words = append(words, fmt.Sprint("word", i))
+	}
+	among.like(append(words, "album"), values{"album": "x"}, "")
 	for _, groups := range among.groups {
 		for id := range groups {
 			if len(id) > 20 {
