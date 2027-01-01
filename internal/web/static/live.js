@@ -95,8 +95,10 @@
   window.kontorLive.backoff = backoff; // for the search while typing (typing.js)
 })();
 
-// Whether something below root was typed, chosen or ticked.
+// Whether something below root was typed, chosen or ticked, or is on its way
+// into a field (data-unsaved).
 window.kontorLive.dirty = (root) =>
+  root.querySelector("[data-unsaved]") !== null ||
   [...root.querySelectorAll("input, textarea, select")].some((el) => {
     if (el.type === "hidden") return false;
     if (el.type === "checkbox" || el.type === "radio") return el.checked !== el.defaultChecked;
