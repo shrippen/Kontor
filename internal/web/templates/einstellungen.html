@@ -25,6 +25,6 @@
 {{$can := .CanKeep}}{{range .Keys}}<form class="field" method="post" action="/einstellungen/schluessel#schluessel"><input type="hidden" name="name" value="{{.Name}}">
 <span class="field-label" id="k-{{.Name}}">{{t $l (print "setup.key." .Name)}} {{if .Pending}}<span class="pill" data-state="run">{{t $l (print "setup.key.pending." .Pending)}}</span>{{else}}<span class="pill" data-state="{{if eq .From "lost"}}failed{{else if eq .From "none"}}off{{else}}ok{{end}}">{{t $l (print "setup.key.from." .From)}}</span>{{end}}</span>
 {{if eq .From "env"}}<span class="field-hint">{{t $l "setup.key.env" .Name}}</span>{{else}}<div class="btn-row"><input class="input" type="password" name="wert" maxlength="4000" autocomplete="new-password" aria-labelledby="k-{{.Name}}"{{if not $can}} disabled{{end}}><button class="btn btn-outline"{{if not $can}} disabled{{end}}>{{t $l "setup.stage"}}</button>{{if or (eq .From "store") (eq .From "lost") .Pending}}<button class="btn btn-quiet" name="weg" value="1">{{t $l "setup.key.remove"}}</button>{{end}}</div><span class="field-hint">{{t $l (print "setup.key." .Name ".hint")}}</span>{{end}}</form>{{end}}</section>{{end}}
-{{if eq $topic "anmeldung"}}<p><a class="btn btn-outline" href="/zugang">{{t $l "setup.tokens"}}</a></p>{{end}}
+{{if eq $topic "anmeldung"}}<p><a class="btn btn-outline" href="/wartung/zugang">{{t $l "setup.tokens"}}</a></p>{{end}}
 {{end}}{{template "setup-close"}}
 {{end}}
