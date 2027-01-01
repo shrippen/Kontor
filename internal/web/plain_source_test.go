@@ -46,7 +46,7 @@ var neverShown = map[string]string{
 	"db.ErrDamaged":  "kontor restore",
 	"db.sound":       "kontor restore",
 
-	"crypto.ErrWeak": "the page of the plugins says it by a state (fetch.KeyWeak)",
+	"crypto.ErrWeak": "the page of the plugins says it by a state (crypto.KeyWeak)",
 
 	// The page picks its own text by errors.Is.
 	"services/auth.errShort":      "kontor password",

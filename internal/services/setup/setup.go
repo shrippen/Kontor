@@ -38,7 +38,7 @@ var (
 	// ErrBroken means kontor.yaml does not work by itself, whatever the draft.
 	ErrBroken = model.Unavailable("kontor.yaml does not work as it stands")
 	// ErrNoKey means keys cannot be stored.
-	ErrNoKey = model.Unavailable("set KONTOR_SECRET_KEY to a key made with \"openssl rand -base64 32\"")
+	ErrNoKey = crypto.ErrNoKey
 	// ErrNoLibrary means there is no library of this number.
 	ErrNoLibrary = model.NotFound("there is no such library")
 )
@@ -431,10 +431,11 @@ func (s *Service) sealed() (map[string][]byte, error) {
 			out[name] = nil
 			continue
 		}
-		if s.Keys.box == nil {
-			return nil, ErrNoKey
+		sealed, err := s.Keys.vault.Seal(name, value)
+		if err != nil {
+			return nil, err
 		}
-		out[name] = s.Keys.box.Seal(sealName+name, value)
+		out[name] = sealed
 	}
 	return out, nil
 }
@@ -445,7 +446,7 @@ func (s *Service) StageKey(name, value string) error {
 	if !slices.Contains(s.Keys.names, name) || len(value) > maxKey || strings.ContainsAny(value, "\r\n") {
 		return ErrBadKey
 	}
-	if value != "" && s.Keys.box == nil {
+	if value != "" && !s.CanKeep() {
 		return ErrNoKey
 	}
 	s.mu.Lock()
@@ -464,12 +465,3 @@ func (s *Service) TakenBack() string { return settings.TakenBack(s.Dir) }
 
 // Forget ends the word about that.
 func (s *Service) Forget() error { return settings.Forget(s.Dir) }
-
-// openBox is nil for a key that is missing or could be guessed.
-func openBox(secret string) *crypto.Box {
-	box, err := crypto.New(secret)
-	if err != nil {
-		return nil
-	}
-	return box
-}

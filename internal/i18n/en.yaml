@@ -3300,7 +3300,6 @@ problem.git.signin: "The Git server gives no access any more. Sign in there agai
 problem.git.stale: "This sign-in ran out or was called off. Start it again."
 problem.git.client: "The client ID is missing for the sign-in at the Git server. That works with Gitea or Forgejo only."
 problem.git.none: "No repository is named yet."
-problem.git.nokey: "Without KONTOR_SECRET_KEY Kontor cannot keep the access encrypted."
 problem.package.none: "This version is not there any more. Reload the page."
 problem.package.busy: "A plugin is just being put in place. Wait a moment."
 problem.package.sum: "The package does not fit its checksum: it arrived damaged or was altered."

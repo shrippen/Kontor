@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"kontor/internal/checks"
+	"kontor/internal/crypto"
 	"kontor/internal/db"
 	"kontor/internal/files"
 	"kontor/internal/files/apply"
@@ -529,8 +530,8 @@ func TestReadOnly(t *testing.T) {
 func TestWithoutKey(t *testing.T) {
 	for _, c := range []struct {
 		secret string
-		want   fetch.KeyState
-	}{{"", fetch.KeyMissing}, {"password", fetch.KeyWeak}} {
+		want   crypto.State
+	}{{"", crypto.KeyMissing}, {"password", crypto.KeyWeak}} {
 		r := newRig(t, "one")
 		r.start(c.secret, fetch.Fetching)
 		if r.view().Key != c.want {
@@ -660,7 +661,7 @@ func TestSecretsStayHidden(t *testing.T) {
 	// Another key opens nothing.
 	r.remove("one", "fail")
 	r.start(otherKey, fetch.Fetching)
-	if v := r.view(); v.Key != fetch.KeyWrong || !v.Plugins[0].Locked || v.Plugins[0].SignedIn {
+	if v := r.view(); v.Key != crypto.KeyWrong || !v.Plugins[0].Locked || v.Plugins[0].SignedIn {
 		t.Fatalf("%+v", v)
 	}
 	r.queue()

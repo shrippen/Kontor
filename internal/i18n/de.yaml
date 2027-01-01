@@ -3300,7 +3300,6 @@ problem.git.signin: "Der Git-Server gibt keinen Zugang mehr. Melde dich dort neu
 problem.git.stale: "Diese Anmeldung ist abgelaufen oder abgebrochen. Fang sie neu an."
 problem.git.client: "Für die Anmeldung über den Git-Server fehlt die Client-ID. Das geht nur mit Gitea oder Forgejo."
 problem.git.none: "Noch ist kein Repo angegeben."
-problem.git.nokey: "Ohne KONTOR_SECRET_KEY kann Kontor den Zugang nicht verschlüsselt aufheben."
 problem.package.none: "Diese Fassung gibt es nicht mehr. Lade die Seite neu."
 problem.package.busy: "Gerade wird schon ein Plugin eingespielt. Warte einen Moment."
 problem.package.sum: "Das Paket passt nicht zu seiner Prüfsumme: Es kam beschädigt an oder wurde verändert."
