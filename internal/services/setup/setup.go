@@ -108,8 +108,10 @@ func (s *Service) Settings() (settings.Settings, error) {
 }
 
 // Stage takes the values of fields, by their paths, into the draft. None is
-// taken if Kontor could not work with all.
-func (s *Service) Stage(fields []settings.Field, values map[string]string) error {
+// taken if Kontor could not work with all. shown is what the page showed: a
+// field sent as it was shown is no wish to change it, as the draft may be
+// another since. ErrOutdated if a library has another number now.
+func (s *Service) Stage(fields []settings.Field, values, shown map[string]string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, set, err := s.draft(s.parts)
@@ -118,9 +120,17 @@ func (s *Service) Stage(fields []settings.Field, values map[string]string) error
 	}
 	values = maps.Clone(values)
 	settings.Whole(values)
+	for path, was := range shown {
+		if settings.NamesLibrary(path) && set.Value(path) != was {
+			return ErrOutdated
+		}
+	}
 	return s.change(func(edit func(path []string, value *yaml.Node) error) error {
 		for _, field := range fields {
 			value, sent := values[field.Path]
+			if was, known := shown[field.Path]; known && strings.TrimSpace(value) == was {
+				continue
+			}
 			if !sent || strings.TrimSpace(value) == set.Value(field.Path) {
 				continue
 			}
@@ -188,9 +198,10 @@ func (s *Service) keep(data []byte, parts settings.Parts) error {
 	return nil
 }
 
-// same says whether both hold the same under a key.
+// same says whether both hold the same under a key. An empty list is as good as
+// none, so what the owner would not see as a change is none.
 func same(a, b settings.Settings, key string) bool {
-	return reflect.DeepEqual(a.Section(key), b.Section(key))
+	return reflect.DeepEqual(a.Section(key), b.Section(key)) || len(compared(a, b, settings.Parts{key: ""})) == 0
 }
 
 // Section is a part of kontor.yaml with the draft, as text.
@@ -256,8 +267,9 @@ func (s *Service) AddLibrary(name, folder, trash string) error {
 	})
 }
 
-// RemoveLibrary takes a library out of the draft. Its files stay.
-func (s *Service) RemoveLibrary(number int) error {
+// RemoveLibrary takes the library of this number and name out of the draft. Its
+// files stay. ErrOutdated if the number is another's by now.
+func (s *Service) RemoveLibrary(number int, name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	_, set, err := s.draft(s.parts)
@@ -266,6 +278,9 @@ func (s *Service) RemoveLibrary(number int) error {
 	}
 	if number < 0 || number >= len(set.Libraries) {
 		return ErrNoLibrary
+	}
+	if set.Libraries[number].Name != name {
+		return ErrOutdated
 	}
 	return s.change(func(edit func([]string, *yaml.Node) error) error {
 		return edit([]string{settings.LibrariesKey, strconv.Itoa(number)}, nil)
@@ -352,11 +367,7 @@ func (s *Service) write() error {
 	if err != nil {
 		return err
 	}
-	before, err := settings.Replace(s.Dir, data, fresh, s.now())
-	if err != nil {
-		return err
-	}
-	return settings.TryOut(s.Dir, before)
+	return settings.Replace(s.Dir, data, fresh, s.now())
 }
 
 // sealed are the changed keys, encrypted; an empty one is to go.
@@ -386,7 +397,7 @@ func (s *Service) StageKey(name, value string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if value == "" && s.Keys.from[name] != FromStore {
+	if from := s.Keys.from[name]; value == "" && from != FromStore && from != FromLost {
 		delete(s.keys, name) // none is stored
 	} else {
 		s.keys[name] = value

@@ -68,5 +68,14 @@ func (r *Ring) read(name, fromEnv string, sealed []byte) (string, From) {
 	return value, FromStore
 }
 
+// Origins tells of each key where it comes from.
+func (r *Ring) Origins() map[string]string {
+	out := map[string]string{}
+	for name, from := range r.from {
+		out[name] = string(from)
+	}
+	return out
+}
+
 // Get is a key, or "".
 func (r *Ring) Get(name string) string { return r.values[name] }

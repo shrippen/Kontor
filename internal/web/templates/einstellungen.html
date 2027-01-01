@@ -12,7 +12,7 @@
 <p><button class="btn btn-outline btn-sm" form="weg-{{.Number}}">{{t $l "setup.books.remove" .Name}}</button></p>{{end}}
 <div class="btn-row"><button class="btn btn-accent">{{t $l "setup.stage"}}</button><span class="sub">{{t $l "setup.stage.hint"}}</span></div>
 </form>{{end}}
-{{range .Shelves}}<form id="weg-{{.Number}}" method="post" action="/einstellungen/bibliothek-entfernen"><input type="hidden" name="nummer" value="{{.Number}}"></form>{{end}}
+{{range .Shelves}}<form id="weg-{{.Number}}" method="post" action="/einstellungen/bibliothek-entfernen"><input type="hidden" name="nummer" value="{{.Number}}"><input type="hidden" name="name" value="{{.Name}}"></form>{{end}}
 
 {{if eq $topic "hoerbuecher"}}<form class="stack" method="post" action="/einstellungen/bibliothek#ergebnis"><h2 class="h-label">{{t $l "setup.books.new"}}</h2>
 <div class="field"><label for="neu-name">{{t $l "setup.f.libraries.name"}}</label><input class="input" id="neu-name" name="name" aria-describedby="neu-name-h" value="{{index .New "name"}}" maxlength="200" autocomplete="off" required><span class="field-hint" id="neu-name-h">{{t $l "setup.f.libraries.name.hint"}}</span></div>

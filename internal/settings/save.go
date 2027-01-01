@@ -117,7 +117,8 @@ func cut(file, key string) (before, section, after string) {
 	end := start
 	for i := start; i < len(lines); i++ {
 		text := strings.TrimRight(lines[i], "\r\n")
-		inside := i == start || strings.HasPrefix(text, " ")
+		// A list may begin below its key without being moved in.
+		inside := i == start || strings.HasPrefix(text, " ") || strings.HasPrefix(text, "- ")
 		if !inside && text != "" && text[0] != '#' {
 			break
 		}
@@ -152,40 +153,57 @@ func whole(data []byte) (Settings, error) {
 }
 
 // replace writes the new file next to the old one, keeps that under another
-// name and swaps them.
-func replace(path string, old, fresh []byte, now time.Time) error {
+// name and swaps them. ready is told that name right before the swap; if it
+// fails, nothing changes.
+func replace(path string, old, fresh []byte, now time.Time, ready func(before string) error) error {
 	info, err := os.Stat(path)
 	if err != nil {
 		return err
 	}
-	if err := write(path+"."+now.Format(backupTime), old, info.Mode()); err != nil {
+	before := path + "." + now.Format(backupTime)
+	if err := write(before, old, info.Mode()); err != nil {
 		return fmt.Errorf("keep the version before: %w", err)
 	}
+	return swapIn(path, fresh, info.Mode(), func() error {
+		// Somebody may have saved the file while this ran.
+		if now, err := os.ReadFile(path); err != nil || !bytes.Equal(now, old) {
+			return errors.Join(ErrOutdated, err)
+		}
+		return ready(before)
+	})
+}
+
+// swapIn puts a new file in the place of path once the disk has all of it. If
+// that or last fails, the file there stays.
+func swapIn(path string, data []byte, mode os.FileMode, last func() error) error {
 	part := path + partExt
 	if err := os.Remove(part); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := write(part, fresh, info.Mode()); err != nil {
-		return err
+	err := write(part, data, mode)
+	if err == nil && last != nil {
+		err = last()
 	}
-	// Somebody may have saved the file while this ran.
-	if now, err := os.ReadFile(path); err != nil || !bytes.Equal(now, old) {
-		return errors.Join(ErrOutdated, err, os.Remove(part))
+	if err == nil {
+		err = os.Rename(part, path)
 	}
-	return os.Rename(part, path)
+	if err != nil {
+		_ = os.Remove(part) // what counts is err
+	}
+	return err
 }
 
-// Replace puts fresh in the place of kontor.yaml, which must still be old, and
-// returns the name the version before has now.
-func Replace(configDir string, old, fresh []byte, now time.Time) (string, error) {
+// Replace puts fresh in the place of kontor.yaml, which must still be old, on
+// trial: the way back is noted before the swap, so that none is without it.
+func Replace(configDir string, old, fresh []byte, now time.Time) error {
 	path, err := filepath.EvalSymlinks(filepath.Join(configDir, FileName))
 	if err != nil {
-		return "", err
+		return err
 	}
 	if have, err := os.ReadFile(path); err != nil || !bytes.Equal(have, old) {
-		return "", errors.Join(ErrOutdated, err)
+		return errors.Join(ErrOutdated, err)
 	}
-	return path + "." + now.Format(backupTime), replace(path, old, fresh, now)
+	return replace(path, old, fresh, now, func(before string) error { return TryOut(configDir, before) })
 }
 
 // write makes a file that is not there yet and waits until the disk has it.

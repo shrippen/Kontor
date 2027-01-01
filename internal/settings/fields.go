@@ -125,6 +125,11 @@ func Fields() []Field {
 // LibrariesKey is the section of the libraries besides the music.
 const LibrariesKey = "libraries"
 
+// NamesLibrary says whether a path is the name of a library: "libraries.2.name".
+func NamesLibrary(path string) bool {
+	return strings.HasPrefix(path, LibrariesKey+".") && strings.HasSuffix(path, ".name")
+}
+
 // BookFields are the settings of the library of audiobooks with this number.
 func BookFields(number int) []Field {
 	at := func(name string) string { return LibrariesKey + "." + strconv.Itoa(number) + "." + name }

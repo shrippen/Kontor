@@ -41,7 +41,7 @@ func (a *app) wireReports(d *sql.DB, dir string, past *history.Service) {
 		env[name] = os.Getenv(name) != ""
 	}
 	a.health.UseDiagnosis(health.Diagnosis{
-		Version: version, Settings: a.set, Env: env, Jobs: a.jobStates, Known: knownErrors(),
+		Version: version, Settings: a.set, Env: env, Keys: a.keys.Origins(), Jobs: a.jobStates, Known: knownErrors(),
 		Machine: func() (health.Machine, bool) {
 			if found := a.machine.Load(); found != nil {
 				return *found, true

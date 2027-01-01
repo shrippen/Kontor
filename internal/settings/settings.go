@@ -341,6 +341,15 @@ func Load(configDir string) (Settings, error) {
 // ListenOf is only the address of the server. It asks no disk but that of the
 // config folder: the health check has no time for one that hangs.
 func ListenOf(configDir string) (string, error) {
+	// Saved settings take effect with the restart, which may wait.
+	if on, err := readTrial(configDir); err == nil && on.Before != "" && on.Tried == "" && on.Why == "" {
+		data, err := os.ReadFile(on.Before)
+		if err != nil {
+			return "", err
+		}
+		set, err := decodedFrom(bytes.NewReader(data))
+		return set.Listen, err
+	}
 	set, err := decoded(configDir)
 	return set.Listen, err
 }

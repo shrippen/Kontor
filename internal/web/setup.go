@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -27,6 +28,7 @@ const (
 	setupKnown  = setupPath + "/gelesen"
 	setupStart  = setupPath + "/start"
 	fieldPrefix = "f."
+	shownPrefix = "v." // before the name of a field: what the page showed
 	setupLimit  = 1 << 16
 
 	topicPaths   = "pfade"
@@ -66,6 +68,7 @@ func (s *server) setupRoutes(mux *http.ServeMux) {
 type setupField struct {
 	settings.Field
 	Value   string
+	Shown   string // what the draft holds; Value may be what was sent
 	Label   string // key of its text; those of each library of books are the same
 	Changed bool   // in the draft
 	Wrong   bool   // the values sent do not work because of it
@@ -76,6 +79,9 @@ func (f setupField) On() bool { return f.Value == "true" }
 
 // Name is that of its entry in the form.
 func (f setupField) Name() string { return fieldPrefix + f.Path }
+
+// ShownName is that of what the form showed.
+func (f setupField) ShownName() string { return shownPrefix + f.Path }
 
 // shelf is a library of audiobooks with its fields.
 type setupShelf struct {
@@ -93,6 +99,7 @@ type setupData struct {
 	Wrong   string // why what was sent does not work
 	Trouble string // key of a text that says it, or ""
 	Plan    setup.Plan
+	Status  int    // of the answer, if it is not told by Wrong or Trouble
 	Why     string // the last saved settings were taken back
 }
 
@@ -152,7 +159,8 @@ func (s *server) showSetup(w http.ResponseWriter, r *http.Request, topic string,
 		changed[change.Path] = true
 	}
 	for _, field := range topicFields(topic, set) {
-		shown := setupField{Field: field, Value: set.Value(field.Path), Label: labelOf(field.Path), Changed: changed[field.Path]}
+		now := set.Value(field.Path)
+		shown := setupField{Field: field, Value: now, Shown: now, Label: labelOf(field.Path), Changed: changed[field.Path]}
 		if value, sent := values[field.Path]; sent {
 			shown.Value = value
 			shown.Wrong = blames(data.Wrong, field.Path)
@@ -166,7 +174,7 @@ func (s *server) showSetup(w http.ResponseWriter, r *http.Request, topic string,
 
 	status := http.StatusOK
 	if data.Wrong != "" || data.Trouble != "" {
-		status = http.StatusBadRequest
+		status = cmp.Or(data.Status, http.StatusBadRequest)
 	}
 	s.show(w, r, status, view{Page: "einstellungen", Title: "setup.title", Topic: topic, Data: data, Scan: s.Library.Progress()})
 }
@@ -230,13 +238,16 @@ func (s *server) stageFields(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A switch that is off sends only the "false" before its box.
-	values := map[string]string{}
+	values, shown := map[string]string{}, map[string]string{}
 	for name, sent := range r.PostForm {
+		if path, ok := strings.CutPrefix(name, shownPrefix); ok {
+			shown[path] = sent[0]
+		}
 		if path, ok := strings.CutPrefix(name, fieldPrefix); ok {
 			values[path] = sent[len(sent)-1]
 		}
 	}
-	err = s.Setup.Stage(topicFields(topic, set), values)
+	err = s.Setup.Stage(topicFields(topic, set), values, shown)
 	s.staged(w, r, topic, values, setupData{}, err)
 }
 
@@ -253,6 +264,9 @@ func (s *server) staged(w http.ResponseWriter, r *http.Request, topic string, va
 		data.Trouble = "setup.key.bad"
 	case errors.Is(err, setup.ErrNoKey):
 		data.Trouble = "setup.key.nokey"
+	case errors.Is(err, setup.ErrOutdated):
+		// The numbers of the libraries are others: what was sent fits none.
+		data.Trouble, data.Status, values = "setup.outdated", http.StatusConflict, nil
 	default:
 		s.fail(w, r, err)
 		return
@@ -297,7 +311,7 @@ func (s *server) removeLibrary(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		number = -1 // there is none
 	}
-	s.staged(w, r, string(settings.TopicBooks), nil, setupData{}, s.Setup.RemoveLibrary(number))
+	s.staged(w, r, string(settings.TopicBooks), nil, setupData{}, s.Setup.RemoveLibrary(number, r.PostForm.Get("name")))
 }
 
 // dropSetup takes one change out of the draft, or all.

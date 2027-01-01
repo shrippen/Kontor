@@ -1,10 +1,13 @@
 package settings
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -12,10 +15,14 @@ import (
 // Settings saved on a page take effect with a restart. Should Kontor not start
 // with them, no page is left to put them right, so the version before comes back:
 //
-//	save ─► TryOut ─► restart ─► Starting ─┬─ runs ──► Settle
+//	TryOut ─► save ─► restart ─► Starting ─┬─ runs ──► Settle
 //	                                      └─ fails ─► TakeBack ─► restart
 //
-// A start that ended without either, as after a crash, counts as failed.
+// A start that ended without either, as after a crash, counts as failed, unless
+// kontor.yaml was changed since: then that is tried.
+
+// refusedExt is between the name of kontor.yaml and the time it was taken back.
+const refusedExt = ".refused."
 
 // trialName is the file beside kontor.yaml that tells of it.
 const trialName = "kontor-trial.yaml"
@@ -24,13 +31,23 @@ const trialName = "kontor-trial.yaml"
 var errNotStarted = errors.New("the start with them ended without a word")
 
 type trial struct {
-	Before string `yaml:"before"` // the version to go back to
-	Tried  bool   `yaml:"tried,omitempty"`
-	Why    string `yaml:"why,omitempty"` // they were taken back
+	Before string `yaml:"before"`          // the version to go back to
+	Tried  string `yaml:"tried,omitempty"` // the checksum of what Kontor started with
+	Why    string `yaml:"why,omitempty"`   // they were taken back
 }
 
-// TryOut notes that kontor.yaml is new, and where the version before is.
-func TryOut(configDir, before string) error { return writeTrial(configDir, trial{Before: before}) }
+// TryOut notes that kontor.yaml is new, and where the version before is. Saved
+// again before anyone tried it, the way back stays the version that ran.
+func TryOut(configDir, before string) error {
+	on, err := readTrial(configDir)
+	if err != nil {
+		return err
+	}
+	if on.Before != "" && on.Tried == "" && on.Why == "" {
+		return nil
+	}
+	return writeTrial(configDir, trial{Before: before})
+}
 
 // Starting tells whether the settings are on trial, and that they are being
 // tried now. Those that were before are taken back.
@@ -39,10 +56,16 @@ func Starting(configDir string) (bool, error) {
 	if err != nil || on.Before == "" || on.Why != "" {
 		return false, err
 	}
-	if on.Tried {
+	data, err := os.ReadFile(filepath.Join(configDir, FileName))
+	if err != nil {
+		return false, err
+	}
+	sum := sha256.Sum256(data)
+	trying := hex.EncodeToString(sum[:])
+	if on.Tried == trying {
 		return false, TakeBack(configDir, errNotStarted)
 	}
-	on.Tried = true
+	on.Tried = trying
 	return true, writeTrial(configDir, on)
 }
 
@@ -55,6 +78,7 @@ func Settle(configDir string) error {
 }
 
 // TakeBack puts the version before in the place of kontor.yaml and keeps why.
+// What it takes back stays beside it.
 func TakeBack(configDir string, why error) error {
 	on, err := readTrial(configDir)
 	if err != nil {
@@ -73,11 +97,14 @@ func TakeBack(configDir string, why error) error {
 		return err
 	}
 
-	part := path + partExt
-	if err := os.Remove(part); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	refused, err := os.ReadFile(path)
+	if err != nil {
 		return err
 	}
-	if err := errors.Join(write(part, data, info.Mode()), os.Rename(part, path)); err != nil {
+	if err := write(path+refusedExt+time.Now().Format(backupTime), refused, info.Mode()); err != nil {
+		return err
+	}
+	if err := swapIn(path, data, info.Mode(), nil); err != nil {
 		return err
 	}
 	on.Why = why.Error()
@@ -87,7 +114,7 @@ func TakeBack(configDir string, why error) error {
 // TakeBackTried is TakeBack if the settings are still on trial; false if not.
 func TakeBackTried(configDir string, why error) (bool, error) {
 	on, err := readTrial(configDir)
-	if err != nil || !on.Tried || on.Why != "" {
+	if err != nil || on.Tried == "" || on.Why != "" {
 		return false, err
 	}
 	return true, TakeBack(configDir, why)
@@ -123,10 +150,5 @@ func writeTrial(configDir string, on trial) error {
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(configDir, trialName)
-	part := path + partExt
-	if err := os.Remove(part); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return errors.Join(write(part, data, 0o600), os.Rename(part, path))
+	return swapIn(filepath.Join(configDir, trialName), data, 0o600, nil)
 }

@@ -35,7 +35,8 @@ const diagnosisHead = "# Kontor diagnosis report. No names, paths, addresses, ke
 type Diagnosis struct {
 	Version  string // of Kontor
 	Settings settings.Settings
-	Env      map[string]bool // by the name of each variable: is it set
+	Env      map[string]bool   // by the name of each variable: is it set
+	Keys     map[string]string // by the same names: where a key of another service comes from
 	// Machine is what was found on this computer; false: not looked yet.
 	Machine func() (Machine, bool)
 	Jobs    func() []Job // those that wait, run or failed
@@ -84,15 +85,16 @@ type Job struct {
 func (s *Service) UseDiagnosis(d Diagnosis) { s.diag = d }
 
 type diagnosis struct {
-	Made        string          `yaml:"made"`
-	Program     diagProgram     `yaml:"kontor"`
-	Database    diagDatabase    `yaml:"database"`
-	Programs    any             `yaml:"programs"`
-	Settings    map[string]any  `yaml:"settings"`
-	Environment map[string]bool `yaml:"environment_set"`
-	Counts      diagCounts      `yaml:"counts"`
-	Health      diagHealth      `yaml:"health"`
-	Trouble     diagTrouble     `yaml:"trouble"`
+	Made        string            `yaml:"made"`
+	Program     diagProgram       `yaml:"kontor"`
+	Database    diagDatabase      `yaml:"database"`
+	Programs    any               `yaml:"programs"`
+	Settings    map[string]any    `yaml:"settings"`
+	Environment map[string]bool   `yaml:"environment_set"`
+	Keys        map[string]string `yaml:"keys_from"`
+	Counts      diagCounts        `yaml:"counts"`
+	Health      diagHealth        `yaml:"health"`
+	Trouble     diagTrouble       `yaml:"trouble"`
 }
 
 type diagProgram struct {
@@ -116,6 +118,7 @@ func (s *Service) Diagnose() ([]byte, error) {
 		Programs:    "not looked yet",
 		Settings:    told(reflect.ValueOf(s.diag.Settings), ""),
 		Environment: s.diag.Env,
+		Keys:        s.diag.Keys,
 	}
 	if s.diag.Machine != nil {
 		if found, ok := s.diag.Machine(); ok {

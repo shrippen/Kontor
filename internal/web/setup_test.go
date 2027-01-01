@@ -179,3 +179,21 @@ func TestSetupKeysAndShelves(t *testing.T) {
 	b.send("/einstellungen/verwerfen", http.StatusOK)
 	b.shows("/einstellungen/speichern", "de", "nichts vorgemerkt")
 }
+
+// An older page in a second tab sends all its fields: only those the owner
+// changed there count, and a library goes by its name.
+func TestSetupTwoTabs(t *testing.T) {
+	second := strings.Replace(strings.TrimPrefix(shelfLines, "libraries:\n"), "Bücher", "Kinder", 1)
+	second = strings.NewReplacer("/b/books", "/k/kids", "/b/trash", "/k/trash").Replace(second)
+	b := newSetupBench(t, folderLines+"sure: 90\n"+shelfLines+second)
+	b.shows("/einstellungen/import", "de", `name="v.sure" value="90"`)
+	b.send("/einstellungen/import", http.StatusOK, "f.sure", "95", "v.sure", "90", "f.quiet_for", "1m", "v.quiet_for", "1m")
+	b.send("/einstellungen/import", http.StatusOK, "f.sure", "90", "v.sure", "90", "f.quiet_for", "2m", "v.quiet_for", "1m")
+	b.shows("/einstellungen/import", "de", `name="v.sure" value="95"`, `name="v.quiet_for" value="2m"`)
+
+	b.send("/einstellungen/bibliothek-entfernen", http.StatusOK, "nummer", "0", "name", "Bücher")
+	b.send("/einstellungen/bibliothek-entfernen", http.StatusConflict, "nummer", "0", "name", "Bücher")
+	b.send("/einstellungen/hoerbuecher", http.StatusConflict, "v.libraries.0.name", "Bücher", "f.libraries.0.name", "Bücher",
+		"v.libraries.0.trash", "/b/trash", "f.libraries.0.trash", "/b/other")
+	b.shows("/einstellungen/hoerbuecher", "de", "Kinder", "/k/trash")
+}
