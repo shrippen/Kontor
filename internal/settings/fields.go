@@ -132,7 +132,7 @@ func NamesLibrary(path string) bool {
 
 // BookFields are the settings of the library of audiobooks with this number.
 func BookFields(number int) []Field {
-	at := func(name string) string { return LibrariesKey + "." + strconv.Itoa(number) + "." + name }
+	at := func(name string) string { return bookPath(number, name) }
 	return []Field{
 		{Path: at("name"), Topic: TopicBooks, Kind: KindText, Watch: Guarded},
 		{Path: at("library"), Topic: TopicBooks, Kind: KindFolder, Watch: Guarded},

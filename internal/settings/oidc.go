@@ -11,9 +11,9 @@ import (
 const oidcReturn = "/anmelden/oidc/zurueck"
 
 var (
-	errOIDCWhole  = errors.New("oidc: needs issuer, client_id and url together")
-	errOIDCIssuer = errors.New("oidc: issuer: need an https address, such as https://auth.example.org")
-	errOIDCURL    = errors.New("oidc: url: need the address of Kontor without path, such as https://kontor.example.org")
+	errOIDCWhole  = fault(faultOIDC, errors.New("oidc: needs issuer, client_id and url together"), "oidc.issuer", "oidc.client_id", "oidc.url")
+	errOIDCIssuer = fault(faultIssuer, errors.New("oidc: issuer: need an https address, such as https://auth.example.org"), "oidc.issuer")
+	errOIDCURL    = fault(faultURL, errors.New("oidc: url: need the address of Kontor without path, such as https://kontor.example.org"), "oidc.url")
 )
 
 // OIDC is the sign-in at an OpenID Connect provider (A-08). Its client secret

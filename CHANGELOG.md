@@ -44,6 +44,7 @@ Text ihres Releases auf Gitea und GitHub.
 - With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
 - The health page says when Navidrome lacks user or password, and when Last.fm rejects the key.
 - Selecting albums and previewing or storing in the inbox give up after 20 seconds without an answer and say so; nothing is sent twice.
+- Settings: an entry that does not work now marks every field it is about, also for audiobook libraries.
 - What you type into the search of the library is no longer lost when you start picking or click a filter, or type before the page is ready.
 - Music plays on after you upload a file.
 - The inbox says when it is not clear which file is which track, as that lowers the percentage.
@@ -105,6 +106,7 @@ Text ihres Releases auf Gitea und GitHub.
 - „Doppelte Titel“ zeigt die Titel derselben zwei Alben in einer Tabelle, eine Spalte je Album.
 - Der Eingang nennt ein Album nach dem Einlagern beim Namen und zeigt sein Cover, statt nur den Ordner.
 - Am Handy brauchen „Musik“ über den Covern und „Entdecken“ je Vorschlag weniger Platz.
+- Einstellungen: Eine Eingabe, die nicht geht, markiert jetzt alle betroffenen Felder, auch bei Hörbuch-Bibliotheken.
 - „Auswertung“ zeigt kein leeres Diagramm mehr, wenn kein Album ein Aufnahmedatum hat.
 - Pfad-Baukasten: Steht in einer Zeile ein einzelnes „$“, trifft der Baukasten nicht mehr ein gleiches Feld vor dem gemeinten.
 - Beim ersten Besuch öffnen sich Seiten schneller: Gestaltung und Skripte gehen gepackt raus, gut ein Viertel so groß.
