@@ -134,7 +134,7 @@ func TestPathBuilderMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, body := send(t, server.URL, tokens[server], "/wartung/regeln/bausteine", "", url.Values{"modell": {string(ask)}})
+	_, body := send(t, server.URL, tokens[server], "/einstellungen/pfade/bausteine", "", url.Values{"modell": {string(ask)}})
 	var got builtReply
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err, body)
