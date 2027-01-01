@@ -261,6 +261,92 @@ func TestSetupDraftGone(t *testing.T) {
 	b.shows("/einstellungen/buchregeln?nummer=0", "de", "verworfen", "$author/$title")
 }
 
+// outgrown has a draft that no longer fits kontor.yaml, as that was changed by
+// hand: pairs are what makes it on page.
+func (b setupBench) outgrown(page string, pairs ...string) {
+	b.t.Helper()
+	b.write(folderLines + shelfLines)
+	b.send(page, http.StatusOK, pairs...)
+	b.send("/einstellungen/import", http.StatusOK, "f.sure", "93")
+	b.write(folderLines + "\"sure\": 80\n" + shelfLines)
+}
+
+// Saving a draft that no longer fits says so; kontor.yaml stays.
+func TestSetupSaveGone(t *testing.T) {
+	b := newSetupBench(t, folderLines+shelfLines)
+	b.outgrown("/einstellungen/import", "f.tidy", "false")
+	body := b.send("/einstellungen/speichern", http.StatusConflict, "stand", "2", "passwort", password)
+	if !strings.Contains(body, "verworfen") {
+		t.Error("does not say it")
+	}
+	if data, err := os.ReadFile(b.path); err != nil || strings.Contains(string(data), "93") {
+		t.Errorf("%s %v", data, err)
+	}
+}
+
+// The pages of the rules say it too, and keep what was typed: the next try
+// saves it.
+func TestSetupRulesGone(t *testing.T) {
+	stampOf := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`)
+	for page, rules := range map[string]string{
+		"/einstellungen/pfade":          "paths:\n  rules:\n    - path: $albumartist/$album - $title\n",
+		"/einstellungen/tagregeln":      "tags:\n  remove: [comment]\n",
+		"/einstellungen/kuenstlernamen": "artist_language:\n  default: original\n",
+	} {
+		b := newSetupBench(t, folderLines+shelfLines)
+		b.outgrown("/einstellungen/import", "f.tidy", "false")
+		b.shows(page, "de", "verworfen")
+
+		b.outgrown("/einstellungen/import", "f.tidy", "false")
+		form := []string{"stand", "", "regeln", rules, "probiert", rules}
+		form[1] = b.stamp(page, stampOf)
+		b.outgrown("/einstellungen/import", "f.tidy", "false")
+		body := b.send(page+"-speichern", http.StatusConflict, form...)
+		if !strings.Contains(body, "verworfen") || strings.Contains(body, "Nicht gespeichert: Die Regeln") {
+			t.Error(page, "does not say why nothing was saved")
+		}
+		b.send(page+"-speichern", http.StatusOK, form...)
+		if b.setup.Count() != 1 {
+			t.Error(page, "did not take the rules the second time")
+		}
+	}
+}
+
+func (b setupBench) stamp(page string, stampOf *regexp.Regexp) string {
+	b.t.Helper()
+	found := stampOf.FindStringSubmatch(b.shows(page, "de"))
+	if found == nil {
+		b.t.Fatal(page, "has no stamp")
+	}
+	return found[1]
+}
+
+// A library that was only in a draft is gone with it: its rules lead to the
+// list of the libraries, which says why.
+func TestSetupNewLibraryGone(t *testing.T) {
+	b := newSetupBench(t, folderLines+shelfLines)
+	add := []string{"name", "Neu", "library", "/b/new", "trash", "/b/newtrash"}
+	b.outgrown("/einstellungen/bibliothek", add...)
+	code, body := get(t, b.server, "/einstellungen/buchregeln?nummer=1", "de")
+	if code != http.StatusConflict || !strings.Contains(body, "verworfen") {
+		t.Error(code, "does not say it")
+	}
+	b.outgrown("/einstellungen/bibliothek", add...)
+	body = b.send("/einstellungen/buchregeln", http.StatusConflict, "nummer", "1", "name", "Neu", "stand", "1", "regeln", "paths: {}")
+	if !strings.Contains(body, "verworfen") {
+		t.Error("sending its rules does not say it")
+	}
+}
+
+// An address without a number is refused with a page, as any other.
+func TestSetupBookRulesNoNumber(t *testing.T) {
+	b := newSetupBench(t, folderLines+shelfLines)
+	code, body := get(t, b.server, "/einstellungen/buchregeln", "de")
+	if code != http.StatusNotFound || !strings.Contains(body, "<html") {
+		t.Errorf("%d %q", code, body)
+	}
+}
+
 func (b setupBench) write(text string) {
 	b.t.Helper()
 	if err := os.WriteFile(b.path, []byte(text), 0o600); err != nil {

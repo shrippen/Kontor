@@ -32,7 +32,7 @@ func (d bookRulesData) Open() bool { return d.Wrong != "" || d.Stale }
 func (s *server) bookRulesPage(w http.ResponseWriter, r *http.Request) {
 	number, err := strconv.Atoi(r.URL.Query().Get("nummer"))
 	if err != nil {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
 	s.showBookRules(w, r, http.StatusOK, bookRulesData{Number: number})
@@ -48,6 +48,11 @@ func (s *server) showBookRules(w http.ResponseWriter, r *http.Request, status in
 	}
 	data.Dropped = data.Dropped || dropped
 	rules, name, err := s.Setup.BookRules(data.Number)
+	// The library was new in the draft.
+	if data.Dropped && errors.Is(err, setup.ErrNoLibrary) {
+		s.showSetup(w, r, string(settings.TopicBooks), nil, setupData{Trouble: "setup.dropped", Status: http.StatusConflict})
+		return
+	}
 	data.Shared = errors.Is(err, settings.ErrSection)
 	if err != nil && !data.Shared {
 		s.fail(w, r, err)

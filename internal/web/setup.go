@@ -388,6 +388,13 @@ func (s *server) saveSetup(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		stamp = -1 // no draft has it
 	}
+	if _, dropped, err := s.drafted(); err != nil {
+		s.fail(w, r, err)
+		return
+	} else if dropped {
+		s.showSave(w, r, http.StatusConflict, "setup.dropped")
+		return
+	}
 	err = s.Setup.Save(stamp, func() error { return s.Auth.Confirm(s.sender(r), r.PostForm.Get("passwort")) })
 	switch {
 	case errors.Is(err, auth.ErrWrong):
