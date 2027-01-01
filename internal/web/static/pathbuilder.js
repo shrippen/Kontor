@@ -47,13 +47,17 @@
     args[i] = value;
   }
 
+  // typed is what a field says that the rules took from it. defaultValue stays
+  // as the server sent it: kontorLive.dirty tells by it what was typed.
+  const typed = new WeakMap();
+  const taken = (el) => typed.get(el) ?? el.defaultValue;
+
   // change takes a control of the builder into the rules; false if it has
   // none there.
   function change(builder, el) {
     const { r, n, b, c } = where(el);
     const rule = builder.rules[r];
-    // A typed field shows its value from now on: defaultValue is what is shown.
-    if (el.matches("[data-typed]")) el.defaultValue = el.value;
+    if (el.matches("[data-typed]")) typed.set(el, el.value);
     if (el.matches("[data-path]")) {
       rule.path = el.value;
       delete rule.levels;
@@ -75,7 +79,7 @@
     return true;
   }
 
-  window.kontorPath = { where, newBlock, asExpression, change };
+  window.kontorPath = { where, newBlock, asExpression, change, taken };
 })();
 
 // ---- the page: what is shown of the answer
@@ -202,6 +206,13 @@
     builder.root.removeAttribute("aria-busy");
   }
 
+  // retyped has the text count: there is nothing to take back.
+  function retyped(builder) {
+    unlock(builder);
+    builder.rules = null;
+    builder.open = builder.adding = "";
+  }
+
   // The keys that act on a control: characters, Enter, arrows, erasing, Escape.
   const ACTING = /^(.|Enter|Arrow[A-Za-z]+|Delete|Backspace|Escape)$/;
 
@@ -215,7 +226,7 @@
     event.stopImmediatePropagation();
   }
 
-  Object.assign(window.kontorPath, { reset, keep, lock, unlock, guard });
+  Object.assign(window.kontorPath, { reset, keep, lock, unlock, retyped, guard });
 })();
 
 // ---- asking the server
@@ -237,7 +248,8 @@
     asking = new AbortController();
     const { signal } = asking;
     const { root, source, words, rules } = builder;
-    const body = new URLSearchParams({ modell: JSON.stringify({ words, section: source.value, rules }) });
+    const section = source.value;
+    const body = new URLSearchParams({ modell: JSON.stringify({ words, section, rules }) });
     const limits = [signal, window.pageSignal, AbortSignal.timeout(window.kontorLive.ANSWER_MS)];
 
     let reply;
@@ -256,6 +268,11 @@
     await window.kontorPath.released();
     if (signal.aborted || !root.isConnected) return;
     builder.dirty = false;
+    // Going back, the browser fills in what was typed, without an event.
+    if (source.value !== section) {
+      window.kontorPath.retyped(builder);
+      return ask(builder, false, focus);
+    }
     // A locked builder shows the old lists: all of it is new.
     const whole = Boolean(builder.undo);
     window.kontorPath.unlock(builder);
@@ -282,18 +299,23 @@
     timer = setTimeout(ask, PAUSE, builder, live);
   }
 
+  Object.assign(window.kontorPath, { ask, send, act, later, stop });
+})();
+
+// ---- before the form is sent
+(function () {
   // settle gets every change into the textarea; false if that failed or the
   // page was left: its builder takes no answer any more.
   async function settle(builder) {
     const page = window.pageSignal; // a swap puts another one there
     while (builder.dirty) {
-      const taken = await ask(builder, true);
+      const taken = await window.kontorPath.ask(builder, true);
       if (taken === false || page?.aborted || !builder.root.isConnected) return false;
     }
     return true;
   }
 
-  Object.assign(window.kontorPath, { send, act, later, settle, stop });
+  Object.assign(window.kontorPath, { settle });
 })();
 
 // ---- the suggestions in the line of text
@@ -619,7 +641,7 @@
       const el = event.target;
       // A composed input cannot be refused before: it is taken back.
       if (builder.undo && el.matches("[data-typed]")) {
-        el.value = el.defaultValue;
+        el.value = path.taken(el);
         return;
       }
       if (!el.matches("[data-typed]") || !builder.rules || !path.change(builder, el)) return;
@@ -630,9 +652,7 @@
     root.addEventListener("focusout", (event) => { if (event.target.matches("[data-path]")) path.close(event.target); });
     root.addEventListener("keydown", (event) => pressed(builder, event));
     source.addEventListener("input", () => {
-      path.unlock(builder); // the text counts: nothing to take back
-      builder.rules = null;
-      builder.open = builder.adding = "";
+      path.retyped(builder);
       path.later(builder, false);
     });
   }

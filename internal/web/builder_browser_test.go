@@ -133,8 +133,7 @@ func TestBuilderSubmitInBrowser(t *testing.T) {
 	const try = `[...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "Ausprobieren").click()`
 	change := func(b *chromeTab) {
 		b.click("b-2-0-0")
-		b.eval(`const el = ` + keyed("a-2-0-0-case") + `; el.value = "upper"; el.dispatchEvent(new Event("change", {bubbles: true}))`)
-		b.eval(try)
+		b.eval(`const el = ` + keyed("a-2-0-0-case") + `; el.value = "upper"; el.dispatchEvent(new Event("change", {bubbles: true})); ` + try)
 		time.Sleep(2 * slowAnswer)
 	}
 
@@ -269,6 +268,46 @@ func TestBuilderComposeInBrowser(t *testing.T) {
 	time.Sleep(2 * slowAnswer)
 	if got, _ := b.eval(builderText).(string); strings.Contains(got, "ü") || strings.Contains(got, "Sampler") {
 		t.Errorf("after the answer: %s", got)
+	}
+}
+
+// A browser that goes back fills in what was typed without a word, maybe while
+// the builder is asked about the text of the server: the answer leaves it.
+func TestBuilderFilledInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, builderRules)
+	site.slow.Store(true)
+	b.click("remove-1")
+	const filled = "rules:\\n  - path: filled/$title\\n"
+	b.eval(builderText + ` = "` + filled + `"`)
+	b.wait(keyed("path-0") + `?.value === "filled/$title"`)
+	if got, _ := b.eval(builderText).(string); !strings.Contains(got, "filled/") {
+		t.Errorf("the text says %q", got)
+	}
+}
+
+// What was typed and not yet taken over counts as typed, so that the page is not
+// swapped over it (kontorLive.dirty); a composed input in the locked builder
+// takes back to it.
+func TestBuilderTypedGuardsInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, builderRules)
+	b.wait(`window.kontorLive && window.kontorLive.dirty`)
+	site.slow.Store(true)
+	const dirty = `window.kontorLive.dirty(document.querySelector("[data-path-builder]"))`
+	if b.eval(dirty) != false {
+		t.Fatal("typed before anything was")
+	}
+	b.eval(`{ const el = ` + keyed("ch-0-albumtypes") + `; el.focus(); el.value = "live"; el.dispatchEvent(new InputEvent("input", {bubbles: true})); }`)
+	if b.eval(dirty) != true {
+		t.Error("what was typed does not count")
+	}
+	b.click("remove-1")
+	b.call("Input.imeSetComposition", map[string]any{"text": "ü", "selectionStart": 1, "selectionEnd": 1})
+	if got := b.eval(keyed("ch-0-albumtypes") + `.value`); got != "live" {
+		t.Errorf("the locked field says %q", got)
 	}
 }
 
