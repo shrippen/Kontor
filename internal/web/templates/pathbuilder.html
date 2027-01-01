@@ -25,7 +25,7 @@ Without scripts only that textarea shows.
 </div>{{end}}{{end}}
 
 {{define "pb-folder"}}{{$l := index . 0}}{{with index . 1}}<li><span class="{{if .Children}}dir{{end}}">{{.Name}}{{if .Children}}/{{end}}</span>
-{{range .Albums}}<span class="pb-kind">{{t $l (print "rules.kind." .Kind)}}{{if not .Folder}} · {{t $l "rules.invented"}}{{end}}{{if .Rule}} · {{t $l "builder.rule.by" .Rule}}{{end}}</span>{{end}}
+{{range .Albums}}<span class="pb-kind">{{t $l (print "rules.kind." .Kind)}}{{if not .Folder}} · {{t $l "rules.invented"}}{{end}}{{if .Rule}} · {{t $l "builder.rule.by" .Rule}}{{end}}{{if .Clash}} <span class="pill" data-state="failed">{{t $l "rules.clash"}}</span>{{end}}</span>{{end}}
 {{if .Children}}<ul>{{range .Children}}{{template "pb-folder" (list $l .)}}{{end}}</ul>{{end}}</li>{{end}}{{end}}
 
 {{define "pb-rule"}}{{$v := .v}}{{$l := $v.Lang}}{{$r := .i}}{{$rule := .rule}}{{$last := .last}}

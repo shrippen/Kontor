@@ -95,7 +95,7 @@ var formPaths = []string{
 	"/eingang/loeschen-alle",
 	"/eingang/suchen-alle",
 	"/tags/x",
-	"/nachschub/plugin/x/speichern",
+	"/einstellungen/plugins/plugin/x/speichern",
 	"/eingang/eintragen/speichern",
 }
 

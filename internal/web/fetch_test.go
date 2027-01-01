@@ -71,20 +71,26 @@ func send(t *testing.T, server, token, path, origin string, form url.Values) (in
 	return res.StatusCode, string(body)
 }
 
-// supplied serves the pages with a read-only fetch service, the plugin
-// describer and a paused download that holds files.
-func supplied(t *testing.T) *httptest.Server {
+func putPlugin(t *testing.T, dir string) {
 	t.Helper()
-	d := testkit.Database(t)
-	dir := t.TempDir()
-	plugin := filepath.Join(dir, "fake")
-	if err := os.MkdirAll(plugin, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for name, text := range map[string]string{"plugin.yaml": "command: [/bin/sh, run.sh]\n", "run.sh": describer} {
-		if err := os.WriteFile(filepath.Join(plugin, name), []byte(text), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// supplied serves the pages with a read-only fetch service, the plugin
+// describer and a paused download that holds files.
+func supplied(t *testing.T, more ...string) *httptest.Server {
+	t.Helper()
+	d := testkit.Database(t)
+	dir := t.TempDir()
+	for _, name := range append(more, "fake") {
+		putPlugin(t, filepath.Join(dir, name))
 	}
 
 	downloads := repos.NewDownloads(d)
@@ -157,7 +163,7 @@ func TestFetchPage(t *testing.T) {
 	}
 
 	token := tokens[server]
-	save := "/nachschub/plugin/fake/speichern"
+	save := "/einstellungen/plugins/plugin/fake/speichern"
 	if code, _ := send(t, server.URL, token, save, "https://evil.example", url.Values{"f.pass": {"x"}}); code != http.StatusForbidden {
 		t.Error("from another site:", code)
 	}
@@ -166,7 +172,7 @@ func TestFetchPage(t *testing.T) {
 		t.Errorf("save: %d %s", code, body)
 	}
 
-	if code, _ := send(t, server.URL, token, "/nachschub/plugin/fake/anmelden", "", nil); code != http.StatusOK {
+	if code, _ := send(t, server.URL, token, "/einstellungen/plugins/plugin/fake/anmelden", "", nil); code != http.StatusOK {
 		t.Error("sign in:", code)
 	}
 	body = shows(t, server, "ABCD-EFGH")
@@ -184,12 +190,12 @@ func TestFetchForms(t *testing.T) {
 		t.Errorf("address: %d", code)
 	}
 	for path, want := range map[string]int{
-		"/nachschub/adresse":               http.StatusBadRequest,
-		"/nachschub/holen":                 http.StatusBadRequest,
-		"/nachschub/eintrag/99/anhalten":   http.StatusConflict,
-		"/nachschub/eintrag/1/erfinden":    http.StatusNotFound,
-		"/nachschub/plugin/nobody/hoch":    http.StatusNotFound,
-		"/nachschub/eintrag/99/uebergeben": http.StatusConflict,
+		"/nachschub/adresse":                        http.StatusBadRequest,
+		"/nachschub/holen":                          http.StatusBadRequest,
+		"/nachschub/eintrag/99/anhalten":            http.StatusConflict,
+		"/nachschub/eintrag/1/erfinden":             http.StatusNotFound,
+		"/einstellungen/plugins/plugin/nobody/hoch": http.StatusNotFound,
+		"/nachschub/eintrag/99/uebergeben":          http.StatusConflict,
 	} {
 		if code, _ := send(t, server.URL, token, path, "", nil); code != want {
 			t.Errorf("%s: %d, want %d", path, code, want)

@@ -18,7 +18,7 @@ Zwei Prüfer haben je einen Teil gelesen: Teil A das Programm, die Seiten, Texte
 Die neuen Teile sind ganz gelesen, ältere nur in Stichproben. Die Tests liefen dabei nicht.
 
 ## Funde
-Auswahl (Eigentümer, 01.01.2027): vor 0.2 die Nummern 1, 2 und 12, alle anderen danach. Plan und Stand: Issue #435.
+Auswahl (Eigentümer, 01.01.2027): alle Nummern vor 0.2. Plan und Stand: Issue #435.
 
 ### 1. Der Knopf zu den API-Tokens in den Einstellungen führt ins Leere.
 Behoben: #483
@@ -71,6 +71,8 @@ Behoben: #495
 - **Beleg:** gemeinsam `internal/web/static/live.js:11-20`; eigen `internal/web/static/pathbuilder.js:281`, `internal/web/static/pick.js:76`, `internal/web/static/held.js:34`; Text `internal/i18n/de.yaml:894-895`.
 
 ### 7. Die Plugin-Seite ist nur halb umgezogen.
+Behoben: #497
+
 - **Was ist:** Sie liegt jetzt unter den Einstellungen. An/aus, Reihenfolge, Anmeldung und Felder der Plugins laufen aber weiter über die Adressen und die Datei der Seite „Holen“. Für die Selbsterneuerung liefert sie eine stets leere Liste laufender Downloads, nur weil das gemeinsame Skript sie erwartet.
 - **Was es kostet:** Wer an der Plugin-Seite arbeitet, sucht in zwei Dateien und zwei Adressbereichen.
 - **Vorschlag:** Die Plugin-Knöpfe ganz zur Plugin-Seite ziehen; das Skript kommt ohne die Liste aus.
@@ -103,6 +105,8 @@ Behoben: #493
 - **Beleg:** `internal/settings/patch.go:97-215`, `internal/settings/bookrules.go:69`; `internal/paths/section.go:142-254`; der Name des Abschnitts doppelt `internal/paths/section.go:23`, `internal/settings/save.go:21`.
 
 ### 11. Die Beispielalben zu den Pfadregeln werden auf zwei Wegen gewählt und bewertet.
+Behoben: #492
+
 - **Was ist:** Die Regelseite und der neue Baukasten zeigen je Art ein Beispielalbum. Die Regelseite wählt unter Alben, die mit den neuen Regeln einen Platz bekommen, der Baukasten unter denen, die mit den heutigen einen haben. Nur die Regelseite sagt, wenn der Zielordner schon vergeben ist. Dem Baukasten fehlt diese Warnung.
 - **Was es kostet:** Zu denselben Regeln können zwei verschiedene Beispiele erscheinen, und im Baukasten sieht ein Zusammenstoß wie ein gutes Ergebnis aus. Eine neue Angabe zum Beispiel muss an vier Stellen eingetragen werden.
 - **Vorschlag:** Eine Funktion macht aus Album und Regeln das Beispiel, mit der Warnung. Die Auswahl bleibt getrennt, wo der Baukasten schnell antworten muss; dann steht der Unterschied im Kommentar.

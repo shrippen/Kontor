@@ -121,12 +121,14 @@ func (s *server) api() http.Handler {
 	})
 }
 
+// apiAnswer answers v as JSON, never from a cache: to the API and to the scripts
+// of the pages.
 func apiAnswer(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(v); err != nil {
-		slog.Debug("answer of the api", "err", err)
+		slog.Debug("answer as JSON", "err", err)
 	}
 }
 

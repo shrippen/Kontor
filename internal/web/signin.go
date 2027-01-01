@@ -77,6 +77,20 @@ func (s *server) showSignIn(w http.ResponseWriter, r *http.Request, status int, 
 	s.renderAs(w, r, status, signInView, "signin.title", data)
 }
 
+// unconfirmed is how a page answers a password that did not confirm a change:
+// the status and the key of the text. ok is false for any other error.
+func unconfirmed(err error) (status int, word string, ok bool) {
+	switch {
+	case errors.Is(err, auth.ErrWrong):
+		return http.StatusUnauthorized, "signin.wrong", true
+	case errors.Is(err, auth.ErrThrottled):
+		return http.StatusTooManyRequests, "signin.throttled", true
+	case errors.Is(err, auth.ErrNoPassword):
+		return http.StatusUnauthorized, "signin.none", true
+	}
+	return 0, "", false
+}
+
 // signedIn tells whether the request carries a valid sign-in.
 func (s *server) signedIn(r *http.Request) (bool, error) {
 	session, err := s.session(r)

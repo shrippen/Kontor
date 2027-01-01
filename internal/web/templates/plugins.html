@@ -24,26 +24,26 @@
   {{with .Failed}}{{template "problem" (list $l (plainText $l .))}}{{end}}
   {{if .Locked}}<p class="callout callout-warn">{{t $l "fetch.locked"}}</p>{{end}}
   <form class="btn-row" method="post">
-    {{if not .First}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/hoch" aria-label="{{t $l "fetch.up" .Name}}">↑</button>{{end}}
-    {{if not .Last}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/runter" aria-label="{{t $l "fetch.down" .Name}}">↓</button>{{end}}
-    {{if .Enabled}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/aus">{{t $l "fetch.off"}}</button>{{else}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/an">{{t $l "fetch.on"}}</button>{{end}}
-    {{if .CanAuth}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/anmelden"{{if or $v.Key.Locks (eq .Login.State "running")}} disabled{{end}}>{{t $l "fetch.signin"}}</button>{{end}}
+    {{if not .First}}<button class="btn btn-outline btn-sm" formaction="/einstellungen/plugins/plugin/{{.Name}}/hoch" aria-label="{{t $l "fetch.up" .Name}}">↑</button>{{end}}
+    {{if not .Last}}<button class="btn btn-outline btn-sm" formaction="/einstellungen/plugins/plugin/{{.Name}}/runter" aria-label="{{t $l "fetch.down" .Name}}">↓</button>{{end}}
+    {{if .Enabled}}<button class="btn btn-outline btn-sm" formaction="/einstellungen/plugins/plugin/{{.Name}}/aus">{{t $l "fetch.off"}}</button>{{else}}<button class="btn btn-outline btn-sm" formaction="/einstellungen/plugins/plugin/{{.Name}}/an">{{t $l "fetch.on"}}</button>{{end}}
+    {{if .CanAuth}}<button class="btn btn-outline btn-sm" formaction="/einstellungen/plugins/plugin/{{.Name}}/anmelden"{{if or $v.Key.Locks (eq .Login.State "running")}} disabled{{end}}>{{t $l "fetch.signin"}}</button>{{end}}
     {{if index $s.Before .Name}}<button class="btn btn-outline btn-sm" formaction="/einstellungen/plugins/zurueckholen" name="name" value="{{.Name}}"{{if $s.Job.Busy}} disabled{{end}}>{{t $l "plugins.before"}}</button>{{end}}
-    {{if .Kept}}<button class="btn btn-danger btn-sm" formaction="/nachschub/plugin/{{.Name}}/vergessen"{{if eq .Login.State "running"}} disabled{{end}}>{{t $l "fetch.forget"}}</button>{{end}}
+    {{if .Kept}}<button class="btn btn-danger btn-sm" formaction="/einstellungen/plugins/plugin/{{.Name}}/vergessen"{{if eq .Login.State "running"}} disabled{{end}}>{{t $l "fetch.forget"}}</button>{{end}}
   </form>
   {{if eq .Login.State "running"}}<p class="callout reasons" role="status">{{t $l "fetch.signin.wait"}}
     {{if .Login.URL}}<br>{{if .Login.Link}}<a href="{{.Login.URL}}" target="_blank" rel="noopener noreferrer">{{.Login.URL}}</a>{{else}}{{.Login.URL}}{{end}}{{end}}
     {{with .Login.Code}}<br><code>{{.}}</code>{{end}}</p>{{end}}
   {{with .Login.Failed}}{{template "problem" (list $l (led "fetch.signin.failed" (plainText $l .)))}}{{end}}
   {{if .Fields}}<details class="fold"><summary>{{t $l "fetch.settings"}}</summary>
-    <form class="panel-grid" method="post" action="/nachschub/plugin/{{.Name}}/speichern">
+    <form class="panel-grid" method="post" action="/einstellungen/plugins/plugin/{{.Name}}/speichern">
       {{range .Fields}}<label class="field"><span class="field-label">{{.Label}}</span>
         {{if .Secret}}<input class="input" type="password" name="f.{{.Key}}" autocomplete="new-password"{{if .Set}} placeholder="{{t $l "fetch.set"}}"{{end}}{{if $v.Key.Locks}} disabled{{end}}>
         {{else}}<input class="input" type="text" name="f.{{.Key}}" value="{{.Value}}" autocomplete="off"{{if $v.Key.Locks}} disabled{{end}}>{{end}}</label>{{end}}
       <div class="btn-row wide"><button class="btn btn-outline btn-sm"{{if $v.Key.Locks}} disabled{{end}}>{{t $l "fetch.save"}}</button></div>
     </form></details>{{end}}
 </div>{{end}}
-<form class="btn-row" method="post" action="/nachschub/plugins"><button class="btn btn-outline btn-sm">{{t $l "fetch.reload"}}</button></form>{{end}}
+<form class="btn-row" method="post" action="/einstellungen/plugins/neu-laden"><button class="btn btn-outline btn-sm">{{t $l "fetch.reload"}}</button></form>{{end}}
 
 <h2 class="h-label" id="quelle">{{t $l "plugins.source"}}</h2>
 <p class="sub">{{t $l "plugins.source.sub"}}</p>

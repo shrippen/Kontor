@@ -3,7 +3,6 @@ package web
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"html/template"
 	"net/http"
 	"regexp"
@@ -58,9 +57,7 @@ func (s *server) inboxStand(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(struct {
+	apiAnswer(w, http.StatusOK, struct {
 		Stamp string `json:"stamp"`
 	}{data.Stamp})
 }

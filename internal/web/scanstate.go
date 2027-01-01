@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"net/http"
 )
 
@@ -39,9 +38,7 @@ func (s *server) scanState(w http.ResponseWriter, r *http.Request) {
 
 // answerState answers how far a run is, never from a cache.
 func answerState(w http.ResponseWriter, state scanState) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(state)
+	apiAnswer(w, http.StatusOK, state)
 }
 
 // percent is how much of total is done, for a progress bar: 300 of 941 → 31.
