@@ -85,3 +85,29 @@ func TestWriteRulesBare(t *testing.T) {
 		}
 	}
 }
+
+// The comment of a "when" line stays when its condition changes.
+func TestWhenComment(t *testing.T) {
+	const text = "paths:\n  rules:\n    - when: { comp: \"1\" } # samplers\n      path: a/$title\n    - path: b/$title\n"
+	rules, err := ReadRules(text, model.MusicWords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules[0].When[0].Has = "0"
+	got, err := WriteRules(text, rules, model.MusicWords)
+	if err != nil || !strings.Contains(got, "# samplers") {
+		t.Error("the comment is gone:", got, err)
+	}
+}
+
+// Two conditions of one field are refused, not one of them dropped.
+func TestFieldTwice(t *testing.T) {
+	rules, err := ReadRules(section, model.MusicWords)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules[0].When = append(rules[0].When, model.PathCondition{Field: "albumtypes"})
+	if got, err := WriteRules(section, rules, model.MusicWords); err == nil {
+		t.Error("one condition replaced the other:", got)
+	}
+}

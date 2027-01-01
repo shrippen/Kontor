@@ -8,7 +8,8 @@
 //
 // window.kontorPath holds the parts; "builder" is the state of the page shown:
 // root, source (the textarea), words, rules (null: to be read), open and
-// adding ("rule-line-block" and "rule-line" shown), asText (rules).
+// adding ("rule-line-block" and "rule-line" shown), asText (rules), dirty and
+// holding (the form).
 
 // ---- the rules: what controls change in them
 (function () {
@@ -63,7 +64,7 @@
       return true;
     }
     if (!el.dataset.set) return false;
-    block[el.dataset.set] = el.type === "checkbox" ? (el.checked ? "$" : "") : el.value;
+    block[el.dataset.set] = el.type === "checkbox" ? (el.checked ? el.value : "") : el.value;
     if (block.case === "left" && !block.count) block.count = "1";
     return true;
   }
@@ -146,7 +147,27 @@
   Object.assign(window.kontorPath, { shown, refocus, lost, take });
 })();
 
+// ---- the pointer: a new builder under a pressed button would lose its click
+(function () {
+  let up = Promise.resolve(), release = null;
+
+  addEventListener("pointerdown", () => {
+    if (!release) up = new Promise((done) => { release = done; });
+  }, { capture: true, signal: window.pageSignal });
+  // The click follows the release in the same task: wait for the next one.
+  for (const name of ["pointerup", "pointercancel"]) {
+    addEventListener(name, () => setTimeout(() => {
+      release?.();
+      release = null;
+    }), { capture: true, signal: window.pageSignal });
+  }
+
+  window.kontorPath.released = () => up;
+})();
+
 // ---- asking the server
+//
+// builder.dirty: a change of the rules is not in the textarea yet.
 (function () {
   const PAUSE = 300, RECOUNT_MS = 1000;
   let timer = 0, asking = null; // asking aborts the request under way
@@ -156,9 +177,9 @@
     asking?.abort();
   }
 
-  // send asks for what the rules, or else the text, give. live: a field of the
-  // builder is typed in.
-  async function send(builder, live, focus) {
+  // ask asks for what the rules, or else the text, give. live: a field of the
+  // builder is typed in. True: taken, false: failed, undefined: outdated.
+  async function ask(builder, live, focus) {
     stop();
     asking = new AbortController();
     const { signal } = asking;
@@ -172,20 +193,39 @@
       if (!res.ok) throw new Error(res.status);
       reply = await res.json();
     } catch {
-      if (!signal.aborted && !window.pageSignal?.aborted) window.kontorPath.lost(builder);
-      return;
+      if (signal.aborted || window.pageSignal?.aborted) return;
+      window.kontorPath.lost(builder);
+      return false;
     }
+    await window.kontorPath.released();
     if (signal.aborted || !root.isConnected) return;
+    builder.dirty = false;
     window.kontorPath.take(builder, reply, live, focus);
-    if (reply.counting) timer = setTimeout(send, RECOUNT_MS, builder, true);
+    if (reply.counting) timer = setTimeout(ask, RECOUNT_MS, builder, true);
+    return true;
+  }
+
+  // Without rules the textarea is what counts.
+  function send(builder, live, focus) {
+    builder.dirty = builder.rules !== null;
+    return ask(builder, live, focus);
   }
 
   function later(builder, live) {
     stop();
-    timer = setTimeout(send, PAUSE, builder, live);
+    builder.dirty = builder.rules !== null;
+    timer = setTimeout(ask, PAUSE, builder, live);
   }
 
-  Object.assign(window.kontorPath, { send, later, stop });
+  // settle gets every change into the textarea; false if that failed.
+  async function settle(builder) {
+    while (builder.dirty) {
+      if ((await ask(builder, true)) === false) return false;
+    }
+    return true;
+  }
+
+  Object.assign(window.kontorPath, { send, later, settle, stop });
 })();
 
 // ---- the suggestions in the line of text
@@ -196,6 +236,7 @@
 
   const listOf = (input) => input.parentElement.querySelector('[role="listbox"]');
   const choices = (input) => [...listOf(input).querySelectorAll('[role="option"]:not([hidden])')];
+  const nameOf = (option) => option.dataset.insert.slice(1).replace("{", "");
   const token = (input) => input.value.slice(0, input.selectionStart).match(TOKEN);
 
   function close(input) {
@@ -215,17 +256,19 @@
     const found = token(input);
     if (!found) return close(input);
     const [, sign, typed] = found;
-    let first = null;
-    listOf(input).querySelectorAll('[role="option"]').forEach((option, i) => {
+    const options = [...listOf(input).querySelectorAll('[role="option"]')];
+    const exact = (option) => Number(nameOf(option) !== typed.toLowerCase());
+    options.forEach((option, i) => {
+      option.dataset.at ??= i;
       option.id ||= `${listOf(input).id}-${i}`;
-      const name = option.dataset.insert.slice(1).replace("{", "");
-      option.hidden = option.dataset.insert[0] !== sign[0] || !name.startsWith(typed.toLowerCase());
-      if (!option.hidden) first ??= option;
+      option.setAttribute("aria-selected", "false");
+      option.hidden = option.dataset.insert[0] !== sign[0] || !nameOf(option).startsWith(typed.toLowerCase());
     });
-    if (!first) return close(input);
+    listOf(input).append(...options.sort((a, b) => exact(a) - exact(b) || a.dataset.at - b.dataset.at));
+    if (!choices(input).length) return close(input);
     listOf(input).hidden = false;
     input.setAttribute("aria-expanded", "true");
-    mark(input, first);
+    input.removeAttribute("aria-activedescendant");
   }
 
   // insert puts text at the cursor of the line, in place of what began it.
@@ -245,20 +288,40 @@
     insert(builder, input, option.dataset.insert, token(input)?.[0].length ?? 0);
   }
 
+  Object.assign(path, { close, suggest, insert, pick, mark, listOf, choices });
+})();
+
+// ---- the keys of the suggestions
+(function () {
+  const path = window.kontorPath;
+  const { close, pick, mark, listOf, choices } = path;
+
+  // take picks the chosen suggestion; without a choice the list closes and the
+  // key stays the line's.
+  function take(builder, input, chosen) {
+    if (!chosen) {
+      close(input);
+      return false;
+    }
+    pick(builder, input, chosen);
+    return true;
+  }
+
   // listKey moves in the open suggestions; false for a key that is not theirs.
+  // Enter and Tab take only what the arrows chose.
   function listKey(builder, event, input) {
     if (listOf(input).hidden) return false;
     const all = choices(input);
     const at = all.findIndex((option) => option.getAttribute("aria-selected") === "true");
+    if (event.key === "Enter" || event.key === "Tab") return take(builder, input, all[at]);
     if (event.key === "ArrowDown") mark(input, all[(at + 1) % all.length]);
-    else if (event.key === "ArrowUp") mark(input, all[(at - 1 + all.length) % all.length]);
-    else if (event.key === "Enter" || event.key === "Tab") pick(builder, input, all[at]);
+    else if (event.key === "ArrowUp") mark(input, all[(Math.max(at, 0) - 1 + all.length) % all.length]);
     else if (event.key === "Escape") close(input);
     else return false;
     return true;
   }
 
-  Object.assign(path, { close, suggest, insert, pick, listKey });
+  path.listKey = listKey;
 })();
 
 // ---- what the buttons do with blocks and lines
@@ -377,18 +440,39 @@
       builder.asText.delete(at);
       rules.splice(at, 0, { from: -1, when: [{ field: DEFAULT_COND[words], has: "" }], path: "", levels });
       builder.open = builder.adding = "";
-      path.send(builder, false, `ch-${at}-0`);
+      path.send(builder, false, `ch-${at}-${DEFAULT_COND[words]}`);
     },
-    "cond-add"(builder, { r }) {
-      const when = (builder.rules[r].when ??= []);
-      when.push({ field: DEFAULT_COND[builder.words], has: "" });
-      path.send(builder, false, `ch-${r}-${when.length - 1}`);
+    "cond-add"(builder, { r }, { dataset: { field } }) {
+      (builder.rules[r].when ??= []).push({ field, has: "" });
+      path.send(builder, false, `ch-${r}-${field}`);
     },
     "cond-remove"(builder, { r, c }) {
       builder.rules[r].when.splice(c, 1);
       path.send(builder, false, `cadd-${r}`);
     },
   });
+})();
+
+// ---- sending the form
+(function () {
+  const path = window.kontorPath;
+
+  // hold keeps the form back until the textarea has the changes, then sends it
+  // with the same button. Before swap.js, which leaves a prevented submit.
+  async function hold(builder, event) {
+    if (!builder.dirty) return;
+    event.preventDefault();
+    if (builder.holding) return;
+    builder.holding = true;
+    const { target: form, submitter } = event;
+    const settled = await path.settle(builder);
+    builder.holding = false;
+    if (!form.isConnected) return;
+    if (!settled) return builder.root.querySelector("[data-lost-said]")?.scrollIntoView({ block: "nearest" });
+    form.requestSubmit(submitter);
+  }
+
+  path.hold = hold;
 })();
 
 // ---- the events of the page shown
@@ -401,14 +485,17 @@
     const button = event.target.closest("[data-act]");
     if (!button || !builder.rules) return;
     if (button.dataset.act === "add") return path.add(builder, button, button.dataset.add);
-    path.actions[button.dataset.act](builder, path.where(button));
+    path.actions[button.dataset.act](builder, path.where(button), button);
   }
 
   // "change" of a typed field: it is left, so the whole builder may be new.
   function changed(builder, el) {
     if (!builder.rules) return;
     if (el.matches("[data-add-more]")) return el.value && path.add(builder, el, el.value);
-    if (el.matches("[data-typed]") || path.change(builder, el)) path.send(builder, false);
+    if (el.matches("[data-typed]")) return path.send(builder, false);
+    if (!path.change(builder, el)) return;
+    // The conditions come back sorted: the field names its control.
+    path.send(builder, false, el.dataset.set === "field" ? `cf-${path.where(el).r}-${el.value}` : undefined);
   }
 
   // escape closes what is open and gives the focus back.
@@ -432,6 +519,7 @@
 
   function wire(builder) {
     const { root, source } = builder;
+    source.form.addEventListener("submit", (event) => path.hold(builder, event), { signal: window.pageSignal });
     root.addEventListener("click", (event) => clicked(builder, event));
     // A press on a suggestion leaves the focus in the line.
     root.addEventListener("mousedown", (event) => { if (event.target.closest('[role="option"]')) event.preventDefault(); });
@@ -454,7 +542,7 @@
   const root = document.querySelector("[data-path-builder]");
   const source = root?.closest("form")?.elements[root.dataset.source];
   if (!source) return;
-  const builder = { root, source, words: root.dataset.words, rules: null, open: "", adding: "", asText: new Set() };
+  const builder = { root, source, words: root.dataset.words, rules: null, open: "", adding: "", asText: new Set(), dirty: false, holding: false };
   wire(builder);
   window.pageSignal?.addEventListener("abort", path.stop);
   path.send(builder, false);

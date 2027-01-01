@@ -35,6 +35,14 @@ const (
 	CaseLeft  BlockCase = "left" // the first Count characters
 )
 
+// BlockBrackets says whether an %aunique block has brackets.
+type BlockBrackets string
+
+const (
+	BracketsDefault BlockBrackets = ""     // the third argument, else "[]"
+	BracketsNone    BlockBrackets = "none" // an empty third argument
+)
+
 // CondKnown is the Cond of a block shown only if its field is known,
 // %if{$year,…}. Any other Cond is a literal condition, which is always true.
 const CondKnown = "$"
@@ -52,6 +60,8 @@ type PathBlock struct {
 	After  string    `json:"after,omitempty"`
 	Text   string    `json:"text,omitempty"` // of BlockText, without escapes
 	Args   []string  `json:"args,omitempty"` // of BlockUnique, as written
+
+	Brackets BlockBrackets `json:"brackets,omitempty"` // of BlockUnique
 }
 
 // PathCondition is one line of "when": the field must contain Has.

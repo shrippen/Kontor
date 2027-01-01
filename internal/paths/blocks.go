@@ -1,7 +1,6 @@
 package paths
 
 import (
-	"errors"
 	"regexp"
 	"slices"
 	"strings"
@@ -69,7 +68,11 @@ func blockOf(part node, raw string, words vocabulary) model.PathBlock {
 	name, args := splitCall(raw, words)
 	call := part.(callOf)
 	if name == "aunique" {
-		return model.PathBlock{Kind: model.BlockUnique, Raw: raw, Args: args}
+		block := model.PathBlock{Kind: model.BlockUnique, Raw: raw, Args: args}
+		if len(args) == auniqueArgs && args[auniqueArgs-1] == "" {
+			block.Brackets = model.BracketsNone
+		}
+		return block
 	}
 	if block, ok := cased(name, call, args); ok {
 		block.Raw = raw
@@ -231,15 +234,27 @@ func source(block model.PathBlock, words vocabulary) string {
 	case model.BlockText:
 		return escaped(block.Text, "$%")
 	case model.BlockUnique:
-		args := slices.Clone(block.Args)
-		for len(args) > 0 && strings.TrimSpace(args[len(args)-1]) == "" {
-			args = args[:len(args)-1]
-		}
-		return "%aunique{" + oneLine(strings.Join(args, ",")) + "}"
+		return uniqueSource(block)
 	case model.BlockField:
 		return fieldSource(block)
 	}
 	return oneLine(block.Raw)
+}
+
+// uniqueSource writes %aunique. An empty third argument means no brackets, so
+// it stays only then; other empty arguments at the end say nothing.
+func uniqueSource(block model.PathBlock) string {
+	args := slices.Clone(block.Args)
+	switch {
+	case block.Brackets == model.BracketsNone:
+		args = append(append(args, "", "")[:auniqueArgs-1], "")
+	case len(args) < auniqueArgs || args[auniqueArgs-1] == "":
+		args = args[:min(len(args), auniqueArgs-1)]
+		for len(args) > 0 && strings.TrimSpace(args[len(args)-1]) == "" {
+			args = args[:len(args)-1]
+		}
+	}
+	return "%aunique{" + oneLine(strings.Join(args, ",")) + "}"
 }
 
 // same says whether the source of a block still says what the block says.
@@ -250,7 +265,7 @@ func same(block model.PathBlock, words vocabulary) bool {
 	}
 	a, b := read[0], block
 	return a.Kind == b.Kind && a.Field == b.Field && a.Case == b.Case && a.Count == b.Count && a.Cond == b.Cond &&
-		a.Before == b.Before && a.After == b.After && a.Text == b.Text && slices.Equal(a.Args, b.Args)
+		a.Before == b.Before && a.After == b.After && a.Text == b.Text && a.Brackets == b.Brackets && slices.Equal(a.Args, b.Args)
 }
 
 func fieldSource(block model.PathBlock) string {
@@ -296,16 +311,29 @@ var (
 )
 
 // joined puts sources side by side: "$album" before "x" becomes "${album}x".
+// Each part is looked at with the one before it only: a field ends the part it
+// is in.
 func joined(parts []string) string {
-	out := ""
+	out := make([]string, 0, len(parts))
 	for _, part := range parts {
-		m := openField.FindStringSubmatchIndex(out)
-		if m != nil && (m[3]-m[2])%2 == 1 && nameStart.MatchString(part) {
-			out = out[:m[4]] + "{" + out[m[4]:] + "}"
+		if part == "" {
+			continue
 		}
-		out += part
+		if last := len(out) - 1; last >= 0 && nameStart.MatchString(part) {
+			out[last] = closed(out[last])
+		}
+		out = append(out, part)
 	}
-	return out
+	return strings.Join(out, "")
+}
+
+// closed puts braces around a field at the end of a source.
+func closed(text string) string {
+	m := openField.FindStringSubmatchIndex(text)
+	if m == nil || (m[3]-m[2])%2 == 0 {
+		return text
+	}
+	return text[:m[4]] + "{" + text[m[4]:] + "}"
 }
 
 // LineFlaws says why each folder of a path cannot be read; "" for one that
@@ -324,9 +352,6 @@ func LineFlaws(path string, of model.PathWords) []string {
 // CheckRule says why one rule does not work, apart from its place among the
 // others.
 func CheckRule(set settings.PathRule, of model.PathWords) error {
-	if set.Path == "" {
-		return errors.New("a folder without a name")
-	}
 	_, err := compile(set, wordsOf(of))
 	return err
 }

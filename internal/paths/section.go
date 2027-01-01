@@ -66,6 +66,18 @@ func RuleOf(rule model.RuleBlocks, of model.PathWords) settings.PathRule {
 	return out
 }
 
+// twice is a field with two conditions, of which a map would keep one, or "".
+func twice(when []model.PathCondition) string {
+	seen := map[string]bool{}
+	for _, c := range when {
+		if seen[c.Field] {
+			return c.Field
+		}
+		seen[c.Field] = true
+	}
+	return ""
+}
+
 // WriteRules puts the rules in the place of those of the text. Rules that
 // say the same as before leave the text as it is.
 func WriteRules(text string, rules []model.RuleBlocks, of model.PathWords) (string, error) {
@@ -76,6 +88,9 @@ func WriteRules(text string, rules []model.RuleBlocks, of model.PathWords) (stri
 	next := make([]settings.PathRule, len(rules))
 	unchanged := len(rules) == len(set.Rules)
 	for i, rule := range rules {
+		if field := twice(rule.When); field != "" {
+			return "", fmt.Errorf("%w: %s stands twice in \"when\"", ErrRule, field)
+		}
 		next[i] = RuleOf(rule, of)
 		unchanged = unchanged && rule.From == i && next[i].Path == set.Rules[i].Path && maps.Equal(next[i].When, set.Rules[i].When)
 	}
@@ -158,16 +173,20 @@ func ruleNode(old []*yaml.Node, from int, rule settings.PathRule) *yaml.Node {
 	var was settings.PathRule
 	_ = node.Decode(&was) // a new node decodes to nothing
 	if !maps.Equal(was.When, rule.When) {
-		setValue(node, whenKey, whenNode(rule.When))
+		replaceValue(node, whenKey, whenNode(rule.When))
 	}
 	if was.Path != rule.Path {
-		path := scalar(rule.Path, yaml.SingleQuotedStyle)
-		if prior := valueOf(node, pathKey); prior != nil {
-			path.LineComment, path.HeadComment, path.FootComment = prior.LineComment, prior.HeadComment, prior.FootComment
-		}
-		setValue(node, pathKey, path)
+		replaceValue(node, pathKey, scalar(rule.Path, yaml.SingleQuotedStyle))
 	}
 	return node
+}
+
+// replaceValue is setValue that keeps the comments of the value before.
+func replaceValue(mapping *yaml.Node, key string, value *yaml.Node) {
+	if prior := valueOf(mapping, key); prior != nil && value != nil {
+		value.LineComment, value.HeadComment, value.FootComment = prior.LineComment, prior.HeadComment, prior.FootComment
+	}
+	setValue(mapping, key, value)
 }
 
 // whenNode is {field: text, …}, nil without conditions.

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -193,6 +194,50 @@ func FuzzBlocks(f *testing.F) {
 			if got := JoinBlocks(Blocks(path, words), words); got != path {
 				t.Errorf("%s: %q became %q", words, path, got)
 			}
+			keepsArgs(t, words, path)
 		}
 	})
+}
+
+// keepsArgs changes the keys of each %aunique of a path: the other arguments
+// stay.
+func keepsArgs(t *testing.T, words model.PathWords, path string) {
+	t.Helper()
+	for _, line := range Blocks(path, words) {
+		for _, was := range line {
+			if was.Kind != model.BlockUnique {
+				continue
+			}
+			changed := was
+			changed.Args = append([]string{"album"}, was.Args[1:]...)
+			got := Blocks(source(changed, wordsOf(words)), words)[0]
+			if len(got) != 1 || got[0].Brackets != was.Brackets || argOr(got[0].Args, 1, "") != argOr(was.Args, 1, "") || argOr(got[0].Args, 2, "") != argOr(was.Args, 2, "") {
+				t.Errorf("%q: %+v became %+v", path, was, got)
+			}
+		}
+	}
+}
+
+// An empty third argument of %aunique means no brackets and stays one when the
+// block is changed; without it there are the default ones.
+func TestUniqueNoBrackets(t *testing.T) {
+	lines := Blocks("%aunique{album,year,}", model.MusicWords)
+	lines[0][0].Args[0] = "albumartist"
+	if got, want := JoinBlocks(lines, model.MusicWords), "%aunique{albumartist,year,}"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// Joining takes time by the number of blocks, not its square.
+func TestSpeedJoin(t *testing.T) {
+	const blocks, budget = 8000, time.Second
+	line := make([]model.PathBlock, blocks)
+	for i := range line {
+		line[i] = model.PathBlock{Kind: model.BlockField, Field: "album"}
+	}
+	start := time.Now()
+	JoinBlocks([][]model.PathBlock{line}, model.MusicWords)
+	if took := time.Since(start); took > budget {
+		t.Errorf("%d blocks took %v, more than %v", blocks, took, budget)
+	}
 }

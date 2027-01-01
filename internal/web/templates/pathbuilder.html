@@ -38,11 +38,11 @@ Without scripts only that textarea shows.
   <div class="pb-when stack">
     {{if $last}}<p><b>{{t $l "builder.when.rest"}}</b></p>{{else}}<p class="field-label">{{t $l "builder.when"}}</p>
     {{range $c, $cond := $rule.When}}<div class="pb-cond">
-      <select class="select" aria-label="{{t $l "builder.when.field"}}" data-cond="{{$c}}" data-set="field" data-key="cf-{{$r}}-{{$c}}">{{range $v.Fields}}<option value="{{.Name}}"{{if eq .Name $cond.Field}} selected{{end}}>{{t $l (print "path.field." .Name)}}</option>{{end}}</select>
+      <select class="select" aria-label="{{t $l "builder.when.field"}}" data-cond="{{$c}}" data-set="field" data-key="cf-{{$r}}-{{$cond.Field}}">{{range $v.Fields}}{{if or (eq .Name $cond.Field) (not (index $rule.Used .Name))}}<option value="{{.Name}}"{{if eq .Name $cond.Field}} selected{{end}}>{{t $l (print "path.field." .Name)}}</option>{{end}}{{end}}</select>
       <span>{{t $l "builder.when.has"}}</span>
-      <input class="input" aria-label="{{t $l "builder.when.value"}}" data-cond="{{$c}}" data-set="has" data-key="ch-{{$r}}-{{$c}}" data-typed value="{{$cond.Has}}" autocomplete="off" spellcheck="false">
-      <button type="button" class="btn btn-quiet" data-act="cond-remove" data-cond="{{$c}}" data-key="cr-{{$r}}-{{$c}}" aria-label="{{t $l "builder.when.remove"}}" title="{{t $l "builder.when.remove"}}">✕</button></div>{{end}}
-    <div class="btn-row"><button type="button" class="btn btn-quiet" data-act="cond-add" data-key="cadd-{{$r}}">{{t $l "builder.when.add"}}</button></div>{{end}}
+      <input class="input" aria-label="{{t $l "builder.when.value"}}" data-cond="{{$c}}" data-set="has" data-key="ch-{{$r}}-{{$cond.Field}}" data-typed value="{{$cond.Has}}" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn btn-quiet" data-act="cond-remove" data-cond="{{$c}}" data-key="cr-{{$r}}-{{$cond.Field}}" aria-label="{{t $l "builder.when.remove"}}" title="{{t $l "builder.when.remove"}}">✕</button></div>{{end}}
+    {{with $rule.Free}}<div class="btn-row"><button type="button" class="btn btn-quiet" data-act="cond-add" data-field="{{.}}" data-key="cadd-{{$r}}">{{t $l "builder.when.add"}}</button></div>{{end}}{{end}}
   </div>
   <div class="btn-row"><button type="button" class="switch" role="switch" aria-checked="false" data-act="mode" data-key="mode-{{$r}}"><span class="switch-track" aria-hidden="true"></span>{{t $l "builder.astext"}}</button></div>
   <div data-live="flaw-{{$r}}">{{with $rule.Wrong}}<div class="callout callout-warn" role="alert"><p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .)}}</div>{{end}}</div>
@@ -93,7 +93,7 @@ Without scripts only that textarea shows.
   <button type="button" class="btn btn-quiet" data-act="remove" data-key="a-{{$id}}-remove">{{t $l "builder.remove"}}</button>
 </div>
 {{if eq $b.Kind "field"}}<div class="pb-fields">
-  <label class="check"><input type="checkbox" data-set="cond" data-key="a-{{$id}}-cond"{{if eq $b.Cond "$"}} checked{{end}}><span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L19 7"/></svg></span>{{t $l "builder.known.only"}}</label>
+  <label class="check"><input type="checkbox" value="$" data-set="cond" data-key="a-{{$id}}-cond"{{if eq $b.Cond "$"}} checked{{end}}><span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L19 7"/></svg></span>{{t $l "builder.known.only"}}</label>
   {{if $b.Cond}}<label class="field"><span class="field-label">{{t $l "builder.before"}}</span><input class="input" data-set="before" data-typed data-key="a-{{$id}}-before" value="{{$b.Before}}" autocomplete="off" spellcheck="false"></label>
   <label class="field"><span class="field-label">{{t $l "builder.after"}}</span><input class="input" data-set="after" data-typed data-key="a-{{$id}}-after" value="{{$b.After}}" autocomplete="off" spellcheck="false"></label>{{end}}
   <label class="field"><span class="field-label">{{t $l "builder.case"}}</span><select class="select" data-set="case" data-key="a-{{$id}}-case">
@@ -102,5 +102,6 @@ Without scripts only that textarea shows.
 </div>{{if and $b.Cond (ne $b.Cond "$")}}<p class="field-hint">{{t $l "builder.always" $b.Cond}}</p>{{end}}
 {{else if eq $b.Kind "text"}}<label class="field"><span class="field-label">{{t $l "builder.text"}}</span><input class="input" data-set="text" data-typed data-key="a-{{$id}}-text" value="{{$b.Text}}" autocomplete="off" spellcheck="false"></label>
 {{else if eq $b.Kind "unique"}}<p class="field-hint">{{t $l "builder.unique.about"}}</p><div class="pb-fields">
-  {{range $n, $key := (list "keys" "by" "brackets")}}<label class="field"><span class="field-label">{{t $l (print "builder.unique." $key)}}</span><input class="input" data-arg="{{$n}}" data-typed data-key="a-{{$id}}-arg-{{$n}}" value="{{if lt $n (len $b.Args)}}{{index $b.Args $n}}{{end}}" autocomplete="off" spellcheck="false"></label>{{end}}</div>
+  {{range $n, $key := (list "keys" "by" "brackets")}}<label class="field"><span class="field-label">{{t $l (print "builder.unique." $key)}}</span><input class="input" data-arg="{{$n}}" data-typed data-key="a-{{$id}}-arg-{{$n}}" value="{{if lt $n (len $b.Args)}}{{index $b.Args $n}}{{end}}"{{if eq $key "brackets"}} placeholder="[]"{{if $b.Brackets}} disabled{{end}}{{end}} autocomplete="off" spellcheck="false"></label>{{end}}
+  <label class="check"><input type="checkbox" value="none" data-set="brackets" data-key="a-{{$id}}-bare"{{if $b.Brackets}} checked{{end}}><span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L19 7"/></svg></span>{{t $l "builder.unique.none"}}</label></div>
 {{else}}<label class="field"><span class="field-label">{{t $l "builder.raw"}}</span><input class="input" data-set="raw" data-typed data-key="a-{{$id}}-raw" value="{{$b.Raw}}" autocomplete="off" spellcheck="false"></label>{{end}}{{end}}

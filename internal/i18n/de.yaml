@@ -890,7 +890,7 @@ rules.shadowed: "Regel %d (%s) greift nie: Regel %d kommt zuerst und nimmt alles
 rules.idle: "Regel %d (%s) greift bei keinem deiner %s Alben (am ersten Titel gemessen)."
 rules.idle.last: "Regel %d (ohne Bedingung) greift bei keinem deiner %s Alben (am ersten Titel gemessen)."
 rules.edit: Abschnitt als Text
-builder.lost: "Der Baukasten erreicht Kontor nicht. Der Text darunter gilt weiter."
+builder.lost: "Der Baukasten erreicht Kontor nicht. Deine letzte Änderung steht noch nicht im Text."
 builder.unread: "So ist der Text keine Liste von Regeln; der Baukasten wartet."
 builder.preview: Vorschau
 builder.preview.none: "Keine Vorschau, solange eine Regel nicht geht."
@@ -923,6 +923,7 @@ builder.unique.about: "Nur wenn zwei Alben sonst gleich hießen, kommt ein Zusat
 builder.unique.keys: "Gleich heißen (Felder)"
 builder.unique.by: "Unterscheiden durch"
 builder.unique.brackets: Klammern
+builder.unique.none: keine Klammern
 builder.known: nur wenn bekannt
 builder.known.only: nur wenn bekannt
 builder.always: "Die Bedingung „%s“ ist fester Text und gilt immer."

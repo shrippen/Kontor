@@ -72,6 +72,22 @@ func TestPathBuilder(t *testing.T) {
 		t.Error(unread.HTML)
 	}
 
+	// A field in use is not offered again, and a new condition takes a free
+	// one; controls are named by their field, as the answer sorts them.
+	_, used := build(map[string]any{"words": "music", "section": "rules:\n  - when: {albumtypes: a, comp: '1'}\n    path: a/$title\n  - path: b/$title\n"})
+	for _, want := range []string{`data-key="ch-0-albumtypes"`, `data-key="ch-0-comp"`, `data-field="albumartist"`} {
+		if !strings.Contains(used.HTML, want) {
+			t.Errorf("no %q in %s", want, used.HTML)
+		}
+	}
+	if n := strings.Count(used.HTML, `<option value="comp"`); n != 1 {
+		t.Errorf("comp offered %d times, want 1", n)
+	}
+
+	// No brackets is not the default brackets.
+	_, bare := build(map[string]any{"words": "music", "section": "rules:\n  - path: a/$title%aunique{album,year,}\n"})
+	inOrder(t, bare.HTML, `data-set="brackets"`, "checked", "keine Klammern")
+
 	// Books name their own fields and show made-up ones.
 	_, books := build(map[string]any{"words": "books", "section": "rules:\n  - path: $author/$title%aunique{}/$title\n"})
 	inOrder(t, books.HTML, "unknown function", "Autor")

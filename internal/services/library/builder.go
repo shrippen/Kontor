@@ -27,8 +27,10 @@ type PathField = paths.Field
 // BuiltRule is a rule of the builder with what is wrong with it.
 type BuiltRule struct {
 	model.RuleBlocks
-	Wrong string   // why the rule does not work, or ""
-	Lines []string // why each folder cannot be read, or ""
+	Wrong string          // why the rule does not work, or ""
+	Lines []string        // why each folder cannot be read, or ""
+	Used  map[string]bool // the fields its conditions name
+	Free  string          // for a further condition; "" when none is left
 }
 
 // Built is a section as the builder shows it.
@@ -49,10 +51,7 @@ type Built struct {
 func (s *Service) Build(words model.PathWords, text string, changed []model.RuleBlocks) (Built, error) {
 	out := Built{Words: words, Text: text, Fields: paths.Fields(words), Funcs: paths.Functions(words)}
 
-	var err error
-	if changed != nil {
-		out.Text, err = paths.WriteRules(text, changed, words)
-	}
+	err := out.put(changed)
 	var rules []model.RuleBlocks
 	if err == nil {
 		rules, err = paths.ReadRules(out.Text, words)
@@ -65,12 +64,13 @@ func (s *Service) Build(words model.PathWords, text string, changed []model.Rule
 	flawed := false
 	for _, rule := range rules {
 		built := BuiltRule{RuleBlocks: rule, Lines: paths.LineFlaws(rule.Path, words)}
+		built.Used, built.Free = conditionFields(words, rule.When, out.Fields)
 		if err := paths.CheckRule(paths.RuleOf(rule, words), words); err != nil {
 			built.Wrong, flawed = err.Error(), true
 		}
 		out.Rules = append(out.Rules, built)
 	}
-	if flawed {
+	if flawed || out.Wrong != "" {
 		return out, nil
 	}
 
@@ -84,6 +84,46 @@ func (s *Service) Build(words model.PathWords, text string, changed []model.Rule
 		out.Counting, err = true, nil
 	}
 	return out, err
+}
+
+// put writes changed rules into the text. Rules that are refused leave it as it
+// is and are said in Wrong.
+func (b *Built) put(changed []model.RuleBlocks) error {
+	if changed == nil {
+		return nil
+	}
+	text, err := paths.WriteRules(b.Text, changed, b.Words)
+	if errors.Is(err, paths.ErrRule) {
+		b.Wrong = err.Error()
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	b.Text = text
+	return nil
+}
+
+// conditionFields are the fields conditions use, and the one a further
+// condition starts with.
+func conditionFields(words model.PathWords, when []model.PathCondition, fields []PathField) (map[string]bool, string) {
+	used := map[string]bool{}
+	for _, c := range when {
+		used[c.Field] = true
+	}
+	preferred := "albumtypes"
+	if words == model.BookWords {
+		preferred = "inseries"
+	}
+	if !used[preferred] {
+		return used, preferred
+	}
+	for _, field := range fields {
+		if !used[field.Name] {
+			return used, field.Name
+		}
+	}
+	return used, ""
 }
 
 // checkedRules are the rules of the text, of the music or of books.

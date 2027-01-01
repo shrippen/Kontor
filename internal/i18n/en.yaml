@@ -889,7 +889,7 @@ rules.shadowed: "Rule %d (%s) never applies: rule %d comes first and takes all t
 rules.idle: "Rule %d (%s) applies to none of your %s albums (told by the first track)."
 rules.idle.last: "Rule %d (without a condition) applies to none of your %s albums (told by the first track)."
 rules.edit: The section as text
-builder.lost: "The builder cannot reach Kontor. The text below still counts."
+builder.lost: "The builder cannot reach Kontor. Your last change is not in the text yet."
 builder.unread: "This text is no list of rules; the builder waits."
 builder.preview: Preview
 builder.preview.none: "No preview while a rule does not work."
@@ -922,6 +922,7 @@ builder.unique.about: "Only when two albums would otherwise be named alike. Empt
 builder.unique.keys: "Named alike by (fields)"
 builder.unique.by: "Told apart by"
 builder.unique.brackets: Brackets
+builder.unique.none: no brackets
 builder.known: only if known
 builder.known.only: only if known
 builder.always: "The condition “%s” is fixed text and always holds."
