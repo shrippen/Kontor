@@ -276,4 +276,6 @@ dialog.quick{margin-block:4vh auto}
 @media(min-width:1001px){.nav-inner.is-wrap .nav-tools{column-gap:.3rem}}
 @media(min-width:1001px) and (max-width:1320px){.nav-inner.is-wrap .nav-links{column-gap:.9rem}}
 /* Kante puts the list of the settings below them on a phone: there nobody looks for it. */
+/* Below the header, which sticks too. */
+.settings-nav{top:5rem}
 @media(max-width:48rem){.settings-nav{order:0;flex-flow:row wrap}}
