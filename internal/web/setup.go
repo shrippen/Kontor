@@ -186,7 +186,7 @@ func (s *server) showSetup(w http.ResponseWriter, r *http.Request, topic string,
 func (s *server) keysOf(topic string) (out []setup.Key) {
 	for _, key := range s.Setup.KeyList() {
 		page := settings.TopicServices
-		if key.Name == oidcKey {
+		if key.Name == s.SignInKey {
 			page = settings.TopicAccess
 		}
 		if string(page) == topic {
@@ -195,9 +195,6 @@ func (s *server) keysOf(topic string) (out []setup.Key) {
 	}
 	return out
 }
-
-// oidcKey belongs to the sign-in, not to the services.
-const oidcKey = "KONTOR_OIDC_SECRET"
 
 // blames says whether the words of an error begin with the name of a setting:
 // "quiet_for: at least 10s", "oidc: issuer: need ...".
@@ -274,7 +271,7 @@ func (s *server) stageKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, topic := r.PostForm.Get("name"), string(settings.TopicServices)
-	if name == oidcKey {
+	if name == s.SignInKey {
 		topic = string(settings.TopicAccess)
 	}
 	value := r.PostForm.Get("wert")
