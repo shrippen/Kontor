@@ -75,6 +75,9 @@ func (s *builderSite) sentRules() []string {
 	return out
 }
 
+// onceMore presses "once more" after an answer that did not come.
+const onceMore = `document.querySelector("[data-again]").click()`
+
 const builderText = `document.querySelector("textarea[name=regeln]").value`
 
 // open shows the builder of the text.
@@ -101,7 +104,7 @@ func (b *chromeTab) click(key string) {
 // retype puts text at the end of a field, as typing does.
 func (b *chromeTab) retype(key, text string) {
 	b.t.Helper()
-	b.eval(`const el = ` + keyed(key) + `; el.focus(); el.setSelectionRange(el.value.length, el.value.length)`)
+	b.eval(`{ const el = ` + keyed(key) + `; el.focus(); el.setSelectionRange(el.value.length, el.value.length); }`)
 	b.call("Input.insertText", map[string]any{"text": text})
 }
 
@@ -177,7 +180,8 @@ func TestBuilderLateAnswerInBrowser(t *testing.T) {
 	site := newBuilderSite(t)
 	b := site.open(t, builderRules)
 
-	// A failed "remove" is taken back, so a second one removes no neighbour.
+	// After a failed "remove" a second one removes no neighbour; once more does
+	// the first.
 	b.click("b-2-1-0")
 	site.fail.Store(true)
 	b.click("a-2-1-0-remove")
@@ -185,7 +189,7 @@ func TestBuilderLateAnswerInBrowser(t *testing.T) {
 	b.click("a-2-1-0-remove")
 	time.Sleep(slowAnswer / 2)
 	site.fail.Store(false)
-	b.click("a-2-1-0-remove")
+	b.eval(onceMore)
 	b.wait(builderText + `.includes("$albumartist/$album$disc/$title")`)
 
 	// A second "remove rule" before the answer removes no further one.
@@ -198,7 +202,7 @@ func TestBuilderLateAnswerInBrowser(t *testing.T) {
 	}
 }
 
-// What is typed after a failed "remove" lands in the block shown.
+// What is typed after a failed "remove" was done again lands in the block shown.
 func TestBuilderTypeAfterFailInBrowser(t *testing.T) {
 	demand(t)
 	site := newBuilderSite(t)
@@ -209,9 +213,11 @@ func TestBuilderTypeAfterFailInBrowser(t *testing.T) {
 	b.wait(`document.querySelector("[data-lost-said]")`)
 
 	site.fail.Store(false)
-	b.click("b-0-0-1")
-	b.retype("a-0-0-1-text", "(")
-	b.wait(builderText + `.includes("$year - ($album/$title")`)
+	b.eval(onceMore)
+	b.wait(builderText + `.includes("path: ' - $album/$title'")`)
+	b.click("b-0-0-0")
+	b.retype("a-0-0-0-text", "(")
+	b.wait(builderText + `.includes(" - ($album/$title")`)
 }
 
 // "+ rule" in an empty text gives the one rule no condition; one the last rule
@@ -328,6 +334,67 @@ func TestBuilderLockedKeysInBrowser(t *testing.T) {
 		if got != key.swallowed {
 			t.Errorf("%s swallowed: %v", key.event, got)
 		}
+	}
+}
+
+// "As text" shows what was typed in a block before, and keeps it.
+func TestBuilderModeInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, "rules:\n  - path: a - $album/$title\n")
+	b.click("b-0-0-0")
+	b.retype("a-0-0-0-text", "X")
+	b.wait(builderText + `.includes("a - X$album")`)
+	site.slow.Store(true)
+	b.click("mode-0")
+	b.wait(`!` + keyed("path-0") + `.closest("[data-view]").hidden`)
+	b.retype("path-0", " Y")
+	b.wait(builderText + `.includes("a - X$album/$title Y")`)
+}
+
+// After a change of the text the builder takes nothing until it knows the new
+// rules; without an answer it says so and can be asked again.
+func TestBuilderTextLocksInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, builderRules)
+	site.fail.Store(true)
+	b.eval(`{ const el = document.querySelector("textarea[name=regeln]"); el.value = el.value.replace("Sampler", "Mixed"); el.dispatchEvent(new Event("input", {bubbles: true})); }`)
+	b.eval(keyed("ch-0-albumtypes") + `.focus()`)
+	b.call("Input.insertText", map[string]any{"text": "ZZ"})
+	if got := b.eval(keyed("ch-0-albumtypes") + `.value`); got != "soundtrack" {
+		t.Errorf("the field takes %q", got)
+	}
+	b.wait(`document.querySelector("[data-again]")`)
+	if got := b.eval(`document.querySelector("textarea[name=regeln]").readOnly`); got != false {
+		t.Error("the text is locked as well")
+	}
+
+	site.fail.Store(false)
+	b.eval(onceMore)
+	b.wait(`!document.querySelector("[data-again]")`)
+	b.click("remove-0")
+	b.wait(`!` + builderText + `.includes("Soundtracks")`)
+	if got, _ := b.eval(builderText).(string); !strings.Contains(got, "Mixed") {
+		t.Errorf("the text is %s", got)
+	}
+}
+
+// A change that waits for its answer counts as typed: the page is not swapped
+// over it, and the text takes nothing that would undo it.
+func TestBuilderPendingGuardsInBrowser(t *testing.T) {
+	demand(t)
+	b := lockedBuilder(t)
+	b.wait(`window.kontorLive && window.kontorLive.dirty`)
+	if b.eval(`window.kontorLive.dirty(document.getElementById("view"))`) != true {
+		t.Error("the page would be swapped")
+	}
+	if b.eval(`document.querySelector("textarea[name=regeln]").readOnly`) != true {
+		t.Error("the text can be written in")
+	}
+	b.wait(`!` + builderText + `.includes("Sampler")`)
+	if b.eval(`document.querySelector("textarea[name=regeln]").readOnly`) != false {
+		t.Error("the text stays locked")
 	}
 }
 

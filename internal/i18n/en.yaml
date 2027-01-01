@@ -890,8 +890,9 @@ rules.shadowed: "Rule %d (%s) never applies: rule %d comes first and takes all t
 rules.idle: "Rule %d (%s) applies to none of your %s albums (told by the first track)."
 rules.idle.last: "Rule %d (without a condition) applies to none of your %s albums (told by the first track)."
 rules.edit: The section as text
-builder.undone: "The builder cannot reach Kontor. The last change is taken back."
-builder.lost: "The builder cannot reach Kontor. Your last change is not in the text yet."
+builder.away: "The builder cannot reach Kontor. You can go on in the text."
+builder.lost: "The builder cannot reach Kontor. Your last change is not in the text yet. If you go on in the text, it is dropped."
+builder.again: Once more
 builder.unread: "This text is no list of rules; the builder waits."
 builder.preview: Preview
 builder.preview.none: "No preview while a rule does not work."
