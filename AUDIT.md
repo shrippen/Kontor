@@ -82,10 +82,12 @@ Behoben: #497
 - **Beleg:** `internal/web/pluginpage.go:50-54` und `:120-123`, `internal/web/fetch.go` (`fetchPlugin`), `internal/web/templates/plugins.html:27-46`, `internal/web/static/nachschub.js:25-26`.
 
 ### 8. Einige kleine Doppelungen in den neuen Seiten.
+Behoben: #496, #497
+
 - **Was es kostet:** Jede Stelle ist klein, wird aber zur Vorlage für die nächste Kopie.
 - **Vorschlag:** Je eine gemeinsame Funktion oder ein gemeinsamer Wert. **Aufwand:** je klein. **Risiko:** gering.
-- **Passwort bestätigen:** Die Zuordnung von Fehler zu Meldung steht zweimal da und weicht schon ab: Bei zu vielen Versuchen antwortet die eine Seite mit dem Code für „zu viele Anfragen“, die andere mit dem für „nicht angemeldet“. `internal/web/setup.go:392-398`, `internal/web/pluginpage.go:138-143`.
-- **Antwort an ein Skript:** Derselbe Block steht sechsmal da, obwohl die API eine Funktion dafür hat. `internal/web/builder.go:93`, `fetch.go:53`, `inboxlive.go:61`, `pluginpage.go:118`, `scanstate.go:42`, `setup.go:414`; vorhanden `internal/web/api.go:124`.
+- **Passwort bestätigen:** Die Zuordnung von Fehler zu Meldung steht zweimal da und weicht schon ab: Bei zu vielen Versuchen antwortet die eine Seite mit dem Code für „zu viele Anfragen“, die andere mit dem für „nicht angemeldet“ (behoben: #497). `internal/web/setup.go:392-398`, `internal/web/pluginpage.go:138-143`.
+- **Antwort an ein Skript:** Derselbe Block steht sechsmal da, obwohl die API eine Funktion dafür hat (behoben: #497). `internal/web/builder.go:93`, `fetch.go:53`, `inboxlive.go:61`, `pluginpage.go:118`, `scanstate.go:42`, `setup.go:414`; vorhanden `internal/web/api.go:124`.
 - **Grund aus dem Fehlertext schneiden:** dreimal (behoben: #496). `internal/web/setup.go:269`, `bookrules.go:86`, `rules.go:136`.
 - **Name des Schlüssels für den Anmeldedienst:** zweimal festgelegt, obwohl `ARCHITECTURE.md` dafür nur `wire.go` vorsieht (behoben: #496). `cmd/kontor/wire.go:68`, `internal/web/setup.go:212`.
 - **Pfadregeln einer neuen Hörbuch-Bibliothek:** eine Kopie der Beispieldatei; kein Test hält beide gleich (behoben: #496). `internal/settings/fields.go:274`, `kontor.example.yaml:86-90`.
@@ -145,6 +147,8 @@ Behoben: #494
 - **Beleg:** `internal/services/prepare/replace.go:63` gegen `internal/services/bookcare/care.go:210`; weitere `internal/plan/move.go:95`, `internal/services/history/trash.go:563`, `internal/services/albumcare/twice.go:340` und `:347`, `internal/services/inbox/watch.go:441`.
 
 ### 15. Die Beschreibung des Aufbaus ist für die nächste Änderung zu dicht.
+Behoben: #502
+
 - **Was ist:** `ARCHITECTURE.md` hat rund 8.800 Wörter. Einzelne Tabellenfelder sind über 1.500 Zeichen lang, das längste hat 2.261, und enthalten Abläufe und Sonderfälle statt der einen Aufgabe, die die Spalte verspricht.
 - **Was es kostet:** Jede neue Sitzung liest das vor ihrer ersten Änderung. Was ein Dienst tut, ist schwer zu finden, und zwei Änderungen am selben Dienst stoßen in einer Zeile zusammen.
 - **Vorschlag:** In der Tabelle bleiben ein bis zwei Sätze je Baustein. Die Abläufe ziehen in den Kopfkommentar des jeweiligen Pakets, wo viele schon stehen.
