@@ -272,6 +272,30 @@ func TestBuilderComposeInBrowser(t *testing.T) {
 	}
 }
 
+// What was typed and not yet taken over counts as typed, so that the page is not
+// swapped over it (kontorLive.dirty); a composed input in the locked builder
+// takes back to it.
+func TestBuilderTypedGuardsInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, builderRules)
+	b.wait(`window.kontorLive && window.kontorLive.dirty`)
+	site.slow.Store(true)
+	const dirty = `window.kontorLive.dirty(document.querySelector("[data-path-builder]"))`
+	if b.eval(dirty) != false {
+		t.Fatal("typed before anything was")
+	}
+	b.eval(`{ const el = ` + keyed("ch-0-albumtypes") + `; el.focus(); el.value = "live"; el.dispatchEvent(new InputEvent("input", {bubbles: true})); }`)
+	if b.eval(dirty) != true {
+		t.Error("what was typed does not count")
+	}
+	b.click("remove-1")
+	b.call("Input.imeSetComposition", map[string]any{"text": "ü", "selectionStart": 1, "selectionEnd": 1})
+	if got := b.eval(keyed("ch-0-albumtypes") + `.value`); got != "live" {
+		t.Errorf("the locked field says %q", got)
+	}
+}
+
 // The locked builder swallows only the keys that would act on it.
 func TestBuilderLockedKeysInBrowser(t *testing.T) {
 	demand(t)

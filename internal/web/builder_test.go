@@ -143,7 +143,7 @@ func TestPathBuilderMerge(t *testing.T) {
 	if got.Text != merged {
 		t.Errorf("the text is changed:\n%s", got.Text)
 	}
-	inOrder(t, got.HTML, "Die Regeln gelten", "als Text")
+	inOrder(t, got.HTML, "Der Baukasten kann Regeln mit", "als Text")
 	if strings.Contains(got.HTML, "So gehen die Regeln nicht") {
 		t.Error("the rules are called wrong")
 	}

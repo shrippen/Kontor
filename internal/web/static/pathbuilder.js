@@ -47,13 +47,17 @@
     args[i] = value;
   }
 
+  // typed is what a field says that the rules took from it. defaultValue stays
+  // as the server sent it: kontorLive.dirty tells by it what was typed.
+  const typed = new WeakMap();
+  const taken = (el) => typed.get(el) ?? el.defaultValue;
+
   // change takes a control of the builder into the rules; false if it has
   // none there.
   function change(builder, el) {
     const { r, n, b, c } = where(el);
     const rule = builder.rules[r];
-    // A typed field shows its value from now on: defaultValue is what is shown.
-    if (el.matches("[data-typed]")) el.defaultValue = el.value;
+    if (el.matches("[data-typed]")) typed.set(el, el.value);
     if (el.matches("[data-path]")) {
       rule.path = el.value;
       delete rule.levels;
@@ -75,7 +79,7 @@
     return true;
   }
 
-  window.kontorPath = { where, newBlock, asExpression, change };
+  window.kontorPath = { where, newBlock, asExpression, change, taken };
 })();
 
 // ---- the page: what is shown of the answer
@@ -619,7 +623,7 @@
       const el = event.target;
       // A composed input cannot be refused before: it is taken back.
       if (builder.undo && el.matches("[data-typed]")) {
-        el.value = el.defaultValue;
+        el.value = path.taken(el);
         return;
       }
       if (!el.matches("[data-typed]") || !builder.rules || !path.change(builder, el)) return;
