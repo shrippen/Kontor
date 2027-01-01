@@ -15,7 +15,7 @@ import (
 // rules and sends them; the server alone reads and writes the language of the
 // paths and answers with the markup.
 //
-//	{words, section, rules?} ─► Build ─► {text, rules, html, counting}
+//	{words, section, rules?, at?} ─► Build ─► {text, rules, html, place, refused, counting}
 const (
 	builderPath  = rulesPath + "/bausteine"
 	builderField = "modell"
@@ -26,6 +26,7 @@ type builderAsk struct {
 	Words   model.PathWords    `json:"words"`
 	Section string             `json:"section"`
 	Rules   []model.RuleBlocks `json:"rules"` // nil: read the section
+	At      *[3]int            `json:"at"`    // rule, line and place of the block in use
 }
 
 // builderReply is what it gets.
@@ -33,6 +34,8 @@ type builderReply struct {
 	Text     string             `json:"text"`
 	Rules    []model.RuleBlocks `json:"rules"`
 	HTML     string             `json:"html"`
+	Place    int                `json:"place"`    // of the block in use by now, -1: gone
+	Refused  bool               `json:"refused"`  // the text is without the change
 	Counting bool               `json:"counting"` // the preview is not there yet
 }
 
@@ -83,9 +86,13 @@ func (s *server) buildRules(w http.ResponseWriter, r *http.Request) {
 	for i, rule := range built.Rules {
 		rules[i] = rule.RuleBlocks
 	}
+	place := -1
+	if ask.At != nil && !built.Refused {
+		place = s.Library.BlockAt(ask.Words, ask.Rules, *ask.At)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(builderReply{Text: built.Text, Rules: rules, HTML: html.String(), Counting: built.Counting})
+	json.NewEncoder(w).Encode(builderReply{Text: built.Text, Rules: rules, HTML: html.String(), Place: place, Refused: built.Refused, Counting: built.Counting})
 }
 
 func builderViewOf(lang i18n.Lang, built library.Built) builderView {
