@@ -48,20 +48,16 @@ func check(abs string) (model.Damage, error) {
 	if err != nil {
 		return model.Whole, err
 	}
-	ext := strings.ToLower(filepath.Ext(abs))
-	format, err := misnamed(abs)
+	ext, err := soundExt(abs)
 	if err != nil {
 		return model.Whole, err
-	}
-	// A FLAC called ".mp3" is no broken MP3.
-	if format != model.FormatUnknown {
-		ext = format.Ext()
 	}
 	switch ext {
 	case ".flac":
 		return checkFLAC(f, start, info.Size())
 	case ".mp3":
-		return checkMP3(f, start, info.Size())
+		what, _, err := checkMP3(f, start, info.Size())
+		return what, err
 	case ".ogg", ".opus":
 		return checkOgg(f, start)
 	case ".m4a", ".m4b":
@@ -70,6 +66,16 @@ func check(abs string) (model.Damage, error) {
 		return checkWAV(f, start, info.Size())
 	}
 	return model.Whole, nil
+}
+
+// soundExt is the ending of what a file holds, else that of its name: a FLAC
+// called ".mp3" is no broken MP3.
+func soundExt(abs string) (string, error) {
+	format, err := misnamed(abs)
+	if err != nil || format == model.FormatUnknown {
+		return strings.ToLower(filepath.Ext(abs)), err
+	}
+	return format.Ext(), nil
 }
 
 // Check tells whether the sound of one file is whole, and which file that
@@ -341,4 +347,32 @@ func oggCRC(data []byte) (c uint32) {
 		c = c<<8 ^ oggTable[byte(c>>24)^b]
 	}
 	return c
+}
+
+// Untold says whether a file is Cut by what an MP3 that does not say how long
+// it is cannot tell: it ends inside a frame, and only its sound can say how
+// much lacks.
+func Untold(folders files.Folders, place model.Place) (bool, error) {
+	abs, err := folders.Abs(place)
+	if err != nil {
+		return false, err
+	}
+	if ext, err := soundExt(abs); err != nil || ext != ".mp3" {
+		return false, err
+	}
+	f, err := files.Open(abs)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return false, err
+	}
+	start, err := afterID3(f)
+	if err != nil {
+		return false, err
+	}
+	_, untold, err := checkMP3(f, start, info.Size())
+	return untold, err
 }

@@ -34,31 +34,31 @@ func withoutID3v1(data []byte) []byte {
 }
 
 // checkMP3 walks from frame to frame. The first may be no sound but say how
-// many follow ("Xing", "Info", or "VBRI").
-func checkMP3(f *os.File, start, size int64) (model.Damage, error) {
+// follow ("Xing", "Info", or "VBRI"). untold: it is Cut as Untold says.
+func checkMP3(f *os.File, start, size int64) (what model.Damage, untold bool, err error) {
 	if start >= size {
-		return model.Cut, nil
+		return model.Cut, false, nil
 	}
 	end, err := beforeTags(f, size)
 	if err == nil && end < start { // no tag is larger than all there is
 		end, err = beforeID3v1(f, start, size)
 	}
 	if err != nil {
-		return model.Whole, err
+		return model.Whole, false, err
 	}
 
 	w := newWindow(f, end)
-	what := walkMP3(w, start)
+	what, untold = walkMP3(w, start)
 	if w.err != nil {
-		return model.Whole, w.err
+		return model.Whole, false, w.err
 	}
-	return what, nil
+	return what, untold, nil
 }
 
-func walkMP3(w *window, start int64) model.Damage {
+func walkMP3(w *window, start int64) (model.Damage, bool) {
 	at := w.firstFrame(start, min(w.end, start+startSlack))
 	if at < 0 {
-		return model.Alien
+		return model.Alien, false
 	}
 	promised := frameCount(w.from(at, startSlack))
 	count, part := 0, false
@@ -73,11 +73,11 @@ func walkMP3(w *window, start int64) model.Damage {
 			// frames go on later, some are missing here.
 			part = w.end-at < mp3Head && len(head) > 0 && head[0] == 0xff
 			if w.firstFrame(at, w.end) >= 0 {
-				return model.Holed
+				return model.Holed, false
 			}
 			// A download that had its space reserved.
 			if !part && promised <= 1 && w.reserved(at) {
-				return model.Cut
+				return model.Cut, false
 			}
 			break
 		}
@@ -85,7 +85,8 @@ func walkMP3(w *window, start int64) model.Damage {
 		count++
 	}
 	// The last frame may reach beyond the file: it counts as there, in part.
-	return mp3End(promised, count, part || at > w.end)
+	part = part || at > w.end
+	return mp3End(promised, count, part), part && promised <= 1
 }
 
 // mp3End judges an end: so many frames promised (0 or 1: not told) and there,

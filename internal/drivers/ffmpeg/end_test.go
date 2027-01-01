@@ -1,0 +1,34 @@
+package ffmpeg
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+
+	"kontor/internal/testkit"
+)
+
+// A tone that stops is loud at its end, one that fades out is not; a failing
+// ffmpeg tells nothing.
+func TestEndLevel(t *testing.T) {
+	dir := t.TempDir()
+	loud, faded := filepath.Join(dir, "loud.mp3"), filepath.Join(dir, "faded.mp3")
+	testkit.Broken(t, loud, testkit.Loud)
+	testkit.Broken(t, faded, testkit.Faded)
+	client, err := New(Program)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	high, err := client.EndLevel(context.Background(), loud)
+	low, err2 := client.EndLevel(context.Background(), faded)
+	if err != nil || err2 != nil || high < -30 || low > -60 {
+		t.Errorf("loud %.1f %v, faded %.1f %v", high, err, low, err2)
+	}
+
+	for name, body := range map[string]string{"fails": "exit 1", "says nothing": "exit 0"} {
+		if level, err := fake(t, body).EndLevel(context.Background(), loud); err == nil {
+			t.Errorf("%s: %.1f", name, level)
+		}
+	}
+}

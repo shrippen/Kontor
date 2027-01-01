@@ -21,20 +21,22 @@ func (s *Service) CheckSound(ctx context.Context) (checked, damaged int, err err
 	if err != nil {
 		return 0, 0, err
 	}
-	checked, err = measureEach(ctx, s, files, asListed, s.checkFile, func(file model.AlbumFile, found model.Damage) error {
-		if err := s.albums.SetChecked(file, found); err != nil {
-			return err
-		}
-		if found != model.Whole && found != model.Frayed {
-			damaged++
-		}
-		return nil
-	})
+	checked, err = measureEach(ctx, s, files, asListed,
+		func(file model.AlbumFile) (model.Damage, error) { return s.checkFile(ctx, file) },
+		func(file model.AlbumFile, found model.Damage) error {
+			if err := s.albums.SetChecked(file, found); err != nil {
+				return err
+			}
+			if found != model.Whole && found != model.Frayed {
+				damaged++
+			}
+			return nil
+		})
 	return checked, damaged, err
 }
 
 // checkFile reads a file and says whether it is damaged.
-func (s *Service) checkFile(file model.AlbumFile) (model.Damage, error) {
+func (s *Service) checkFile(ctx context.Context, file model.AlbumFile) (model.Damage, error) {
 	found, now, err := scan.Check(s.folders, placeOf(file))
 	if err != nil {
 		slog.Warn("check a file for damage", "folder", file.Folder, "file", file.Name, "err", err)
@@ -46,6 +48,9 @@ func (s *Service) checkFile(file model.AlbumFile) (model.Damage, error) {
 	// another link, out of the library): the next run reads it.
 	if now.Size != file.Size || !now.Changed.Equal(file.Changed) {
 		return found, errLater
+	}
+	if found == model.Cut {
+		return s.byEar(ctx, file)
 	}
 	return found, nil
 }
