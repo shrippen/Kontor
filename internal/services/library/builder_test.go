@@ -73,8 +73,8 @@ func TestBuildCounting(t *testing.T) {
 }
 
 // The builder says when the folder of an example is taken, as the page of the
-// rules does: another album is there, albums of the same artist or title want
-// it too, or nobody can look into it.
+// rules does: another album is there, albums of the same artist or title, or
+// another example, want it too, or nobody can look into it.
 func TestBuildClash(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -88,6 +88,7 @@ func TestBuildClash(t *testing.T) {
 		{"another is there", []string{"Ann/2001 Fog", "Ann/Fog"}, nil, yearRules, true},
 		{"same artist", []string{"Ann/Fog", "Ann/Sea"}, nil, "rules: [{path: $albumartist/$title}]", true},
 		{"same title", []string{"Ann/Fog", "Bo/Fog"}, nil, "rules: [{path: $album/$title}]", true},
+		{"another example", []string{"Ann/Fog", "Various Artists/Sea"}, nil, "rules: [{path: $year/$title}]", true},
 		{"shut", []string{"Ann/Fog"}, model.Shut{"Ann/2001 Fog"}, yearRules, true},
 	} {
 		s := exampleService(t, c.folders...)

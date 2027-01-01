@@ -3,6 +3,7 @@ package library
 import (
 	"cmp"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 
@@ -231,8 +232,9 @@ func (s *Service) pickSample() (*sample, error) {
 		return nil, err
 	}
 	out := &sample{among: among, albums: map[model.ExampleKind]first{}, rivals: map[model.ExampleKind][]first{}, names: map[string]Example{}, used: usersOf(folders), hidden: hidden}
+	shown := slices.Collect(maps.Values(latest))
 	for kind, i := range latest {
-		out.albums[kind], out.rivals[kind] = firsts[i], rivalsOf(firsts, i)
+		out.albums[kind], out.rivals[kind] = firsts[i], rivalsOf(firsts, i, shown)
 	}
 	err = s.albums.Names(func(folder, artist, title string) {
 		out.names[folder] = Example{Artist: artist, Title: title}
@@ -240,14 +242,19 @@ func (s *Service) pickSample() (*sample, error) {
 	return out, err
 }
 
-// rivalsOf are the albums likely to want the same folder as that at i: those
-// of the same title, then of the same album artist. Rules that put others
-// together are only told so by the page of the rules, which places them all.
-func rivalsOf(firsts []first, i int) []first {
-	var titled, by []first
+// rivalsOf are the albums asked whether they want the same folder as that at i:
+// the other examples, then those of the same title, then of the same album
+// artist, maxRivals at most. So no warning does not mean free: what others want,
+// and those beyond maxRivals, only the page of the rules tells, which places all.
+func rivalsOf(firsts []first, i int, shown []int) []first {
+	var out, titled, by []first
 	own := firsts[i].tags
 	for j, f := range firsts {
 		if j == i {
+			continue
+		}
+		if slices.Contains(shown, j) {
+			out = append(out, f)
 			continue
 		}
 		if slices.Equal(f.tags[model.TagAlbum], own[model.TagAlbum]) {
@@ -258,7 +265,7 @@ func rivalsOf(firsts []first, i int) []first {
 			by = append(by, f)
 		}
 	}
-	out := append(titled, by...)
+	out = slices.Concat(out, titled, by)
 	return out[:min(len(out), maxRivals)]
 }
 
