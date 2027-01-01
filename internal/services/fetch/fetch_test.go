@@ -334,10 +334,12 @@ func TestLinkIsHeld(t *testing.T) {
 		t.Error("handed over:", err)
 	}
 
+	// Held is stored a moment before the run is over; until then it is the run that
+	// removes the folder.
 	check(t, r.s.Delete(got.ID))
-	if there(filepath.Join(r.config, "staging", "1")) || len(r.view().Held) != 0 {
-		t.Error("not deleted")
-	}
+	r.until("the end of its files", func(v fetch.View) bool {
+		return len(v.Held) == 0 && !there(filepath.Join(r.config, "staging", "1"))
+	})
 }
 
 func TestNextPlugin(t *testing.T) {
