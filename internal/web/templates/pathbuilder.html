@@ -1,0 +1,107 @@
+{{/*
+path-builder-box is where static/pathbuilder.js puts the builder of the rules
+whose section stands in the textarea named .source: (language, words, source).
+Without scripts only that textarea shows.
+*/}}
+{{define "path-builder-box"}}{{$l := index . 0}}<div class="pb stack" data-path-builder data-words="{{index . 1}}" data-source="{{index . 2}}" data-url="/einstellungen/pfade/bausteine" data-lost="{{t $l "builder.lost"}}" data-undone="{{t $l "builder.undone"}}" hidden></div>{{end}}
+
+{{/* path-builder is the answer of /einstellungen/pfade/bausteine. */}}
+{{define "path-builder"}}{{$l := .Lang}}{{$v := .}}
+{{with .Unread}}<div class="callout callout-warn" data-live="unread" role="alert"><p>{{t $l "builder.unread"}}</p>{{template "flaw" (list $l .)}}</div>{{else}}
+<div class="pb-grid">
+  <div class="pb-rules stack">
+    <div data-live="wrong">{{with .Wrong}}<div class="callout callout-warn" role="alert"><p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .)}}</div>{{end}}</div>
+    {{range $i, $rule := .Rules}}{{template "pb-rule" (dict "v" $v "i" $i "rule" $rule "last" (eq (add $i 1) (len $v.Rules)))}}{{end}}
+    <div class="btn-row"><button type="button" class="btn btn-outline" data-act="rule-add" data-key="rule-add">{{t $l "builder.rule.add"}}</button></div>
+  </div>
+  <aside class="pb-preview" data-live="preview" aria-live="polite">
+    <h2 class="h-label">{{t $l "builder.preview"}}</h2>
+    {{if .Counting}}<p class="sub">{{t $l "watch.waiting"}}</p>{{else if .Tree}}<ul class="dirtree">{{range .Tree}}{{template "pb-folder" (list $l .)}}{{end}}</ul>{{else if not .Lost}}<p class="sub">{{t $l "builder.preview.none"}}</p>{{end}}
+    {{range .Lost}}<p><span class="pill" data-state="warn">{{t $l "rules.none"}}</span> {{t $l (print "rules.kind." .Kind)}}</p>{{end}}
+  </aside>
+</div>{{end}}{{end}}
+
+{{define "pb-folder"}}{{$l := index . 0}}{{with index . 1}}<li><span class="{{if .Children}}dir{{end}}">{{.Name}}{{if .Children}}/{{end}}</span>
+{{range .Albums}}<span class="pb-kind">{{t $l (print "rules.kind." .Kind)}}{{if not .Folder}} · {{t $l "rules.invented"}}{{end}}{{if .Rule}} · {{t $l "builder.rule.by" .Rule}}{{end}}</span>{{end}}
+{{if .Children}}<ul>{{range .Children}}{{template "pb-folder" (list $l .)}}{{end}}</ul>{{end}}</li>{{end}}{{end}}
+
+{{define "pb-rule"}}{{$v := .v}}{{$l := $v.Lang}}{{$r := .i}}{{$rule := .rule}}{{$last := .last}}
+<section class="pb-rule stack" data-rule="{{$r}}">
+  <div class="pb-head">
+    <h2 class="h-label">{{t $l "builder.rule" (add $r 1)}}</h2>
+    <div class="btn-row">
+      <button type="button" class="btn btn-quiet" data-act="rule-up" data-key="up-{{$r}}" aria-label="{{t $l "builder.rule.up"}}" title="{{t $l "builder.rule.up"}}"{{if or (eq $r 0) $last}} disabled{{end}}>↑</button>
+      <button type="button" class="btn btn-quiet" data-act="rule-down" data-key="down-{{$r}}" aria-label="{{t $l "builder.rule.down"}}" title="{{t $l "builder.rule.down"}}"{{if or $last (eq (add $r 2) (len $v.Rules))}} disabled{{end}}>↓</button>
+      {{if not $last}}<button type="button" class="btn btn-quiet" data-act="rule-remove" data-key="remove-{{$r}}">{{t $l "builder.rule.remove"}}</button>{{end}}
+    </div>
+  </div>
+  <div class="pb-when stack">
+    {{if and $last (not $rule.When)}}<p><b>{{t $l "builder.when.rest"}}</b></p>{{else}}<p class="field-label">{{t $l "builder.when"}}</p>
+    {{range $c, $cond := $rule.When}}<div class="pb-cond">
+      <select class="select" aria-label="{{t $l "builder.when.field"}}" data-cond="{{$c}}" data-set="field" data-key="cf-{{$r}}-{{$cond.Field}}">{{range $v.Fields}}{{if or (eq .Name $cond.Field) (not (index $rule.Used .Name))}}<option value="{{.Name}}"{{if eq .Name $cond.Field}} selected{{end}}>{{t $l (print "path.field." .Name)}}</option>{{end}}{{end}}</select>
+      <span>{{t $l "builder.when.has"}}</span>
+      <input class="input" aria-label="{{t $l "builder.when.value"}}" data-cond="{{$c}}" data-set="has" data-key="ch-{{$r}}-{{$cond.Field}}" data-typed value="{{$cond.Has}}" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn btn-quiet" data-act="cond-remove" data-cond="{{$c}}" data-key="cr-{{$r}}-{{$cond.Field}}" aria-label="{{t $l "builder.when.remove"}}" title="{{t $l "builder.when.remove"}}">✕</button></div>{{end}}
+    {{with $rule.Free}}<div class="btn-row"><button type="button" class="btn btn-quiet" data-act="cond-add" data-field="{{.}}" data-key="cadd-{{$r}}">{{t $l "builder.when.add"}}</button></div>{{end}}{{end}}
+  </div>
+  <div class="btn-row"><button type="button" class="switch" role="switch" aria-checked="false" data-act="mode" data-key="mode-{{$r}}"><span class="switch-track" aria-hidden="true"></span>{{t $l "builder.astext"}}</button></div>
+  <div data-live="flaw-{{$r}}">{{with $rule.Wrong}}<div class="callout callout-warn" role="alert"><p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .)}}</div>{{end}}</div>
+  <div class="pb-blocks stack" data-view="blocks">
+    {{$lines := len $rule.Levels}}{{range $n, $line := $rule.Levels}}{{template "pb-line" (dict "v" $v "r" $r "n" $n "line" $line "lines" $lines "flaw" (index $rule.Lines $n))}}{{end}}
+    <div class="btn-row"><button type="button" class="btn btn-quiet" data-act="line-add" data-key="ladd-{{$r}}">{{t $l "builder.line.add"}}</button></div>
+  </div>
+  <div class="pb-textmode stack" data-view="text" hidden>
+    <div class="combo-search pb-combo">
+      <input class="input pb-path" role="combobox" aria-expanded="false" aria-controls="pb-list-{{$r}}" aria-autocomplete="list" aria-label="{{t $l "builder.path"}}" data-path data-typed data-key="path-{{$r}}" value="{{$rule.Path}}" autocomplete="off" spellcheck="false">
+      <ul id="pb-list-{{$r}}" role="listbox" aria-label="{{t $l "builder.suggest"}}" hidden>
+        {{range $v.Fields}}<li role="option" aria-selected="false" data-insert="${{.Name}}"><code>${{.Name}}</code> {{t $l (print "path.field." .Name)}} <small>{{.Example}}</small></li>{{end}}
+        {{range $v.Funcs}}<li role="option" aria-selected="false" data-insert="%{{.}}{"><code>%{{.}}{…}</code> {{t $l (print "path.fn." .)}} <small>{{t $l (print "path.fn." . ".example")}}</small></li>{{end}}
+      </ul>
+    </div>
+    {{template "pb-add" (dict "v" $v "at" (print "path-" $r))}}
+  </div>
+</section>{{end}}
+
+{{define "pb-line"}}{{$v := .v}}{{$l := $v.Lang}}{{$r := .r}}{{$n := .n}}{{$isFile := eq (add $n 1) .lines}}
+<div class="pb-level" data-line="{{$n}}">
+  <p class="field-label">{{if $isFile}}{{t $l "builder.file"}}{{else}}{{t $l "builder.folder" (add $n 1)}}{{end}}</p>
+  <div class="path-blocks">
+    {{range $b, $block := .line}}<button type="button" data-act="open" data-block="{{$b}}" data-key="b-{{$r}}-{{$n}}-{{$b}}" aria-expanded="false" aria-controls="pb-set-{{$r}}-{{$n}}-{{$b}}">{{template "pb-label" (list $l $block)}}</button>{{end}}
+    <button type="button" class="btn btn-quiet pb-plus" data-act="plus" data-key="plus-{{$r}}-{{$n}}" aria-expanded="false" aria-controls="pb-add-{{$r}}-{{$n}}" aria-label="{{t $l "builder.add"}}" title="{{t $l "builder.add"}}">+</button>
+  </div>
+  {{with .flaw}}<div class="callout callout-warn" role="alert">{{template "flaw" (list $l .)}}</div>{{end}}
+  {{range $b, $block := .line}}<div class="pb-settings" id="pb-set-{{$r}}-{{$n}}-{{$b}}" data-block="{{$b}}" hidden>{{template "pb-settings" (dict "v" $v "id" (print $r "-" $n "-" $b) "block" $block "first" (eq $b 0) "lastBlock" (eq (add $b 1) (len $.line)) "top" (eq $n 0) "bottom" $isFile)}}</div>{{end}}
+  <div class="pb-adder" id="pb-add-{{$r}}-{{$n}}" hidden>{{template "pb-add" (dict "v" $v "at" (print $r "-" $n))}}
+    {{if not $isFile}}<div class="btn-row"><button type="button" class="btn btn-quiet" data-act="line-remove" data-key="lrm-{{$r}}-{{$n}}">{{t $l "builder.line.remove"}}</button></div>{{end}}</div>
+</div>{{end}}
+
+{{define "pb-label"}}{{$l := index . 0}}{{with index . 1}}{{if eq .Kind "field"}}{{with .Before}}<i>{{spaces .}}</i>{{end}}<b>{{t $l (print "path.field." .Field)}}</b>{{with .After}}<i>{{spaces .}}</i>{{end}}{{if eq .Cond "$"}} <small>{{t $l "builder.known"}}</small>{{end}}{{with .Case}} <small>{{t $l (print "builder.case." .)}}</small>{{end}}{{else if eq .Kind "text"}}<i>{{spaces .Text}}</i>{{else if eq .Kind "unique"}}<b>{{t $l "builder.unique"}}</b>{{else}}<code>{{.Raw}}</code>{{end}}{{end}}{{end}}
+
+{{define "pb-add"}}{{$v := .v}}{{$l := $v.Lang}}{{$at := .at}}<div class="btn-row pb-add">
+  {{range $v.Quick}}<button type="button" class="btn btn-quiet" data-act="add" data-add="field:{{.Name}}" data-key="add-{{$at}}-{{.Name}}">+ {{t $l (print "path.field." .Name)}}</button>{{end}}
+  <button type="button" class="btn btn-quiet" data-act="add" data-add="text" data-key="add-{{$at}}-text">+ {{t $l "builder.text"}}</button>
+  <select class="select pb-more" aria-label="{{t $l "builder.more"}}" data-add-more data-key="more-{{$at}}"><option value="">{{t $l "builder.more"}}</option>
+    {{range $v.More}}<option value="field:{{.Name}}">{{t $l (print "path.field." .Name)}}</option>{{end}}{{if $v.HasUnique}}<option value="unique">{{t $l "builder.unique"}}</option>{{end}}</select>
+</div>{{end}}
+
+{{define "pb-settings"}}{{$v := .v}}{{$l := $v.Lang}}{{$id := .id}}{{$b := .block}}
+<div class="btn-row">
+  <button type="button" class="btn btn-quiet" data-act="left" data-key="a-{{$id}}-left"{{if .first}} disabled{{end}}>← {{t $l "builder.left"}}</button>
+  <button type="button" class="btn btn-quiet" data-act="right" data-key="a-{{$id}}-right"{{if .lastBlock}} disabled{{end}}>{{t $l "builder.right"}} →</button>
+  <button type="button" class="btn btn-quiet" data-act="up" data-key="a-{{$id}}-up"{{if .top}} disabled{{end}}>↑ {{t $l "builder.up"}}</button>
+  <button type="button" class="btn btn-quiet" data-act="down" data-key="a-{{$id}}-down"{{if .bottom}} disabled{{end}}>↓ {{t $l "builder.down"}}</button>
+  <button type="button" class="btn btn-quiet" data-act="remove" data-key="a-{{$id}}-remove">{{t $l "builder.remove"}}</button>
+</div>
+{{if eq $b.Kind "field"}}<div class="pb-fields">
+  <label class="check"><input type="checkbox" value="$" data-set="cond" data-key="a-{{$id}}-cond"{{if eq $b.Cond "$"}} checked{{end}}><span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L19 7"/></svg></span>{{t $l "builder.known.only"}}</label>
+  {{if $b.Cond}}<label class="field"><span class="field-label">{{t $l "builder.before"}}</span><input class="input" data-set="before" data-typed data-key="a-{{$id}}-before" value="{{$b.Before}}" autocomplete="off" spellcheck="false"></label>
+  <label class="field"><span class="field-label">{{t $l "builder.after"}}</span><input class="input" data-set="after" data-typed data-key="a-{{$id}}-after" value="{{$b.After}}" autocomplete="off" spellcheck="false"></label>{{end}}
+  <label class="field"><span class="field-label">{{t $l "builder.case"}}</span><select class="select" data-set="case" data-key="a-{{$id}}-case">
+    <option value="">{{t $l "builder.case.none"}}</option>{{range (list "title" "upper" "lower" "left")}}<option value="{{.}}"{{if eq (print $b.Case) .}} selected{{end}}>{{t $l (print "builder.case." .)}}</option>{{end}}</select></label>
+  {{if eq $b.Case "left"}}<label class="field"><span class="field-label">{{t $l "builder.count"}}</span><input class="input" inputmode="numeric" data-set="count" data-typed data-key="a-{{$id}}-count" value="{{$b.Count}}" autocomplete="off"></label>{{end}}
+</div>{{if and $b.Cond (ne $b.Cond "$")}}<p class="field-hint">{{t $l "builder.always" $b.Cond}}</p>{{end}}
+{{else if eq $b.Kind "text"}}<label class="field"><span class="field-label">{{t $l "builder.text"}}</span><input class="input" data-set="text" data-typed data-key="a-{{$id}}-text" value="{{$b.Text}}" autocomplete="off" spellcheck="false"></label>
+{{else if eq $b.Kind "unique"}}<p class="field-hint">{{t $l "builder.unique.about"}}</p><div class="pb-fields">
+  {{range $n, $key := (list "keys" "by" "brackets")}}<label class="field"><span class="field-label">{{t $l (print "builder.unique." $key)}}</span><input class="input" data-arg="{{$n}}" data-typed data-key="a-{{$id}}-arg-{{$n}}" value="{{if lt $n (len $b.Args)}}{{index $b.Args $n}}{{end}}"{{if eq $key "brackets"}} placeholder="[]"{{if $b.Brackets}} disabled{{end}}{{end}} autocomplete="off" spellcheck="false"></label>{{end}}
+  <label class="check"><input type="checkbox" value="none" data-set="brackets" data-key="a-{{$id}}-bare"{{if $b.Brackets}} checked{{end}}><span class="check-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5L19 7"/></svg></span>{{t $l "builder.unique.none"}}</label></div>
+{{else}}<label class="field"><span class="field-label">{{t $l "builder.raw"}}</span><input class="input" data-set="raw" data-typed data-key="a-{{$id}}-raw" value="{{$b.Raw}}" autocomplete="off" spellcheck="false"></label>{{end}}{{end}}

@@ -35,7 +35,7 @@ func TestTryRules(t *testing.T) {
 	if _, body := get(t, server, "/einstellungen/pfade", "de"); !strings.Contains(body, "path: $albumartist/[$year] $album/$title") {
 		t.Error("the rules in use are missing:", body)
 	} else {
-		inOrder(t, body, ">Fog</a></h2>", "Heute", "Ann/[2001] Fog", "Mit diesen Regeln", "bleibt", `<details class="fold"><summary>Regeln ansehen und ändern`, "<textarea")
+		inOrder(t, body, ">Fog</a></h2>", "Heute", "Ann/[2001] Fog", "Mit diesen Regeln", "bleibt", `<details class="fold"><summary>Abschnitt als Text`, "<textarea")
 	}
 	try := func(text string) string {
 		t.Helper()

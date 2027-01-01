@@ -1,0 +1,20 @@
+{{define "page"}}{{$l := .Lang}}{{with .Data}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "rules.title"}}: {{.Name}}</h1>
+<p class="sub"><a href="/einstellungen/hoerbuecher">{{t $l "setup.t.hoerbuecher"}}</a> · {{t $l "setup.books.rules.sub"}}</p></div></div>
+{{template "setup-open" $}}
+<div class="stack">
+{{if .Stale}}<p class="callout callout-warn" role="alert" id="ergebnis">{{t $l "rules.stale"}} <a href="/einstellungen/hoerbuecher">{{t $l "rules.reset"}}</a></p>{{end}}
+{{if .Wrong}}<div class="callout callout-danger" role="alert" id="ergebnis"><p>{{t $l "rules.wrong"}}</p>{{template "flaw" (list $l .Wrong)}}</div>{{end}}
+<form class="stack" method="post" action="/einstellungen/buchregeln#ergebnis"><input type="hidden" name="nummer" value="{{.Number}}"><input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="stand" value="{{.Stamp}}">
+  {{template "path-builder-box" (list $l "books" "regeln")}}
+  <details class="fold"{{if .Open}} open{{end}}><summary>{{t $l "rules.edit"}}</summary><div class="body">
+    <label class="field"><span class="field-label">{{t $l "rules.text"}}</span><textarea class="input rules-text" name="regeln" rows="16" spellcheck="false" autocomplete="off" required>
+{{.Text}}</textarea></label>
+  </div></details>
+  <div class="btn-row"><button class="btn btn-accent">{{t $l "setup.stage"}}</button><a class="btn btn-quiet" href="/einstellungen/buchregeln?nummer={{.Number}}">{{t $l "rules.reset"}}</a><span class="sub">{{t $l "setup.stage.hint"}}</span></div>
+</form>
+<p class="sub">{{t $l "setup.books.rules.move"}}</p>
+</div>
+{{template "setup-close"}}
+<script src="/static/pathbuilder.js" defer></script>
+{{end}}{{end}}

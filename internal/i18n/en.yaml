@@ -888,7 +888,107 @@ rules.always: without a condition
 rules.shadowed: "Rule %d (%s) never applies: rule %d comes first and takes all that fits here."
 rules.idle: "Rule %d (%s) applies to none of your %s albums (told by the first track)."
 rules.idle.last: "Rule %d (without a condition) applies to none of your %s albums (told by the first track)."
-rules.edit: See and change the rules
+rules.edit: The section as text
+builder.undone: "The builder cannot reach Kontor. The last change is taken back."
+builder.lost: "The builder cannot reach Kontor. Your last change is not in the text yet."
+builder.unread: "This text is no list of rules; the builder waits."
+builder.preview: Preview
+builder.preview.none: "No preview while a rule does not work."
+builder.rule: "Rule %d"
+builder.rule.by: "rule %d"
+builder.rule.add: "+ Rule"
+builder.rule.up: Move rule up
+builder.rule.down: Move rule down
+builder.rule.remove: Remove rule
+builder.when: Applies to
+builder.when.rest: "Applies to all other albums"
+builder.when.field: Field
+builder.when.has: contains
+builder.when.value: Text
+builder.when.add: "+ Condition"
+builder.when.remove: Remove condition
+builder.astext: Edit as text
+builder.path: Path of the rule
+builder.suggest: Suggestions
+builder.folder: "Folder %d"
+builder.file: File
+builder.line.add: "+ Folder"
+builder.line.remove: Remove folder
+builder.add: Insert a block
+builder.more: more …
+builder.text: Text
+builder.raw: Expression
+builder.unique: Addition only for equal names
+builder.unique.about: "Only when two albums would otherwise be named alike. Empty: the default."
+builder.unique.keys: "Named alike by (fields)"
+builder.unique.by: "Told apart by"
+builder.unique.brackets: Brackets
+builder.unique.none: no brackets
+builder.known: only if known
+builder.known.only: only if known
+builder.always: "The condition “%s” is fixed text and always holds."
+builder.before: Before
+builder.after: After
+builder.case: Casing
+builder.case.none: as in the tag
+builder.case.title: Capitalised Words
+builder.case.upper: UPPER
+builder.case.lower: lower
+builder.case.left: first characters only
+builder.count: Number
+builder.left: left
+builder.right: right
+builder.up: line up
+builder.down: line down
+builder.remove: remove
+rules.kind.book: Audiobook
+rules.kind.series: Volume of a series
+path.field.albumartist: "Album artist"
+path.field.artist: "Artist"
+path.field.album: "Album"
+path.field.year: "Year"
+path.field.disc: "Disc"
+path.field.track: "Number"
+path.field.title: "Title"
+path.field.albumdisambig: "Album comment"
+path.field.albumtype: "Album type"
+path.field.albumtypes: "Album types"
+path.field.catalognum: "Catalogue number"
+path.field.comp: "Compilation (1)"
+path.field.composer: "Composer"
+path.field.country: "Country"
+path.field.disctitle: "Disc title"
+path.field.disctotal: "Number of discs"
+path.field.genre: "Genre"
+path.field.label: "Label"
+path.field.mb_albumid: "MusicBrainz ID"
+path.field.media: "Medium"
+path.field.original_year: "Original year"
+path.field.tracktotal: "Number of tracks"
+path.field.asin: "ASIN"
+path.field.author: "Author"
+path.field.haspart: "Has a part (1)"
+path.field.inseries: "In a series (1)"
+path.field.language: "Language"
+path.field.narrator: "Narrator"
+path.field.part: "Part"
+path.field.publisher: "Publisher"
+path.field.series: "Series"
+path.field.subtitle: "Subtitle"
+path.fn.if: "if …, then"
+path.fn.if.example: "%if{$year,($year)}"
+path.fn.title: "capitalised"
+path.fn.title.example: "%title{$album}"
+path.fn.upper: "upper case"
+path.fn.upper.example: "%upper{$album}"
+path.fn.lower: "lower case"
+path.fn.lower.example: "%lower{$album}"
+path.fn.left: "first characters"
+path.fn.left.example: "%left{$albumartist,1}"
+path.fn.right: "last characters"
+path.fn.right.example: "%right{$year,2}"
+path.fn.aunique: "addition for equal names"
+path.fn.aunique.example: "%aunique{albumartist album,year}"
 rules.move: Old → new
 rules.try: Try
 rules.reset: Show the rules of kontor.yaml
@@ -2615,6 +2715,7 @@ activity.job.looks: "Searching pictures"
 activity.job.compare: "Comparing with MusicBrainz"
 activity.job.wanted: "Preparing a change"
 activity.job.example: "Working out the rules' example"
+activity.job.sample: "Picking albums for the rules"
 activity.job.loudness: "Measuring loudness"
 activity.job.many.plan: "Preparing a run"
 activity.job.many.run: "Run over many albums"
@@ -2936,6 +3037,9 @@ setup.rules.libraries: "Path rules"
 setup.books.library: "Library of audiobooks"
 setup.books.new: "New library"
 setup.books.add: "Add"
+setup.books.rules: "Path rules"
+setup.books.rules.sub: "How the folders and files of this library are named."
+setup.books.rules.move: 'Books that are there stay where they are. Under "Maintenance" you can move them afterwards.'
 setup.books.remove: "Take “%s” out of Kontor"
 setup.tokens: "Access tokens for other programs"
 setup.keys: "Keys and passwords"

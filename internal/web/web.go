@@ -189,6 +189,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+rulesPath, s.rulesPage)
 	mux.HandleFunc("POST "+rulesPath, s.tryRules)
 	mux.HandleFunc("POST "+rulesSave, s.saveRules)
+	mux.HandleFunc("POST "+builderPath, s.buildRules)
 	mux.HandleFunc("GET "+tagRulesPath, s.tagRulesPage)
 	mux.HandleFunc("POST "+tagRulesPath, s.tryTagRules)
 	mux.HandleFunc("POST "+tagRulesSave, s.saveTagRules)
@@ -218,7 +219,7 @@ var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
 	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "kuenstler", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "konzerte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung", "ueber", "einstellungen", "neustart"} {
 		t := template.New("layout.html").Funcs(funcs)
-		out[page] = template.Must(t.ParseFS(versionedFS{templateFiles}, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
+		out[page] = template.Must(t.ParseFS(versionedFS{templateFiles}, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/pathbuilder.html", "templates/"+page+".html"))
 	}
 	return out
 })

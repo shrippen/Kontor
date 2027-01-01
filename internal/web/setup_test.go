@@ -212,3 +212,31 @@ func TestSetupNoLongerFits(t *testing.T) {
 		t.Error(code, noText.FindString(body))
 	}
 }
+
+// The path rules of a library of audiobooks have a page with the builder; what
+// is changed there waits in the draft as well.
+func TestSetupBookRules(t *testing.T) {
+	b := newSetupBench(t, folderLines+shelfLines)
+	const page = "/einstellungen/buchregeln?nummer=0"
+	b.shows("/einstellungen/hoerbuecher", "de", `href="`+page+`"`)
+	body := b.shows(page, "de", "Bücher", `data-words="books"`, "$author/$title", `href="/einstellungen/hoerbuecher" aria-current="page"`)
+	stamp := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`).FindStringSubmatch(body)[1]
+
+	form := []string{"nummer", "0", "name", "Bücher", "stand", stamp, "regeln"}
+	send := func(want int, rules string) {
+		t.Helper()
+		b.send("/einstellungen/buchregeln", want, append(form, rules)...)
+	}
+	send(http.StatusBadRequest, "paths: [")
+	send(http.StatusOK, "paths:\n  rules:\n    # all\n    - path: $author - $title\n")
+	send(http.StatusConflict, "paths:\n  rules:\n    - path: $title\n")
+	b.shows(page, "de", "# all", "$author - $title")
+	saveDraft(t, b.server)
+	data, err := os.ReadFile(b.path)
+	if err != nil || !strings.Contains(string(data), "$author - $title") || !strings.Contains(string(data), "# all") {
+		t.Errorf("%s %v", data, err)
+	}
+	if code, _ := get(t, b.server, "/einstellungen/buchregeln?nummer=7", "de"); code != http.StatusNotFound {
+		t.Error(code)
+	}
+}

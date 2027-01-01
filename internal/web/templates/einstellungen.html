@@ -9,7 +9,7 @@
 {{if or .Fields .Shelves}}<form class="stack" method="post" action="/einstellungen/{{$topic}}#ergebnis">
 {{range .Fields}}{{template "setup-field" (list $l .)}}{{end}}
 {{range .Shelves}}<h2 class="h-label">{{.Name}}</h2>{{range .Fields}}{{template "setup-field" (list $l .)}}{{end}}
-<p><button class="btn btn-outline btn-sm" form="weg-{{.Number}}">{{t $l "setup.books.remove" .Name}}</button></p>{{end}}
+<p class="btn-row"><a class="btn btn-outline btn-sm" href="/einstellungen/buchregeln?nummer={{.Number}}">{{t $l "setup.books.rules"}}</a><button class="btn btn-quiet btn-sm" form="weg-{{.Number}}">{{t $l "setup.books.remove" .Name}}</button></p>{{end}}
 <div class="btn-row"><button class="btn btn-accent">{{t $l "setup.stage"}}</button><span class="sub">{{t $l "setup.stage.hint"}}</span></div>
 </form>{{end}}
 {{range .Shelves}}<form id="weg-{{.Number}}" method="post" action="/einstellungen/bibliothek-entfernen"><input type="hidden" name="nummer" value="{{.Number}}"><input type="hidden" name="name" value="{{.Name}}"></form>{{end}}

@@ -41,7 +41,7 @@ var setupTopics = []string{string(settings.TopicFolders), topicPaths, string(set
 	string(settings.TopicBooks), string(settings.TopicServices), string(settings.TopicRuns), string(settings.TopicAccess)}
 
 // topicOf are the pages of the settings with a template of their own.
-var topicOf = map[string]string{"regeln": topicPaths, "tagregeln": topicTags, "namen": topicArtists}
+var topicOf = map[string]string{"regeln": topicPaths, "tagregeln": topicTags, "namen": topicArtists, "buchregeln": string(settings.TopicBooks)}
 
 func (s *server) setupRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+setupPath, func(w http.ResponseWriter, r *http.Request) {
@@ -57,6 +57,8 @@ func (s *server) setupRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+setupGone, s.removeLibrary)
 	mux.HandleFunc("POST "+setupKnown, s.forgetTakenBack)
 	mux.HandleFunc("GET "+setupStart, s.started)
+	mux.HandleFunc("GET "+bookRulesPath, s.bookRulesPage)
+	mux.HandleFunc("POST "+bookRulesPath, s.stageBookRules)
 
 	// Where these pages were before; bookmarks still lead there.
 	for old, topic := range map[string]string{"regeln": topicPaths, "tagregeln": topicTags, "kuenstlernamen": topicArtists} {
