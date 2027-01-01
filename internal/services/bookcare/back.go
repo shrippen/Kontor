@@ -217,7 +217,7 @@ func (l *tended) noWay(ctx context.Context, made model.Change) error {
 	}
 
 	old, err := l.lies(ctx, made.Replaces)
-	old = slices.DeleteFunc(old, func(name string) bool { return inside(made.Folder, name) })
+	old = slices.DeleteFunc(old, func(name string) bool { return model.LiesBelow(name, made.Folder) })
 	if err != nil || len(old) == 0 {
 		return cmp.Or(err, books.ErrChanged) // put right meanwhile
 	}
@@ -264,13 +264,13 @@ func inWay(why FixWhy, names []string, home string, left map[string]string) FixS
 		if book == "" || book == home || slices.Contains(out.By, book) {
 			continue
 		}
-		own := func(file string) bool { return inside(book, file) }
+		own := func(file string) bool { return model.LiesBelow(file, book) }
 		if !slices.ContainsFunc(slices.Collect(maps.Keys(left)), own) {
 			out.By = append(out.By, book)
 		}
 	}
 	for _, name := range names {
-		if !slices.ContainsFunc(out.By, func(book string) bool { return inside(book, name) }) {
+		if !slices.ContainsFunc(out.By, func(book string) bool { return model.LiesBelow(name, book) }) {
 			out.Files = append(out.Files, name)
 		}
 	}

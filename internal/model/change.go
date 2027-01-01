@@ -198,7 +198,7 @@ func (c Change) Removed() []string {
 
 	var out []string
 	for _, folder := range slices.Compact(folders) {
-		if !slices.ContainsFunc(out, func(up string) bool { return strings.HasPrefix(folder, up+"/") }) {
+		if !slices.ContainsFunc(out, func(up string) bool { return LiesBelow(folder, up) }) {
 			out = append(out, folder)
 		}
 	}
@@ -238,7 +238,7 @@ func (c Change) Source() string {
 		if out == "" {
 			out = path.Dir(step.From.Rel)
 		}
-		for out != "." && !strings.HasPrefix(step.From.Rel, out+"/") {
+		for out != "." && !LiesBelow(step.From.Rel, out) {
 			out = path.Dir(out)
 		}
 	}

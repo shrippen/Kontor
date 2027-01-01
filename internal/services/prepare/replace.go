@@ -3,7 +3,6 @@ package prepare
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"kontor/internal/files/scan"
@@ -45,7 +44,7 @@ const (
 // album may not lie inside it or around it, or its undo would not find the
 // old place empty.
 func (p *Planner) replacing(ctx context.Context, planned model.Change, old string) (model.Change, error) {
-	if inside(planned.Folder, old) || inside(old, planned.Folder) {
+	if model.LiesBelow(planned.Folder, old) || model.LiesBelow(old, planned.Folder) {
 		return model.Change{}, fmt.Errorf("%w: %s and %s", ErrInside, old, planned.Folder)
 	}
 	if err := p.Alone(old); err != nil {
@@ -58,9 +57,6 @@ func (p *Planner) replacing(ctx context.Context, planned model.Change, old strin
 	}
 	return plan.Replace(planned, old, held, time.Now())
 }
-
-// inside says whether folder lies below parent.
-func inside(folder, parent string) bool { return strings.HasPrefix(folder, parent+"/") }
 
 // Alone refuses a folder with an album of its own below it: a change
 // covers the replaced folder and the new one, no more.

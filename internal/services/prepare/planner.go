@@ -448,4 +448,4 @@ const (
 )
 
 // IsBootleg says whether an inbox folder lies in bootleg.
-func IsBootleg(folder string) bool { return strings.HasPrefix(folder, BootlegLane+"/") }
+func IsBootleg(folder string) bool { return model.LiesBelow(folder, BootlegLane) }

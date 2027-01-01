@@ -127,7 +127,7 @@ func noMove(book model.BookEntry, at room, partial bool) FixWhy {
 		return why
 	}
 	switch {
-	case at.holds, book.Folder == ".", inside(model.AnyCaseForm(book.Folder), model.AnyCaseForm(at.want)):
+	case at.holds, book.Folder == ".", model.LiesBelow(model.AnyCaseForm(at.want), model.AnyCaseForm(book.Folder)):
 		return fixHolds
 	case at.taken:
 		return fixTaken

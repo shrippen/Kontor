@@ -5,7 +5,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -561,7 +560,7 @@ type tallied map[int64]seenChange
 
 // below says whether a file lies in one of these folders.
 func below(file string, folders []string) bool {
-	return slices.ContainsFunc(folders, func(folder string) bool { return strings.HasPrefix(file, folder+"/") })
+	return slices.ContainsFunc(folders, func(folder string) bool { return model.LiesBelow(file, folder) })
 }
 
 // tally gives each file found to the newest change of the library that put one

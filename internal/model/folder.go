@@ -16,6 +16,14 @@ func FolderForm(folder string) string { return norm.NFC.String(folder) }
 // whether it is one sign or A with two dots, as a Mac writes folders.
 func Folded(text string) string { return strings.ToLower(norm.NFC.String(text)) }
 
+// LiesBelow says whether folder lies below outer, at any depth; no folder lies
+// below itself. It goes byte by byte. No relative path lies below "." or "": a
+// caller that means the root says so. "" stands for "/" before absolute paths.
+//
+//	LiesBelow("Ann/Fog", "Ann") ─► true
+//	LiesBelow("Ann", "Ann/Fog"), LiesBelow("Ann", "Ann"), LiesBelow("Anna", "Ann") ─► false
+func LiesBelow(folder, outer string) bool { return strings.HasPrefix(folder, outer+"/") }
+
 // SameFolder says whether two paths name the same folder.
 func SameFolder(a, b string) bool { return FolderForm(a) == FolderForm(b) }
 

@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding/charmap"
+
+	"kontor/internal/model"
 )
 
 var (
@@ -149,7 +151,7 @@ func Above(names []string) string {
 	}
 	above := path.Dir(names[0])
 	for _, name := range names[1:] {
-		for above != "." && !strings.HasPrefix(name, above+"/") {
+		for above != "." && !model.LiesBelow(name, above) {
 			above = path.Dir(above)
 		}
 	}

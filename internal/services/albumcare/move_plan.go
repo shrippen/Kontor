@@ -7,7 +7,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"strings"
 
 	"kontor/internal/model"
 )
@@ -237,7 +236,7 @@ func (m *mover) pictured(plan *Many) error {
 			return err
 		}
 		stays := slices.ContainsFunc(m.below(up), func(f string) bool {
-			return !moving[f] || strings.HasPrefix(f, up+"/") && m.staysUnder(plan, f, up)
+			return !moving[f] || model.LiesBelow(f, up) && m.staysUnder(plan, f, up)
 		})
 		if take && !stays && !given[into] {
 			plan.Moves[i].Picture, given[into] = names, true
@@ -252,6 +251,6 @@ func (m *mover) pictured(plan *Many) error {
 // move.
 func (m *mover) staysUnder(plan *Many, f, up string) bool {
 	return slices.ContainsFunc(plan.Moves, func(move AlbumMove) bool {
-		return slices.Contains(move.folders, f) && strings.HasPrefix(move.To+"/", up+"/")
+		return slices.Contains(move.folders, f) && (move.To == up || model.LiesBelow(move.To, up))
 	})
 }

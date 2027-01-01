@@ -183,7 +183,7 @@ func (c layout) check(t *testing.T, w intake) {
 		t.Fatal(err)
 	}
 	left := slices.DeleteFunc(names, func(name string) bool {
-		return name == scan.MarkName || slices.ContainsFunc(cards, func(book model.BookEntry) bool { return inside(book.Folder, name) })
+		return name == scan.MarkName || slices.ContainsFunc(cards, func(book model.BookEntry) bool { return model.LiesBelow(name, book.Folder) })
 	})
 	if got := strings.Join(left, "|"); got != c.stays {
 		t.Errorf("left behind: %q", got)

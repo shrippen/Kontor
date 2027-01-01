@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 
 	"kontor/internal/model"
@@ -145,7 +144,7 @@ func (s *Service) refusal(a ask) (string, error) {
 	if a.kind == askTrash {
 		return "", nil
 	}
-	if strings.HasPrefix(a.folder, a.Lane+"/") {
+	if model.LiesBelow(a.folder, a.Lane) {
 		return skipSameLane, nil
 	}
 	to := plan.InLane(a.folder, a.Lane).Rel

@@ -539,7 +539,7 @@ func (l *tended) own(ctx context.Context, book model.BookEntry) (map[string]stri
 	theirs := func(name string) bool {
 		rel := path.Join(book.Folder, name)
 		return slices.ContainsFunc(all, func(other model.BookEntry) bool {
-			return (loose || inside(book.Folder, other.Folder)) && inside(other.Folder, rel)
+			return (loose || model.LiesBelow(other.Folder, book.Folder)) && model.LiesBelow(rel, other.Folder)
 		})
 	}
 	if err := l.asKnown(ctx, book, theirs); err != nil {

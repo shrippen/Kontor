@@ -18,16 +18,18 @@ var errBooks = errors.New("this folder of the inbox is for audiobooks, not for m
 // folder.
 func (r Rules) ForBooks(folder string) bool {
 	folder = path.Clean(filepath.ToSlash(folder))
-	return slices.ContainsFunc(r.Books, func(books string) bool { return within(folder, books) })
+	return slices.ContainsFunc(r.Books, func(books string) bool { return withinAnyCase(folder, books) })
 }
 
 // touchBooks is ForBooks also for a folder that holds one, such as "auto".
 func (r Rules) touchBooks(folder string) bool {
 	folder = path.Clean(filepath.ToSlash(folder))
-	return r.ForBooks(folder) || slices.ContainsFunc(r.Books, func(books string) bool { return folder == "." || within(books, folder) })
+	return r.ForBooks(folder) || slices.ContainsFunc(r.Books, func(books string) bool { return folder == "." || withinAnyCase(books, folder) })
 }
 
-func within(folder, above string) bool {
+// withinAnyCase says whether folder is above or lies below it, in any case of
+// letters and Unicode form.
+func withinAnyCase(folder, above string) bool {
 	// As many names from the top of the folder as above has.
 	names, depth := strings.Split(folder, "/"), strings.Count(above, "/")+1
 	return len(names) >= depth && model.SameAnyCase(strings.Join(names[:depth], "/"), above)

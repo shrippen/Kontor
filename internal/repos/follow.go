@@ -151,7 +151,7 @@ func columnsOf(tx *sql.Tx, table string) ([]string, error) {
 func shiftedBy(change model.Change) (files []shifted) {
 	left, _ := change.Route()
 	for _, step := range change.Steps {
-		if !strings.HasPrefix(step.From.Rel, left+"/") {
+		if !model.LiesBelow(step.From.Rel, left) {
 			continue
 		}
 		files = append(files, shifted{folder: path.Dir(step.From.Rel), name: path.Base(step.From.Rel),

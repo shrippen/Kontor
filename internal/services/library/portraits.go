@@ -78,7 +78,7 @@ func (s *Service) Pictured(key string) (artist Artist, folder string, err error)
 		return Artist{}, "", err
 	}
 	for _, c := range credits {
-		if c.ArtistID == "" || !strings.HasPrefix(c.Folder, key+"/") {
+		if c.ArtistID == "" || !model.LiesBelow(c.Folder, key) {
 			continue
 		}
 		artist, _, err = s.artist(c.ArtistID)
@@ -149,7 +149,7 @@ func (s *Service) ownFolder(artist Artist, folders []string, credits []model.Cre
 	alone := func(folder string) bool {
 		return !slices.ContainsFunc(credits, func(c model.Credit) bool {
 			other := c.ArtistID != artist.ID && (c.ArtistID != "" || !model.SameAnyCase(c.Artist, artist.Name))
-			return other && strings.HasPrefix(c.Folder, folder+"/")
+			return other && model.LiesBelow(c.Folder, folder)
 		})
 	}
 	for _, album := range slices.Sorted(slices.Values(folders)) {
