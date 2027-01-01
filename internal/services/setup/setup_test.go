@@ -126,10 +126,10 @@ func TestSave(t *testing.T) {
 	if b.again != 1 || b.asked != 0 || b.Count() != 0 {
 		t.Error("restarts", b.again, "asked", b.asked, "left", b.Count())
 	}
-	if trial, err := settings.Starting(b.Dir); err != nil || !trial {
+	if trial, err := settings.Starting(b.dir); err != nil || !trial {
 		t.Error("not on trial", err)
 	}
-	b.must(settings.TakeBack(b.Dir, errors.New("no")))
+	b.must(settings.TakeBack(b.dir, errors.New("no")))
 	b.holds(plain)
 }
 
@@ -166,7 +166,7 @@ func TestMusicBrainzGuarded(t *testing.T) {
 // Nothing Kontor could not start with gets into the draft.
 func TestStageRefused(t *testing.T) {
 	b := newBench(t, plain)
-	b.Works = func(set settings.Settings) error {
+	b.works = func(set settings.Settings) error {
 		if set.Sure == 97 {
 			return errors.New("no start")
 		}
@@ -196,7 +196,7 @@ func TestStageBack(t *testing.T) {
 // elsewhere both stand.
 func TestSaveStale(t *testing.T) {
 	b := newBench(t, plain)
-	path := filepath.Join(b.Dir, settings.FileName)
+	path := filepath.Join(b.dir, settings.FileName)
 	b.must(b.stage("sure", "95"))
 	b.must(os.WriteFile(path, []byte(plain+"tidy: true\n"), 0o600))
 	stamp := b.planned().Stamp
@@ -251,7 +251,7 @@ func TestKeys(t *testing.T) {
 		t.Errorf("asked %d, restarts %d, stored %q", b.asked, b.again, b.store["KEY_A"])
 	}
 	b.holds(plain)
-	if trial, _ := settings.Starting(b.Dir); trial {
+	if trial, _ := settings.Starting(b.dir); trial {
 		t.Error("a key alone puts kontor.yaml on trial")
 	}
 
@@ -273,7 +273,7 @@ func TestKeys(t *testing.T) {
 		t.Error("a key passes for another")
 	}
 
-	b.Keys = ring
+	b.keyring = ring
 	b.must(b.StageKey("KEY_A", ""))
 	b.must(b.save())
 	if _, there := b.store["KEY_A"]; there {
@@ -288,7 +288,7 @@ func TestKeysRefused(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	b.Keys = NewRing(names, func(string) string { return "" }, "", b.store)
+	b.keyring = NewRing(names, func(string) string { return "" }, "", b.store)
 	if err := b.StageKey("KEY_A", "x"); !errors.Is(err, ErrNoKey) || b.CanKeep() {
 		t.Error(err)
 	}

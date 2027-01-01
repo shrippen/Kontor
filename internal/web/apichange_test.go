@@ -13,6 +13,7 @@ import (
 	"kontor/internal/files"
 	"kontor/internal/model"
 	"kontor/internal/repos"
+	"kontor/internal/services/health"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
 )
@@ -212,8 +213,8 @@ func TestAPIHealth(t *testing.T) {
 
 // The API says which service has an address that is none.
 func TestAPIHealthMisset(t *testing.T) {
+	keep(t, healthAs, t, func(p *health.Parts) { p.Misset = []model.OutsideService{model.ServiceNavidrome} })
 	server := site(t)
-	healths[server].Misset = []model.OutsideService{model.ServiceNavidrome}
 
 	_, got := call(t, server, http.MethodGet, "/api/v1/health", tokenOf(t, server), "")
 	services, _ := got["services"].([]any)

@@ -67,10 +67,13 @@ var allowed = map[string][]string{
 
 	"internal/services/watch": {"internal/services/jobs", "internal/services/rounds", "internal/repos", "internal/drivers/...", "internal/checks"},
 
-	"internal/services/fetch": {"internal/services/change", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/crypto"},
+	"internal/services/fetch": {"internal/services/change", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/crypto", "internal/services/background"},
+
+	// Work beside a caller, ended with the program.
+	"internal/services/background": {},
 
 	// The plugins from the owner's Git server.
-	"internal/services/supply":  {"internal/repos", "internal/drivers/...", "internal/crypto"},
+	"internal/services/supply":  {"internal/repos", "internal/drivers/...", "internal/crypto", "internal/services/background"},
 	"internal/services/waiting": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/wrkit"},
 
 	"internal/crypto": {},

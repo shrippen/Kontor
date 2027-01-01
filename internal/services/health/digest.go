@@ -78,15 +78,15 @@ func (s *Service) Tell(ctx context.Context) error {
 		return err
 	}
 	switch {
-	case s.Every == "" && !mark.IsZero():
-		return s.Store.SetNote(reportMark, 0) // switched on again, it begins then
-	case s.Every == "":
+	case s.parts.Every == "" && !mark.IsZero():
+		return s.parts.Store.SetNote(reportMark, 0) // switched on again, it begins then
+	case s.parts.Every == "":
 		return nil
 	case mark.IsZero():
-		return s.Store.SetNote(reportMark, end.Unix())
+		return s.parts.Store.SetNote(reportMark, end.Unix())
 	case now.Before(s.due(mark, now)):
 		return nil
-	case s.Send == nil, now.Sub(s.tried) < reportRetry, s.early(now):
+	case s.parts.Send == nil, now.Sub(s.tried) < reportRetry, s.early(now):
 		return nil
 	}
 	s.tried = now
@@ -96,9 +96,9 @@ func (s *Service) Tell(ctx context.Context) error {
 		return err
 	}
 	if body == "" {
-		return s.Store.SetNote(reportMark, end.Unix())
+		return s.parts.Store.SetNote(reportMark, end.Unix())
 	}
-	if err := s.Send(ctx, s.title(), body); err != nil {
+	if err := s.parts.Send(ctx, s.title(), body); err != nil {
 		return err
 	}
 	s.unnoted = now
@@ -122,16 +122,16 @@ func (s *Service) rightMark(mark, now time.Time) (time.Time, error) {
 		return mark, nil
 	}
 	mark = now.Add(-passed - reportLag)
-	return mark, s.Store.SetNote(reportMark, mark.Unix())
+	return mark, s.parts.Store.SetNote(reportMark, mark.Unix())
 }
 
 // note keeps that the report of the time in unnoted went. Until that is
 // written, none is sent: it would be the same again.
 func (s *Service) note() error {
-	if err := s.Store.SetNote(reportMark, s.unnoted.Add(-reportLag).Unix()); err != nil {
+	if err := s.parts.Store.SetNote(reportMark, s.unnoted.Add(-reportLag).Unix()); err != nil {
 		return err
 	}
-	if err := s.Store.SetNote(reportSent, s.unnoted.Unix()); err != nil {
+	if err := s.parts.Store.SetNote(reportSent, s.unnoted.Unix()); err != nil {
 		return err
 	}
 	s.unnoted = time.Time{}
@@ -165,12 +165,12 @@ func sleptBetween(from, to time.Time) time.Duration {
 // due is when the report after the mark goes: that was set reportLag before
 // its report, whose day counts.
 func (s *Service) due(mark, now time.Time) time.Time {
-	return nextReport(s.Every, mark.Add(reportLag).In(now.Location()))
+	return nextReport(s.parts.Every, mark.Add(reportLag).In(now.Location()))
 }
 
 // Preview reads the database alone.
 func (s *Service) Preview() (out Preview, err error) {
-	out = Preview{Every: s.Every, Sending: s.Send != nil}
+	out = Preview{Every: s.parts.Every, Sending: s.parts.Send != nil}
 	if out.Every == "" {
 		return out, nil
 	}
@@ -205,7 +205,7 @@ func nextReport(every model.ReportEvery, mark time.Time) time.Time {
 
 // when is the time of a note; zero: none.
 func (s *Service) when(note string) (time.Time, error) {
-	unix, _, err := s.Store.Note(note)
+	unix, _, err := s.parts.Store.Note(note)
 	if err != nil || unix == 0 {
 		return time.Time{}, err
 	}
@@ -213,17 +213,17 @@ func (s *Service) when(note string) (time.Time, error) {
 }
 
 func (s *Service) title() string {
-	return i18n.T(reportLang, "report.title."+string(s.Every))
+	return i18n.T(reportLang, "report.title."+string(s.parts.Every))
 }
 
 // digest is the text of the report on a time; "" if there is nothing to tell.
 func (s *Service) digest(from, to time.Time) (string, error) {
-	happened, err := s.From.Happened(from, to)
+	happened, err := s.parts.From.Happened(from, to)
 	if err != nil {
 		return "", err
 	}
 	var waiting model.Count
-	for _, count := range s.From.Waiting {
+	for _, count := range s.parts.From.Waiting {
 		one, err := count()
 		if err != nil {
 			return "", err
@@ -243,8 +243,8 @@ func (s *Service) digest(from, to time.Time) (string, error) {
 		lines = append(lines, counted("report.waiting", waiting.All))
 	}
 	lines = named(lines, "report.failed", happened.Failed)
-	if s.From.Plugins != nil {
-		if n := s.From.Plugins(); n > 0 {
+	if s.parts.From.Plugins != nil {
+		if n := s.parts.From.Plugins(); n > 0 {
 			lines = append(lines, counted("report.plugins", n))
 		}
 	}

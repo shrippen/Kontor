@@ -64,7 +64,7 @@ func (s *Service) begin(job Job, work func(context.Context) error) error {
 		return ErrBusy
 	}
 	s.job = job
-	s.start(func(ctx context.Context) {
+	s.beside.Start(func(ctx context.Context) {
 		ctx, stop := context.WithTimeout(ctx, installTime)
 		defer stop()
 		err := work(ctx)
@@ -139,8 +139,8 @@ func (s *Service) install(ctx context.Context, client *forge.Client, o offer) er
 
 // swap changes folders while no plugin works, and has them read again.
 func (s *Service) swap(ctx context.Context, work func() error) error {
-	err := s.Plugins.Still(ctx, work)
-	s.Plugins.Reload()
+	err := s.plugins.Still(ctx, work)
+	s.plugins.Reload()
 	if err := s.shelf.Sweep(); err != nil {
 		slog.Warn("remove the version before the last", "err", err)
 	}

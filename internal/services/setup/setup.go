@@ -63,8 +63,12 @@ type Parts struct {
 
 // Service holds the draft.
 type Service struct {
-	Parts
-	now func() time.Time
+	dir     string
+	store   Store
+	keyring *Ring
+	works   func(settings.Settings) error
+	restart func()
+	now     func() time.Time
 
 	mu    sync.Mutex
 	parts settings.Parts    // the changed sections
@@ -77,7 +81,8 @@ type Service struct {
 
 // New returns the service.
 func New(p Parts) *Service {
-	return &Service{Parts: p, now: time.Now, parts: settings.Parts{}, bases: map[string]string{}, keys: map[string]string{}}
+	return &Service{dir: p.Dir, store: p.Store, keyring: p.Keys, works: p.Works, restart: p.Restart, now: time.Now,
+		parts: settings.Parts{}, bases: map[string]string{}, keys: map[string]string{}}
 }
 
 // changed notes that the draft is another; s.mu is held.
@@ -87,7 +92,7 @@ func (s *Service) changed() {
 }
 
 // file is kontor.yaml as it stands.
-func (s *Service) file() ([]byte, error) { return os.ReadFile(filepath.Join(s.Dir, settings.FileName)) }
+func (s *Service) file() ([]byte, error) { return os.ReadFile(filepath.Join(s.dir, settings.FileName)) }
 
 // draft is the text with the changes, and the settings it makes; s.mu is held.
 func (s *Service) draft(parts settings.Parts) ([]byte, settings.Settings, error) {
@@ -99,12 +104,12 @@ func (s *Service) draft(parts settings.Parts) ([]byte, settings.Settings, error)
 	if err != nil {
 		return nil, settings.Settings{}, errors.Join(ErrRefused, err)
 	}
-	set, err := settings.Check(s.Dir, fresh)
+	set, err := settings.Check(s.dir, fresh)
 	if err != nil {
 		return nil, set, errors.Join(ErrRefused, err)
 	}
-	if s.Works != nil {
-		if err := s.Works(set); err != nil {
+	if s.works != nil {
+		if err := s.works(set); err != nil {
 			return nil, set, errors.Join(ErrRefused, err)
 		}
 	}
@@ -209,7 +214,7 @@ func (s *Service) keep(data []byte, parts settings.Parts) error {
 	if err != nil {
 		return err
 	}
-	was, err := settings.Check(s.Dir, data)
+	was, err := settings.Check(s.dir, data)
 	if err != nil {
 		return errors.Join(ErrRefused, err)
 	}
@@ -396,7 +401,7 @@ func (s *Service) Save(stamp int, confirm func() error) error {
 	}
 	// The keys first: should kontor.yaml fail then, all can be saved again.
 	if len(sealed) > 0 {
-		if err := s.Store.Put(sealed); err != nil {
+		if err := s.store.Put(sealed); err != nil {
 			return err
 		}
 	}
@@ -406,7 +411,7 @@ func (s *Service) Save(stamp int, confirm func() error) error {
 		}
 	}
 	s.clear()
-	s.Restart()
+	s.restart()
 	return nil
 }
 
@@ -420,7 +425,7 @@ func (s *Service) write() error {
 	if err != nil {
 		return err
 	}
-	return settings.Replace(s.Dir, data, fresh, s.now())
+	return settings.Replace(s.dir, data, fresh, s.now())
 }
 
 // sealed are the changed keys, encrypted; an empty one is to go.
@@ -431,7 +436,7 @@ func (s *Service) sealed() (map[string][]byte, error) {
 			out[name] = nil
 			continue
 		}
-		sealed, err := s.Keys.vault.Seal(name, value)
+		sealed, err := s.keyring.vault.Seal(name, value)
 		if err != nil {
 			return nil, err
 		}
@@ -443,7 +448,7 @@ func (s *Service) sealed() (map[string][]byte, error) {
 // StageKey takes a key of another service into the draft; "" removes it.
 func (s *Service) StageKey(name, value string) error {
 	value = strings.TrimSpace(value)
-	if !slices.Contains(s.Keys.names, name) || len(value) > maxKey || strings.ContainsAny(value, "\r\n") {
+	if !slices.Contains(s.keyring.names, name) || len(value) > maxKey || strings.ContainsAny(value, "\r\n") {
 		return ErrBadKey
 	}
 	if value != "" && !s.CanKeep() {
@@ -451,7 +456,7 @@ func (s *Service) StageKey(name, value string) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if from := s.Keys.from[name]; value == "" && from != FromStore && from != FromLost {
+	if from := s.keyring.from[name]; value == "" && from != FromStore && from != FromLost {
 		delete(s.keys, name) // none is stored
 	} else {
 		s.keys[name] = value
@@ -461,7 +466,7 @@ func (s *Service) StageKey(name, value string) error {
 }
 
 // TakenBack is why the last saved settings were taken back, or "".
-func (s *Service) TakenBack() string { return settings.TakenBack(s.Dir) }
+func (s *Service) TakenBack() string { return settings.TakenBack(s.dir) }
 
 // Forget ends the word about that.
-func (s *Service) Forget() error { return settings.Forget(s.Dir) }
+func (s *Service) Forget() error { return settings.Forget(s.dir) }

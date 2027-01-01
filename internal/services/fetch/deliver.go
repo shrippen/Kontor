@@ -200,7 +200,7 @@ func (s *Service) Hand(id int64) error {
 	mine := &working{}
 	s.running[id], d.State = mine, model.DownloadRunning
 	// No lane: it asks no plugin.
-	s.start(func(context.Context) {
+	s.beside.Start(func(context.Context) {
 		defer func() {
 			s.mu.Lock()
 			s.leave(id, mine)

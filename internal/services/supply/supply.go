@@ -22,6 +22,7 @@ import (
 	"kontor/internal/drivers/forge"
 	"kontor/internal/drivers/plugin"
 	"kontor/internal/model"
+	"kontor/internal/services/background"
 )
 
 const (
@@ -113,18 +114,21 @@ type Parts struct {
 
 // Service gets plugins.
 type Service struct {
-	Parts
+	store    Store
+	dir      string // the plugins
+	plugins  Plugins
+	arch     string
+	web      *http.Client
+	now      func() time.Time
 	vault    crypto.Vault
 	shelf    plugin.Shelf
 	shelfErr error
-	wg       sync.WaitGroup
+	beside   background.Group
 	// renewing is held while the access is read or changed: a renewed one may
 	// end the one before.
 	renewing sync.Mutex
 
 	mu      sync.Mutex // guards all below
-	ctx     context.Context
-	closed  bool
 	offers  []offer
 	looked  time.Time
 	looking bool
@@ -146,12 +150,13 @@ func New(p Parts) *Service {
 	if p.Now == nil {
 		p.Now = time.Now
 	}
-	s := &Service{Parts: p, vault: crypto.NewVault(crypto.Supply, p.Secret), ctx: context.Background()}
+	s := &Service{store: p.Store, dir: p.Dir, plugins: p.Plugins, arch: p.Arch, web: p.HTTP, now: p.Now,
+		vault: crypto.NewVault(crypto.Supply, p.Secret)}
 	// Plugins work in their own folders, so theirs must hold there too.
 	if dir, err := filepath.Abs(p.Dir); err == nil {
-		s.Dir = dir
+		s.dir = dir
 	}
-	s.shelf, s.shelfErr = plugin.NewShelf(s.Dir)
+	s.shelf, s.shelfErr = plugin.NewShelf(s.dir)
 	return s
 }
 
@@ -164,33 +169,11 @@ func (s *Service) Repair() error {
 }
 
 // Serve lets background work end with ctx; it returns once none is left.
-func (s *Service) Serve(ctx context.Context) {
-	s.mu.Lock()
-	s.ctx = ctx
-	s.mu.Unlock()
-	<-ctx.Done()
-	s.mu.Lock()
-	s.closed = true
-	s.mu.Unlock()
-	s.wg.Wait()
-}
-
-// start runs work beside the caller; s.mu is held.
-func (s *Service) start(work func(context.Context)) {
-	if s.closed {
-		return
-	}
-	ctx := s.ctx
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
-		work(ctx)
-	}()
-}
+func (s *Service) Serve(ctx context.Context) { s.beside.Serve(ctx) }
 
 // source reads what is stored; ErrNoSource if nothing is.
 func (s *Service) source() (Source, error) {
-	all, err := s.Store.All()
+	all, err := s.store.All()
 	if err != nil {
 		return Source{}, err
 	}
@@ -215,7 +198,7 @@ func (s *Service) keep(source Source) error {
 	if err != nil {
 		return err
 	}
-	return s.Store.Put(map[string][]byte{storeName: sealed})
+	return s.store.Put(map[string][]byte{storeName: sealed})
 }
 
 // Save names the repository. An empty token or secret leaves the stored one,
@@ -258,7 +241,7 @@ func (s *Service) Save(source Source) error {
 func (s *Service) Forget() error {
 	s.renewing.Lock()
 	defer s.renewing.Unlock()
-	if err := s.Store.Put(map[string][]byte{storeName: nil}); err != nil {
+	if err := s.store.Put(map[string][]byte{storeName: nil}); err != nil {
 		return err
 	}
 	s.clear()
@@ -283,7 +266,7 @@ func (s *Service) Begin(back string) (string, error) {
 	if source.How != SignIn {
 		return "", ErrNoClient
 	}
-	made := attempt{Attempt: forge.NewAttempt(), source: source.ID, back: back, until: s.Now().Add(attemptLasts)}
+	made := attempt{Attempt: forge.NewAttempt(), source: source.ID, back: back, until: s.now().Add(attemptLasts)}
 	s.mu.Lock()
 	s.attempt = made
 	s.mu.Unlock()
@@ -294,7 +277,7 @@ func (s *Service) Begin(back string) (string, error) {
 func (s *Service) End(ctx context.Context, state, code string) error {
 	s.mu.Lock()
 	made := s.attempt
-	known := made.State != "" && made.State == state && s.Now().Before(made.until)
+	known := made.State != "" && made.State == state && s.now().Before(made.until)
 	if known {
 		s.attempt = attempt{}
 	}
@@ -312,7 +295,7 @@ func (s *Service) End(ctx context.Context, state, code string) error {
 	if source.ID != made.source {
 		return ErrStale // another was named while this waited
 	}
-	grant, err := source.login(repo, made.back).Redeem(ctx, s.HTTP, code, made.Attempt)
+	grant, err := source.login(repo, made.back).Redeem(ctx, s.web, code, made.Attempt)
 	if err != nil {
 		return err
 	}
@@ -353,10 +336,10 @@ func (s *Service) access(ctx context.Context, id string) (string, error) {
 	}
 
 	until := source.Grant.Until
-	if source.Grant.Access != "" && (until.IsZero() || s.Now().Add(renewBefore).Before(until)) {
+	if source.Grant.Access != "" && (until.IsZero() || s.now().Add(renewBefore).Before(until)) {
 		return source.Grant.Access, nil
 	}
-	grant, err := source.login(repo, "").Renew(ctx, s.HTTP, source.Grant)
+	grant, err := source.login(repo, "").Renew(ctx, s.web, source.Grant)
 	if err != nil {
 		return "", err
 	}
@@ -373,5 +356,5 @@ func (s *Service) client() (*forge.Client, error) {
 		return nil, err
 	}
 	access := func(ctx context.Context) (string, error) { return s.access(ctx, source.ID) }
-	return forge.New(repo, access, s.HTTP), nil
+	return forge.New(repo, access, s.web), nil
 }

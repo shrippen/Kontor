@@ -40,7 +40,7 @@ func newPost(t *testing.T, every model.ReportEvery) *post {
 
 // restart is a new service on the same database.
 func (p *post) restart(every model.ReportEvery) {
-	parts := p.Parts
+	parts := p.parts
 	parts.Every = every
 	parts.Send = func(_ context.Context, _, body string) error {
 		if p.broken == nil {
@@ -161,13 +161,13 @@ func TestSendFails(t *testing.T) {
 // Without an address nothing is sent; with one, all since then goes.
 func TestNoAddress(t *testing.T) {
 	p := newPost(t, model.ReportDaily)
-	send := p.Send
-	p.Send = nil
+	send := p.parts.Send
+	p.parts.Send = nil
 	p.at(day(29, 8, 0), 0)
 	if got, err := p.Preview(); err != nil || got.Sending || got.Body == "" {
 		t.Errorf("%+v, %v", got, err)
 	}
-	p.Send = send
+	p.parts.Send = send
 	p.at(day(29, 8, 1), 1)
 }
 
@@ -264,7 +264,7 @@ func TestFirstWaits(t *testing.T) {
 func TestMarkLost(t *testing.T) {
 	d := testkit.Database(t)
 	p := newPost(t, model.ReportDaily)
-	p.Parts.Store = repos.NewHealth(d)
+	p.parts.Store = repos.NewHealth(d)
 	p.restart(model.ReportDaily)
 	p.Measure(t.Context())
 	p.tell()
@@ -299,7 +299,7 @@ func TestLateChange(t *testing.T) {
 	ended := day(29, 7, 59).Add(59 * time.Second)
 	visible := day(29, 8, 0).Add(time.Second)
 	named := 0
-	p.From.Happened = func(from, to time.Time) (model.Happened, error) {
+	p.parts.From.Happened = func(from, to time.Time) (model.Happened, error) {
 		if !p.now.Before(visible) && !ended.Before(from) && ended.Before(to) {
 			named++
 			return model.Happened{Albums: []string{"Late"}}, nil
@@ -358,7 +358,7 @@ func TestStandbyWaits(t *testing.T) {
 // A mark ahead of the clock, which was wrong, does not silence the report.
 func TestClockAhead(t *testing.T) {
 	p := newPost(t, model.ReportDaily)
-	if err := p.Store.SetNote(reportMark, day(90, 0, 0).Unix()); err != nil {
+	if err := p.parts.Store.SetNote(reportMark, day(90, 0, 0).Unix()); err != nil {
 		t.Fatal(err)
 	}
 	p.at(day(29, 8, 0), 0)
@@ -369,7 +369,7 @@ func TestClockAhead(t *testing.T) {
 // is then an hour before the new time, not the time first seen.
 func TestClockSetMeanwhile(t *testing.T) {
 	p := newPost(t, model.ReportDaily)
-	if err := p.Store.SetNote(reportMark, day(90, 0, 0).Unix()); err != nil {
+	if err := p.parts.Store.SetNote(reportMark, day(90, 0, 0).Unix()); err != nil {
 		t.Fatal(err)
 	}
 	// Only an hour passes, whatever the clock says.

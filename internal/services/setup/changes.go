@@ -62,7 +62,7 @@ func (s *Service) plan() (Plan, error) {
 		if err != nil {
 			return out, err
 		}
-		was, err := settings.Check(s.Dir, data)
+		was, err := settings.Check(s.dir, data)
 		if err != nil {
 			return out, err
 		}
@@ -75,7 +75,7 @@ func (s *Service) plan() (Plan, error) {
 			out.Changes[i].Stale = settings.RawSection(data, change.Key) != s.bases[change.Key]
 		}
 	}
-	for _, name := range s.Keys.names {
+	for _, name := range s.keyring.names {
 		value, changed := s.keys[name]
 		if !changed {
 			continue
@@ -158,8 +158,8 @@ type Key struct {
 func (s *Service) KeyList() (out []Key) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, name := range s.Keys.names {
-		key := Key{Name: name, From: s.Keys.from[name]}
+	for _, name := range s.keyring.names {
+		key := Key{Name: name, From: s.keyring.from[name]}
 		if value, changed := s.keys[name]; changed && value == "" {
 			key.Pending = WhatKeyGone
 		} else if changed {
@@ -171,4 +171,4 @@ func (s *Service) KeyList() (out []Key) {
 }
 
 // CanKeep says whether keys can be stored.
-func (s *Service) CanKeep() bool { return !s.Keys.vault.State().Locks() }
+func (s *Service) CanKeep() bool { return !s.keyring.vault.State().Locks() }

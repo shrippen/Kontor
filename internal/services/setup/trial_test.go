@@ -19,10 +19,10 @@ func TestSaveTwiceBeforeRestart(t *testing.T) {
 	b.must(b.save())
 	b.must(b.stage("report", "daily"))
 	b.must(b.save())
-	if _, err := settings.Starting(b.Dir); err != nil {
+	if _, err := settings.Starting(b.dir); err != nil {
 		t.Fatal(err)
 	}
-	b.must(settings.TakeBack(b.Dir, errors.New("no")))
+	b.must(settings.TakeBack(b.dir, errors.New("no")))
 	b.holds(plain)
 }
 
@@ -30,7 +30,7 @@ func TestSaveTwiceBeforeRestart(t *testing.T) {
 func TestSaveWithoutWayBack(t *testing.T) {
 	b := newBench(t, plain)
 	// A folder with something in it cannot be replaced by the note.
-	if err := os.MkdirAll(filepath.Join(b.Dir, "kontor-trial.yaml", "x"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(b.dir, "kontor-trial.yaml", "x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	b.must(b.stage("sure", "95"))
@@ -41,7 +41,7 @@ func TestSaveWithoutWayBack(t *testing.T) {
 	if b.again != 0 || b.Count() != 1 {
 		t.Error("restarts", b.again, "left", b.Count())
 	}
-	left, err := filepath.Glob(filepath.Join(b.Dir, "*.part"))
+	left, err := filepath.Glob(filepath.Join(b.dir, "*.part"))
 	if err != nil || len(left) > 0 {
 		t.Error("left", strings.Join(left, " "), err)
 	}
@@ -61,7 +61,7 @@ func TestStageEmptyList(t *testing.T) {
 func TestRemoveLostKey(t *testing.T) {
 	b := newBench(t, plain)
 	b.store["KEY_A"] = []byte("sealed with another secret")
-	b.Keys = NewRing(names, func(string) string { return "" }, secret, b.store)
+	b.keyring = NewRing(names, func(string) string { return "" }, secret, b.store)
 	b.must(b.StageKey("KEY_A", ""))
 	b.must(b.save())
 	if _, there := b.store["KEY_A"]; there {
@@ -77,7 +77,7 @@ func (full) Put(map[string][]byte) error { return errors.New("no space left") }
 // Where the keys cannot be stored nothing is saved.
 func TestSaveKeysFail(t *testing.T) {
 	b := newBench(t, plain)
-	b.Store = full{b.store}
+	b.Service.store = full{b.store}
 	b.must(b.stage("sure", "95"))
 	b.must(b.StageKey("KEY_A", "x"))
 	if err := b.save(); err == nil {

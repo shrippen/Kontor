@@ -121,7 +121,7 @@ type Parts struct {
 
 // Service measures and reports.
 type Service struct {
-	Parts
+	parts Parts
 	diag  Diagnosis // see UseDiagnosis
 	now   func() time.Time
 	slept func(from, to time.Time) time.Duration // faked by tests
@@ -144,7 +144,7 @@ type Service struct {
 
 // New returns the service; nothing is measured yet.
 func New(parts Parts) *Service {
-	return &Service{Parts: parts, now: time.Now, slept: sleptBetween, room: roomAt, wait: patience,
+	return &Service{parts: parts, now: time.Now, slept: sleptBetween, room: roomAt, wait: patience,
 		busy: map[string]bool{}, heard: map[model.OutsideService]heard{}}
 }
 
@@ -155,7 +155,7 @@ func roomAt(dir string) (files.Room, error) {
 
 // JobFailed counts a failed job of today.
 func (s *Service) JobFailed() {
-	warn("count a failed job", s.Store.CountDay(failedJobs, s.today()))
+	warn("count a failed job", s.parts.Store.CountDay(failedJobs, s.today()))
 }
 
 // Scanned keeps how a scan of a library ended; err may be nil.
@@ -164,7 +164,7 @@ func (s *Service) Scanned(scan model.HealthScan, err error) {
 	if err != nil {
 		scan.Problem = err.Error()
 	}
-	warn("keep the end of a scan", s.Store.SetScan(scan))
+	warn("keep the end of a scan", s.parts.Store.SetScan(scan))
 }
 
 func (s *Service) today() string { return s.now().Format(model.DateFormat) }

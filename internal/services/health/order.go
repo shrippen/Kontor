@@ -76,8 +76,8 @@ func (s *Service) unread(music model.Gaps) (bool, string, error) {
 	if !music.Known() {
 		return true, model.MusicLibrary, nil
 	}
-	for _, name := range s.Libraries {
-		gaps, err := s.From.BookGaps(name)
+	for _, name := range s.parts.Libraries {
+		gaps, err := s.parts.From.BookGaps(name)
 		if err != nil {
 			return false, "", err
 		}
@@ -93,26 +93,26 @@ func (s *Service) Troubles() (out Troubles, err error) {
 	if out.Failing, err = s.failing(); err != nil {
 		return out, err
 	}
-	if out.Unmoved, err = s.From.Unmoved(); err != nil {
+	if out.Unmoved, err = s.parts.From.Unmoved(); err != nil {
 		return out, err
 	}
-	failed, err := s.From.Failed()
+	failed, err := s.parts.From.Failed()
 	if err != nil {
 		return out, err
 	}
-	for _, name := range append([]string{model.MusicLibrary}, s.Libraries...) {
+	for _, name := range append([]string{model.MusicLibrary}, s.parts.Libraries...) {
 		if found, ok := failed[name]; ok {
 			out.Unmade = append(out.Unmade, Unmade{name, found})
 		}
 	}
-	out.NotOver, err = s.From.NotOver()
+	out.NotOver, err = s.parts.From.NotOver()
 	return out, err
 }
 
 // failing are the libraries with waiting books that do not work now.
 func (s *Service) failing() (out []Failing, err error) {
-	for _, name := range s.Libraries {
-		found, err := s.From.Failing(name)
+	for _, name := range s.parts.Libraries {
+		found, err := s.parts.From.Failing(name)
 		if err != nil {
 			return nil, err
 		}
@@ -134,8 +134,8 @@ func (s *Service) Holdups() (out []Holdup, err error) {
 		out = append(out, music)
 	}
 
-	for _, name := range s.Libraries {
-		halts, err := s.From.BookHalts(name)
+	for _, name := range s.parts.Libraries {
+		halts, err := s.parts.From.BookHalts(name)
 		if err != nil {
 			return nil, err
 		}
@@ -149,12 +149,12 @@ func (s *Service) Holdups() (out []Holdup, err error) {
 // musicHoldup is that of the music, and whether there is one.
 func (s *Service) musicHoldup() (Holdup, bool, error) {
 	out := Holdup{Library: model.MusicLibrary}
-	shut, err := s.From.Shut(model.MusicLibrary)
+	shut, err := s.parts.From.Shut(model.MusicLibrary)
 	if err != nil {
 		return out, false, err
 	}
 	// Folders nobody may look into have their own words, so they are no halt.
-	block, why, err := s.From.Block()
+	block, why, err := s.parts.From.Block()
 	if err != nil {
 		return out, false, err
 	}
@@ -164,7 +164,7 @@ func (s *Service) musicHoldup() (Holdup, bool, error) {
 
 	// No import of music asks for the last scan, but after a failed one nothing
 	// is calm: the folder may be away.
-	running, failed := s.From.Scan()
-	held := len(shut.Told()) > 0 || len(s.From.LanesShut()) > 0 || len(out.Halts) > 0 || !running && failed != ""
+	running, failed := s.parts.From.Scan()
+	held := len(shut.Told()) > 0 || len(s.parts.From.LanesShut()) > 0 || len(out.Halts) > 0 || !running && failed != ""
 	return out, held, nil
 }
