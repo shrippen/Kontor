@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/settings"
@@ -23,7 +24,7 @@ func TestReplacedStaysShort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := len(rules.replaced("0123456789")); got > 8192 {
+	if got := len(rules.replaced("0123456789")); got > 1024 {
 		t.Errorf("a name of 10 bytes became %d", got)
 	}
 }
@@ -34,13 +35,15 @@ func TestRulesRefuseBig(t *testing.T) {
 	for i := range many {
 		many[i] = settings.Replacement{Find: "x", Put: "y"}
 	}
-	half := settings.Replacement{Find: "(abcdefgh){900}", Put: ""}
+	half := settings.Replacement{Find: "(abcde){100}", Put: ""}
 	longPath := rulesWith()
 	longPath.Rules[0].Path = "$albumartist/" + strings.Repeat("x", 5000)
 
 	for name, set := range map[string]settings.Paths{
 		"repeated": rulesWith(settings.Replacement{Find: "(" + strings.Repeat("abc", 100) + "){1000}"}),
 		"together": rulesWith(half, half),
+		"slow":     rulesWith(settings.Replacement{Find: ".{0,990}.{0,990}.{0,990}Z|.", Put: "a"}),
+		"deep":     {Rules: []settings.PathRule{{Path: strings.Repeat("a/", 20) + "$title"}}},
 		"long":     rulesWith(settings.Replacement{Find: strings.Repeat("a", 1001)}),
 		"put":      rulesWith(settings.Replacement{Find: "a", Put: strings.Repeat("b", 256)}),
 		"many":     rulesWith(many...),
@@ -51,8 +54,52 @@ func TestRulesRefuseBig(t *testing.T) {
 		}
 	}
 
-	if _, err := New(rulesWith(settings.Replacement{Find: "x{500}"}, settings.Replacement{Find: `^\.{1,200}|[\x00-\x1f]|\pL+?$`, Put: "_"})); err != nil {
+	if _, err := New(rulesWith(settings.Replacement{Find: "x{100}"}, settings.Replacement{Find: `^\.{1,200}|[\x00-\x1f]|\pL+?$`, Put: "_"})); err != nil {
 		t.Errorf("rules of a usual size: %v", err)
+	}
+}
+
+// The builder takes rules apart and shows each block: short texts may stand for
+// any number of them.
+func TestReadRulesRefusesBig(t *testing.T) {
+	const head = "rules:\n  - &r "
+	conditions := make([]string, 30)
+	for i := range conditions {
+		conditions[i] = strings.Repeat("a", i+1) + ": b"
+	}
+	for name, text := range map[string]string{
+		"nested":     head + "{path: '" + strings.Repeat("%if{", 2000) + "'}\n",
+		"blocks":     head + "{path: '" + strings.Repeat("$year", 800) + "/a'}\n" + strings.Repeat("  - *r\n", 10),
+		"rules":      head + "{path: a/b}\n" + strings.Repeat("  - *r\n", 200),
+		"conditions": head + "{when: {" + strings.Join(conditions, ", ") + "}, path: a/b}\n",
+	} {
+		if _, err := ReadRules(text, model.MusicWords); !errors.Is(err, ErrRule) {
+			t.Errorf("%s: read: %v", name, err)
+		}
+		if _, err := WriteRules(text, []model.RuleBlocks{{From: -1, Path: "a/c"}}, model.MusicWords); !errors.Is(err, ErrRule) {
+			t.Errorf("%s: written: %v", name, err)
+		}
+	}
+
+	big := make([]model.RuleBlocks, 200)
+	for i := range big {
+		big[i] = model.RuleBlocks{From: -1, Path: "a/b"}
+	}
+	if _, err := WriteRules("rules: [{path: a/b}]\n", big, model.MusicWords); !errors.Is(err, ErrRule) {
+		t.Errorf("as many from the builder: %v", err)
+	}
+}
+
+// The slowest pattern that is taken, on the longest name.
+func TestReplacedInTime(t *testing.T) {
+	rules, err := New(rulesWith(settings.Replacement{Find: ".{0,160}.{0,160}.{0,160}Z|.", Put: "a"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	begun := time.Now()
+	rules.replaced(strings.Repeat("a", 100_000))
+	if took := time.Since(begun); took > 20*time.Second { // below a second without the race detector
+		t.Errorf("one name took %v", took)
 	}
 }
 

@@ -14,6 +14,10 @@ func TestAliasesRefused(t *testing.T) {
 		genres += "      b" + strings.Repeat("i", i) + ": *l\n"
 	}
 
+	comments := "paths:\n  rules: [{path: a/b}]\n  replace:\n    - &r\n      # " + strings.Repeat("x", 5000) + "\n      find: x\n" + strings.Repeat("    - *r\n", 400)
+	if _, err := ReadPaths(comments); !errors.Is(err, ErrAliases) {
+		t.Errorf("comments: %v", err)
+	}
 	if _, err := ReadPaths(replace); !errors.Is(err, ErrAliases) {
 		t.Errorf("paths: %v", err)
 	}

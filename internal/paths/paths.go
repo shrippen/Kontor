@@ -69,7 +69,7 @@ func newRules(set settings.Paths, words vocabulary) (*Rules, error) {
 		return nil, fmt.Errorf("%w: max_name must be 1 to %d", ErrRule, maxMaxName)
 	}
 
-	if err := checkReplace(set.Replace); err != nil {
+	if err := errors.Join(checkSize(set.Rules), checkReplace(set.Replace)); err != nil {
 		return nil, err
 	}
 	for _, r := range set.Replace {
@@ -109,9 +109,6 @@ func checkOrder(rules []rule) error {
 }
 
 func compile(set settings.PathRule, words vocabulary) (rule, error) {
-	if len(set.Path) > maxPath {
-		return rule{}, fmt.Errorf("the path is too long: more than %d bytes", maxPath)
-	}
 	out := rule{when: map[string]string{}}
 	for name, text := range set.When {
 		if _, ok := words.fields[name]; !ok {

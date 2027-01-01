@@ -39,7 +39,7 @@ func spread(node *yaml.Node, known map[*yaml.Node]int) int {
 		known[node] = maxSpread + 1
 	}
 
-	size := 1 + len(node.Value)
+	size := 1 + len(node.Value) + len(node.HeadComment) + len(node.LineComment) + len(node.FootComment)
 	for _, child := range node.Content {
 		size = min(size+spread(child, known), maxSpread+1)
 	}

@@ -68,6 +68,9 @@ Text ihres Releases auf Gitea und GitHub.
 - Kontor now refuses a `kontor.yaml` in which `backup` and `artist_images` are the same folder or one lies in the other: pictures and originals would mix.
 - The damage check no longer reports files that lost nothing, or only their last moment; new files are still warned of for the latter, and such a copy never pushes out a whole one by itself.
 
+#### Note
+- Rules in `kontor.yaml` have limits now, so that none can fill the memory or run for hours: 100 rules, 16 folders a path, 100 replacements, repetitions in patterns up to about `{500}` together. Kontor does not start with a file beyond them and names the entry; usual rules are far below.
+
 ### Deutsch
 
 #### Neu
@@ -130,6 +133,9 @@ Text ihres Releases auf Gitea und GitHub.
 - Eine Bilddatei über 100 MB gilt nicht mehr als Cover eines Albums oder Hörbuchs; sie zu lesen brauchte doppelt so viel Arbeitsspeicher.
 - Kontor lehnt jetzt eine `kontor.yaml` ab, in der `backup` und `artist_images` derselbe Ordner sind oder einer im anderen liegt: Bilder und Originale würden sich vermischen.
 - Die Schadensprüfung meldet keine Dateien mehr, denen nichts oder nur der letzte Augenblick fehlt; bei neuen Dateien warnt sie davor weiter, und so eine Kopie verdrängt nie von selbst eine ganze.
+
+#### Hinweis
+- Regeln in `kontor.yaml` haben jetzt Grenzen, damit keine den Speicher füllt oder stundenlang läuft: 100 Regeln, 16 Ordner je Pfad, 100 Ersetzungen, Wiederholungen in Mustern zusammen bis etwa `{500}`. Mit einer Datei darüber startet Kontor nicht und nennt den Eintrag; übliche Regeln liegen weit darunter.
 
 ## [0.1.2] — 2026-12-31
 

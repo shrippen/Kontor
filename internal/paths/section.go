@@ -34,7 +34,7 @@ var ErrMerge = fmt.Errorf("%w: \"<<\" is not taken apart, change the text", ErrR
 // ReadRules are the rules of a section, with or without its "paths:" line,
 // each taken apart.
 func ReadRules(text string, of model.PathWords) ([]model.RuleBlocks, error) {
-	set, err := settings.ReadPaths(text)
+	set, err := readSection(text)
 	if err != nil {
 		return nil, err
 	}
@@ -43,6 +43,15 @@ func ReadRules(text string, of model.PathWords) ([]model.RuleBlocks, error) {
 		out[i] = model.RuleBlocks{From: i, When: conditions(rule.When), Path: rule.Path, Levels: Blocks(rule.Path, of)}
 	}
 	return out, nil
+}
+
+// readSection reads a section whose rules are of a size to be taken apart.
+func readSection(text string) (settings.Paths, error) {
+	set, err := settings.ReadPaths(text)
+	if err != nil {
+		return set, err
+	}
+	return set, checkSize(set.Rules)
 }
 
 // conditions are those of a rule, by field.
@@ -85,7 +94,7 @@ func twice(when []model.PathCondition) string {
 // WriteRules puts the rules in the place of those of the text. Rules that
 // say the same as before leave the text as it is.
 func WriteRules(text string, rules []model.RuleBlocks, of model.PathWords) (string, error) {
-	set, err := settings.ReadPaths(text)
+	set, err := readSection(text)
 	if err != nil {
 		return "", err
 	}
@@ -100,6 +109,9 @@ func WriteRules(text string, rules []model.RuleBlocks, of model.PathWords) (stri
 	}
 	if unchanged {
 		return text, nil
+	}
+	if err := checkSize(next); err != nil {
+		return "", err
 	}
 
 	var doc yaml.Node

@@ -3,20 +3,55 @@ package paths
 import (
 	"fmt"
 	"regexp/syntax"
+	"strings"
 
 	"kontor/internal/settings"
 )
 
-// A short rule can ask for any amount of memory: "(…){1000}", or ten
-// replacements that each put ten letters for one. These are far above what
-// names need.
+// A short rule can ask for any amount of memory or time: "(…){1000}", ten
+// replacements that each put ten letters for one, or an alias that repeats a
+// rule. These limits are far above what names need.
 const (
-	maxPath     = 4096 // bytes of a rule's path, as Linux takes for a whole one
-	maxWorking  = 4096 // bytes of a name between two replacements
-	maxReplace  = 100  // replacements
-	maxFind     = 1000 // bytes of a pattern
-	maxPatterns = 10_000
+	maxRules      = 100
+	maxConditions = 20     // of a rule
+	maxFolders    = 16     // of a path
+	maxPath       = 4096   // bytes of a path, as Linux takes for a whole one
+	maxAllPaths   = 16_384 // bytes of all paths and conditions
+
+	// A pattern may look at the whole name from each letter on, so its time
+	// grows with steps x length x length: these keep a name below a second.
+	maxWorking  = 512  // bytes of a name between two replacements
+	maxPatterns = 1000 // steps of all patterns together
+
+	maxReplace = 100  // replacements
+	maxFind    = 1000 // bytes of a pattern
 )
+
+// checkSize refuses more or longer rules than anybody writes, before they are
+// taken apart.
+func checkSize(rules []settings.PathRule) error {
+	if len(rules) > maxRules {
+		return fmt.Errorf("%w: too many rules: more than %d", ErrRule, maxRules)
+	}
+
+	all := 0
+	for i, r := range rules {
+		if len(r.Path) > maxPath || strings.Count(r.Path, levelSep) >= maxFolders {
+			return fmt.Errorf("%w %d: the path is too long: more than %d bytes or %d folders", ErrRule, i+1, maxPath, maxFolders)
+		}
+		if len(r.When) > maxConditions {
+			return fmt.Errorf("%w %d: too many conditions: more than %d", ErrRule, i+1, maxConditions)
+		}
+		all += len(r.Path)
+		for field, text := range r.When {
+			all += len(field) + len(text)
+		}
+	}
+	if all > maxAllPaths {
+		return fmt.Errorf("%w: the rules are too long: more than %d bytes", ErrRule, maxAllPaths)
+	}
+	return nil
+}
 
 // checkReplace refuses replacements whose patterns are too large, each or
 // together (maxPatterns, in steps of the compiled program).
@@ -42,11 +77,11 @@ func checkReplace(all []settings.Replacement) error {
 }
 
 // stepsOf is about how many steps a pattern has once its repetitions are
-// written out, as compiling does: "(ab){3}" -> 12.
+// written out, as compiling does: "(ab){3}" -> 9.
 func stepsOf(re *syntax.Regexp) int {
-	steps := 1 + len(re.Rune)
-	if re.Op == syntax.OpCharClass {
-		steps = 1 // one step, whatever it takes
+	steps := 1
+	if re.Op == syntax.OpLiteral {
+		steps = len(re.Rune)
 	}
 	for _, sub := range re.Sub {
 		steps += stepsOf(sub)
