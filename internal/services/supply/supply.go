@@ -25,10 +25,8 @@ import (
 )
 
 const (
-	// storeName is the source among the sealed secrets; sealName keeps it from
-	// passing for another.
+	// storeName is the source among the sealed secrets.
 	storeName = "plugin-source"
-	sealName  = "supply/"
 
 	// renewBefore is how long before its end an access is renewed.
 	renewBefore = 2 * time.Minute
@@ -38,7 +36,7 @@ const (
 
 var (
 	// ErrNoKey means the source cannot be stored or read.
-	ErrNoKey = model.Unavailable("the access to the Git server cannot be kept without KONTOR_SECRET_KEY")
+	ErrNoKey = crypto.ErrNoKey
 	// ErrNoSource means no repository was named yet.
 	ErrNoSource = model.Unavailable("no repository of plugins is named")
 	// ErrBusy means a version is just put in place.
@@ -116,7 +114,7 @@ type Parts struct {
 // Service gets plugins.
 type Service struct {
 	Parts
-	box      *crypto.Box // nil without a usable key
+	vault    crypto.Vault
 	shelf    plugin.Shelf
 	shelfErr error
 	wg       sync.WaitGroup
@@ -148,12 +146,7 @@ func New(p Parts) *Service {
 	if p.Now == nil {
 		p.Now = time.Now
 	}
-	s := &Service{Parts: p, ctx: context.Background()}
-	if p.Secret != "" {
-		if box, err := crypto.New(p.Secret); err == nil {
-			s.box = box
-		}
-	}
+	s := &Service{Parts: p, vault: crypto.NewVault(crypto.Supply, p.Secret), ctx: context.Background()}
 	// Plugins work in their own folders, so theirs must hold there too.
 	if dir, err := filepath.Abs(p.Dir); err == nil {
 		s.Dir = dir
@@ -205,10 +198,7 @@ func (s *Service) source() (Source, error) {
 	if len(sealed) == 0 {
 		return Source{}, ErrNoSource
 	}
-	if s.box == nil {
-		return Source{}, ErrNoKey
-	}
-	text, err := s.box.Open(sealName+storeName, sealed)
+	text, err := s.vault.Open(storeName, sealed)
 	if err != nil {
 		return Source{}, err
 	}
@@ -217,14 +207,15 @@ func (s *Service) source() (Source, error) {
 }
 
 func (s *Service) keep(source Source) error {
-	if s.box == nil {
-		return ErrNoKey
-	}
 	text, err := json.Marshal(source)
 	if err != nil {
 		return err
 	}
-	return s.Store.Put(map[string][]byte{storeName: s.box.Seal(sealName+storeName, string(text))})
+	sealed, err := s.vault.Seal(storeName, string(text))
+	if err != nil {
+		return err
+	}
+	return s.Store.Put(map[string][]byte{storeName: sealed})
 }
 
 // Save names the repository. An empty token or secret leaves the stored one,

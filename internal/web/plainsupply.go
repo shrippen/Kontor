@@ -15,7 +15,6 @@ var supplyWordings = []wording{
 	says("problem.git.client", `the sign-in needs the ID of the application`),
 	says("problem.git.switched", `another repository was named meanwhile`),
 	says("problem.git.none", `no repository of plugins is named`),
-	says("problem.git.nokey", `the access to the Git server cannot be kept`),
 	says("problem.package.none", `the repository has no package of this plugin|there is no version before`),
 	says("problem.package.busy", `a plugin is just put in place`),
 	says("problem.package.sum", `the package does not fit its checksum`),

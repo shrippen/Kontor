@@ -17,7 +17,7 @@ const pastShown = 50
 // View is what the page shows.
 type View struct {
 	ReadOnly bool
-	Key      KeyState
+	Key      crypto.State
 	Loading  bool
 	Exposed  bool   // plugins are not fully walled in
 	Broken   string // plugins that could not be read
@@ -98,7 +98,7 @@ func (s *Service) View() (View, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := View{ReadOnly: s.mode == ReadOnly, Key: s.key, Loading: s.loading, Exposed: s.exposed != nil, Broken: s.broken, Search: s.results()}
+	out := View{ReadOnly: s.mode == ReadOnly, Key: s.vault.State(), Loading: s.loading, Exposed: s.exposed != nil, Broken: s.broken, Search: s.results()}
 	if err := s.viewPlugins(&out); err != nil {
 		return out, err
 	}
@@ -140,7 +140,7 @@ func (s *Service) viewPlugins(out *View) error {
 		src := s.sources[row.Name]
 		kept, err := s.unseal(row.Name, row.Access)
 		if errors.Is(err, crypto.ErrOpen) {
-			out.Key = KeyWrong
+			out.Key = crypto.KeyWrong
 		} else if err != nil && !errors.Is(err, ErrNoKey) {
 			return err
 		}

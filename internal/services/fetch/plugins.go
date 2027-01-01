@@ -15,29 +15,12 @@ import (
 	"kontor/internal/repos"
 )
 
-// KeyState says what the key for secrets is good for.
-type KeyState string
-
-const (
-	KeyOK      KeyState = ""
-	KeyMissing KeyState = "missing"
-	KeyWeak    KeyState = "weak"
-	KeyWrong   KeyState = "wrong" // a stored secret does not open with it
-)
-
-// Locks says whether secrets cannot be stored.
-func (k KeyState) Locks() bool { return k == KeyMissing || k == KeyWeak }
-
-const (
-	// sealName keeps the access of one plugin from passing for another's.
-	sealName = "plugin/"
-	// maxValue is how long a setting may be, in bytes.
-	maxValue = 4 << 10
-)
+// maxValue is how long a setting may be, in bytes.
+const maxValue = 4 << 10
 
 var (
 	// ErrNoKey means secrets cannot be stored or read.
-	ErrNoKey = model.Unavailable("set KONTOR_SECRET_KEY to a key made with \"openssl rand -base64 32\"")
+	ErrNoKey = crypto.ErrNoKey
 	// ErrNoPlugin means there is no such plugin, or it cannot do this.
 	ErrNoPlugin = model.NotFound("there is no such plugin, or it cannot do this")
 )
@@ -53,18 +36,6 @@ type source struct {
 
 func (src *source) can(c plugin.Capability) bool {
 	return src.failed == "" && slices.Contains(src.about.Capabilities, c)
-}
-
-// openBox makes the box of the key, or says why there is none.
-func openBox(secret string) (*crypto.Box, KeyState) {
-	if secret == "" {
-		return nil, KeyMissing
-	}
-	box, err := crypto.New(secret)
-	if err != nil {
-		return nil, KeyWeak
-	}
-	return box, KeyOK
 }
 
 // Reload reads the plugin folder again, beside the caller.
@@ -188,10 +159,7 @@ func (s *Service) unseal(name string, sealed []byte) (keptAccess, error) {
 	if len(sealed) == 0 {
 		return out, nil
 	}
-	if s.box == nil {
-		return out, ErrNoKey
-	}
-	text, err := s.box.Open(sealName+name, sealed)
+	text, err := s.vault.Open(name, sealed)
 	if err != nil {
 		return out, err
 	}
@@ -229,7 +197,7 @@ func (s *Service) access(src *source) (plugin.Access, error) {
 // keep changes the stored access of a plugin and seals it. One stored with
 // another key is replaced.
 func (s *Service) keep(name string, change func(*keptAccess)) error {
-	if s.box == nil {
+	if s.vault.State().Locks() {
 		return ErrNoKey
 	}
 	s.saving.Lock()
@@ -246,7 +214,11 @@ func (s *Service) keep(name string, change func(*keptAccess)) error {
 	if err != nil {
 		return err
 	}
-	return s.plugins.SetAccess(name, s.box.Seal(sealName+name, string(text)))
+	sealed, err := s.vault.Seal(name, string(text))
+	if err != nil {
+		return err
+	}
+	return s.plugins.SetAccess(name, sealed)
 }
 
 // Save stores the settings of the form. An empty secret leaves the stored
@@ -359,7 +331,7 @@ type Login struct {
 
 // SignIn starts the sign-in of a plugin beside the caller.
 func (s *Service) SignIn(name string) error {
-	if s.box == nil {
+	if s.vault.State().Locks() {
 		return ErrNoKey
 	}
 	src, err := s.source(name)

@@ -162,7 +162,7 @@ type View struct {
 // View reads memory and the stored source; the server is not asked.
 func (s *Service) View() (View, error) {
 	source, err := s.source()
-	out := View{CanKeep: s.box != nil, Named: err == nil, Before: map[string]bool{}}
+	out := View{CanKeep: !s.vault.State().Locks(), Named: err == nil, Before: map[string]bool{}}
 	switch {
 	case errors.Is(err, crypto.ErrOpen) || errors.Is(err, ErrNoKey):
 		out.Lost = true

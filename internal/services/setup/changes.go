@@ -171,4 +171,4 @@ func (s *Service) KeyList() (out []Key) {
 }
 
 // CanKeep says whether keys can be stored.
-func (s *Service) CanKeep() bool { return s.Keys.box != nil }
+func (s *Service) CanKeep() bool { return !s.Keys.vault.State().Locks() }

@@ -160,7 +160,7 @@ edit, cover, lyrics, moving folders, undo):
   runs). Each migration says which.
 - A name two blocks need (kind of run, setting, tag field, state) is a constant in
   `model` or `settings`, defined once. A name one block needs stays in that block.
-- Secrets are stored encrypted through `crypto` only; never in `kontor.yaml` or a log. No page shows one again.
+- Secrets are stored encrypted through a `crypto.Vault` only; never in `kontor.yaml` or a log. No page shows one again.
 - `internal/arch` proves this on each test run: a list says for every block what it
   may use, and a block missing from the list fails the test. Inside `cmd/kontor` wiring and
   commands share one package, so there the test cannot tell them apart.
@@ -199,7 +199,7 @@ edit, cover, lyrics, moving folders, undo):
 | Another way for files to come in | `files/apply` (`Incoming`), reached through `change.Receive` (`ReceivePacked` for one packed file), the names checked in the service that takes them in (`services/inbox`: browser, for audiobooks too, into the folders `services/books` names; `services/fetch`: downloads); needs the owner's yes |
 | A new service in `services/` | Its package, a line in `internal/arch`; a field in `app` and its wiring in `cmd/kontor/wire*.go`, for its pages a field in `web.Parts` |
 | A new key of an outside service | Its variable in `wire.go` and `keyEnvs` there, read by `keys.Get`, never from the environment itself; `setup.key.<name>` and `.hint` in both catalogs |
-| A new outside service or local program | A package in `drivers/` that returns Kontor's types (a service is asked through `drivers/outside`, a program started through `drivers/program`), a refused key and too many requests as `model.ErrKeyRefused` and `model.ErrTooMany` (but `ErrBusy` of MusicBrainz, which covers more, and the refused token of Discogs, which has its own words), wired in `cmd/kontor/wire*.go`, its environment variable named in `wire.go`; a secret through `crypto` |
+| A new outside service or local program | A package in `drivers/` that returns Kontor's types (a service is asked through `drivers/outside`, a program started through `drivers/program`), a refused key and too many requests as `model.ErrKeyRefused` and `model.ErrTooMany` (but `ErrBusy` of MusicBrainz, which covers more, and the refused token of Discogs, which has its own words), wired in `cmd/kontor/wire*.go`, its environment variable named in `wire.go`; a secret through a `crypto.Vault` |
 | A new folder rule | `kontor.yaml`, no code |
 | A new field or function for rules | `paths/` with a test, and the list in `kontor.example.yaml`; its names `path.field.*` or `path.fn.*` in both catalogs (a test finds one that lacks); a function the builder shall offer as a setting, in `paths/blocks.go` |
 | Another kind of Git server | A `Kind` in `drivers/forge`, its list of releases in `page` and `read`, `plugins.kind.<kind>` in both catalogs |

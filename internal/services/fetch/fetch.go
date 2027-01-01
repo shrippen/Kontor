@@ -85,8 +85,7 @@ type Service struct {
 	staging   plugin.Staging
 	staged    files.Folders // the staging folder alone, to check downloads
 	folders   files.Folders
-	box       *crypto.Box // nil without a usable key
-	key       KeyState
+	vault     crypto.Vault
 	mode      Mode
 	exposed   error // why plugins are not fully walled in, set at the start
 	wake      chan struct{}
@@ -117,12 +116,11 @@ type working struct {
 func New(parts Parts) *Service {
 	s := &Service{
 		downloads: parts.Downloads, plugins: parts.Plugins, albums: parts.Albums, matches: parts.Matches,
-		changes: parts.Changes, name: parts.Name, dir: parts.Dir, mode: parts.Mode,
+		vault: crypto.NewVault(crypto.Plugins, parts.Secret), changes: parts.Changes, name: parts.Name, dir: parts.Dir, mode: parts.Mode,
 		staging: plugin.NewStaging(parts.Staging), staged: files.Folders{model.RootStaging: parts.Staging}, folders: parts.Inbox,
 		wake: make(chan struct{}, 1), ctx: context.Background(),
 		sources: map[string]*source{}, running: map[int64]*working{}, lanes: map[string]bool{},
 	}
-	s.box, s.key = openBox(parts.Secret)
 	s.exposed = plugin.CheckWalls(parts.Keep...)
 	return s
 }
