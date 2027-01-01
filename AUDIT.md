@@ -44,6 +44,8 @@ Behoben: #483
 - **Beleg:** Erkennen `internal/web/setup.go:216`, Sätze `internal/web/plainsettings.go:7-57`; Texte ohne passenden Anfang `internal/settings/hours.go:33` und `:42`, `internal/settings/settings.go:454`, `:487-503` und `:559`, `internal/settings/concerts.go:66`, `internal/settings/oidc.go:14`; Test `internal/web/setup_test.go:140-145`.
 
 ### 4. Die Regelseiten behandeln ein überholtes Vormerken anders als die übrigen Einstellungen.
+Behoben: #483, #499, #501
+
 - **Was ist:** Wird `kontor.yaml` von Hand geändert und passt das Vorgemerkte nicht mehr dazu, verwerfen es die Einstellungsseiten und sagen das. Die Seiten für Pfadregeln, Tag-Regeln und Künstlernamen gehen einen eigenen Weg ohne diese Prüfung. Beim Vormerken erscheint dort nach dem Code eine allgemeine Fehlerseite; ausprobiert habe ich es nicht. Die Pfadregeln der Hörbücher nutzen wieder den ersten Weg. Kommentare und Namen sprechen außerdem noch vom Schreiben in die Datei, obwohl nur vorgemerkt wird.
 - **Was es kostet:** Wer am Vormerken arbeitet, muss zwei Wege kennen und beide prüfen.
 - **Vorschlag:** Alle vier Regelseiten fragen das Vorgemerkte über dieselbe Prüfung ab; Namen und Kommentare angleichen.
