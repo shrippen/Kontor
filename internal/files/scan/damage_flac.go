@@ -105,6 +105,10 @@ func (w *window) brokenFrame(start int64, head frame, samples uint64, stream fla
 	if samples+head.samples == stream.total && w.leftBehind(start) {
 		return model.Whole
 	}
+	// Not one whole frame: more than the end lacks.
+	if samples == 0 {
+		return model.Cut
+	}
 	return stream.lacking(samples)
 }
 

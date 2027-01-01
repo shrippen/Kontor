@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// What was found cut or holed is checked anew, by finer rules.
+// What was found cut or holed is checked anew by finer rules, and counts as
+// damaged until then.
 func TestCheckedAnew(t *testing.T) {
 	names, err := fs.Glob(migrations, "migrations/*.sql")
 	if err != nil {
@@ -23,7 +24,7 @@ func TestCheckedAnew(t *testing.T) {
 	}
 	defer d.Close()
 	var kept string
-	if err := d.QueryRow("SELECT group_concat(name, '') FROM (SELECT name FROM checked ORDER BY name)").Scan(&kept); err != nil || kept != "14" {
+	if err := d.QueryRow("SELECT group_concat(name || damage || again, ' ') FROM (SELECT * FROM checked ORDER BY name)").Scan(&kept); err != nil || kept != "10 2cut1 3holed1 4alien0" {
 		t.Errorf("kept %q, %v", kept, err)
 	}
 }

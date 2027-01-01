@@ -56,6 +56,7 @@ type Side struct {
 	Length               time.Duration
 	Compilation          bool
 	Doubted              bool     // lossless files that look made from lossy ones (Z-10)
+	Frayed               bool     // a title lacks its last moment
 	Others               int      // files that are no audio, which go with it
 	OtherNames           []string // of those
 	Cover                bool
@@ -501,7 +502,8 @@ func (s *Service) barred(parts checks.Parts, one twin, discs checks.Discs) (chec
 func (s *Service) sideOf(ctx context.Context, one twin) (Side, error) {
 	first := one.albums[0]
 	out := Side{Folders: one.folders, Title: first.HistoryName(), Artist: first.Artist, Year: first.Year, Tracks: len(one.songs),
-		Compilation: one.release.Compilation, Doubted: one.release.Doubted, Goes: one.span.goes, Beside: one.span.beside}
+		Compilation: one.release.Compilation, Doubted: one.release.Doubted, Goes: one.span.goes, Beside: one.span.beside,
+		Frayed: slices.ContainsFunc(one.release.Songs, func(s checks.Song) bool { return s.Frayed })}
 	for _, album := range one.albums {
 		out.Cover = out.Cover || album.Cover != model.CoverNone
 	}

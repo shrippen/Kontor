@@ -72,6 +72,16 @@ func TestCheckFLACFrayed(t *testing.T) {
 	}
 }
 
+// Without one whole frame nothing says that only the end lacks, however short
+// the stream.
+func TestCheckFLACNoFrame(t *testing.T) {
+	flac := sample(t, "noise.flac")
+	short := flacTotal(flac, 1024-16000)
+	if got := checked(t, "a.flac", short[:flacStarts(t, flac)[0]+500]); got != model.Cut {
+		t.Errorf("%q", got)
+	}
+}
+
 // mp3Starts returns where the frames of an MP3 begin, the one that only says
 // how many follow included.
 func mp3Starts(t *testing.T, data []byte) (at []int) {
@@ -105,8 +115,9 @@ func TestCheckMP3Frayed(t *testing.T) {
 		"five frames":            {counted[:at[n-5]], model.Frayed},
 		"nineteen frames":        {counted[:at[n-19]], model.Frayed},
 		"twenty frames":          {counted[:at[n-20]], model.Cut},
-		"no count, part":         {plain[:free[len(free)-1]+10], model.Frayed},
-		"no count, begun head":   {slices.Concat(plain, plain[free[0]:free[0]+2]), model.Frayed},
+		"no count, part":         {plain[:free[len(free)-1]+10], model.Cut},
+		"no count, a tenth":      {plain[:free[len(free)/10]+10], model.Cut},
+		"no count, begun head":   {slices.Concat(plain, plain[free[0]:free[0]+2]), model.Cut},
 	} {
 		if got := checked(t, "a.mp3", c.data); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)

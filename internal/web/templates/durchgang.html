@@ -162,7 +162,7 @@
 {{define "twice-cell"}}{{$l := index . 0}}{{$what := index . 2}}{{with index . 1}}
 {{if eq $what "folder"}}{{range .Folders}}<a class="path-move" href="{{albumURL .}}">{{.}}</a><br>{{end}}<small>{{.Artist}}{{if .Compilation}} · {{t $l "twice.sampler"}}{{end}}</small>
 {{range .Beside}}<br><small>{{t $l (or (and .Whole "twice.whole") "twice.left")}} <code class="path-move">{{.Folder}}</code>: {{range $i, $name := .Names}}{{if $i}}, {{end}}{{$name}}{{end}}</small>{{end}}
-{{else if eq $what "format"}}{{range $i, $c := .Codecs}}{{if $i}}, {{end}}{{format $l $c}}{{end}}{{if .BitDepth}} · {{.BitDepth}} bit{{end}}{{if .SampleRate}} · {{.SampleRate}} Hz{{end}}{{if .Doubted}}<br><small>{{t $l "twice.doubted"}}</small>{{end}}
+{{else if eq $what "format"}}{{range $i, $c := .Codecs}}{{if $i}}, {{end}}{{format $l $c}}{{end}}{{if .BitDepth}} · {{.BitDepth}} bit{{end}}{{if .SampleRate}} · {{.SampleRate}} Hz{{end}}{{if .Doubted}}<br><small>{{t $l "twice.doubted"}}</small>{{end}}{{if .Frayed}}<br><small>{{t $l "twice.frayed"}}</small>{{end}}
 {{else if eq $what "bitrate"}}{{.Bitrate}} kbit/s
 {{else if eq $what "length"}}{{clock .Length}}
 {{else if eq $what "tracks"}}{{num $l .Tracks}}

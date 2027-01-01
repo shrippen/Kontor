@@ -96,7 +96,8 @@ func mp3End(promised, there int, part bool) model.Damage {
 		lacking = promised - there
 	}
 	switch {
-	case lacking >= frayedFrames:
+	// Without a count nobody knows how much lacks.
+	case lacking >= frayedFrames || part && promised <= 1:
 		return model.Cut
 	case part || lacking > 1:
 		return model.Frayed

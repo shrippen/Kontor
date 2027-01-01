@@ -16,7 +16,9 @@ import (
 // lossless one by itself, nor a lossy one by its format: the owner chooses.
 // Which of two stays: the undamaged one, then the one that holds more, the complete one, lossless before
 // lossy, more bits, then a studio album before a compilation; else the owner says,
-// also where the one to go has a title in a better version.
+// also where the one to go has a title in a better version. A title that lacks
+// only its last moment is no damage: of equals the whole one stays, and where
+// more would speak for the frayed one, the owner says.
 // One that lies in a larger one of lesser quality, or a studio album in a larger
 // compilation, gets no proposal: it is likely there on purpose.
 
@@ -354,7 +356,9 @@ func oneWay(why Why) bool { return why == ByDamage || why == ByFrayed }
 // that a holds all of b.
 func judge(a, b Release, aHolds, bHolds bool) (Why, int) {
 	why, order := rank(a, b, aHolds, bHolds)
-	if order > 0 && outshines(a, b) || order < 0 && outshines(b, a) {
+	// No whole one goes by itself for one with more frayed titles.
+	frays := why != ByDamage && order*cmp.Compare(frayed(a), frayed(b)) > 0
+	if frays || order > 0 && outshines(a, b) || order < 0 && outshines(b, a) {
 		return ByOwner, 0
 	}
 	return why, order

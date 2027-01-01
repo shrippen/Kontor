@@ -11,14 +11,14 @@ import (
 const sameFile = "f.folder = c.folder AND f.name = c.name AND f.size = c.size AND f.changed = c.changed"
 
 // Unchecked returns the audio files that were not checked as they are now,
-// or could not be read then (Z-02), by folder, and forgets the checks of files that are gone.
+// or could not be read then, or were checked by coarser rules (Z-02), by folder, and forgets the checks of files that are gone.
 func (r *Albums) Unchecked(ctx context.Context) ([]model.AlbumFile, error) {
 	if err := forgetGone(ctx, r.db, "checked AS c", sameFile); err != nil {
 		return nil, err
 	}
 	return collect(r.db, `SELECT f.folder, f.name, f.size, f.changed FROM tracks t
 		JOIN files f ON f.folder = t.folder AND f.name = t.name
-		WHERE NOT EXISTS (SELECT 1 FROM checked c WHERE `+sameFile+` AND c.damage <> ?) ORDER BY f.folder, f.name`,
+		WHERE NOT EXISTS (SELECT 1 FROM checked c WHERE `+sameFile+` AND c.damage <> ? AND c.again = 0) ORDER BY f.folder, f.name`,
 		[]any{model.Unread}, func(row scanner) (model.AlbumFile, error) {
 			var file model.AlbumFile
 			var changed int64
