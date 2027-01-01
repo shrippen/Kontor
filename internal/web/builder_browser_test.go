@@ -133,8 +133,7 @@ func TestBuilderSubmitInBrowser(t *testing.T) {
 	const try = `[...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "Ausprobieren").click()`
 	change := func(b *chromeTab) {
 		b.click("b-2-0-0")
-		b.eval(`const el = ` + keyed("a-2-0-0-case") + `; el.value = "upper"; el.dispatchEvent(new Event("change", {bubbles: true}))`)
-		b.eval(try)
+		b.eval(`const el = ` + keyed("a-2-0-0-case") + `; el.value = "upper"; el.dispatchEvent(new Event("change", {bubbles: true})); ` + try)
 		time.Sleep(2 * slowAnswer)
 	}
 
@@ -269,6 +268,22 @@ func TestBuilderComposeInBrowser(t *testing.T) {
 	time.Sleep(2 * slowAnswer)
 	if got, _ := b.eval(builderText).(string); strings.Contains(got, "ü") || strings.Contains(got, "Sampler") {
 		t.Errorf("after the answer: %s", got)
+	}
+}
+
+// A browser that goes back fills in what was typed without a word, maybe while
+// the builder is asked about the text of the server: the answer leaves it.
+func TestBuilderFilledInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	b := site.open(t, builderRules)
+	site.slow.Store(true)
+	b.click("remove-1")
+	const filled = "rules:\\n  - path: filled/$title\\n"
+	b.eval(builderText + ` = "` + filled + `"`)
+	b.wait(keyed("path-0") + `?.value === "filled/$title"`)
+	if got, _ := b.eval(builderText).(string); !strings.Contains(got, "filled/") {
+		t.Errorf("the text says %q", got)
 	}
 }
 
