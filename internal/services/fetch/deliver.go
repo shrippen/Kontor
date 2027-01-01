@@ -197,12 +197,13 @@ func (s *Service) Hand(id int64) error {
 	if err != nil || !moved {
 		return errors.Join(err, ErrNotNow)
 	}
-	s.running[id], d.State = nil, model.DownloadRunning
+	mine := &working{}
+	s.running[id], d.State = mine, model.DownloadRunning
 	// No lane: it asks no plugin.
 	s.start(func(context.Context) {
 		defer func() {
 			s.mu.Lock()
-			delete(s.running, id)
+			s.leave(id, mine)
 			s.mu.Unlock()
 		}()
 		s.handHeld(d)

@@ -79,6 +79,7 @@ type rig struct {
 	s       *fetch.Service
 	stop    func()
 	keep    []string // folders no plugin may see
+	naming  func()   // runs as a handover names its folder; may be nil
 }
 
 func newRig(t *testing.T, names ...string) *rig {
@@ -149,9 +150,15 @@ func (r *rig) build(secret string, mode fetch.Mode) {
 	rules, err := paths.New(settings.Paths{Rules: []settings.PathRule{{Path: "$albumartist/$album/$title"}},
 		Replace: []settings.Replacement{{Find: `[<>:"\?\*\|]`, Put: "_"}}})
 	check(r.t, err)
+	name := func(first, second, end string) string {
+		if r.naming != nil {
+			r.naming()
+		}
+		return rules.Name(first, second, end)
+	}
 	r.s = fetch.New(fetch.Parts{
 		Downloads: repos.NewDownloads(r.db), Plugins: repos.NewPlugins(r.db), Albums: repos.NewAlbums(r.db),
-		Matches: repos.NewMatches(r.db), Changes: changes, Inbox: r.folders, Name: rules.Name, Dir: filepath.Join(r.config, "plugins"),
+		Matches: repos.NewMatches(r.db), Changes: changes, Inbox: r.folders, Name: name, Dir: filepath.Join(r.config, "plugins"),
 		Staging: filepath.Join(r.config, "staging"), Secret: secret, Mode: mode, Keep: r.keep,
 	})
 }

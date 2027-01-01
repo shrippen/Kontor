@@ -100,12 +100,17 @@ type Service struct {
 	broken  string // plugins that could not be read
 	loading bool
 	settled bool // what ran before the start is sorted out
-	// running holds the cancel of each run; nil once it can no longer stop.
-	running map[int64]context.CancelFunc
+	running map[int64]*working
 	lanes   map[string]bool // busy ones; "" is "one after the other"
 	found   search
 	asking  int // searches of the owner under way, older ones too
 	stills  int // who waits for the plugins to rest; no download starts then
+}
+
+// working is what works on a download now: a run, or a handover the owner asked
+// for. That may begin while the run that held the files still ends.
+type working struct {
+	cancel context.CancelFunc // nil once it can no longer stop
 }
 
 // New returns the service.
@@ -115,7 +120,7 @@ func New(parts Parts) *Service {
 		changes: parts.Changes, name: parts.Name, dir: parts.Dir, mode: parts.Mode,
 		staging: plugin.NewStaging(parts.Staging), staged: files.Folders{model.RootStaging: parts.Staging}, folders: parts.Inbox,
 		wake: make(chan struct{}, 1), ctx: context.Background(),
-		sources: map[string]*source{}, running: map[int64]context.CancelFunc{}, lanes: map[string]bool{},
+		sources: map[string]*source{}, running: map[int64]*working{}, lanes: map[string]bool{},
 	}
 	s.box, s.key = openBox(parts.Secret)
 	s.exposed = plugin.CheckWalls(parts.Keep...)
@@ -209,9 +214,10 @@ func (s *Service) dispatch(ctx context.Context) error {
 		}
 		d.State = model.DownloadRunning
 		run, cancel := context.WithCancel(ctx)
-		s.running[d.ID], s.lanes[d.Plugin] = cancel, true
+		mine := &working{cancel}
+		s.running[d.ID], s.lanes[d.Plugin] = mine, true
 		s.start(func(context.Context) {
-			defer s.finish(d)
+			defer s.finish(d, mine)
 			defer cancel()
 			s.run(run, d)
 		})
@@ -221,9 +227,9 @@ func (s *Service) dispatch(ctx context.Context) error {
 
 // finish frees the lane of a run and drops the files of a download deleted
 // while it ran.
-func (s *Service) finish(d model.Download) {
+func (s *Service) finish(d model.Download, mine *working) {
 	s.mu.Lock()
-	delete(s.running, d.ID)
+	s.leave(d.ID, mine)
 	delete(s.lanes, d.Plugin)
 	s.mu.Unlock()
 
@@ -231,6 +237,14 @@ func (s *Service) finish(d model.Download) {
 		s.drop(d.ID)
 	}
 	s.poke()
+}
+
+// leave takes what ended out of running, unless something else works on the
+// download by now: that still guards its files. s.mu is held.
+func (s *Service) leave(id int64, mine *working) {
+	if s.running[id] == mine {
+		delete(s.running, id)
+	}
 }
 
 func (s *Service) drop(id int64) {
@@ -246,8 +260,8 @@ func (s *Service) Pause(id int64) error {
 	if !s.settled {
 		return ErrNotNow
 	}
-	cancel, runs := s.running[id]
-	if runs && cancel == nil {
+	now, runs := s.running[id]
+	if runs && now.cancel == nil {
 		return ErrBusy
 	}
 	moved, err := s.downloads.Move(id, model.DownloadPaused, model.DownloadWaiting, model.DownloadRunning)
@@ -258,7 +272,7 @@ func (s *Service) Pause(id int64) error {
 		return ErrNotNow
 	}
 	if runs {
-		cancel()
+		now.cancel()
 	}
 	return nil
 }
@@ -292,8 +306,8 @@ func (s *Service) Anyway(id int64) error {
 func (s *Service) Delete(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cancel, runs := s.running[id]
-	if runs && cancel == nil {
+	now, runs := s.running[id]
+	if runs && now.cancel == nil {
 		return ErrBusy
 	}
 	if err := s.downloads.Delete(id); err != nil {
@@ -301,7 +315,7 @@ func (s *Service) Delete(id int64) error {
 	}
 	// A run drops its folder itself, once its plugin is gone.
 	if runs {
-		cancel()
+		now.cancel()
 		return nil
 	}
 	s.drop(id)
