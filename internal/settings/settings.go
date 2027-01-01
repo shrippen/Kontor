@@ -482,13 +482,21 @@ func (s Settings) checkNavidrome() error {
 	return checkAddress(s.Navidrome)
 }
 
+// settingOf is the setting that names a folder of the music.
+func settingOf(root model.Root) string {
+	if root == model.RootArtists {
+		return "artist_images"
+	}
+	return string(root)
+}
+
 // checkLibraries takes libraries told apart by name, all of whose folders lie
 // beside each other. Each has a trash of its own: two could put files of the
 // same name into a shared one.
 func (s Settings) checkLibraries() error {
 	folders := map[string]string{}
 	for root, path := range s.Folders() {
-		folders[string(root)] = path
+		folders[settingOf(root)] = path
 	}
 
 	names := map[string]int{} // the number of the library of each

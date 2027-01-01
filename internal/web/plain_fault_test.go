@@ -2,10 +2,13 @@ package web
 
 import (
 	"errors"
+	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"kontor/internal/i18n"
 	"kontor/internal/settings"
 )
 
@@ -13,11 +16,10 @@ import (
 // its kind, as only they are left after a takeback.
 func TestPlainFaults(t *testing.T) {
 	const music = "inbox: /m/in\nlibrary: /m/lib\ntrash: /m/trash\n"
-	book := func(name, rest string) string {
-		return "  - { name: " + name + ", kind: audiobook, " + rest + " }\n"
-	}
+	book := func(name, rest string) string { return "  - { name: " + name + ", kind: audiobook, " + rest + " }\n" }
 	shelf := "libraries:\n" + book("A", "library: /b/a, trash: /b/ta")
 	oidc := "oidc: { client_id: k, issuer: "
+	met := map[settings.FaultKind]bool{"slow": true} // needs a disk that hangs
 	for text, c := range map[string]struct {
 		kind   settings.FaultKind
 		fields string
@@ -63,6 +65,9 @@ func TestPlainFaults(t *testing.T) {
 		shelf + book("B", "library: /c/a, trash: /b/tb"):     {"lib.inbox", "libraries.0.library libraries.1.library"},
 		"libraries:\n" + book("A", "library: a, trash: /t"):  {"absolute", "libraries.0.library"},
 		shelf + book("B", "library: /b/b, trash: /b/a/t"):    {"nested", "libraries.1.trash libraries.0.library"},
+		"artist_images: /m/lib/art":                          {"nested", "artist_images library"},
+		"artist_images: /m/in":                               {"nested", ""}, // either lies in the other
+		"artist_images: art":                                 {"absolute", "artist_images"},
 		"backup: x":                                          {"absolute", "backup"},
 		"backup: /m/lib/x":                                   {"in.backup", "backup library"},
 		"backup: /m":                                         {"in.backup", ""}, // which of the three is random
@@ -78,11 +83,30 @@ func TestPlainFaults(t *testing.T) {
 			t.Errorf("%q: no fault: %v", text, err)
 			continue
 		}
+		met[fault.Kind] = true
 		if fault.Kind != c.kind || c.fields != "" && !slices.Equal(fault.Fields, strings.Fields(c.fields)) {
 			t.Errorf("%q: %s %q, want %s %q", text, fault.Kind, fault.Fields, c.kind, c.fields)
 		}
 		if w, _ := wordingOf(fault.Error()); w == nil || w.key != "problem.set."+string(c.kind) {
 			t.Errorf("%q: %q says another than %s", text, fault, c.kind)
+		}
+	}
+	everyKind(t, met)
+}
+
+// everyKind wants each kind of fault among those met, and a sentence for it.
+func everyKind(t *testing.T, met map[settings.FaultKind]bool) {
+	t.Helper()
+	source, err := os.ReadFile("../settings/fault.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range regexp.MustCompile(`FaultKind = "([^"]+)"`).FindAllStringSubmatch(string(source), -1) {
+		if !met[settings.FaultKind(kind[1])] {
+			t.Errorf("no case for the kind %s", kind[1])
+		}
+		if key := "problem.set." + kind[1]; i18n.T("de", key) == key {
+			t.Errorf("no sentence %s", key)
 		}
 	}
 }

@@ -33,6 +33,7 @@ func TestSetupWrongFields(t *testing.T) {
 		"answers":     {"dienste", []string{"f.answers_for", "-1h"}, "nicht unter 0", []string{"f-answers_for", "f-misses_for"}},
 		"nested":      {"ordner", []string{"f.trash", "/m/lib/trash"}, "in einem anderen", []string{"f-library", "f-trash"}},
 		"relative":    {"ordner", []string{"f.inbox", "in"}, "vollen Pfad", []string{"f-inbox"}},
+		"artists":     {"ordner", []string{"f.artist_images", "/m/lib/art"}, "in einem anderen", []string{"f-artist_images", "f-library"}},
 		"copy":        {"ordner", []string{"f.database_copy", "/m/lib/copy"}, "zweite Sicherung", []string{"f-database_copy", "f-library"}},
 		"backup":      {"ordner", []string{"f.backup", "/m/lib/backup"}, "Ordner der Originale", []string{"f-backup", "f-library"}},
 		"place":       {"dienste", []string{"f.concerts.latitude", "50"}, "Breitengrad und Längengrad", []string{"f-concerts.latitude", "f-concerts.longitude"}},
@@ -91,6 +92,9 @@ func TestSetupWrongNewLibrary(t *testing.T) {
 	} {
 		body := b.send("/einstellungen/bibliothek", http.StatusBadRequest, "name", c.name, "library", c.library, "trash", c.trash)
 		b.holdsWrong(body, c.said, c.want)
+		if got := strings.Count(body, "field-hint is-error"); got != len(c.want) {
+			t.Errorf("%d hints stand out, want %d", got, len(c.want))
+		}
 	}
 }
 
