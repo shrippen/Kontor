@@ -23,7 +23,7 @@
     view,
     url: view.dataset.liveUrl || "/nachschub/stand",
     see: (state) => {
-      state.running.forEach(move);
+      state.running?.forEach(move); // the page of the plugins names none
       if (state.stamp === view.dataset.live) return true;
       // A click or a form comes first.
       if (document.getElementById("view").hasAttribute("aria-busy")) return true;

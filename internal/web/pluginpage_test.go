@@ -149,6 +149,27 @@ func TestPluginSourceSignIn(t *testing.T) {
 	}
 }
 
+// Each button of a plugin leads back to the page, which shows what it did.
+func TestPluginButtons(t *testing.T) {
+	server := supplied(t)
+	shows(t, server, "<strong>fake</strong>")
+	token := tokens[server]
+	const on, off = `data-state="ok">an</span>`, `data-state="off">aus</span>`
+	for _, c := range []struct{ path, want string }{
+		{"/einstellungen/plugins/plugin/fake/aus", off},
+		{"/einstellungen/plugins/plugin/fake/an", on},
+		{"/einstellungen/plugins/plugin/fake/hoch", on},
+		{"/einstellungen/plugins/plugin/fake/runter", on},
+		{"/einstellungen/plugins/plugin/fake/vergessen", on},
+		{"/einstellungen/plugins/neu-laden", "<strong>fake</strong>"},
+	} {
+		if code, body := send(t, server.URL, token, c.path, "", nil); code != http.StatusOK || !strings.Contains(body, c.want) {
+			t.Errorf("%s: %d, lacks %q", c.path, code, c.want)
+		}
+		shows(t, server, c.want)
+	}
+}
+
 // Too many wrong passwords are "too many requests", not "not signed in".
 func TestPluginSourceThrottled(t *testing.T) {
 	server, forge := supplied(t), newForge(t)

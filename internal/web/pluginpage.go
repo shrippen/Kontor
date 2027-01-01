@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -25,6 +24,13 @@ const (
 	pluginsBack   = pluginsPath + "/zurueckholen"
 	pluginsSignIn = pluginsPath + "/anmelden"
 	pluginsReturn = pluginsPath + "/zurueck"
+	pluginsReload = pluginsPath + "/neu-laden"
+	pluginsOne    = pluginsPath + "/plugin"
+
+	// settingsLimit holds the settings of one plugin, a long secret included.
+	settingsLimit = 64 << 10
+	// settingField starts the name of a plugin's field in the form.
+	settingField = "f."
 )
 
 func (s *server) pluginRoutes(mux *http.ServeMux) {
@@ -44,11 +50,11 @@ func (s *server) pluginRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+pluginsSignIn, s.sourceSignIn)
 	mux.HandleFunc("GET "+pluginsReturn, s.sourceReturn)
 
-	mux.HandleFunc("POST "+fetchPath+"/plugins", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST "+pluginsReload, func(w http.ResponseWriter, r *http.Request) {
 		s.Fetch.Reload()
 		s.goOn(w, r, pluginsPath, nil)
 	})
-	mux.HandleFunc("POST "+fetchPath+"/plugin/{name}/{was}", s.fetchPlugin)
+	mux.HandleFunc("POST "+pluginsOne+"/{name}/{was}", s.fetchPlugin)
 }
 
 type pluginsData struct {
@@ -114,12 +120,9 @@ func (s *server) pluginsState(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(struct {
-		Stamp   string           `json:"stamp"`
-		Running []fetch.Progress `json:"running"`
-	}{pluginsStamp(fetched, view), []fetch.Progress{}})
+	apiAnswer(w, http.StatusOK, struct {
+		Stamp string `json:"stamp"`
+	}{pluginsStamp(fetched, view)})
 }
 
 // saveSource names the repository. It asks for the password: programs come
@@ -160,6 +163,42 @@ func (s *server) onePlugin(do func(name string) error) http.HandlerFunc {
 			s.goOn(w, r, pluginsPath, do(r.PostForm.Get("name")))
 		}
 	}
+}
+
+// fetchPlugin does what a button of a plugin asks for.
+func (s *server) fetchPlugin(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	switch r.PathValue("was") {
+	case "hoch":
+		s.goOn(w, r, pluginsPath, s.Fetch.Move(name, fetch.Up))
+	case "runter":
+		s.goOn(w, r, pluginsPath, s.Fetch.Move(name, fetch.Down))
+	case "an":
+		s.goOn(w, r, pluginsPath, s.Fetch.Enable(name, fetch.On))
+	case "aus":
+		s.goOn(w, r, pluginsPath, s.Fetch.Enable(name, fetch.Off))
+	case "anmelden":
+		s.goOn(w, r, pluginsPath, s.Fetch.SignIn(name))
+	case "vergessen":
+		s.goOn(w, r, pluginsPath, s.Fetch.Forget(name))
+	case "speichern":
+		s.saveSettings(w, r, name)
+	default:
+		notFound(w, r)
+	}
+}
+
+func (s *server) saveSettings(w http.ResponseWriter, r *http.Request, name string) {
+	if !readForm(w, r, settingsLimit) {
+		return
+	}
+	values := map[string]string{}
+	for key := range r.PostForm {
+		if field, ok := strings.CutPrefix(key, settingField); ok {
+			values[field] = r.PostForm.Get(key)
+		}
+	}
+	s.goOn(w, r, pluginsPath, s.Fetch.Save(name, values))
 }
 
 // sourceSignIn sends the browser to the Git server. It is a link, not a form:
