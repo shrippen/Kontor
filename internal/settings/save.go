@@ -117,8 +117,7 @@ func cut(file, key string) (before, section, after string) {
 	end := start
 	for i := start; i < len(lines); i++ {
 		text := strings.TrimRight(lines[i], "\r\n")
-		// A list may begin below its key without being moved in.
-		inside := i == start || strings.HasPrefix(text, " ") || strings.HasPrefix(text, "- ")
+		inside := i == start || strings.HasPrefix(text, " ") || flush(text)
 		if !inside && text != "" && text[0] != '#' {
 			break
 		}
@@ -127,6 +126,12 @@ func cut(file, key string) (before, section, after string) {
 		}
 	}
 	return strings.Join(lines[:start], ""), strings.Join(lines[start:end], ""), strings.Join(lines[end:], "")
+}
+
+// flush says whether a line belongs to the list above though it is not moved in:
+// an entry, or the end of one in brackets.
+func flush(line string) bool {
+	return line == "-" || strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "]") || strings.HasPrefix(line, "}")
 }
 
 // asSection gives a text without the line of its key, e.g. "paths:", that line.

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"kontor/internal/settings"
 )
@@ -65,5 +66,40 @@ func TestRemoveLostKey(t *testing.T) {
 	b.must(b.save())
 	if _, there := b.store["KEY_A"]; there {
 		t.Error("it is still there")
+	}
+}
+
+// full is a store on a full disk.
+type full struct{ kept }
+
+func (full) Put(map[string][]byte) error { return errors.New("no space left") }
+
+// Where the keys cannot be stored nothing is saved.
+func TestSaveKeysFail(t *testing.T) {
+	b := newBench(t, plain)
+	b.Store = full{b.store}
+	b.must(b.stage("sure", "95"))
+	b.must(b.StageKey("KEY_A", "x"))
+	if err := b.save(); err == nil {
+		t.Error("saved")
+	}
+	b.holds(plain)
+}
+
+// Every page shows the count: it must not wait for who asks the disks.
+func TestCountWaitsForNobody(t *testing.T) {
+	b := newBench(t, plain)
+	b.must(b.stage("sure", "95"))
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	got := make(chan int, 1)
+	go func() { got <- b.Count() }()
+	select {
+	case n := <-got:
+		if n != 1 {
+			t.Error(n)
+		}
+	case <-time.After(time.Second):
+		t.Error("it waits")
 	}
 }

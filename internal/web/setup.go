@@ -325,7 +325,12 @@ func (s *server) dropSetup(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, setupPath, http.StatusSeeOther)
 		return
 	}
-	if err := s.Setup.Drop(key); err != nil {
+	err := s.Setup.Drop(key)
+	if errors.Is(err, setup.ErrRefused) {
+		s.showSave(w, r, http.StatusBadRequest, "setup.drop.held")
+		return
+	}
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -351,6 +356,14 @@ func (s *server) setupSavePage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) showSave(w http.ResponseWriter, r *http.Request, status int, trouble string) {
+	_, dropped, err := s.drafted()
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if dropped {
+		status, trouble = http.StatusConflict, "setup.dropped"
+	}
 	plan, err := s.Setup.Plan()
 	if err != nil {
 		s.fail(w, r, err)

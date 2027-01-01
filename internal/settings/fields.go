@@ -170,6 +170,9 @@ func (s Settings) Value(path string) string {
 	if path == radiusPath && v.IsZero() {
 		return "" // not given; 0 is no radius
 	}
+	if strings.HasSuffix(path, ".audible") && v.IsZero() {
+		return model.AudibleShop // what holds then
+	}
 	return written(v)
 }
 
