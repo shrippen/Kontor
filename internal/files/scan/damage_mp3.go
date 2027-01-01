@@ -34,7 +34,7 @@ func withoutID3v1(data []byte) []byte {
 }
 
 // checkMP3 walks from frame to frame. The first may be no sound but say how
-// follow ("Xing", "Info", or "VBRI"). untold: it is Cut as Untold says.
+// many follow ("Xing", "Info", or "VBRI"). untold: it is Cut as Untold says.
 func checkMP3(f *os.File, start, size int64) (what model.Damage, untold bool, err error) {
 	if start >= size {
 		return model.Cut, false, nil

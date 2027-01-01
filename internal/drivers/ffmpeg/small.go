@@ -58,13 +58,14 @@ func (c *Client) small(ctx context.Context, file, format string, start, length t
 // output switches say.
 func (c *Client) mono(ctx context.Context, file string, start, length time.Duration, rate int, output ...string) ([]byte, error) {
 	part := []string{"-ss", seconds(start), "-t", seconds(length)}
-	return c.monoOf(ctx, file, part, rate, output...)
+	return c.part(ctx, file, part, rate, 1, output...)
 }
 
-// monoOf is mono for the part that the switches before the input name.
-func (c *Client) monoOf(ctx context.Context, file string, part []string, rate int, output ...string) ([]byte, error) {
+// part decodes what the switches before the input name to this rate and number
+// of channels, written as the output switches say.
+func (c *Client) part(ctx context.Context, file string, part []string, rate, channels int, output ...string) ([]byte, error) {
 	args := append([]string{"-nostdin", "-loglevel", "error", "-protocol_whitelist", "file"}, part...)
-	args = append(args, "-i", "file:"+file, "-map", "0:a:0", "-ac", "1", "-ar", strconv.Itoa(rate))
+	args = append(args, "-i", "file:"+file, "-map", "0:a:0", "-ac", strconv.Itoa(channels), "-ar", strconv.Itoa(rate))
 	cmd := program.Command(ctx, c.program, append(append(args, output...), "-")...)
 	var out bytes.Buffer
 	cmd.Stdout = &out

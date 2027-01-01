@@ -2,6 +2,7 @@ package ffmpeg
 
 import (
 	"context"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -30,5 +31,22 @@ func TestEndLevel(t *testing.T) {
 		if level, err := fake(t, body).EndLevel(context.Background(), loud); err == nil {
 			t.Errorf("%s: %.1f", name, level)
 		}
+	}
+}
+
+// Channels that take each other out are no silence.
+func TestEndLevelOutOfPhase(t *testing.T) {
+	client, err := New(Program)
+	if err != nil {
+		t.Skip(err)
+	}
+	path := filepath.Join(t.TempDir(), "phase.wav")
+	out, err := exec.Command(Program, "-v", "error", "-f", "lavfi", "-i", "sine=duration=2",
+		"-af", "pan=stereo|c0=c0|c1=-1*c0", path).CombinedOutput()
+	if err != nil {
+		t.Fatal(err, string(out))
+	}
+	if level, err := client.EndLevel(context.Background(), path); err != nil || level < -30 {
+		t.Errorf("%.1f %v", level, err)
 	}
 }
