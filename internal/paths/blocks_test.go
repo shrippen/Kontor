@@ -1,0 +1,198 @@
+package paths
+
+import (
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+
+	"kontor/internal/model"
+	"kontor/internal/settings"
+)
+
+// examplePaths are all "path:" values of kontor.example.yaml, those of the
+// audiobooks, which are commented out, too.
+func examplePaths(t testing.TB) map[model.PathWords][]string {
+	t.Helper()
+	data, err := os.ReadFile("../../kontor.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[model.PathWords][]string{}
+	for line := range strings.SplitSeq(string(data), "\n") {
+		words := model.MusicWords
+		if strings.HasPrefix(line, "#") {
+			words = model.BookWords
+		}
+		_, value, ok := strings.Cut(line, "path: '")
+		if !ok {
+			continue
+		}
+		var path string
+		if err := yaml.Unmarshal([]byte("'"+value[:strings.LastIndex(value, "'")]+"'"), &path); err != nil {
+			t.Fatal(err)
+		}
+		out[words] = append(out[words], path)
+	}
+	if len(out[model.MusicWords]) == 0 || len(out[model.BookWords]) == 0 {
+		t.Fatal("no rules in kontor.example.yaml:", out)
+	}
+	return out
+}
+
+var awkward = []string{
+	"a/b", "$$x/$%y", "$$album", "${album}x/$title", "%if{$albumdisambig, [%title{$albumdisambig}]}",
+	"%if{year,[$year] }$album%aunique{}", "%if{$albumartist=artist, $artist -} $title", "a$,b$}c, d}",
+	"%upper{%left{$albumartist,1}}/%left{$albumartist,1}", "%if{$year,$year - ,none}", "%if{0,$album}",
+	"%if{$year,a$$b$,c}/%if{x,%lower{$artist}!}", "%aunique{albumartist album,year,()}", "$nonsense/%if{$year", "", "//",
+}
+
+// What is taken apart goes back together byte for byte, the rules of the
+// example settings, odd ones and wrong ones.
+func TestBlocksRoundTrip(t *testing.T) {
+	all := examplePaths(t)
+	all[model.MusicWords] = append(all[model.MusicWords], awkward...)
+	for words, list := range all {
+		for _, path := range list {
+			if got := JoinBlocks(Blocks(path, words), words); got != path {
+				t.Errorf("%s: %q became %q", words, path, got)
+			}
+		}
+	}
+}
+
+// Without their sources the blocks give the same paths.
+func TestBlocksMeanTheSame(t *testing.T) {
+	all := examplePaths(t)
+	all[model.MusicWords] = append(all[model.MusicWords], awkward...)
+	for words, list := range all {
+		for _, path := range list {
+			if CheckRule(settings.PathRule{Path: path + "/x"}, words) != nil {
+				continue
+			}
+			lines := Blocks(path, words)
+			forgetSources(lines)
+			rebuilt := JoinBlocks(lines, words)
+			if want, got := made(t, words, path), made(t, words, rebuilt); want != got {
+				t.Errorf("%s: %q -> %q: %q, want %q", words, path, rebuilt, got, want)
+			}
+		}
+	}
+}
+
+func forgetSources(lines [][]model.PathBlock) {
+	for _, line := range lines {
+		for i := range line {
+			if line[i].Kind != model.BlockRaw {
+				line[i].Raw = ""
+			}
+		}
+	}
+}
+
+// made is what a path gives for the made-up albums.
+func made(t *testing.T, words model.PathWords, path string) string {
+	t.Helper()
+	var out []string
+	for _, kind := range []model.ExampleKind{model.ExampleSoundtrack, model.ExampleSeries, model.ExampleBook} {
+		for _, part := range strings.Split(path, "/") {
+			parsed, err := parse(part, wordsOf(words))
+			if err != nil {
+				t.Fatal(path, err)
+			}
+			out = append(out, parsed.text(scope{have: wordsOf(words).read(Invented(kind))}))
+		}
+	}
+	return strings.Join(out, "|")
+}
+
+func TestBlockKinds(t *testing.T) {
+	field := func(name string) model.PathBlock { return model.PathBlock{Kind: model.BlockField, Field: name} }
+	known := func(name, before, after string, shape model.BlockCase) model.PathBlock {
+		return model.PathBlock{Kind: model.BlockField, Field: name, Case: shape, Cond: model.CondKnown, Before: before, After: after}
+	}
+	for path, want := range map[string][]model.PathBlock{
+		"$disc.$track": {field("disc"), {Kind: model.BlockText, Text: "."}, field("track")},
+		"%if{$albumdisambig, [%title{$albumdisambig}]}": {known("albumdisambig", " [", "]", model.CaseTitle)},
+		"%if{year,[$year] }":                            {{Kind: model.BlockField, Field: "year", Cond: "year", Before: "[", After: "] "}},
+		"%upper{$album}":                                {{Kind: model.BlockField, Field: "album", Case: model.CaseUpper}},
+		"%left{$album,1}":                               {{Kind: model.BlockField, Field: "album", Case: model.CaseLeft, Count: "1"}},
+		"%aunique{album,year,[]}":                       {{Kind: model.BlockUnique, Args: []string{"album", "year", "[]"}}},
+		"a$$b":                                          {{Kind: model.BlockText, Text: "a$b"}},
+		"%if{$albumartist=artist, $artist -}":           {{Kind: model.BlockRaw}},
+		"%if{$year,a,b}":                                {{Kind: model.BlockRaw}},
+		"%if{$year,$album}":                             {{Kind: model.BlockRaw}},
+		"%upper{a $album}":                              {{Kind: model.BlockRaw}},
+		"$nonsense x":                                   {{Kind: model.BlockRaw}},
+	} {
+		got := Blocks(path, model.MusicWords)[0]
+		for i := range got {
+			got[i].Raw = ""
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: %+v, want %+v", path, got, want)
+		}
+	}
+}
+
+// Changed blocks are written anew: braces where a name would grow, special
+// characters escaped, no "/" inside a line.
+func TestJoinChanged(t *testing.T) {
+	lines := [][]model.PathBlock{{
+		{Kind: model.BlockField, Field: "album", Raw: "$album"},
+		{Kind: model.BlockText, Text: "x $ % , } /"},
+		{Kind: model.BlockField, Field: "year", Cond: model.CondKnown, Before: " (", After: ", a}"},
+	}, {
+		{Kind: model.BlockField, Field: "title", Case: model.CaseUpper, Raw: "$title"},
+		{Kind: model.BlockUnique, Args: []string{"album", "", ""}},
+	}}
+	const want = "${album}x $$ $% , } %if{$year, ($year$, a$}}/%upper{$title}%aunique{album}"
+	if got := JoinBlocks(lines, model.MusicWords); got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// Books name other fields.
+func TestBookBlocks(t *testing.T) {
+	const path = "$author/%if{$haspart,Band $part - }$title%if{$narrator, {$narrator$}}/$title"
+	lines := Blocks(path, model.BookWords)
+	if got := JoinBlocks(lines, model.BookWords); got != path {
+		t.Error(got)
+	}
+	if lines[1][0].Kind != model.BlockRaw || lines[1][2].Field != "narrator" || lines[1][2].Before != " {" {
+		t.Errorf("%+v", lines[1])
+	}
+	if Blocks("$albumartist", model.BookWords)[0][0].Kind != model.BlockRaw {
+		t.Error("a field of the music in a book")
+	}
+}
+
+func TestFields(t *testing.T) {
+	for _, words := range []model.PathWords{model.MusicWords, model.BookWords} {
+		fields := Fields(words)
+		if len(fields) != len(wordsOf(words).fields) || !slices.ContainsFunc(fields, func(f Field) bool { return f.Quick && f.Example != "" }) {
+			t.Error(words, fields)
+		}
+	}
+}
+
+func FuzzBlocks(f *testing.F) {
+	for _, list := range examplePaths(f) {
+		for _, path := range list {
+			f.Add(path)
+		}
+	}
+	for _, path := range awkward {
+		f.Add(path)
+	}
+	f.Fuzz(func(t *testing.T, path string) {
+		for _, words := range []model.PathWords{model.MusicWords, model.BookWords} {
+			if got := JoinBlocks(Blocks(path, words), words); got != path {
+				t.Errorf("%s: %q became %q", words, path, got)
+			}
+		}
+	})
+}

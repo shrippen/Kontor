@@ -1,0 +1,87 @@
+package paths
+
+import (
+	"strings"
+	"testing"
+
+	"kontor/internal/model"
+)
+
+const section = `paths:
+  # mine
+  rules:
+    # soundtracks first
+    - when: { albumtypes: soundtrack }
+      path: 'Soundtracks/$album/$title' # short
+    - path: $albumartist/$album/$title
+  # how names are cleaned
+  replace:
+    - { find: '\.$', put: _ }
+  max_name: 200
+`
+
+func TestWriteRules(t *testing.T) {
+	read := func() []model.RuleBlocks {
+		t.Helper()
+		rules, err := ReadRules(section, model.MusicWords)
+		if err != nil || len(rules) != 2 {
+			t.Fatal(rules, err)
+		}
+		return rules
+	}
+	write := func(rules []model.RuleBlocks) string {
+		t.Helper()
+		out, err := WriteRules(section, rules, model.MusicWords)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := write(read()); got != section {
+		t.Error("unchanged rules changed the text:", got)
+	}
+
+	// A new rule before the others, one changed, comments and the rest kept.
+	rules := read()
+	rules[1].Levels[1] = rules[1].Levels[1][:1]
+	rules[1].Levels[1][0].Case = model.CaseUpper
+	added := model.RuleBlocks{From: -1, When: []model.PathCondition{{Field: "comp", Has: "1"}}, Path: "Sampler/$album/$title"}
+	got := write([]model.RuleBlocks{added, rules[0], rules[1]})
+	for _, want := range []string{
+		"paths:\n  # mine\n  rules:\n    - when: {comp: \"1\"}\n      path: 'Sampler/$album/$title'\n",
+		"# soundtracks first", "path: 'Soundtracks/$album/$title' # short", "path: '$albumartist/%upper{$album}/$title'",
+		"# how names are cleaned\n  replace:", "max_name: 200",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
+	}
+	again, err := ReadRules(got, model.MusicWords)
+	if err != nil || len(again) != 3 || again[0].When[0].Has != "1" {
+		t.Error(again, err)
+	}
+
+	// A condition goes away with its rule, or changes.
+	rules = read()
+	rules[0].When[0].Has = "live"
+	if got := write(rules); !strings.Contains(got, "{albumtypes: live}") {
+		t.Error(got)
+	}
+	if got := write(read()[1:]); strings.Contains(got, "soundtrack") {
+		t.Error(got)
+	}
+}
+
+// The text may come without its "paths:" line, or without any rule.
+func TestWriteRulesBare(t *testing.T) {
+	for _, text := range []string{"rules:\n  - path: a/$title\n", "paths:\n", ""} {
+		out, err := WriteRules(text, []model.RuleBlocks{{From: -1, Path: "b/$title"}}, model.MusicWords)
+		if err != nil {
+			t.Fatal(text, err)
+		}
+		rules, err := ReadRules(out, model.MusicWords)
+		if err != nil || len(rules) != 1 || rules[0].Path != "b/$title" {
+			t.Error(text, out, err)
+		}
+	}
+}
