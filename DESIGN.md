@@ -101,7 +101,7 @@ In `internal/web/templates/blocks.html`, aus Teilen von Kante:
 
 Unter 640 px wandert die Navigation nach unten, Filter klappen hinter einen Knopf mit der Zahl der
 gesetzten (ohne Skripte bleiben sie offen), und die Albumdetails stehen unter der Liste. Bis 940 px
-stehen die Filter über der Sammlung, erst darüber daneben. Ab 1281 px laufen die Cover von „Musik“
+stehen die Filter über der Sammlung, erst darüber daneben. Ab 1313 px laufen die Cover von „Musik“
 und „Hörbücher“ in den freien Rand weiter, ab 1780 px stehen dort auch die Filter der Musik; Menü
 und Überschrift bleiben, wo sie sind.
 

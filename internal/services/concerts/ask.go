@@ -165,7 +165,7 @@ type placesError struct{ error }
 func (e *placesError) Unwrap() error { return e.error }
 
 // eventsOf are the coming events of the artists, placed. With a placesError
-// those of places not known before have none.
+// those of places never known have none.
 func (s *Service) eventsOf(ctx context.Context, artists []artist, now time.Time) ([]model.Concert, error) {
 	ids := make([]string, len(artists))
 	for i, a := range artists {
@@ -208,7 +208,12 @@ func (s *Service) places(ctx context.Context, found []model.Concert, now time.Ti
 	slices.Sort(ids)
 	answered, err := s.parts.MusicBrainz.Places(ctx, ids)
 	if err != nil {
-		return known, &placesError{err}
+		// What was known before its time was up is better than nothing.
+		old, readErr := s.parts.Store.Places(time.Time{})
+		if readErr != nil {
+			return nil, readErr
+		}
+		return old, &placesError{err}
 	}
 	for _, p := range answered {
 		unknown[p.ID] = p
