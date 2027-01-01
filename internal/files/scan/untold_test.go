@@ -29,7 +29,7 @@ func TestUntold(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, c.file), c.data, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		got, err := Untold(folders, model.Place{Root: model.RootLibrary, Rel: c.file})
+		got, err := isUntold(folders, model.Place{Root: model.RootLibrary, Rel: c.file})
 		if err != nil || got != c.want {
 			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
 		}

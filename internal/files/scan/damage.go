@@ -349,10 +349,10 @@ func oggCRC(data []byte) (c uint32) {
 	return c
 }
 
-// Untold says whether a file is Cut by what an MP3 that does not say how long
-// it is cannot tell: it ends inside a frame, and only its sound can say how
-// much lacks.
-func Untold(folders files.Folders, place model.Place) (bool, error) {
+// isUntold says whether a file is Cut by what an MP3 that does not say how
+// long it is cannot tell: it ends inside a frame, and only its sound can say
+// how much lacks.
+func isUntold(folders files.Folders, place model.Place) (bool, error) {
 	abs, err := folders.Abs(place)
 	if err != nil {
 		return false, err
