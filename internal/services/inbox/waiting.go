@@ -2,7 +2,6 @@ package inbox
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"kontor/internal/model"
@@ -19,7 +18,7 @@ const (
 )
 
 // waits says whether an inbox folder lies in prepare.
-func waits(folder string) bool { return strings.HasPrefix(folder, waitLane+"/") }
+func waits(folder string) bool { return model.LiesBelow(folder, waitLane) }
 
 // searchWaiting searches the folders of prepare that are new, were written
 // to or are due again, a few in each pass. It ends early when the searches

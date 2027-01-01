@@ -438,7 +438,7 @@ func unitOf(folder string) (string, bool) {
 
 func holdsAudio(unit string, albums map[string][]model.File) bool {
 	for folder := range albums {
-		if folder == unit || strings.HasPrefix(folder, unit+"/") {
+		if folder == unit || model.LiesBelow(folder, unit) {
 			return true
 		}
 	}

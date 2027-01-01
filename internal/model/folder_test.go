@@ -61,3 +61,28 @@ func TestAnyCaseForm(t *testing.T) {
 		}
 	}
 }
+
+func TestLiesBelow(t *testing.T) {
+	for _, c := range []struct {
+		folder, outer string
+		below         bool
+	}{
+		{"Ann/Fog", "Ann", true},
+		{"Ann/Fog/CD1", "Ann", true},
+		{"Ann", "Ann/Fog", false},
+		{"Ann", "Ann", false},
+		{"Anna", "Ann", false},
+		{"ann/Fog", "Ann", false},
+		{"Ann", ".", false},
+		{".", ".", false},
+		{"Ann", "", false},
+		{"", "", false},
+		{"", "Ann", false},
+		{".", "Ann", false},
+		{"/etc", "", true},
+	} {
+		if got := LiesBelow(c.folder, c.outer); got != c.below {
+			t.Errorf("LiesBelow(%q, %q) = %v", c.folder, c.outer, got)
+		}
+	}
+}

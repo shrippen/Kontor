@@ -2,7 +2,6 @@ package change
 
 import (
 	"slices"
-	"strings"
 
 	"kontor/internal/model"
 )
@@ -24,7 +23,7 @@ func (s *Service) assigned(change model.Change) error {
 	}
 	for folder, pairing := range pairings {
 		from := func(step model.Step) bool {
-			return step.From.Root == model.RootInbox && strings.HasPrefix(step.From.Rel, folder+"/")
+			return step.From.Root == model.RootInbox && model.LiesBelow(step.From.Rel, folder)
 		}
 		if change.ID <= pairing.Void && slices.ContainsFunc(change.Steps, from) {
 			return ErrReassigned

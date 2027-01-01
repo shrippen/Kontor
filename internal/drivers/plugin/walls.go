@@ -12,6 +12,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/unix"
+
+	"kontor/internal/model"
 )
 
 // What Landlock lets a plugin reach. All else is shut: Kontor's environment,
@@ -185,7 +187,7 @@ func real(path string) string {
 
 // within says whether path is dir or lies below it.
 func within(path, dir string) bool {
-	return path == dir || strings.HasPrefix(path, strings.TrimSuffix(dir, "/")+"/")
+	return path == dir || model.LiesBelow(path, strings.TrimSuffix(dir, "/"))
 }
 
 // below is the first of dirs that path lies in, "" if in none.

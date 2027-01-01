@@ -59,7 +59,7 @@ func doubts(f model.Found, c model.Candidate, sure int) (out []Warning) {
 			out = append(out, why)
 		}
 	}
-	add(!strings.HasPrefix(f.Folder, autoLane+"/"), doubtLane)
+	add(!model.LiesBelow(f.Folder, autoLane), doubtLane)
 	add(f.Problem.Any() && f.Existing == "", WarnFailed)
 	add(f.Existing != "", WarnTaken)
 	add(mixed(f), WarnMixed)

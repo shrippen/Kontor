@@ -316,7 +316,7 @@ func (s *Service) halfWritten(folder string) bool {
 // that stays also but for what a removal takes anyway.
 func (s *Service) besideOf(folder string, parts, goes []string) (Beside, error) {
 	out := Beside{Folder: folder, Whole: slices.Contains(goes, folder)}
-	if !out.Whole && slices.ContainsFunc(goes, func(up string) bool { return strings.HasPrefix(folder, up+"/") }) {
+	if !out.Whole && slices.ContainsFunc(goes, func(up string) bool { return model.LiesBelow(folder, up) }) {
 		return out, nil
 	}
 	names, dirs, err := scan.Listed(s.folders, model.Place{Root: model.RootLibrary, Rel: folder})
@@ -338,13 +338,13 @@ func (s *Service) besideOf(folder string, parts, goes []string) (Beside, error) 
 
 // holds says whether one of the folders lies in this one.
 func holds(folder string, folders []string) bool {
-	return slices.ContainsFunc(folders, func(inner string) bool { return strings.HasPrefix(inner, folder+"/") })
+	return slices.ContainsFunc(folders, func(inner string) bool { return model.LiesBelow(inner, folder) })
 }
 
 // outermost are the folders that lie in none of the others.
 func outermost(folders []string) (out []string) {
 	for _, folder := range folders {
-		if !slices.ContainsFunc(folders, func(up string) bool { return strings.HasPrefix(folder, up+"/") }) {
+		if !slices.ContainsFunc(folders, func(up string) bool { return model.LiesBelow(folder, up) }) {
 			out = append(out, folder)
 		}
 	}

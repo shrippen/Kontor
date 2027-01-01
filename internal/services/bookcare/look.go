@@ -246,7 +246,7 @@ func (w ways) of(i int) []string {
 
 // Holds says whether the book lies in the very folder it is to go to, beside the
 // files that are in the way: what the owner clears there must not be the book.
-func (f FixSkip) Holds() bool { return f.Why == fixFull && inside(f.Want, f.Folder) }
+func (f FixSkip) Holds() bool { return f.Why == fixFull && model.LiesBelow(f.Folder, f.Want) }
 
 // LeftOver are the books left out for one reason.
 type LeftOver struct {

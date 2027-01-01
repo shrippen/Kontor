@@ -38,7 +38,7 @@ func Strays(rest map[string]int, albums, bare map[string][]model.File) map[strin
 		album := albums[owners[0]]
 		tracks := map[string]bool{} // audio files with a lyric here
 		for folder, list := range bare {
-			if folder != top && !strings.HasPrefix(folder, top+"/") {
+			if folder != top && !model.LiesBelow(folder, top) {
 				continue
 			}
 			for _, file := range list {

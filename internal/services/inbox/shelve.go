@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/prepare"
 )
@@ -145,7 +145,7 @@ func (s *Service) refusal(a ask) (string, error) {
 	if a.kind == askTrash {
 		return "", nil
 	}
-	if strings.HasPrefix(a.folder, a.Lane+"/") {
+	if model.LiesBelow(a.folder, a.Lane) {
 		return skipSameLane, nil
 	}
 	to := plan.InLane(a.folder, a.Lane).Rel
@@ -239,7 +239,7 @@ var errWritten = errors.New("the folder was written to")
 // there afterwards for it, and reading the sums takes a while. Later writes
 // are refused by the sums.
 func (s *Service) shelve(ctx context.Context, f model.Found, to model.Place, kind jobs.Kind) error {
-	held, err := s.prep.Held(ctx, model.Place{Root: model.RootInbox, Rel: f.Folder})
+	held, err := change.Held(ctx, s.folders, model.Place{Root: model.RootInbox, Rel: f.Folder})
 	if err != nil {
 		return err
 	}

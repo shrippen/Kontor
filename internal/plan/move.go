@@ -54,7 +54,7 @@ func Move(book Relocation) (model.Change, error) {
 		// Without case, as a file system may treat both as one. In the old
 		// folder it could meet a file that is still to go.
 		key := strings.ToLower(target)
-		if taken[key] || !filepath.IsLocal(held.Name) || within(from, target) {
+		if taken[key] || !filepath.IsLocal(held.Name) || target == from || model.LiesBelow(target, from) {
 			return model.Change{}, fmt.Errorf("%w: no place for %q in %q", ErrPlan, held.Name, to)
 		}
 		taken[key] = true
@@ -70,7 +70,7 @@ func Move(book Relocation) (model.Change, error) {
 
 // movable refuses a book whose folders or m4b are not as Relocation says.
 func movable(book Relocation, from, to string) error {
-	if !filepath.IsLocal(from) || !filepath.IsLocal(to) || from == "." || within(from, to) || to == "." {
+	if !filepath.IsLocal(from) || !filepath.IsLocal(to) || from == "." || to == from || model.LiesBelow(to, from) || to == "." {
 		return fmt.Errorf("%w: from %q to %q", ErrPlan, book.From, book.To)
 	}
 	if len(book.Held) == 0 {
@@ -90,6 +90,3 @@ func movable(book Relocation, from, to string) error {
 	}
 	return nil
 }
-
-// within says whether a path is a folder or lies in it.
-func within(folder, name string) bool { return strings.HasPrefix(name+"/", folder+"/") }

@@ -65,7 +65,7 @@ func list(ctx context.Context, folders files.Folders, root model.Root, walk walk
 	}
 
 	inShut := func(folder string) bool {
-		return slices.ContainsFunc(shut, func(at string) bool { return folder == at || strings.HasPrefix(folder, at+"/") })
+		return slices.ContainsFunc(shut, func(at string) bool { return folder == at || model.LiesBelow(folder, at) })
 	}
 	maps.DeleteFunc(out, func(folder string, _ []model.File) bool { return inShut(folder) })
 	bare = map[string][]model.File{}
@@ -121,7 +121,7 @@ func skipShut(base, dir string, err error, shut *model.Shut) error {
 	}
 	if !slices.Contains(*shut, rel) {
 		// What lies in it was looked at first, if the right to its files alone lacks.
-		*shut = append(slices.DeleteFunc(*shut, func(at string) bool { return strings.HasPrefix(at, rel+"/") }), rel)
+		*shut = append(slices.DeleteFunc(*shut, func(at string) bool { return model.LiesBelow(at, rel) }), rel)
 	}
 	return filepath.SkipDir
 }

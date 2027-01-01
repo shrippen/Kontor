@@ -109,7 +109,7 @@ func (s *Service) bare(folder, leaving model.Place) error {
 	}
 	for _, name := range there {
 		file := path.Join(folder.Rel, name)
-		if !strings.HasPrefix(file, leaving.Rel+"/") {
+		if !model.LiesBelow(file, leaving.Rel) {
 			return fmt.Errorf("%w: %s", ErrOccupied, file)
 		}
 	}

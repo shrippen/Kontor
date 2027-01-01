@@ -118,6 +118,8 @@ Behoben: #486
 - **Beleg:** `internal/services/setup/ring.go:54-69`, `internal/services/setup/setup.go:38` und `:439`; `internal/services/supply/supply.go:41`, `:153` und `:196-228`; `internal/services/fetch/plugins.go:40`, `:58-68` und `:186-250`.
 
 ### 14. „Liegt dieser Ordner in jenem?“ ist vielfach gebaut, zweimal mit vertauschter Reihenfolge.
+Behoben: #494
+
 - **Was ist:** Zwei Funktionen heißen gleich und tun dasselbe, erwarten aber einmal zuerst den inneren und einmal zuerst den äußeren Ordner. Daneben gibt es weitere Fassungen und viele ausgeschriebene Stellen.
 - **Was es kostet:** Wer Code von einem Dienst in den anderen übernimmt, bekommt die umgekehrte Antwort, und der Compiler merkt es nicht. Von dieser Frage hängt ab, ob ein Ordner verschoben oder ersetzt werden darf.
 - **Vorschlag:** Eine Funktion in `model`, deren Name die Richtung sagt. Fassungen, die Groß- und Kleinschreibung gleichsetzen, bleiben getrennt und heißen anders.
@@ -134,7 +136,7 @@ Behoben: #486
 ### 16. Einige kleine Doppelungen und eine offene Stelle.
 - **Was es kostet:** Jede ist klein, wird aber zur Vorlage für die nächste Kopie.
 - **Arbeit im Hintergrund:** Das Holen von Musik und das Holen der Plugins starten und beenden ihre Arbeit mit demselben abgeschriebenen Block. `internal/services/fetch/fetch.go:171-181`, `internal/services/supply/supply.go:186-196`.
-- **Dateien eines Ordners mit Prüfsumme:** zweimal dieselbe Funktion. `internal/services/prepare/replace.go:79`, `internal/services/albumcare/twice_run.go:204`.
+- **Dateien eines Ordners mit Prüfsumme:** zweimal dieselbe Funktion (behoben: #494). `internal/services/prepare/replace.go:79`, `internal/services/albumcare/twice_run.go:204`.
 - **Innere Teile von außen erreichbar:** Drei Dienste legen ihre Bestandteile offen, darunter den Hauptschlüssel und den Speicher der Zugänge; fünf andere halten sie verborgen. Ich habe keine Stelle gefunden, die das ausnutzt. `internal/services/setup/setup.go:63`, `internal/services/supply/supply.go:118`, `internal/services/health/health.go:124`; verborgen zum Beispiel `internal/services/concerts/concerts.go:67`.
 - **Vorschlag:** Die offenen Bestandteile bald verbergen, den Rest mitnehmen, wenn die Stelle ohnehin geändert wird. **Aufwand:** je klein. **Risiko:** gering.
 

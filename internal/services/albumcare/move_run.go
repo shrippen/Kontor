@@ -169,9 +169,9 @@ func (s *Service) leftAlone(m *mover, move AlbumMove) ([]string, error) {
 	for _, f := range found {
 		hidden = append(hidden, f.Name)
 	}
-	own := strings.TrimPrefix(move.Folder, up+"/") + "/"
+	own := strings.TrimPrefix(move.Folder, up+"/")
 	for _, name := range hidden {
-		if scan.Music(name) && !strings.HasPrefix(name, own) {
+		if scan.Music(name) && !model.LiesBelow(name, own) {
 			return nil, nil
 		}
 	}

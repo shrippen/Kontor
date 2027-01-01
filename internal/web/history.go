@@ -247,7 +247,7 @@ func (s *server) showQuestion(w http.ResponseWriter, r *http.Request, action his
 func leftAuto(c model.Change) bool {
 	return c.Library != model.MusicLibrary && slices.ContainsFunc(c.Steps, func(step model.Step) bool {
 		return model.WithinInbox(step.From.Root, step.To.Root) &&
-			strings.HasPrefix(step.From.Rel, model.LaneAuto+"/") && strings.HasPrefix(step.To.Rel, model.LanePreview+"/")
+			model.LiesBelow(step.From.Rel, model.LaneAuto) && model.LiesBelow(step.To.Rel, model.LanePreview)
 	})
 }
 

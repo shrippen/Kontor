@@ -141,7 +141,7 @@ func (m *mover) below(folder string) []string {
 	}
 	first, _ := slices.BinarySearch(m.folders, folder+"/")
 	for _, f := range m.folders[first:] {
-		if !strings.HasPrefix(f, folder+"/") {
+		if !model.LiesBelow(f, folder) {
 			break
 		}
 		out = append(out, f)
@@ -200,7 +200,7 @@ func (m *mover) moveOf(ctx context.Context, root string) (AlbumMove, error) {
 	if out.To == root && !slices.ContainsFunc(tracks, func(t heard) bool { return names[t.rel] != t.rel }) {
 		return out, errInPlace
 	}
-	if out.To != root && strings.HasPrefix(out.To, root+"/") {
+	if out.To != root && model.LiesBelow(out.To, root) {
 		return out, &leftOut{why: skipInside}
 	}
 	if err := m.list(ctx, &out, entries, tracks, names); err != nil {
@@ -387,7 +387,7 @@ func (m *mover) empty(move AlbumMove) ([]string, error) {
 	}
 	return slices.DeleteFunc(found, func(folder string) bool {
 		return move.To == move.Folder && !slices.ContainsFunc(move.Files, func(f Moved) bool {
-			return path.Dir(f.From) != path.Dir(f.To) && strings.HasPrefix(folder, path.Dir(f.From)+"/")
+			return path.Dir(f.From) != path.Dir(f.To) && model.LiesBelow(folder, path.Dir(f.From))
 		})
 	}), nil
 }
@@ -528,7 +528,7 @@ func (m *mover) vacant(move AlbumMove) error {
 		return &leftOut{why: skipTaken, other: move.To, err: err}
 	}
 	for _, name := range names {
-		if rel := path.Join(move.To, name); !strings.HasPrefix(rel, move.Folder+"/") {
+		if rel := path.Join(move.To, name); !model.LiesBelow(rel, move.Folder) {
 			return &leftOut{why: skipTaken, other: move.To}
 		}
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/services/change"
@@ -136,7 +135,7 @@ func (s *Service) removeOne(one keptTwice, run int64) error {
 	var folders []plan.Folder
 	for _, folder := range gone {
 		place := model.Place{Root: model.RootLibrary, Rel: folder}
-		held, err := s.held(ctx, place)
+		held, err := change.Held(ctx, s.folders, place)
 		if err != nil {
 			return err
 		}
@@ -199,12 +198,4 @@ func (s *Service) asShown(ctx context.Context, folders []string, stamp string) e
 		return library.ErrStale
 	}
 	return nil
-}
-
-func (s *Service) held(ctx context.Context, folder model.Place) ([]plan.Held, error) {
-	names, err := scan.Names(s.folders, folder)
-	if err != nil {
-		return nil, err
-	}
-	return change.Sums(ctx, s.folders, folder, names)
 }

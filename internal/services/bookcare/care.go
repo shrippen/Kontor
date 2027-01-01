@@ -3,7 +3,6 @@ package bookcare
 import (
 	"path"
 	"slices"
-	"strings"
 
 	"kontor/internal/model"
 	"kontor/internal/services/books"
@@ -186,7 +185,7 @@ func taken(spots []spot) []bool {
 			n += at[folder]
 		}
 		for _, own := range one.places() {
-			if own == want || inside(own, want) || inside(want, own) {
+			if own == want || model.LiesBelow(want, own) || model.LiesBelow(own, want) {
 				n--
 			}
 		}
@@ -205,9 +204,6 @@ func (s spot) places() []string {
 	}
 	return out
 }
-
-// inside says whether a folder lies somewhere in another one.
-func inside(outer, folder string) bool { return strings.HasPrefix(folder, outer+"/") }
 
 // asBook are the files of a book as books.ProblemOf wants them: the audio first.
 func asBook(files []model.File) []model.BookFile {
@@ -258,7 +254,7 @@ func folderHints(book model.BookEntry, at room) (out []model.BookHint) {
 	switch {
 	case right && at.holds:
 		return []model.BookHint{{Kind: model.BookHintHolds, Book: book}}
-	case at.holds, book.Folder == ".", placed && inside(model.AnyCaseForm(book.Folder), model.AnyCaseForm(at.want)):
+	case at.holds, book.Folder == ".", placed && model.LiesBelow(model.AnyCaseForm(at.want), model.AnyCaseForm(book.Folder)):
 		return []model.BookHint{{Kind: model.BookHintNested, Book: book}}
 	}
 	if kind := filesHint(book, at.taken); kind != "" {

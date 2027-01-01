@@ -29,7 +29,7 @@ func Relocate(title, from, to string, files []Shift) (model.Change, error) {
 	switch {
 	case !filepath.IsLocal(from) || !filepath.IsLocal(to) || from == "." || to == ".":
 		return model.Change{}, fmt.Errorf("%w: from %q to %q", ErrPlan, from, to)
-	case from != to && within(from, to), len(files) == 0:
+	case model.LiesBelow(to, from), len(files) == 0:
 		return model.Change{}, fmt.Errorf("%w: nothing to move from %q to %q", ErrPlan, from, to)
 	}
 
