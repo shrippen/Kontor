@@ -88,6 +88,8 @@ Behoben: #483
 - **Beleg:** mit Abhören `internal/services/library/sound.go:52`, `internal/services/library/ends.go:28`; ohne `internal/services/prepare/upgrade.go:81-89`; Hörbücher `internal/services/books/build.go:218-224`; Absicht bei neuen Dateien `internal/model/model.go:300`.
 
 ### 10. Das Ändern der Einstellungsdatei ist zweimal gebaut, mit verschiedenem Ergebnis.
+Behoben: #493
+
 - **Was ist:** Die Einstellungsseite und der Baukasten der Pfadregeln setzen Werte in `kontor.yaml` ein und erhalten dabei die Kommentare. Jeder hat dafür eigene Funktionen zum Suchen, Setzen und Löschen. Die Datei erlaubt es, einen Abschnitt zu benennen und an anderer Stelle darauf zu verweisen. Der Baukasten löst solche Verweise auf. Die Einstellungsseite tut das nicht: Ändert man dort die benannten Regeln einer Bibliothek, lehnt sie mit „the rules do not fit into kontor.yaml“ ab. Das zeigt die Probe.
 - **Was es kostet:** Jede Regel für Kommentare, Verweise oder leere Abschnitte muss zweimal gebaut werden. Wer Verweise benutzt, bekommt eine Ablehnung ohne brauchbaren Grund.
 - **Vorschlag:** Die Bearbeitung liegt nur noch in `settings`, samt dem Auflösen der Verweise; der Baukasten benutzt sie.
