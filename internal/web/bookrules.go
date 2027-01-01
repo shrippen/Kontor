@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"net/url"
@@ -8,18 +9,21 @@ import (
 	"strings"
 
 	"kontor/internal/services/setup"
+	"kontor/internal/settings"
 )
 
 // bookRulesPath is the page of the path rules of one library of audiobooks.
 const bookRulesPath = setupPath + "/buchregeln"
 
 type bookRulesData struct {
-	Number int
-	Name   string // of the library
-	Text   string
-	Stamp  string
-	Wrong  string // why the rules do not work
-	Stale  bool   // others were there by now; nothing was taken
+	Number  int
+	Name    string // of the library
+	Text    string
+	Stamp   string
+	Wrong   string // why the rules do not work
+	Dropped bool   // the draft no longer fitted kontor.yaml
+	Shared  bool   // they lean on another place of the file: no form
+	Stale   bool   // others were there by now; nothing was taken
 }
 
 // Open says whether the text shows at once: it has to be looked at.
@@ -34,14 +38,22 @@ func (s *server) bookRulesPage(w http.ResponseWriter, r *http.Request) {
 	s.showBookRules(w, r, http.StatusOK, bookRulesData{Number: number})
 }
 
-// showBookRules shows the rules of the draft, or those sent.
+// showBookRules shows the rules of the draft, or those sent. Those sent stay with
+// the name they were sent for: the number may be another library's by now.
 func (s *server) showBookRules(w http.ResponseWriter, r *http.Request, status int, data bookRulesData) {
-	rules, name, err := s.Setup.BookRules(data.Number)
+	_, dropped, err := s.drafted()
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	data.Name = name
+	data.Dropped = data.Dropped || dropped
+	rules, name, err := s.Setup.BookRules(data.Number)
+	data.Shared = errors.Is(err, settings.ErrSection)
+	if err != nil && !data.Shared {
+		s.fail(w, r, err)
+		return
+	}
+	data.Name = cmp.Or(data.Name, name)
 	if data.Text == "" {
 		data.Text, data.Stamp = rules.Text, rules.Stamp
 	}
@@ -57,8 +69,18 @@ func (s *server) stageBookRules(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		number = -1 // there is none
 	}
-	data := bookRulesData{Number: number, Text: sent.Text, Stamp: sent.Stamp}
-	err = s.Setup.StageBookRules(number, r.PostForm.Get("name"), sent.Text, sent.Stamp)
+	data := bookRulesData{Number: number, Name: r.PostForm.Get("name"), Text: sent.Text, Stamp: sent.Stamp}
+	_, dropped, err := s.drafted()
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if dropped {
+		data.Dropped = true
+		s.showBookRules(w, r, http.StatusConflict, data)
+		return
+	}
+	err = s.Setup.StageBookRules(number, data.Name, sent.Text, sent.Stamp)
 	switch {
 	case errors.Is(err, setup.ErrRefused):
 		data.Wrong = strings.TrimSpace(strings.TrimPrefix(err.Error(), setup.ErrRefused.Error()))

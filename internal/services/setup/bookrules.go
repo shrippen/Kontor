@@ -46,7 +46,15 @@ func (s *Service) StageBookRules(number int, name, text, stamp string) error {
 	if err != nil {
 		return errors.Join(ErrRefused, err)
 	}
-	return s.change(func(edit func([]string, *yaml.Node) error) error {
+	changed := s.parts[settings.LibrariesKey] != ""
+	err = s.change(func(edit func([]string, *yaml.Node) error) error {
 		return edit([]string{settings.LibrariesKey, strconv.Itoa(number), settings.PathsKey}, node)
 	})
+	if err != nil {
+		return err
+	}
+	if !changed && s.parts[settings.LibrariesKey] == "" && strings.TrimSpace(text) != strings.TrimSpace(have.Text) {
+		return errors.Join(ErrRefused, settings.ErrComments)
+	}
+	return nil
 }

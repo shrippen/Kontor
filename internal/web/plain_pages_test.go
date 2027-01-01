@@ -281,6 +281,7 @@ func restCases() []saidAs {
 		"the form lacks a field, or what the page showed there: load the page again":                                      "nicht lesen",
 		"no folder chosen": "Wähle zuerst",
 		"path rule 1: artist: what should it contain?":                                    "Bedingung",
+		"the rules do not fit into kontor.yaml: only comments differ":                     "nur in Kommentaren",
 		"the rules do not fit into kontor.yaml":                                           "nicht in kontor.yaml schreiben",
 		"more than one document":                                                          "nicht in kontor.yaml schreiben",
 		"change 4 is newer and should go back first":                                      "neuere Änderung",

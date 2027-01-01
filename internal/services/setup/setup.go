@@ -255,7 +255,20 @@ func (s *Service) StageSection(key, text, stamp string) error {
 	if _, err := settings.SectionOf(fresh, key); err != nil {
 		return err
 	}
-	return s.keep(data, parts)
+	return s.keepText(data, parts, key, text == have.Text)
+}
+
+// keepText is keep for a text of the owner; ErrComments if it is no change but
+// was not sent as it stood.
+func (s *Service) keepText(data []byte, parts settings.Parts, key string, asItWas bool) error {
+	was := s.parts[key]
+	if err := s.keep(data, parts); err != nil {
+		return err
+	}
+	if !asItWas && s.parts[key] == "" && was == "" {
+		return settings.ErrComments
+	}
+	return nil
 }
 
 // AddLibrary takes one more library of audiobooks into the draft, with the
