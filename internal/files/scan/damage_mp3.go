@@ -97,6 +97,26 @@ func walkMP3(w *window, start int64) (model.Damage, bool) {
 	return mp3End(promised, count, part), part && promised <= 1
 }
 
+// countMP3 adds up how long the frames in a row play and how many bytes they
+// have; 0 if the file says itself how many there are.
+func (w *window) countMP3(start int64) (long time.Duration, bytes int64) {
+	first := w.firstFrame(start, min(w.end, start+startSlack))
+	if first < 0 || frameCount(w.from(first, startSlack)) > 1 {
+		return 0, 0
+	}
+	at := first
+	for at < w.end {
+		head := w.from(at, mp3Head)
+		size := mp3Frame(head)
+		if size == 0 {
+			break
+		}
+		long += mp3Plays(head)
+		at += int64(size)
+	}
+	return long, at - first
+}
+
 // mp3End judges an end: so many frames promised (0 or 1: not told) and there,
 // and whether one is there in part only. One fewer than promised is usual.
 func mp3End(promised, there int, part bool) model.Damage {

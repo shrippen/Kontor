@@ -3,13 +3,16 @@ package prepare
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
 
 	"kontor/internal/checks"
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
+	"kontor/internal/plan"
 	"kontor/internal/repos"
 	"kontor/internal/testkit"
 )
@@ -48,48 +51,68 @@ func TestOldOfEnds(t *testing.T) {
 	}
 }
 
-// An old MP3 that does not say how long it is pairs by the length of its
-// sound, not by what its first bit rate lets one guess.
-func TestOldOfGuessed(t *testing.T) {
+// MP3s that do not say how long they are, old and new, are compared by what
+// their frames tell, not by what the first bit rate lets one guess.
+func TestDoubtsGuessed(t *testing.T) {
+	folders := testkit.Folders(t)
+	old, come := filepath.Join(folders[model.RootLibrary], "Old"), filepath.Join(folders[model.RootInbox], "New")
+	for _, dir := range []string{old, come} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := filepath.Join(old, "Fog.mp3")
+	testkit.Guessed(t, file, testkit.Faded)
+	whole, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
 	client, err := ffmpeg.New(ffmpeg.Program)
 	if err != nil {
-		t.Skip(err)
-	}
-	folders := testkit.Folders(t)
-	old := filepath.Join(folders[model.RootLibrary], "Ann/Old")
-	if err := os.MkdirAll(old, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	whole, frayed := filepath.Join(old, "Fog.mp3"), filepath.Join(old, "Rain.mp3")
-	testkit.Guessed(t, whole, testkit.Loud)
-	testkit.Guessed(t, frayed, testkit.Faded)
-	info, err := os.Stat(frayed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Truncate(frayed, info.Size()-50); err != nil {
 		t.Fatal(err)
 	}
 	p := &Planner{folders: folders, albums: repos.NewAlbums(testkit.Database(t))}
 	p.UseEars(client)
+	p.UseJudge(Judge{Shortfalls: checks.Shortfalls})
 
-	got, err := p.oldOf(context.Background(), "Ann/Old")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []bool{false, true}; !slices.Equal(got.Frayed, want) {
-		t.Errorf("frayed %v, want %v", got.Frayed, want)
-	}
-	var next model.AlbumCopy
-	for _, title := range []string{"Fog", "Rain"} {
-		next.Tracks = append(next.Tracks, model.Track{
-			Tags: map[string][]string{model.TagTitle: {title}}, Length: testkit.GuessedLength, Audio: model.Audio{Codec: "flac"},
-		})
-	}
-	next.Cuts = make([]model.Cutoff, len(next.Tracks))
-	for _, doubt := range checks.Shortfalls(got, next) {
-		if doubt.Kind == model.DoubtLost || doubt.Kind == model.DoubtSame {
-			t.Errorf("%s %s: the old files are taken for %v and %v", doubt.Kind, doubt.Name, got.Tracks[0].Length, got.Tracks[1].Length)
+	for name, c := range map[string]struct {
+		old  []byte
+		next []string // what ffmpeg makes the new file with
+		want []model.DoubtKind
+	}{
+		"frayed, as FLAC":       {whole[:len(whole)-50], []string{"new.flac"}, nil},
+		"whole, as FLAC":        {whole, []string{"new.flac"}, nil},
+		"frayed, the same file": {whole[:len(whole)-50], []string{"-c", "copy", "-write_xing", "0", "new.mp3"}, nil},
+		"the same file":         {whole, []string{"-c", "copy", "-write_xing", "0", "new.mp3"}, []model.DoubtKind{model.DoubtSame}},
+		"in lesser quality":     {whole, []string{"-b:a", "64k", "new.mp3"}, []model.DoubtKind{model.DoubtWorse}},
+	} {
+		made := c.next[len(c.next)-1]
+		args := append([]string{"-v", "error", "-y", "-i", file}, c.next[:len(c.next)-1]...)
+		if err := os.WriteFile(file, whole, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(ffmpeg.Program, append(args, filepath.Join(come, made))...).CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+		if err := os.WriteFile(file, c.old, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		found, err := scan.AsFound(folders, model.Place{Root: model.RootInbox, Rel: "New"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := slices.IndexFunc(found.Tracks, func(t model.Track) bool { return filepath.Base(t.Place.Rel) == made })
+		wish := plan.Wish{Track: found.Tracks[at], Tags: map[string][]string{model.TagTitle: {"Fog"}}}
+
+		doubts, err := p.doubtsOf(context.Background(), "New", "Old", []plan.Wish{wish})
+		var got []model.DoubtKind
+		for _, doubt := range doubts {
+			if doubt.Kind != model.DoubtUnmeasured { // nothing measures the highs here
+				got = append(got, doubt.Kind)
+			}
+		}
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
 		}
 	}
 }

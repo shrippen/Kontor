@@ -53,6 +53,10 @@ func (p *Planner) doubtsOf(ctx context.Context, folder, old string, wishes []pla
 	for _, wish := range wishes {
 		track := wish.Track
 		track.Tags = plan.Merge(track.Tags, wish.Tags)
+		// As the old one is: a count beside a guess would not match.
+		if err := scan.Recount(p.folders, &track); err != nil {
+			return nil, err
+		}
 		next.Tracks = append(next.Tracks, track)
 	}
 	broken, err := p.damagedOf(ctx, folder, next.Tracks)
@@ -94,14 +98,12 @@ func (p *Planner) oldOf(ctx context.Context, folder string) (model.AlbumCopy, er
 		frayed[i] = what == model.Frayed
 		if what != model.Whole && !frayed[i] {
 			found.Tracks[i].Problem = string(what)
+		}
+		if what == model.Unread {
 			continue
 		}
-		long, err := scan.Counted(p.folders, track.Place)
-		if err != nil {
+		if err := scan.Recount(p.folders, &found.Tracks[i]); err != nil {
 			return model.AlbumCopy{}, err
-		}
-		if long > 0 {
-			found.Tracks[i].Length = long
 		}
 	}
 

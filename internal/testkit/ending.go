@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"testing"
-	"time"
 )
 
 // Ending is how the sound of a file ends.
@@ -38,9 +37,6 @@ func Broken(t *testing.T, path string, end Ending) {
 	check(t, err)
 	check(t, os.WriteFile(path, data[:len(data)-midFrame], 0o644))
 }
-
-// GuessedLength is how long the sound of Guessed is.
-const GuessedLength = 23 * time.Second
 
 // Guessed writes an MP3 of changing bit rate that does not say how long it is:
 // silence and then noise, so that who goes by the first bit rate takes it for

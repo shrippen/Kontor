@@ -6,10 +6,10 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"kontor/internal/files"
 	"kontor/internal/model"
@@ -361,31 +361,21 @@ func isUntold(folders files.Folders, place model.Place) (untold bool, err error)
 	return untold, err
 }
 
-// Counted is how long the sound of an MP3 is that does not say so, by its
-// frames: what TagLib says of one with a changing bit rate is a guess from the
-// first. 0 if the file says it, or is none.
-func Counted(folders files.Folders, place model.Place) (long time.Duration, err error) {
-	err = withMP3(folders, place, func(f *os.File, start, size int64) error {
+// Recount takes the length and the bit rate of an MP3 that does not say how
+// long it is from its frames: what TagLib says of one with a changing bit rate
+// is a guess from the first. Others stay as they are.
+func Recount(folders files.Folders, track *model.Track) error {
+	return withMP3(folders, track.Place, func(f *os.File, start, size int64) error {
 		w, err := mp3Window(f, start, size)
 		if err != nil {
 			return err
 		}
-		at := w.firstFrame(start, min(w.end, start+startSlack))
-		if at < 0 || frameCount(w.from(at, startSlack)) > 1 {
-			return w.err
-		}
-		for at < w.end {
-			head := w.from(at, mp3Head)
-			size := mp3Frame(head)
-			if size == 0 {
-				break
-			}
-			long += mp3Plays(head)
-			at += int64(size)
+		if long, bytes := w.countMP3(start); long > 0 {
+			track.Length = long
+			track.Audio.Bitrate = int(math.Round(float64(bytes) * 8 / 1000 / long.Seconds()))
 		}
 		return w.err
 	})
-	return long, err
 }
 
 // withMP3 opens a file and says where its sound begins and how large it is;
