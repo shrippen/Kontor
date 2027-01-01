@@ -7,11 +7,11 @@ import (
 	"kontor/internal/services/library"
 )
 
-// The page of the names of artists: try the rules, then write them into
+// The page of the names of artists: try the rules, then stage them for
 // kontor.yaml. It changes no file of music.
 const (
-	artistRulesPath = "/einstellungen/kuenstlernamen"
-	artistRulesSave = "/einstellungen/kuenstlernamen-speichern"
+	artistRulesPath  = "/einstellungen/kuenstlernamen"
+	artistRulesStage = "/einstellungen/kuenstlernamen-speichern"
 )
 
 type artistRulesData struct {
@@ -50,10 +50,10 @@ func (s *server) tryArtistRules(w http.ResponseWriter, r *http.Request) {
 	s.showArtistRules(w, r, artistRulesData{rulesData: data})
 }
 
-func (s *server) saveArtistRules(w http.ResponseWriter, r *http.Request) {
-	s.saveTried(w, r, ruleSave{
+func (s *server) stageArtistRules(w http.ResponseWriter, r *http.Request) {
+	s.stageTried(w, r, ruleStage{
 		path:  artistRulesPath,
-		save:  s.Library.SaveArtistRules,
+		stage: s.Library.StageArtistRules,
 		tried: func(data rulesData) { s.showArtistRules(w, r, artistRulesData{rulesData: data}) },
 		show: func(data rulesData) {
 			s.renderAs(w, r, data.status(), "namen", "artists.title", artistRulesData{rulesData: data})

@@ -14,7 +14,7 @@ import (
 )
 
 // The page of the tag rules (S-05), like that of the path rules (S-01, S-02):
-// try, see how many albums carry each tag, save into kontor.yaml.
+// try, see how many albums carry each tag, stage for kontor.yaml.
 
 // TagRule says what becomes of a tag a proposal brings.
 type TagRule string
@@ -55,14 +55,13 @@ func sameTagRules(a, b settings.Tags) bool {
 	return reflect.DeepEqual(rulesByTag(a), rulesByTag(b)) && reflect.DeepEqual(a.Genres, b.Genres)
 }
 
-// SaveTagRules writes rules that work into kontor.yaml, for the next start. No
-// file changes.
-func (s *Service) SaveTagRules(text, stamp string) error {
+// StageTagRules stages rules that work, for the next start. No file changes.
+func (s *Service) StageTagRules(text, stamp string) error {
 	check := func() error {
 		_, err := readTagRules(text)
 		return err
 	}
-	return s.saveSection(settings.TagsKey, check, text, stamp)
+	return s.stageSection(settings.TagsKey, check, text, stamp)
 }
 
 // readTagRules reads tag rules; ErrRules when they cannot be used.

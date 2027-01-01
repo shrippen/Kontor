@@ -7,11 +7,11 @@ import (
 	"kontor/internal/services/library"
 )
 
-// The page of the tag rules (S-05): try them, then write them into
+// The page of the tag rules (S-05): try them, then stage them for
 // kontor.yaml. It changes no file of music.
 const (
-	tagRulesPath = "/einstellungen/tagregeln"
-	tagRulesSave = "/einstellungen/tagregeln-speichern"
+	tagRulesPath  = "/einstellungen/tagregeln"
+	tagRulesStage = "/einstellungen/tagregeln-speichern"
 	// genresRun previews the genre rules over the library.
 	genresRun = "/wartung/genres"
 )
@@ -47,10 +47,10 @@ func (s *server) tryTagRules(w http.ResponseWriter, r *http.Request) {
 	s.showTagRules(w, r, tagRulesData{rulesData: data})
 }
 
-func (s *server) saveTagRules(w http.ResponseWriter, r *http.Request) {
-	s.saveTried(w, r, ruleSave{
+func (s *server) stageTagRules(w http.ResponseWriter, r *http.Request) {
+	s.stageTried(w, r, ruleStage{
 		path:  tagRulesPath,
-		save:  s.Library.SaveTagRules,
+		stage: s.Library.StageTagRules,
 		tried: func(data rulesData) { s.showTagRules(w, r, tagRulesData{rulesData: data}) },
 		show:  func(data rulesData) { s.renderTagRules(w, r, tagRulesData{rulesData: data}) },
 	})

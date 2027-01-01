@@ -10,11 +10,11 @@ import (
 	"kontor/internal/settings"
 )
 
-// The page that tries path rules on the library (S-02) and writes them into
+// The page that tries path rules on the library (S-02) and stages them for
 // kontor.yaml (S-01). It moves no file.
 const (
 	rulesPath  = "/einstellungen/pfade"
-	rulesSave  = "/einstellungen/pfade-speichern"
+	rulesStage = "/einstellungen/pfade-speichern"
 	rulesField = "regeln"
 	triedField = "probiert" // the rules the shown result is of
 	stampField = "stand"    // what a form started from; the tags use it too
@@ -23,14 +23,14 @@ const (
 
 type rulesData struct {
 	Text     string // in the form
-	Tried    string // the text the save button was shown for
-	Edited   bool   // and it was changed since; nothing was saved
-	Stamp    string // of the rules it started from; "": they cannot be saved
+	Tried    string // the text the stage button was shown for
+	Edited   bool   // and it was changed since; nothing was staged
+	Stamp    string // of the rules it started from; "": they cannot be staged
 	Waits    bool   // kontor.yaml has other rules than those in use
 	Unread   bool   // the rules in kontor.yaml could not be read
-	Stale    bool   // kontor.yaml was changed since; nothing was saved
-	Broken   string // why kontor.yaml does not work by itself and nothing was saved, or ""
-	Dropped  bool   // the draft no longer fitted kontor.yaml; nothing was saved
+	Stale    bool   // kontor.yaml was changed since; nothing was staged
+	Broken   string // why kontor.yaml does not work by itself and nothing was staged, or ""
+	Dropped  bool   // the draft no longer fitted kontor.yaml; nothing was staged
 	Wrong    string // why the rules do not work, or ""
 	Done     bool
 	Counting bool // the examples are not there yet
@@ -47,7 +47,7 @@ func (d rulesData) FitsNow() int { return d.Albums - d.OffNow }
 // Open tells whether the text of the rules shows at once: the owner works on it.
 func (d rulesData) Open() bool { return d.Done || d.Stale || d.Dropped || d.Wrong != "" }
 
-// status is that of the page: nothing was saved as the draft is gone or
+// status is that of the page: nothing was staged as the draft is gone or
 // kontor.yaml is broken.
 func (d rulesData) status() int {
 	if d.Broken != "" || d.Dropped && d.Tried != "" {
@@ -82,7 +82,7 @@ func (s *server) renderRules(w http.ResponseWriter, r *http.Request, data rulesD
 // startRules is the form of a page of rules before anything was sent; false if
 // it answered.
 func (s *server) startRules(w http.ResponseWriter, r *http.Request, read func() (library.RuleText, error)) (rulesData, bool) {
-	// The rules show even while kontor.yaml does not work; saving tells that.
+	// The rules show even while kontor.yaml does not work; staging tells that.
 	_, dropped, _ := s.Setup.Fitted()
 	text, err := read()
 	if err != nil {
@@ -101,17 +101,17 @@ func rulesForm(w http.ResponseWriter, r *http.Request) (rulesData, bool) {
 	return rulesData{Text: text(rulesField), Tried: text(triedField), Stamp: r.PostForm.Get(stampField)}, true
 }
 
-// ruleSave is how one page of rules saves and what it shows when it did not.
-type ruleSave struct {
+// ruleStage is how one page of rules stages and what it shows when it did not.
+type ruleStage struct {
 	path  string // of the page
-	save  func(text, stamp string) error
+	stage func(text, stamp string) error
 	tried func(rulesData) // shows what they would do
-	show  func(rulesData) // shows the form and why nothing was saved
+	show  func(rulesData) // shows the form and why nothing was staged
 }
 
-// saveTried writes rules that were tried into kontor.yaml. Others than those
-// are tried first: the owner sees what they do before saving them.
-func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave) {
+// stageTried stages rules that were tried for kontor.yaml. Others than those
+// are tried first: the owner sees what they do before staging them.
+func (s *server) stageTried(w http.ResponseWriter, r *http.Request, page ruleStage) {
 	data, ok := rulesForm(w, r)
 	if !ok {
 		return
@@ -129,7 +129,7 @@ func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave
 		return
 	}
 	// A kontor.yaml that is broken is no reason to stop: these rules may mend it.
-	err := page.save(data.Text, data.Stamp)
+	err := page.stage(data.Text, data.Stamp)
 	switch {
 	case errors.Is(broken, setup.ErrBroken) && (errors.Is(err, setup.ErrRefused) || errors.Is(err, setup.ErrUnread)):
 		// Rules that do not work had failed before, or fit into no file.
@@ -150,10 +150,10 @@ func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave
 	page.show(data)
 }
 
-func (s *server) saveRules(w http.ResponseWriter, r *http.Request) {
-	s.saveTried(w, r, ruleSave{
+func (s *server) stageRules(w http.ResponseWriter, r *http.Request) {
+	s.stageTried(w, r, ruleStage{
 		path:  rulesPath,
-		save:  s.Library.SaveRules,
+		stage: s.Library.StageRules,
 		tried: func(data rulesData) { s.showTried(w, r, data) },
 		show:  func(data rulesData) { s.renderRules(w, r, data) },
 	})

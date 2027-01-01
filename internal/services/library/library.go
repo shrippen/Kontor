@@ -37,7 +37,7 @@ type Service struct {
 	marks     *repos.Mark
 	folders   files.Folders
 	rules     *paths.Rules
-	config    RuleStore // nil: rules cannot be saved
+	config    RuleStore // nil: rules cannot be staged
 	progress  progress
 	edits     edits
 	guards    guards
