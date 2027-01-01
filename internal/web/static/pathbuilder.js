@@ -52,6 +52,8 @@
   function change(builder, el) {
     const { r, n, b, c } = where(el);
     const rule = builder.rules[r];
+    // A typed field shows its value from now on: defaultValue is what is shown.
+    if (el.matches("[data-typed]")) el.defaultValue = el.value;
     if (el.matches("[data-path]")) {
       rule.path = el.value;
       delete rule.levels;
@@ -200,9 +202,15 @@
     builder.root.removeAttribute("aria-busy");
   }
 
-  // guard swallows what would act on the locked builder; Tab still leaves.
+  // The keys that act on a control: characters, Enter, arrows, erasing, Escape.
+  const ACTING = /^(.|Enter|Arrow[A-Za-z]+|Delete|Backspace|Escape)$/;
+
+  // guard swallows what would act on the locked builder. Tab, F5 and shortcuts
+  // stay the browser's; what they paste is refused as "beforeinput".
   function guard(builder, event) {
-    if (!builder.undo || event.key === "Tab") return;
+    if (!builder.undo) return;
+    const shortcut = event.ctrlKey || event.metaKey || event.altKey;
+    if (event.type === "keydown" && (shortcut || !ACTING.test(event.key))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }
@@ -274,10 +282,13 @@
     timer = setTimeout(ask, PAUSE, builder, live);
   }
 
-  // settle gets every change into the textarea; false if that failed.
+  // settle gets every change into the textarea; false if that failed or the
+  // page was left: its builder takes no answer any more.
   async function settle(builder) {
+    const page = window.pageSignal; // a swap puts another one there
     while (builder.dirty) {
-      if ((await ask(builder, true)) === false) return false;
+      const taken = await ask(builder, true);
+      if (taken === false || page?.aborted || !builder.root.isConnected) return false;
     }
     return true;
   }
@@ -606,6 +617,11 @@
     root.addEventListener("mousedown", (event) => { if (event.target.closest('[role="option"]')) event.preventDefault(); });
     root.addEventListener("input", (event) => {
       const el = event.target;
+      // A composed input cannot be refused before: it is taken back.
+      if (builder.undo && el.matches("[data-typed]")) {
+        el.value = el.defaultValue;
+        return;
+      }
       if (!el.matches("[data-typed]") || !builder.rules || !path.change(builder, el)) return;
       if (el.matches("[data-path]")) path.suggest(el);
       path.later(builder, true);

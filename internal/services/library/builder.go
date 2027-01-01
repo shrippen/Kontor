@@ -39,6 +39,7 @@ type Built struct {
 	Text     string // of the section, with the changes
 	Unread   string // why it is no list of rules; then there are none
 	Wrong    string // why the rules do not work together
+	Kept     string // why rules that work were not changed
 	Rules    []BuiltRule
 	Examples []Example
 	Counting bool // the examples are not there yet
@@ -87,12 +88,16 @@ func (s *Service) Build(words model.PathWords, text string, changed []model.Rule
 }
 
 // put writes changed rules into the text. Rules that are refused leave it as it
-// is and are said in Wrong.
+// is and are said in Wrong, a text the builder cannot change in Kept.
 func (b *Built) put(changed []model.RuleBlocks) error {
 	if changed == nil {
 		return nil
 	}
 	text, err := paths.WriteRules(b.Text, changed, b.Words)
+	if errors.Is(err, paths.ErrMerge) {
+		b.Kept = err.Error()
+		return nil
+	}
 	if errors.Is(err, paths.ErrRule) {
 		b.Wrong = err.Error()
 		return nil

@@ -28,6 +28,9 @@ const (
 	yamlIndent = 2
 )
 
+// ErrMerge means the builder cannot change rules that hold; their text can.
+var ErrMerge = fmt.Errorf("%w: \"<<\" is not taken apart, change the text", ErrRule)
+
 // ReadRules are the rules of a section, with or without its "paths:" line,
 // each taken apart.
 func ReadRules(text string, of model.PathWords) ([]model.RuleBlocks, error) {
@@ -107,7 +110,7 @@ func WriteRules(text string, rules []model.RuleBlocks, of model.PathWords) (stri
 	merged := false
 	doc = *spelledOut(&doc, &merged)
 	if merged {
-		return "", fmt.Errorf("%w: \"<<\" is not taken apart, change the text", ErrRule)
+		return "", ErrMerge
 	}
 	root, err := sectionNode(&doc)
 	if err != nil {

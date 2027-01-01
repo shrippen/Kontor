@@ -123,3 +123,28 @@ func TestPathNames(t *testing.T) {
 		}
 	}
 }
+
+// A "<<" key is no fault of the rules: they hold, only the builder leaves them.
+func TestPathBuilderMerge(t *testing.T) {
+	d := testkit.Database(t)
+	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), nil, rules(t)))
+
+	const merged = "rules:\n  - &r {when: {comp: \"1\"}, path: a/$title}\n  - <<: *r\n    path: b/$title\n  - path: c/$title\n"
+	ask, err := json.Marshal(map[string]any{"words": "music", "section": merged, "rules": []model.RuleBlocks{{From: 2, Path: "d/$title"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body := send(t, server.URL, tokens[server], "/wartung/regeln/bausteine", "", url.Values{"modell": {string(ask)}})
+	var got builtReply
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatal(err, body)
+	}
+
+	if got.Text != merged {
+		t.Errorf("the text is changed:\n%s", got.Text)
+	}
+	inOrder(t, got.HTML, "Die Regeln gelten", "als Text")
+	if strings.Contains(got.HTML, "So gehen die Regeln nicht") {
+		t.Error("the rules are called wrong")
+	}
+}

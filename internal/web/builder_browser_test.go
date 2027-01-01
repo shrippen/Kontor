@@ -245,3 +245,77 @@ func TestBuilderBlocksInBrowser(t *testing.T) {
 		t.Errorf("the block is %v px high", got)
 	}
 }
+
+// lockedBuilder has "remove rule" under way, with the focus in a typed field.
+func lockedBuilder(t *testing.T) *chromeTab {
+	t.Helper()
+	site := newBuilderSite(t)
+	b := site.open(t, builderRules)
+	b.eval(keyed("ch-0-albumtypes") + `.focus()`)
+	site.slow.Store(true)
+	b.click("remove-1")
+	return b
+}
+
+// A composed input, which no one can refuse, changes nothing while the builder
+// is locked.
+func TestBuilderComposeInBrowser(t *testing.T) {
+	demand(t)
+	b := lockedBuilder(t)
+	b.call("Input.imeSetComposition", map[string]any{"text": "ü", "selectionStart": 1, "selectionEnd": 1})
+	if got := b.eval(keyed("ch-0-albumtypes") + `.value`); got != "soundtrack" {
+		t.Errorf("the locked field says %q", got)
+	}
+	time.Sleep(2 * slowAnswer)
+	if got, _ := b.eval(builderText).(string); strings.Contains(got, "ü") || strings.Contains(got, "Sampler") {
+		t.Errorf("after the answer: %s", got)
+	}
+}
+
+// The locked builder swallows only the keys that would act on it.
+func TestBuilderLockedKeysInBrowser(t *testing.T) {
+	demand(t)
+	b := lockedBuilder(t)
+	for _, key := range []struct {
+		event     string
+		swallowed bool
+	}{
+		{`{key: "a"}`, true}, {`{key: " "}`, true}, {`{key: "Enter"}`, true}, {`{key: "ArrowDown"}`, true},
+		{`{key: "Backspace"}`, true}, {`{key: "Delete"}`, true}, {`{key: "Escape"}`, true},
+		{`{key: "Tab"}`, false}, {`{key: "F5"}`, false}, {`{key: "r", ctrlKey: true}`, false},
+		{`{key: "l", metaKey: true}`, false}, {`{key: "ArrowLeft", altKey: true}`, false},
+	} {
+		got := b.eval(`!` + keyed("ch-0-albumtypes") + `.dispatchEvent(new KeyboardEvent("keydown", {bubbles: true, cancelable: true, ...` + key.event + `}))`)
+		if got != key.swallowed {
+			t.Errorf("%s swallowed: %v", key.event, got)
+		}
+	}
+}
+
+// A page swapped while the form waits for the builder ends the asking, and
+// nothing is sent.
+func TestBuilderSwapInBrowser(t *testing.T) {
+	demand(t)
+	site := newBuilderSite(t)
+	asked := counted(site.server)
+	b := site.open(t, builderRules)
+	b.wait(`window.kontorShow`)
+
+	// With the player shown, links swap the page.
+	b.eval(`document.getElementById("player").hidden = false`)
+	site.slow.Store(true)
+	b.click("remove-1")
+	b.eval(`[...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "Ausprobieren").click()`)
+	b.eval(`document.querySelector('.nav-links a[href="/wartung"]').click()`)
+	b.wait(`location.pathname === "/wartung"`)
+	time.Sleep(slowAnswer)
+
+	before := asked.of("POST " + builderPath)
+	time.Sleep(2 * slowAnswer)
+	if after := asked.of("POST " + builderPath); after != before {
+		t.Errorf("still asked: %d, then %d", before, after)
+	}
+	if got := site.sentRules(); len(got) != 0 {
+		t.Errorf("sent from the page left: %q", got)
+	}
+}
