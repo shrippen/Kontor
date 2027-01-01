@@ -49,7 +49,7 @@ func TestRulesFileInvalid(t *testing.T) {
 	for file, why := range map[string]string{"sure: 12\n": "von 80 bis 100", "nosuchkey: 1\n": "field nosuchkey not found"} {
 		b.write(folderLines + file)
 		body := b.send(page+"-speichern", http.StatusConflict, "regeln", right, "probiert", right, "stand", stamp)
-		if !strings.Contains(body, "geht kontor.yaml nicht") || !strings.Contains(body, why) {
+		if !strings.Contains(body, "geht kontor.yaml nicht") || !strings.Contains(body, why) || strings.Contains(body, "Diesen Abschnitt kann Kontor nicht") {
 			t.Errorf("%q: %s", file, body[strings.Index(body, "<main"):])
 		}
 	}

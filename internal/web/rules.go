@@ -7,6 +7,7 @@ import (
 
 	"kontor/internal/services/library"
 	"kontor/internal/services/setup"
+	"kontor/internal/settings"
 )
 
 // The page that tries path rules on the library (S-02) and writes them into
@@ -161,7 +162,8 @@ func (s *server) saveRules(w http.ResponseWriter, r *http.Request) {
 // brokenBy is what is wrong with kontor.yaml, in the words of an ErrBroken.
 func brokenBy(err error) string {
 	_, why, _ := strings.Cut(err.Error(), setup.ErrRefused.Error())
-	return strings.TrimSpace(why)
+	// The section of the page is not at fault.
+	return strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(why), settings.ErrSection.Error()))
 }
 
 // whyWrong is what is wrong with rules, in the words of the error.
