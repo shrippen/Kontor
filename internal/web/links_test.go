@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -13,22 +14,41 @@ import (
 // Addresses written out, up to where a value follows: in a template those of
 // its attributes, in a script every text that begins like one.
 var (
-	markupLink = regexp.MustCompile(`(?:href|action|data-url)=["'](/[^"'{?#]*)(.?)`)
+	markupLink = regexp.MustCompile(`(?:href|action|data-url|data-live-url|data-scan)=["'](/[^"'{?#]*)(.?)`)
 	scriptLink = regexp.MustCompile("[\"'`](/(?:[a-z][^\"'`$?#\\s]*)?)(.?)")
 )
 
 // signOutPath ends the session the test asks with, so it is not asked.
 const signOutPath = "/abmelden"
 
+// link is an address and how it is asked for.
+type link struct {
+	address string
+	methods []string
+}
+
+// methodsOf are those the tag around an attribute uses: a button sends its
+// form, which posts; what a script asks for is not known.
+func methodsOf(path, before, attribute string) []string {
+	if strings.HasSuffix(path, ".js") || strings.HasPrefix(attribute, "data-") {
+		return []string{http.MethodGet, http.MethodPost}
+	}
+	tag := before[strings.LastIndex(before, "<")+1:]
+	if strings.HasPrefix(attribute, "action") && (strings.HasSuffix(tag, "form") || strings.Contains(tag, `method="post"`)) {
+		return []string{http.MethodPost}
+	}
+	return []string{http.MethodGet}
+}
+
 // addressesIn are the whole addresses a file names: none that a value or
 // another text completes ("/album/" + id, place + "/einlagern").
-func addressesIn(path, text string) []string {
+func addressesIn(path, text string) []link {
 	links := markupLink
 	if strings.HasSuffix(path, ".js") {
 		links = scriptLink
 	}
 
-	var all []string
+	var all []link
 	for _, at := range links.FindAllStringSubmatchIndex(text, -1) {
 		address, next := text[at[2]:at[3]], text[at[4]:at[5]]
 		before := strings.TrimRight(text[:at[0]], " ")
@@ -37,7 +57,7 @@ func addressesIn(path, text string) []string {
 		if ending || open || address == signOutPath || strings.HasPrefix(address, "/static/") {
 			continue
 		}
-		all = append(all, address)
+		all = append(all, link{address, methodsOf(path, text[:at[0]], text[at[0]:at[1]])})
 	}
 	return all
 }
@@ -63,6 +83,10 @@ func TestLinksLead(t *testing.T) {
 		return out.Code != http.StatusMethodNotAllowed && (out.Code != http.StatusNotFound || out.Body.String() != nowhere.Body.String())
 	}
 
+	if known(http.MethodGet, "/einstellungen/no-such-page") {
+		t.Error("an unknown page of the settings is not refused like any other")
+	}
+
 	seen := 0
 	err := fs.WalkDir(os.DirFS("."), ".", func(path string, entry fs.DirEntry, err error) error {
 		page := strings.HasPrefix(path, "templates/") || strings.HasPrefix(path, "static/") && strings.HasSuffix(path, ".js") && !strings.HasPrefix(path, "static/kante/")
@@ -73,10 +97,10 @@ func TestLinksLead(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, address := range addressesIn(path, string(text)) {
+		for _, found := range addressesIn(path, string(text)) {
 			seen++
-			if !known(http.MethodGet, address) && !known(http.MethodPost, address) {
-				t.Errorf("%s names %s, which is no page", path, address)
+			if !slices.ContainsFunc(found.methods, func(method string) bool { return known(method, found.address) }) {
+				t.Errorf("%s names %s, which is no page for %v", path, found.address, found.methods)
 			}
 		}
 		return nil
