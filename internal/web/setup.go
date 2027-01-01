@@ -251,7 +251,7 @@ func (s *server) staged(w http.ResponseWriter, r *http.Request, topic string, va
 		http.Redirect(w, r, setupPath+"/"+topic, http.StatusSeeOther)
 		return
 	case errors.Is(err, setup.ErrRefused):
-		data.Wrong = strings.TrimSpace(strings.TrimPrefix(err.Error(), setup.ErrRefused.Error()))
+		data.Wrong = reasonOf(err, setup.ErrRefused)
 	case errors.Is(err, setup.ErrBadKey):
 		data.Trouble = "setup.key.bad"
 	case errors.Is(err, setup.ErrNoKey):
