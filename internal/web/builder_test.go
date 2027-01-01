@@ -99,6 +99,32 @@ func TestPathBuilder(t *testing.T) {
 	}
 }
 
+// An example whose folder is taken says so, as on the page of the rules.
+func TestPathBuilderTaken(t *testing.T) {
+	d := testkit.Database(t)
+	albums := repos.NewAlbums(d)
+	var entries []model.Entry
+	for _, title := range []string{"Fog", "Sea"} {
+		tags := model.Tags{"ALBUM": {title}, "ALBUMARTIST": {"Ann"}, "TITLE": {"A"}}
+		entries = append(entries, model.Entry{Album: model.Album{Folder: "Ann/" + title, Artist: "Ann", Title: title, Tracks: 1}, Tracks: []model.TrackRow{{Name: "x.flac", Track: model.Track{Tags: tags}}}})
+	}
+	if err := albums.Put(entries); err != nil {
+		t.Fatal(err)
+	}
+	server := serve(t, d, library.New(albums, repos.NewMark(d), nil, rules(t)))
+
+	ask, err := json.Marshal(map[string]any{"words": "music", "section": "rules: [{path: $albumartist/$title}]"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, body := send(t, server.URL, tokens[server], "/einstellungen/pfade/bausteine", "", url.Values{"modell": {string(ask)}})
+	var got builtReply
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatal(err, body)
+	}
+	inOrder(t, got.HTML, "Vorschau", `data-state="failed">belegt</span>`)
+}
+
 // Every field and function of both vocabularies has a name in both languages.
 func TestPathNames(t *testing.T) {
 	lib := library.New(repos.NewAlbums(testkit.Database(t)), repos.NewMark(testkit.Database(t)), nil, rules(t))

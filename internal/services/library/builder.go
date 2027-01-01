@@ -14,12 +14,17 @@ import (
 
 // The builder of the path rules: a section of kontor.yaml taken apart, changed
 // and put together again, with what its rules do to one album of each kind.
-// Unlike Try it looks at no other album.
+// Unlike Try it does not place every album, as that takes too long for a key
+// press: see pickSample and rivalsOf.
 //
 //	text, changed rules ─► Build ─► new text, rules as blocks, examples
 
 // askSample is the job that picks the albums of the builder.
 const askSample jobs.Kind = "sample"
+
+// maxRivals bounds the albums asked whether they want the folder of an
+// example too.
+const maxRivals = 50
 
 // PathField is a field a rule may name.
 type PathField = paths.Field
@@ -175,25 +180,28 @@ func inventedBooks(rules *paths.Rules) ([]Example, error) {
 		if err != nil {
 			return nil, err
 		}
-		e := Example{Kind: kind, Title: tags[model.TagAlbum][0], Artist: tags[model.TagArtist][0], New: to.dir, File: to.file, Rule: to.rule}
-		if to.rule > 0 {
-			e.When = rules.Condition(to.rule)
-		}
+		e := exampleOf(rules, kind, "", to, nil, model.ShutSet{})
+		e.Title, e.Artist = tags[model.TagAlbum][0], tags[model.TagArtist][0]
 		out = append(out, e)
 	}
 	return out, nil
 }
 
-// sample is an album of each kind of the library, and the others %aunique
-// compares them with.
+// sample is an album of each kind of the library, the others %aunique
+// compares them with, and what tells whether a folder is taken.
 type sample struct {
 	mu     sync.Mutex // Catalogue keeps what it compared
 	among  *paths.Catalogue
 	albums map[model.ExampleKind]first
-	names  map[string]Example // by folder
+	rivals map[model.ExampleKind][]first // see rivalsOf
+	names  map[string]Example            // by folder
+	used   users                         // the folders with an album
+	hidden model.ShutSet
 }
 
-// pickSample picks the album of each kind taken in last, as Try does.
+// pickSample picks the album of each kind taken in last among those today's
+// rules place. The page of the rules picks among those the other rules place:
+// that would be a search through the library on every key press.
 func (s *Service) pickSample() (*sample, error) {
 	firsts, among, err := s.firstTracks()
 	if err != nil {
@@ -210,6 +218,11 @@ func (s *Service) pickSample() (*sample, error) {
 	}
 	hidden := shut.Set()
 
+	folders, err := s.albums.Folders()
+	if err != nil {
+		return nil, err
+	}
+
 	latest, err := latestOfKind(firsts, added, func(i int) (bool, error) {
 		to, err := place(s.rules, firsts[i], among)
 		return to.dir != "" && !hidden.Touches(firsts[i].folder), err
@@ -217,14 +230,55 @@ func (s *Service) pickSample() (*sample, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := &sample{among: among, albums: map[model.ExampleKind]first{}, names: map[string]Example{}}
+	out := &sample{among: among, albums: map[model.ExampleKind]first{}, rivals: map[model.ExampleKind][]first{}, names: map[string]Example{}, used: usersOf(folders), hidden: hidden}
 	for kind, i := range latest {
-		out.albums[kind] = firsts[i]
+		out.albums[kind], out.rivals[kind] = firsts[i], rivalsOf(firsts, i)
 	}
 	err = s.albums.Names(func(folder, artist, title string) {
 		out.names[folder] = Example{Artist: artist, Title: title}
 	})
 	return out, err
+}
+
+// rivalsOf are the albums likely to want the same folder as that at i: those
+// of the same title, then of the same album artist. Rules that put others
+// together are only told so by the page of the rules, which places them all.
+func rivalsOf(firsts []first, i int) []first {
+	var titled, by []first
+	own := firsts[i].tags
+	for j, f := range firsts {
+		if j == i {
+			continue
+		}
+		if slices.Equal(f.tags[model.TagAlbum], own[model.TagAlbum]) {
+			titled = append(titled, f)
+			continue
+		}
+		if slices.Equal(f.tags[model.TagAlbumArtist], own[model.TagAlbumArtist]) {
+			by = append(by, f)
+		}
+	}
+	out := append(titled, by...)
+	return out[:min(len(out), maxRivals)]
+}
+
+// wanting counts for the folder f would go to the album in it and those that
+// want it, up to the first rival.
+func (p *sample) wanting(rules *paths.Rules, f first, to spot, rivals []first) (users, error) {
+	form := model.FolderForm(to.dir)
+	out := users{form: p.used[form]}
+	out.want(f.folder, to.dir)
+	for _, rival := range rivals {
+		if out.clash(f.folder, to.dir) || to.dir == f.folder {
+			break
+		}
+		theirs, err := place(rules, rival, p.among)
+		if err != nil {
+			return nil, err
+		}
+		out.want(rival.folder, theirs.dir)
+	}
+	return out, nil
 }
 
 // placed is where rules want the albums of the sample.
@@ -247,11 +301,12 @@ func (p *sample) placed(rules *paths.Rules) ([]Example, error) {
 		if err != nil {
 			return nil, err
 		}
-		e := p.names[f.folder]
-		e.Kind, e.Folder, e.New, e.File, e.Rule = kind, f.folder, to.dir, to.file, to.rule
-		if to.rule > 0 {
-			e.When = rules.Condition(to.rule)
+		taken, err := p.wanting(rules, f, to, p.rivals[kind])
+		if err != nil {
+			return nil, err
 		}
+		e := exampleOf(rules, kind, f.folder, to, taken, p.hidden)
+		e.Artist, e.Title = p.names[f.folder].Artist, p.names[f.folder].Title
 		out = append(out, e)
 	}
 	return out, nil

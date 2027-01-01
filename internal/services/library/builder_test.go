@@ -71,3 +71,35 @@ func TestBuildCounting(t *testing.T) {
 		t.Errorf("%+v, %v", got, err)
 	}
 }
+
+// The builder says when the folder of an example is taken, as the page of the
+// rules does: another album is there, albums of the same artist or title want
+// it too, or nobody can look into it.
+func TestBuildClash(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		folders []string
+		shut    model.Shut
+		rules   string
+		want    bool
+	}{
+		{"free", []string{"Ann/Fog", "Bo/Sea"}, nil, yearRules, false},
+		{"stays", []string{"Ann/Fog"}, nil, sameRules, false},
+		{"another is there", []string{"Ann/2001 Fog", "Ann/Fog"}, nil, yearRules, true},
+		{"same artist", []string{"Ann/Fog", "Ann/Sea"}, nil, "rules: [{path: $albumartist/$title}]", true},
+		{"same title", []string{"Ann/Fog", "Bo/Fog"}, nil, "rules: [{path: $album/$title}]", true},
+		{"shut", []string{"Ann/Fog"}, model.Shut{"Ann/2001 Fog"}, yearRules, true},
+	} {
+		s := exampleService(t, c.folders...)
+		added := []model.Note{{Folder: "Ann/Fog", Added: time.Unix(5, 0)}}
+		if err := s.albums.Note(added); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.albums.SetShut(c.shut); err != nil {
+			t.Fatal(err)
+		}
+		if got := built(t, s, c.rules)[0]; got.Folder != "Ann/Fog" || got.Clash != c.want {
+			t.Errorf("%s: %+v, want taken %v", c.name, got, c.want)
+		}
+	}
+}

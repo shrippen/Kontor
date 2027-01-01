@@ -30,6 +30,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Tidier pages: heads of number columns match the others, numbers no longer take a third of a table, rows with a play button are level, headings keep clear of the text above, and each section has one yellow button.
 - Lists in “Maintenance” show the cover beside each album and book.
 - Books in the wrong folder show the old and the new folder in one line, with the new part marked.
+- The builder of the path rules now says when the folder of an example is taken.
 - “Duplicate tracks” lists the tracks of the same two albums in one table, a column for each album.
 - Path builder: with a “$” alone in a line, the preview no longer marks an equal field before the one meant.
 - The inbox names an album once it is stored and shows its cover, instead of the folder alone.
@@ -103,6 +104,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Hörbücher im falschen Ordner zeigen den alten und den neuen Ordner in einer Zeile, der neue Teil ist markiert.
 - „Doppelte Titel“ zeigt die Titel derselben zwei Alben in einer Tabelle, eine Spalte je Album.
 - Der Eingang nennt ein Album nach dem Einlagern beim Namen und zeigt sein Cover, statt nur den Ordner.
+- Der Baukasten der Pfadregeln sagt jetzt, wenn der Zielordner eines Beispiels belegt ist.
 - Am Handy brauchen „Musik“ über den Covern und „Entdecken“ je Vorschlag weniger Platz.
 - „Auswertung“ zeigt kein leeres Diagramm mehr, wenn kein Album ein Aufnahmedatum hat.
 - Pfad-Baukasten: Steht in einer Zeile ein einzelnes „$“, trifft der Baukasten nicht mehr ein gleiches Feld vor dem gemeinten.
