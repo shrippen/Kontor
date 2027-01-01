@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strings"
 
-	"kontor/internal/services/auth"
 	"kontor/internal/services/fetch"
 	"kontor/internal/services/supply"
 )
@@ -136,11 +135,9 @@ func (s *server) saveSource(w http.ResponseWriter, r *http.Request) {
 	again.Token, again.Secret = "", ""
 
 	err := s.Auth.Confirm(s.sender(r), r.PostForm.Get("passwort"))
-	for known, word := range map[error]string{auth.ErrWrong: "signin.wrong", auth.ErrThrottled: "signin.throttled", auth.ErrNoPassword: "signin.none"} {
-		if errors.Is(err, known) {
-			s.showPlugins(w, r, http.StatusUnauthorized, pluginsData{Form: again, Word: word})
-			return
-		}
+	if status, word, ok := unconfirmed(err); ok {
+		s.showPlugins(w, r, status, pluginsData{Form: again, Word: word})
+		return
 	}
 	if err == nil {
 		err = s.Supply.Save(source)

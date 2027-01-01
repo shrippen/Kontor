@@ -11,7 +11,6 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
-	"kontor/internal/services/auth"
 	"kontor/internal/services/setup"
 	"kontor/internal/settings"
 )
@@ -384,13 +383,11 @@ func (s *server) saveSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = s.Setup.Save(stamp, func() error { return s.Auth.Confirm(s.sender(r), r.PostForm.Get("passwort")) })
+	if status, word, ok := unconfirmed(err); ok {
+		s.showSave(w, r, status, word)
+		return
+	}
 	switch {
-	case errors.Is(err, auth.ErrWrong):
-		s.showSave(w, r, http.StatusUnauthorized, "signin.wrong")
-	case errors.Is(err, auth.ErrThrottled):
-		s.showSave(w, r, http.StatusTooManyRequests, "signin.throttled")
-	case errors.Is(err, auth.ErrNoPassword):
-		s.showSave(w, r, http.StatusUnauthorized, "signin.none")
 	case errors.Is(err, setup.ErrOutdated):
 		s.showSave(w, r, http.StatusConflict, "setup.save.stale")
 	case err != nil:

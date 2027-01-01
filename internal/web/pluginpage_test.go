@@ -148,3 +148,17 @@ func TestPluginSourceSignIn(t *testing.T) {
 		t.Error("not signed in after all")
 	}
 }
+
+// Too many wrong passwords are "too many requests", not "not signed in".
+func TestPluginSourceThrottled(t *testing.T) {
+	server, forge := supplied(t), newForge(t)
+	form := sourceForm(forge, "passwort", "x")
+	var code int
+	var body string
+	for range 6 { // one more than a sender may get wrong
+		code, body = send(t, server.URL, tokens[server], "/einstellungen/plugins/quelle", "", form)
+	}
+	if code != http.StatusTooManyRequests || !strings.Contains(body, "Zu viele") {
+		t.Errorf("%d", code)
+	}
+}
