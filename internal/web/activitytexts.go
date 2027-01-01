@@ -103,6 +103,7 @@ var jobTexts = map[jobs.Kind]jobText{
 	"library.compare":  {"compare", "/bibliothek", keyAlbum, nil},
 	"library.wanted":   {"wanted", "/bibliothek", keyNone, nil},
 	"example":          {"example", rulesPath, keyNone, nil},
+	"sample":           {"sample", rulesPath, keyNone, nil},
 
 	"library.loudness": {text: "loudness", link: loudPath,
 		progress: (*server).measuring},

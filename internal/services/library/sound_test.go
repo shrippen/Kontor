@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -43,14 +44,17 @@ func (w world) damagedHints(t *testing.T) map[string][]model.Damaged {
 	return out
 }
 
-// cut takes the end off a file.
-func (w world) cut(t *testing.T, rel string) {
+// cut takes the second half off a file.
+func (w world) cut(t *testing.T, rel string) { w.shorten(t, rel, 2) }
+
+// shorten takes the last part of so many off a file.
+func (w world) shorten(t *testing.T, rel string, parts int64) {
 	t.Helper()
 	info, err := os.Stat(w.path(rel))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Truncate(w.path(rel), info.Size()-20); err != nil {
+	if err := os.Truncate(w.path(rel), info.Size()-info.Size()/parts); err != nil {
 		t.Fatal(err)
 	}
 	// Another time for sure, whatever the disk's clock ticks in.
@@ -172,5 +176,26 @@ func TestCheckedCount(t *testing.T) {
 	w.scan(t, library.Result{Albums: 2, Read: 1, Gone: 1})
 	if done, all, err := w.library.Checked(); done != 1 || all != 2 || err != nil {
 		t.Errorf("%d of %d, %v, want 1 of 2", done, all, err)
+	}
+}
+
+// lastBytes cuts a few bytes only, for shorten: less than the last frame.
+const lastBytes = 400
+
+// A file that lacks only its last moment is not damage to the library.
+func TestCheckSoundFrayed(t *testing.T) {
+	w := newWorld(t)
+	w.audio(t, "A/1.flac", model.Tags{"TITLE": {"One"}})
+	w.shorten(t, "A/1.flac", lastBytes)
+	w.scan(t, library.Result{Albums: 1, Read: 1})
+
+	w.checked(t, 1, 0)
+	w.checked(t, 0, 0)
+	if got := w.damagedHints(t); len(got) != 0 {
+		t.Errorf("hints %v", got)
+	}
+	frayed, err := repos.NewAlbums(w.db).Frayed()
+	if want := []model.Damaged{{File: "1.flac", What: model.Frayed}}; err != nil || !slices.Equal(frayed["A"], want) {
+		t.Errorf("frayed %v %v", frayed, err)
 	}
 }

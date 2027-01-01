@@ -47,6 +47,7 @@ type Service struct {
 	inTags    inTags
 	printer   Printer    // nil: no fingerprints for doubles (Z-06)
 	spectrum  Spectrum   // nil: no highs are measured (Z-10)
+	ears      Ears       // nil: no ends are listened to (E-13)
 	sound     sound      // checking tags against it (#290)
 	shown     remembered // the example of the path rules
 	source    source     // what albums are compared with

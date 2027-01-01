@@ -68,6 +68,7 @@ var menuOf = map[string]menuEntry{
 	"regeln":        "", // the settings, behind the gear in the header
 	"tagregeln":     "",
 	"namen":         "",
+	"buchregeln":    "",
 	"einstellungen": "",
 	"plugins":       "",
 	"neustart":      "",

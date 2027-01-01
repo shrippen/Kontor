@@ -69,6 +69,7 @@ func (p *Planner) oldOf(ctx context.Context, folder string) (model.AlbumCopy, er
 	if err != nil {
 		return model.AlbumCopy{}, err
 	}
+	frayed := make([]bool, len(found.Tracks))
 	for i, track := range found.Tracks {
 		if ctx.Err() != nil {
 			return model.AlbumCopy{}, ctx.Err()
@@ -81,12 +82,14 @@ func (p *Planner) oldOf(ctx context.Context, folder string) (model.AlbumCopy, er
 		if what == model.Whole && err != nil {
 			return model.AlbumCopy{}, err
 		}
-		if what != model.Whole {
+		// A frayed one keeps its length, which pairs it.
+		frayed[i] = what == model.Frayed
+		if what != model.Whole && !frayed[i] {
 			found.Tracks[i].Problem = string(what)
 		}
 	}
 
-	out := model.AlbumCopy{Tracks: found.Tracks}
+	out := model.AlbumCopy{Tracks: found.Tracks, Frayed: frayed}
 	cuts, err := p.albums.CutoffsOf(folder)
 	if !cuts.Hidden {
 		out.Cuts = cuts.Cuts

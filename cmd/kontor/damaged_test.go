@@ -42,8 +42,8 @@ func TestImportSureDamaged(t *testing.T) {
 	}
 	notListed(t, a, "auto/whole")
 	for _, folder := range []string{"auto/cut", "auto/cut before"} {
-		if got := stored(t, matches)[folder].Damaged; len(got) != 1 || got[0].What != model.Cut {
-			t.Errorf("%s: %v, want one file cut", folder, got)
+		if got := stored(t, matches)[folder].Damaged; len(got) != 1 || got[0].What != model.Frayed {
+			t.Errorf("%s: %v, want one file frayed", folder, got)
 		}
 	}
 

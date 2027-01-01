@@ -744,7 +744,8 @@ inbox.ending: "Wrong file ending: %s"
 inbox.ending.hint: "“By itself” (auto) does not import this folder. On import the files get the right ending; in the inbox they keep their names. If one cannot, the folder cannot be imported."
 inbox.damaged: "Damaged files: %s"
 inbox.damaged.hint: "“By itself” (auto) does not store this folder. Best get the files again; you can still store it by hand."
-inbox.damaged.cut: "the end is missing (of an MP3 perhaps only the last fraction of a second)"
+inbox.damaged.cut: "the end is missing (if an MP3 does not say how long it is, perhaps only the last fraction of a second)"
+inbox.damaged.frayed: "only the last moment is missing; a broken download may look so too"
 inbox.damaged.holed: "something in the middle is missing or altered"
 inbox.damaged.alien: "is not the format its name says"
 inbox.damaged.unread: "cannot be read; Kontor tries again each night"
@@ -888,7 +889,108 @@ rules.always: without a condition
 rules.shadowed: "Rule %d (%s) never applies: rule %d comes first and takes all that fits here."
 rules.idle: "Rule %d (%s) applies to none of your %s albums (told by the first track)."
 rules.idle.last: "Rule %d (without a condition) applies to none of your %s albums (told by the first track)."
-rules.edit: See and change the rules
+rules.edit: The section as text
+builder.undone: "The builder cannot reach Kontor. The last change is taken back."
+builder.lost: "The builder cannot reach Kontor. Your last change is not in the text yet."
+builder.unread: "This text is no list of rules; the builder waits."
+builder.preview: Preview
+builder.preview.none: "No preview while a rule does not work."
+builder.rule: "Rule %d"
+builder.rule.by: "rule %d"
+builder.rule.add: "+ Rule"
+builder.rule.up: Move rule up
+builder.rule.down: Move rule down
+builder.rule.remove: Remove rule
+builder.when: Applies to
+builder.when.rest.books: "Applies to all other audiobooks"
+builder.when.rest.music: "Applies to all other albums"
+builder.when.field: Field
+builder.when.has: contains
+builder.when.value: Text
+builder.when.add: "+ Condition"
+builder.when.remove: Remove condition
+builder.astext: Edit as text
+builder.path: Path of the rule
+builder.suggest: Suggestions
+builder.folder: "Folder %d"
+builder.file: File
+builder.line.add: "+ Folder"
+builder.line.remove: Remove folder
+builder.add: Insert a block
+builder.more: more …
+builder.text: Text
+builder.raw: Expression
+builder.unique: Addition only for equal names
+builder.unique.about: "Only when two albums would otherwise be named alike. Empty: the default."
+builder.unique.keys: "Named alike by (fields)"
+builder.unique.by: "Told apart by"
+builder.unique.brackets: Brackets
+builder.unique.none: no brackets
+builder.known: only if known
+builder.known.only: only if known
+builder.always: "The condition “%s” is fixed text and always holds."
+builder.before: Before
+builder.after: After
+builder.case: Casing
+builder.case.none: as in the tag
+builder.case.title: Capitalised Words
+builder.case.upper: UPPER
+builder.case.lower: lower
+builder.case.left: first characters only
+builder.count: Number
+builder.left: left
+builder.right: right
+builder.up: line up
+builder.down: line down
+builder.remove: remove
+rules.kind.book: Audiobook
+rules.kind.series: Volume of a series
+path.field.albumartist: "Album artist"
+path.field.artist: "Artist"
+path.field.album: "Album"
+path.field.year: "Year"
+path.field.disc: "Disc"
+path.field.track: "Number"
+path.field.title: "Title"
+path.field.albumdisambig: "Album comment"
+path.field.albumtype: "Album type"
+path.field.albumtypes: "Album types"
+path.field.catalognum: "Catalogue number"
+path.field.comp: "Compilation (1)"
+path.field.composer: "Composer"
+path.field.country: "Country"
+path.field.disctitle: "Disc title"
+path.field.disctotal: "Number of discs"
+path.field.genre: "Genre"
+path.field.label: "Label"
+path.field.mb_albumid: "MusicBrainz ID"
+path.field.media: "Medium"
+path.field.original_year: "Original year"
+path.field.tracktotal: "Number of tracks"
+path.field.asin: "ASIN"
+path.field.author: "Author"
+path.field.haspart: "Has a part (1)"
+path.field.inseries: "In a series (1)"
+path.field.language: "Language"
+path.field.narrator: "Narrator"
+path.field.part: "Part"
+path.field.publisher: "Publisher"
+path.field.series: "Series"
+path.field.subtitle: "Subtitle"
+path.fn.if: "if …, then"
+path.fn.if.example: "%if{$year,($year)}"
+path.fn.title: "capitalised"
+path.fn.title.example: "%title{$album}"
+path.fn.upper: "upper case"
+path.fn.upper.example: "%upper{$album}"
+path.fn.lower: "lower case"
+path.fn.lower.example: "%lower{$album}"
+path.fn.left: "first characters"
+path.fn.left.example: "%left{$albumartist,1}"
+path.fn.right: "last characters"
+path.fn.right.example: "%right{$year,2}"
+path.fn.aunique: "addition for equal names"
+path.fn.aunique.example: "%aunique{albumartist album,year}"
 rules.move: Old → new
 rules.try: Try
 rules.reset: Show the rules of kontor.yaml
@@ -2191,6 +2293,7 @@ twice.why.lossless: "Lossless before lossy."
 twice.why.depth: "Higher bit depth."
 twice.why.rate: "Higher sample rate."
 twice.why.bitrate: "Higher bitrate."
+twice.why.frayed: "A title of the other one lacks its last moment."
 twice.why.studio: "Studio album before compilation."
 twice.side.goes: "Goes"
 twice.side.stays: "Stays"
@@ -2238,6 +2341,7 @@ twice.bar.damaged: "The one that would have to stay is damaged."
 twice.bar.link: "It holds a link, or one leads to it."
 twice.bar.doubted: "The larger one is probably made from MP3 or AAC."
 twice.doubted: Probably from MP3 or AAC
+twice.frayed: A title lacks its last moment
 twice.whole: "Goes as a whole with"
 twice.left: "Stays in"
 twice.confirm.whole: "stays: %s · with: %s"
@@ -2522,6 +2626,7 @@ problem.busy: "Another run of Kontor is writing now. Try again later."
 problem.folder: "A music folder is missing. Is the disk mounted?"
 problem.ending: "The extension of a file does not fit its content. Correct it first under maintenance."
 problem.notags: "The tags lack something your folder rules need for the path."
+problem.rule.merge: "The rules hold. Only the builder cannot change them, because of “<<”: change the section as text."
 problem.rule: "The folder rules give no valid path. Check them in kontor.yaml."
 problem.twofiles: "Two files would get the same name: “%s”. Check the tags of the tracks."
 problem.same: "The tags are like that already."
@@ -2613,6 +2718,7 @@ activity.job.looks: "Searching pictures"
 activity.job.compare: "Comparing with MusicBrainz"
 activity.job.wanted: "Preparing a change"
 activity.job.example: "Working out the rules' example"
+activity.job.sample: "Picking albums for the rules"
 activity.job.loudness: "Measuring loudness"
 activity.job.many.plan: "Preparing a run"
 activity.job.many.run: "Run over many albums"
@@ -2934,6 +3040,9 @@ setup.rules.libraries: "Path rules"
 setup.books.library: "Library of audiobooks"
 setup.books.new: "New library"
 setup.books.add: "Add"
+setup.books.rules: "Path rules"
+setup.books.rules.sub: "How the folders and files of this library are named."
+setup.books.rules.move: 'Books that are there stay where they are. Under "Maintenance" you can move them afterwards.'
 setup.books.remove: "Take “%s” out of Kontor"
 setup.tokens: "Access tokens for other programs"
 setup.keys: "Keys and passwords"

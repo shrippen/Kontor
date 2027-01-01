@@ -6,7 +6,7 @@
 {{if .Waits}}<p class="callout">{{t $l "rules.waits"}}</p>{{end}}
 {{if .Unread}}<p class="callout callout-warn">{{t $l "rules.unread"}}</p>{{end}}
 {{if .Stale}}<p class="callout callout-warn" id="ergebnis">{{t $l "rules.stale"}} <a href="/einstellungen/pfade">{{t $l "rules.reset"}}</a></p>{{end}}
-{{if .Counting}}{{template "await" (list $l (t $l "watch.waiting") "/einstellungen/pfade")}}{{else}}{{range .Examples}}<section class="rules-example">{{template "titled" (list .Color (coverURL .Folder) (or .Title .Folder))}}
+{{if .Counting}}{{template "await" (list $l (t $l "watch.waiting") "/einstellungen/pfade")}}{{else}}{{range .Examples}}<section class="rules-example" data-rules-card>{{template "titled" (list .Color (coverURL .Folder) (or .Title .Folder))}}
   <div><p class="h-label">{{t $l (print "rules.kind." .Kind)}}{{if not .Folder}} <span class="pill">{{t $l "rules.invented"}}</span>{{end}}</p>
   <h2>{{if .Folder}}<a href="{{albumURL .Folder}}">{{or .Title .Folder}}</a>{{else}}{{.Title}}{{end}}</h2><dl class="kv">{{if .Folder}}<dt>{{t $l "rules.example.is"}}</dt><dd><code class="path-move">{{.Folder}}</code></dd>{{end}}
   <dt>{{t $l "rules.example.new"}}</dt><dd>{{if not .New}}<span class="pill" data-state="warn">{{t $l "rules.none"}}</span>{{else if not .Folder}}<code class="path-move">{{.New}}/{{.File}}</code>{{else if eq .New .Folder}}<code class="path-move">{{.New}}/{{.File}}</code> <span class="pill" data-state="ok">{{t $l "rules.same"}}</span>{{else}}{{$file := .File}}{{with moved $l (inLibrary .Folder) (inLibrary .New)}}<code class="diff path-move">{{.Same}}<ins>{{.New}}</ins>/{{$file}}</code>{{end}}{{end}}{{if .Clash}} <span class="pill" data-state="failed">{{t $l "rules.clash"}}</span>{{end}}</dd>
@@ -40,12 +40,16 @@
 
 {{if not .Waits}}{{if .Move}}<form method="post" action="/umzug"><p class="sub">{{t $l "move.rules"}}</p><button class="btn btn-outline btn-sm" name="alle" value="1">{{t $l "move.show"}}</button></form>{{else}}<p class="callout" role="status">{{t $l "move.off"}}</p>{{end}}{{end}}
 
-<details class="fold"{{if .Open}} open{{end}}><summary>{{t $l "rules.edit"}}</summary><div class="body"><form class="stack" id="rules-form" method="post" action="/einstellungen/pfade#ergebnis">
-  <label class="field"><span class="field-label">{{t $l "rules.text"}}</span><textarea class="input rules-text" name="regeln" rows="16" spellcheck="false" autocomplete="off" required>
+<form class="stack" id="rules-form" method="post" action="/einstellungen/pfade#ergebnis">
+  {{template "path-builder-box" (list $l "music" "regeln")}}
+  <details class="fold"{{if .Open}} open{{end}}><summary>{{t $l "rules.edit"}}</summary><div class="body">
+    <label class="field"><span class="field-label">{{t $l "rules.text"}}</span><textarea class="input rules-text" name="regeln" rows="16" spellcheck="false" autocomplete="off" required>
 {{.Text}}</textarea></label>
+  </div></details>
   {{if .Stamp}}<input type="hidden" name="stand" value="{{.Stamp}}">{{end}}
   <div class="btn-row"><button class="btn {{if and .Done .Stamp}}btn-outline{{else}}btn-accent{{end}}">{{t $l "rules.try"}}</button><a class="btn btn-quiet" href="/einstellungen/pfade">{{t $l "rules.reset"}}</a></div>
-</form></div></details>
+</form>
 </div>
 {{template "setup-close"}}
+<script src="/static/pathbuilder.js" defer></script>
 {{end}}{{end}}

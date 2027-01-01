@@ -36,9 +36,26 @@ func KindOf(tags model.Tags) model.ExampleKind {
 	return model.ExampleAlbum
 }
 
+// inventedBook are the tags of a made-up audiobook, alone or in a series.
+func inventedBook(kind model.ExampleKind) model.Tags {
+	tags := model.Tags{
+		model.TagArtist: {"Nele Deich"}, model.TagAlbum: {"Die Flut"}, model.TagTitle: {"Kapitel 1"}, model.TagDate: {"2019"},
+		model.TagComposer: {"Jan Priel"}, model.TagSubtitle: {"Ein Küstenkrimi"}, model.TagLanguage: {"deutsch"},
+		model.TagPublisher: {"Deich"}, model.TagASIN: {"B000000000"},
+	}
+	if kind == model.ExampleSeries {
+		tags[model.TagSeries] = []string{"Küstenkrimi"}
+		tags[model.TagSeriesPart] = []string{"2"}
+	}
+	return tags
+}
+
 // Invented are the tags of a made-up track of a kind, to show rules on where
 // the library has no such album.
 func Invented(kind model.ExampleKind) model.Tags {
+	if kind == model.ExampleBook || kind == model.ExampleSeries {
+		return inventedBook(kind)
+	}
 	tags := model.Tags{
 		model.TagAlbum: {"Salzwiesen"}, model.TagAlbumArtist: {"Nordlicht"}, model.TagArtist: {"Nordlicht"},
 		model.TagTitle: {"Ebbe"}, model.TagDate: {"2001"}, model.TagTrack: {"1"}, model.TagReleaseType: {"album"},

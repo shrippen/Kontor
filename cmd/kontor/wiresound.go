@@ -117,14 +117,16 @@ func usePlayer(lib *library.Service, in *inbox.Service, shelf *books.Service) {
 	shelf.UsePlayer(player)
 }
 
-// useSpectrum lets the server find lossless files made from lossy ones (Z-10).
+// useSpectrum lets the server find lossless files made from lossy ones (Z-10)
+// and hear how a file ends that may be cut (E-13).
 func useSpectrum(lib *library.Service) {
 	spectrum, err := ffmpeg.New(ffmpeg.Program)
 	if err != nil {
-		slog.Warn("no files made from lossy ones are looked for", "err", err)
+		slog.Warn("no files made from lossy ones are looked for, no ends heard", "err", err)
 		return
 	}
 	lib.UseSpectrum(spectrum)
+	lib.UseEars(spectrum)
 }
 
 // useFingerprint has the planner ask AcoustID by the sound of the files, as far

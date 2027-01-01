@@ -10,6 +10,7 @@ Text ihres Releases auf Gitea und GitHub.
 #### New
 - Plugins from your own Git server: name a repository (Gitea, Forgejo, GitHub or GitLab, with a token or, for Gitea and Forgejo, by OAuth). Kontor looks for new versions each night, puts one in place on a click, and can go back to the one before.
 - Settings: the gear in the header leads to everything `kontor.yaml` holds and to the keys of other services. Changes are collected and saved together; Kontor then restarts by itself, and goes back to the old settings should it not start with the new ones.
+- Path rules can be put together from blocks, one line per folder, with a preview beside them; those of audiobooks too. The text stays for everything else.
 - “Maintenance” starts the first step right in the list (cover, lyrics, ending, comparing, tags), and that page leads on to the next album.
 - The history can be searched by album, book, artist or folder, and filtered by kind and state.
 - Right after storing, the inbox row of an album offers “Undo”.
@@ -65,12 +66,14 @@ Text ihres Releases auf Gitea und GitHub.
 - The damage check and the writing of tags no longer load a whole file into the memory.
 - A picture file over 100 MB no longer counts as the cover of an album or an audiobook; reading it took twice its size in memory.
 - Kontor now refuses a `kontor.yaml` in which `backup` and `artist_images` are the same folder or one lies in the other: pictures and originals would mix.
+- The damage check no longer reports files that lost nothing, or only their last moment; new files are still warned of for the latter, and such a copy never pushes out a whole one by itself.
 
 ### Deutsch
 
 #### Neu
 - Plugins vom eigenen Git-Server: ein Repo angeben (Gitea, Forgejo, GitHub oder GitLab, mit Token, bei Gitea und Forgejo auch über OAuth). Kontor sucht jede Nacht nach neuen Fassungen, spielt sie auf Klick ein und kann zur vorigen zurück.
 - Einstellungen: Das Zahnrad im Kopf führt zu allem, was in `kontor.yaml` steht, und zu den Schlüsseln anderer Dienste. Änderungen werden gesammelt und zusammen gespeichert; Kontor startet dann selbst neu und nimmt die alten Einstellungen zurück, falls es mit den neuen nicht startet.
+- Pfadregeln lassen sich aus Bausteinen zusammensetzen, eine Zeile je Ordner, mit Vorschau daneben; auch die der Hörbücher. Der Text bleibt für alles andere.
 - „Wartung“ tut den ersten Schritt gleich in der Liste (Cover, Liedtexte, Endung, Abgleich, Tags), und die Seite führt zum nächsten Album.
 - Der Verlauf lässt sich nach Album, Buch, Künstler oder Ordner durchsuchen und nach Art und Zustand filtern.
 - Gleich nach dem Einlagern bietet die Zeile im Eingang „Rückgängig“ an.
@@ -126,6 +129,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Die Schadensprüfung und das Schreiben von Tags laden keine ganze Datei mehr in den Speicher.
 - Eine Bilddatei über 100 MB gilt nicht mehr als Cover eines Albums oder Hörbuchs; sie zu lesen brauchte doppelt so viel Arbeitsspeicher.
 - Kontor lehnt jetzt eine `kontor.yaml` ab, in der `backup` und `artist_images` derselbe Ordner sind oder einer im anderen liegt: Bilder und Originale würden sich vermischen.
+- Die Schadensprüfung meldet keine Dateien mehr, denen nichts oder nur der letzte Augenblick fehlt; bei neuen Dateien warnt sie davor weiter, und so eine Kopie verdrängt nie von selbst eine ganze.
 
 ## [0.1.2] — 2026-12-31
 

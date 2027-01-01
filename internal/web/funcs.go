@@ -105,6 +105,7 @@ var funcs = template.FuncMap{
 	"str":         func(v any) string { return fmt.Sprint(v) },
 	"list":        func(items ...any) []any { return items },
 	"dict":        dict,
+	"spaces":      shownSpaces,
 	"facetName":   facetName,
 	"genres":      library.Genres,
 	"genreURL":    genreURL,
@@ -374,6 +375,14 @@ func dict(pairs ...any) map[string]any {
 		out[pairs[i].(string)] = pairs[i+1]
 	}
 	return out
+}
+
+// shownSpaces makes the spaces at the ends of a block of a path visible:
+// " - " -> "␣-␣", "Various Artists " -> "Various Artists␣".
+func shownSpaces(text string) string {
+	core := strings.Trim(text, " ")
+	lead := len(text) - len(strings.TrimLeft(text, " "))
+	return strings.Repeat("␣", lead) + core + strings.Repeat("␣", len(text)-lead-len(core))
 }
 
 // loudness says which of two versions is louder; under half a dB neither.

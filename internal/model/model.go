@@ -297,7 +297,10 @@ const (
 	Whole Damage = ""      // nothing found, or a format that cannot tell
 	Cut   Damage = "cut"   // the end is missing, e.g. a broken download
 	Holed Damage = "holed" // a part in the middle is missing or altered
-	Alien Damage = "alien" // not the format its name says
+	// Frayed lacks only the last moment. New files are warned of, as a download
+	// that broke off may look so; the library does not count it.
+	Frayed Damage = "frayed"
+	Alien  Damage = "alien" // not the format its name says
 	// Unread is a file that cannot be read at all: no permission, a broken
 	// disk. It may be over later.
 	Unread Damage = "unread"
@@ -481,10 +484,17 @@ const (
 	ExampleDiscs      ExampleKind = "discs"  // more than one
 	ExampleSampler    ExampleKind = "sampler"
 	ExampleSoundtrack ExampleKind = "soundtrack"
+
+	// Those of audiobooks, which only the builder of their rules shows.
+	ExampleBook   ExampleKind = "book"
+	ExampleSeries ExampleKind = "series"
 )
 
-// ExampleKinds are all of them, in the order pages show them.
+// ExampleKinds are all of the music, in the order pages show them.
 var ExampleKinds = []ExampleKind{ExampleAlbum, ExampleSingle, ExampleDiscs, ExampleSampler, ExampleSoundtrack}
+
+// BookKinds are all of the audiobooks.
+var BookKinds = []ExampleKind{ExampleSeries, ExampleBook}
 
 // LyricsKind says what lyrics a track has.
 type LyricsKind int
