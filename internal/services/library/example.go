@@ -88,12 +88,22 @@ func examples(rules *paths.Rules, sorted []first, thens []spot, among *paths.Cat
 			out = append(out, made)
 			continue
 		}
-
-		folder, to := sorted[i].folder, thens[i]
-		clash := to.dir != folder && (users.clash(folder, to.dir) || hidden.Touches(to.dir))
-		out = append(out, Example{Kind: kind, Folder: folder, New: to.dir, File: to.file, Rule: to.rule, When: rules.Condition(to.rule), Clash: clash})
+		out = append(out, exampleOf(rules, kind, sorted[i].folder, thens[i], users, hidden))
 	}
 	return out, nil
+}
+
+// exampleOf is the album in folder, "" for an invented one, as an example of
+// its kind: where rules want it, and whether that folder is taken: another
+// album is there, taken counts others that want it, or nobody can look into it.
+func exampleOf(rules *paths.Rules, kind model.ExampleKind, folder string, to spot, taken users, hidden model.ShutSet) Example {
+	out := Example{Kind: kind, Folder: folder, New: to.dir, File: to.file, Rule: to.rule}
+	if to.rule > 0 {
+		out.When = rules.Condition(to.rule)
+	}
+	moves := folder != "" && to.dir != "" && to.dir != folder
+	out.Clash = moves && (taken.clash(folder, to.dir) || hidden.Touches(to.dir))
+	return out
 }
 
 // latestOfKind is for each kind the index of the album taken in last, among
@@ -120,10 +130,8 @@ func latestOfKind(sorted []first, added map[string]int64, does func(int) (bool, 
 func invented(rules *paths.Rules, kind model.ExampleKind, among *paths.Catalogue) (Example, error) {
 	tags := paths.Invented(kind)
 	to, err := place(rules, first{name: "1.flac", tags: tags}, among)
-	out := Example{Kind: kind, Title: tags[model.TagAlbum][0], Artist: tags[model.TagAlbumArtist][0], New: to.dir, File: to.file, Rule: to.rule}
-	if to.rule > 0 {
-		out.When = rules.Condition(to.rule)
-	}
+	out := exampleOf(rules, kind, "", to, nil, model.ShutSet{})
+	out.Title, out.Artist = tags[model.TagAlbum][0], tags[model.TagAlbumArtist][0]
 	return out, err
 }
 
