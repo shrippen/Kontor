@@ -64,16 +64,21 @@ func (k *kept) Put(some map[string][]byte) error {
 type resting struct {
 	dir   string
 	still error
+	mu    sync.Mutex // as in fetch: no version is asked while a folder is swapped
 }
 
 func (r *resting) Still(_ context.Context, work func() error) error {
 	if r.still != nil {
 		return r.still
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	return work()
 }
 func (r *resting) Reload() {}
 func (r *resting) Versions() map[string]string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	out := map[string]string{}
 	found, _ := plugin.Find(r.dir)
 	for _, p := range found {
