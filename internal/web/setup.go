@@ -139,7 +139,7 @@ func labelOf(path string) string {
 // sent and did not work.
 func (s *server) showSetup(w http.ResponseWriter, r *http.Request, topic string, values map[string]string, data setupData) {
 	if !slices.Contains(setupTopics, topic) {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
 	set, dropped, err := s.drafted()
@@ -232,7 +232,7 @@ func (s *server) stageFields(w http.ResponseWriter, r *http.Request) {
 	}
 	topic := r.PathValue("topic")
 	if !slices.Contains(setupTopics, topic) {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
 	set, dropped, err := s.drafted()
