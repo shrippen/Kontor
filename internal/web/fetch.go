@@ -1,7 +1,6 @@
 package web
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -45,9 +44,7 @@ func (s *server) fetchState(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(struct {
+	apiAnswer(w, http.StatusOK, struct {
 		Stamp   string           `json:"stamp"`
 		Running []fetch.Progress `json:"running"`
 	}{stamp, running})

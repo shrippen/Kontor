@@ -90,9 +90,7 @@ func (s *server) buildRules(w http.ResponseWriter, r *http.Request) {
 	if ask.At != nil && !built.Refused {
 		place = s.Library.BlockAt(ask.Words, ask.Rules, *ask.At)
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(builderReply{Text: built.Text, Rules: rules, HTML: html.String(), Place: place, Refused: built.Refused, Counting: built.Counting})
+	apiAnswer(w, http.StatusOK, builderReply{Text: built.Text, Rules: rules, HTML: html.String(), Place: place, Refused: built.Refused, Counting: built.Counting})
 }
 
 func builderViewOf(lang i18n.Lang, built library.Built) builderView {
