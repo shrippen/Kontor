@@ -179,8 +179,15 @@
 
 // ---- the note that no answer came
 (function () {
+  // why says what kept the answer away.
+  function why({ root, dirty }, error) {
+    if (error === window.kontorLive.SIGNED_OUT) return root.dataset.out;
+    return dirty ? root.dataset.lost : root.dataset.away;
+  }
+
   // lost says that no answer came, and offers to ask once more.
-  function lost({ root, dirty }) {
+  function lost(builder, error) {
+    const { root } = builder;
     root.hidden = false;
     root.querySelector("[data-lost-said]")?.remove();
     const said = document.createElement("div");
@@ -188,7 +195,7 @@
     said.setAttribute("role", "alert");
     said.dataset.lostSaid = "";
     const text = document.createElement("p");
-    text.textContent = dirty ? root.dataset.lost : root.dataset.away;
+    text.textContent = why(builder, error);
     const button = document.createElement("button");
     Object.assign(button, { type: "button", className: "btn btn-outline", textContent: root.dataset.more });
     button.dataset.again = "";
@@ -277,8 +284,8 @@
   // fetched is the answer to what the rules, or else the text, give.
   async function fetched({ root, words, rules }, section, signal, block) {
     const body = new URLSearchParams({ modell: JSON.stringify({ words, section, rules, at: block?.split("-").map(Number) }) });
-    const limits = [signal, window.pageSignal, AbortSignal.timeout(window.kontorLive.ANSWER_MS)];
-    const res = await fetch(root.dataset.url, { method: "POST", body, redirect: "manual", signal: AbortSignal.any(limits.filter(Boolean)) });
+    const cancel = AbortSignal.any([signal, window.pageSignal].filter(Boolean));
+    const res = await window.kontorLive.post(root.dataset.url, body, { cancel });
     if (!res.ok) throw new Error(res.status);
     return res.json();
   }
@@ -310,11 +317,11 @@
     let reply;
     try {
       reply = await path.fetched(builder, section, signal, block);
-    } catch {
+    } catch (error) {
       if (signal.aborted || window.pageSignal?.aborted) return;
       builder.failed = true;
       path.tell(builder);
-      path.lost(builder);
+      path.lost(builder, error);
       return false;
     }
     await path.released();

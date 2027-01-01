@@ -1,24 +1,40 @@
-// Pages that renew themselves (A-06): asking every few seconds, shared by the
-// inbox, the downloads, the pages that wait for a search and the progress of a
-// run.
+// What scripts ask and send by themselves, and pages that renew themselves
+// (A-06): asking every few seconds, shared by the inbox, the downloads, the
+// pages that wait for a search and the progress of a run.
 (function () {
   const ANSWER_MS = 20000; // an asking nobody answers would stop all the others
   const UNAUTHORIZED = 401, NOT_FOUND = 404;
+  const SIGN_IN = "/anmelden";
   const SIGNED_OUT = new Error("signed out");
   const GONE = new Error("gone");
 
-  // get asks url. A redirect leads to the sign-in: that is no outage.
-  async function get(url, cancel, wait = ANSWER_MS) {
+  // ask fetches url, given up after wait ms or by cancel.
+  function ask(url, init, cancel, wait = ANSWER_MS) {
     const limit = AbortSignal.timeout(wait);
     const signal = cancel ? AbortSignal.any([cancel, limit]) : limit;
-    const res = await fetch(url, { cache: "no-store", redirect: "manual", signal });
+    return fetch(url, { cache: "no-store", ...init, signal });
+  }
+
+  // get asks url. A redirect leads to the sign-in: that is no outage.
+  async function get(url, cancel, wait) {
+    const res = await ask(url, { redirect: "manual" }, cancel, wait);
     if (res.type === "opaqueredirect" || res.status === UNAUTHORIZED) throw SIGNED_OUT;
     if (res.status === NOT_FOUND) throw GONE;
     if (!res.ok) throw new Error(res.status);
     return res;
   }
 
-  window.kontorLive = { get, SIGNED_OUT, GONE, ANSWER_MS };
+  // post sends body to url, once: what got no answer may have been done, so it
+  // is never sent again here. Redirects are followed and every answer is the
+  // caller's, a refusing one too; only a sign-out is thrown.
+  async function post(url, body, { cancel, keepalive } = {}) {
+    const res = await ask(url, { method: "POST", body, keepalive }, cancel);
+    const led = res.redirected && new URL(res.url).pathname === SIGN_IN;
+    if (led || res.status === UNAUTHORIZED) throw SIGNED_OUT;
+    return res;
+  }
+
+  window.kontorLive = { get, post, SIGN_IN, SIGNED_OUT, GONE, ANSWER_MS };
 })();
 
 (function () {

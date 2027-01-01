@@ -41,6 +41,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Audiobooks: Kontor reads the subtitle other programs write into M4A/M4B files (`©st3`), and removes it when it writes or empties the subtitle.
 - With `read_only: true` pages no longer offer to move albums, write lyrics or make a preview, which Kontor would refuse.
 - The health page says when Navidrome lacks user or password, and when Last.fm rejects the key.
+- Selecting albums and previewing or storing in the inbox give up after 20 seconds without an answer and say so; nothing is sent twice.
 - What you type into the search of the library is no longer lost when you start picking or click a filter, or type before the page is ready.
 - Music plays on after you upload a file.
 - The inbox says when it is not clear which file is which track, as that lowers the percentage.
@@ -109,6 +110,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Hörbücher: Kontor liest den Untertitel, den andere Programme in M4A/M4B-Dateien schreiben (`©st3`), und entfernt ihn, wenn es den Untertitel schreibt oder leert.
 - Mit `read_only: true` bieten die Seiten nicht mehr an, Alben umzuziehen, Liedtexte zu schreiben oder eine Vorschau zu erstellen; Kontor würde das ablehnen.
 - Die Seite „Gesundheit“ sagt, wenn für Navidrome Benutzer oder Passwort fehlt und wenn Last.fm den Schlüssel ablehnt.
+- Auswahl sowie Vorschau und Einlagern im Eingang geben nach 20 Sekunden ohne Antwort auf und sagen das; nichts wird doppelt gesendet.
 - Was du in die Suche der Bibliothek tippst, geht nicht mehr verloren, wenn du „Auswählen“ oder einen Filter anklickst oder tippst, bevor die Seite fertig ist.
 - Die Musik läuft weiter, nachdem du eine Datei hochgeladen hast.
 - Der Eingang sagt, wenn sich die Dateien den Titeln nicht eindeutig zuordnen lassen, denn das senkt den Prozentwert.
