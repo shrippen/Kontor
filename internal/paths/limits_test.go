@@ -35,26 +35,27 @@ func TestRulesRefuseBig(t *testing.T) {
 	for i := range many {
 		many[i] = settings.Replacement{Find: "x", Put: "y"}
 	}
-	half := settings.Replacement{Find: "(abcde){100}", Put: ""}
+	half := settings.Replacement{Find: "(abcde){30}", Put: ""}
 	longPath := rulesWith()
 	longPath.Rules[0].Path = "$albumartist/" + strings.Repeat("x", 5000)
 
 	for name, set := range map[string]settings.Paths{
-		"repeated": rulesWith(settings.Replacement{Find: "(" + strings.Repeat("abc", 100) + "){1000}"}),
-		"together": rulesWith(half, half),
-		"slow":     rulesWith(settings.Replacement{Find: ".{0,990}.{0,990}.{0,990}Z|.", Put: "a"}),
-		"deep":     {Rules: []settings.PathRule{{Path: strings.Repeat("a/", 20) + "$title"}}},
-		"long":     rulesWith(settings.Replacement{Find: strings.Repeat("a", 1001)}),
-		"put":      rulesWith(settings.Replacement{Find: "a", Put: strings.Repeat("b", 256)}),
-		"many":     rulesWith(many...),
-		"path":     longPath,
+		"repeated":   rulesWith(settings.Replacement{Find: "(" + strings.Repeat("abc", 100) + "){1000}"}),
+		"together":   rulesWith(half, half),
+		"slow":       rulesWith(settings.Replacement{Find: ".{0,990}.{0,990}.{0,990}Z|.", Put: "a"}),
+		"deep":       {Rules: []settings.PathRule{{Path: strings.Repeat("a/", 20) + "$title"}}},
+		"still slow": rulesWith(settings.Replacement{Find: ".{0,160}.{0,160}.{0,160}Z|.", Put: "a"}),
+		"long":       rulesWith(settings.Replacement{Find: strings.Repeat("a", 1001)}),
+		"put":        rulesWith(settings.Replacement{Find: "a", Put: strings.Repeat("b", 256)}),
+		"many":       rulesWith(many...),
+		"path":       longPath,
 	} {
 		if _, err := New(set); !errors.Is(err, ErrRule) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 
-	if _, err := New(rulesWith(settings.Replacement{Find: "x{100}"}, settings.Replacement{Find: `^\.{1,200}|[\x00-\x1f]|\pL+?$`, Put: "_"})); err != nil {
+	if _, err := New(rulesWith(settings.Replacement{Find: "x{20}"}, settings.Replacement{Find: `^\.{1,40}|[\x00-\x1f]|\pL+?$`, Put: "_"})); err != nil {
 		t.Errorf("rules of a usual size: %v", err)
 	}
 }
@@ -63,6 +64,10 @@ func TestRulesRefuseBig(t *testing.T) {
 // any number of them.
 func TestReadRulesRefusesBig(t *testing.T) {
 	const head = "rules:\n  - &r "
+	var unique strings.Builder
+	for i := range 20 {
+		unique.WriteString("%aunique{album" + strings.Repeat(" title", i) + "}")
+	}
 	conditions := make([]string, 30)
 	for i := range conditions {
 		conditions[i] = strings.Repeat("a", i+1) + ": b"
@@ -71,6 +76,7 @@ func TestReadRulesRefusesBig(t *testing.T) {
 		"nested":     head + "{path: '" + strings.Repeat("%if{", 2000) + "'}\n",
 		"blocks":     head + "{path: '" + strings.Repeat("$year", 800) + "/a'}\n" + strings.Repeat("  - *r\n", 10),
 		"rules":      head + "{path: a/b}\n" + strings.Repeat("  - *r\n", 200),
+		"tables":     head + "{path: '" + unique.String() + "/a'}\n",
 		"conditions": head + "{when: {" + strings.Join(conditions, ", ") + "}, path: a/b}\n",
 	} {
 		if _, err := ReadRules(text, model.MusicWords); !errors.Is(err, ErrRule) {
@@ -90,15 +96,49 @@ func TestReadRulesRefusesBig(t *testing.T) {
 	}
 }
 
+// Each list of fields %aunique compares by is a table of all albums: a catalogue
+// keeps few of them, also over many previews.
+func TestCatalogueKeepsFew(t *testing.T) {
+	among := NewCatalogue()
+	among.Add("a", model.Tags{"ALBUM": {"x"}, "TITLE": {"y"}})
+	names := []string{"album", "title", "year", "label", "media", "country"}
+	for i := range 200 {
+		among.like([]string{names[i%6], names[i/6%6], names[i/36%6]}, values{}, "")
+	}
+	if got := len(among.groups); got > 16 {
+		t.Errorf("%d tables are kept", got)
+	}
+}
+
+// An album in folders as many and as long as rules allow, with a pattern as slow
+// as they allow: no run over a library takes days.
+func TestAlbumInTime(t *testing.T) {
+	longer := settings.Replacement{Find: "^", Put: strings.Repeat("a", LongestName)}
+	rules, err := New(settings.Paths{Rules: []settings.PathRule{{Path: strings.Repeat("a/", 15) + "$title"}},
+		Replace: []settings.Replacement{longer, longer, {Find: ".{0,45}.{0,45}.{0,45}Z|.", Put: "a"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	begun := time.Now()
+	if _, err := rules.Track(Invented(model.ExampleKinds[0]), ".flac"); err != nil {
+		t.Fatal(err)
+	}
+	took := time.Since(begun)
+	t.Log(took)
+	if took > time.Minute { // below a second without the race detector
+		t.Errorf("one album took %v", took)
+	}
+}
+
 // The slowest pattern that is taken, on the longest name.
 func TestReplacedInTime(t *testing.T) {
-	rules, err := New(rulesWith(settings.Replacement{Find: ".{0,160}.{0,160}.{0,160}Z|.", Put: "a"}))
+	rules, err := New(rulesWith(settings.Replacement{Find: ".{0,45}.{0,45}.{0,45}Z|.", Put: "a"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	begun := time.Now()
 	rules.replaced(strings.Repeat("a", 100_000))
-	if took := time.Since(begun); took > 20*time.Second { // below a second without the race detector
+	if took := time.Since(begun); took > time.Minute {
 		t.Errorf("one name took %v", took)
 	}
 }

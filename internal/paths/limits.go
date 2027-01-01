@@ -18,10 +18,12 @@ const (
 	maxPath       = 4096   // bytes of a path, as Linux takes for a whole one
 	maxAllPaths   = 16_384 // bytes of all paths and conditions
 
+	maxUnique = 8 // lists of fields %aunique compares by, each a table of all albums
+
 	// A pattern may look at the whole name from each letter on, so its time
-	// grows with steps x length x length: these keep a name below a second.
-	maxWorking  = 512  // bytes of a name between two replacements
-	maxPatterns = 1000 // steps of all patterns together
+	// grows with steps x length x length: these keep an album to a second or two.
+	maxWorking  = 512 // bytes of a name before the replacements
+	maxPatterns = 300 // steps of all patterns together
 
 	maxReplace = 100  // replacements
 	maxFind    = 1000 // bytes of a pattern
@@ -34,13 +36,17 @@ func checkSize(rules []settings.PathRule) error {
 		return fmt.Errorf("%w: too many rules: more than %d", ErrRule, maxRules)
 	}
 
-	all := 0
+	all, unique := 0, map[string]bool{}
 	for i, r := range rules {
 		if len(r.Path) > maxPath || strings.Count(r.Path, levelSep) >= maxFolders {
 			return fmt.Errorf("%w %d: the path is too long: more than %d bytes or %d folders", ErrRule, i+1, maxPath, maxFolders)
 		}
 		if len(r.When) > maxConditions {
 			return fmt.Errorf("%w %d: too many conditions: more than %d", ErrRule, i+1, maxConditions)
+		}
+		for _, call := range strings.Split(r.Path, uniqueCall)[1:] {
+			keys, _, _ := strings.Cut(call, ",")
+			unique[keys] = true
 		}
 		all += len(r.Path)
 		for field, text := range r.When {
@@ -49,6 +55,9 @@ func checkSize(rules []settings.PathRule) error {
 	}
 	if all > maxAllPaths {
 		return fmt.Errorf("%w: the rules are too long: more than %d bytes", ErrRule, maxAllPaths)
+	}
+	if len(unique) > maxUnique {
+		return fmt.Errorf("%w: too many kinds of %%aunique: more than %d", ErrRule, maxUnique)
 	}
 	return nil
 }
@@ -77,7 +86,8 @@ func checkReplace(all []settings.Replacement) error {
 }
 
 // stepsOf is about how many steps a pattern has once its repetitions are
-// written out, as compiling does: "(ab){3}" -> 9.
+// written out, as compiling does: "(ab){3}" -> 12
+// with one for the bracket and one for the repetition.
 func stepsOf(re *syntax.Regexp) int {
 	steps := 1
 	if re.Op == syntax.OpLiteral {

@@ -292,12 +292,12 @@ func (r *Rules) clean(name, ext string) string {
 	return name + ext
 }
 
-// replaced runs the replacements. Each may make the name longer, so it is cut
-// to what none needs before the next one.
+// replaced runs the replacements. None makes a name longer than a file's may
+// be, or than it was.
 func (r *Rules) replaced(s string) string {
 	s = cut(s, maxWorking)
 	for _, each := range r.replace {
-		s = cut(each.find.ReplaceAllString(s, each.put), maxWorking)
+		s = cut(each.find.ReplaceAllString(s, each.put), max(len(s), LongestName))
 	}
 	return s
 }

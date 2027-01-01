@@ -15,6 +15,7 @@ const (
 	// accepted and stays empty.
 	noTag          = "releasegroupdisambig"
 	auniqueBracket = "[]"
+	uniqueCall     = "%aunique"
 	auniqueArgs    = 3 // keys, disambiguators, brackets
 	// idLength is how much of the release ID tells albums apart when no
 	// field does; beets takes its own row number there.
@@ -45,6 +46,9 @@ func (c *Catalogue) like(keys []string, have values, self string) []values {
 	spec := strings.Join(keys, " ")
 	groups, ok := c.groups[spec]
 	if !ok {
+		if len(c.groups) >= maxUnique {
+			clear(c.groups) // of rules tried before
+		}
 		groups = map[string][]string{}
 		for folder, v := range c.albums {
 			id := keyOf(keys, v)
