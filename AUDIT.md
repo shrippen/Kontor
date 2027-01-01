@@ -69,6 +69,8 @@ Behoben: #495
 - **Beleg:** gemeinsam `internal/web/static/live.js:11-20`; eigen `internal/web/static/pathbuilder.js:281`, `internal/web/static/pick.js:76`, `internal/web/static/held.js:34`; Text `internal/i18n/de.yaml:894-895`.
 
 ### 7. Die Plugin-Seite ist nur halb umgezogen.
+Behoben: #497
+
 - **Was ist:** Sie liegt jetzt unter den Einstellungen. An/aus, Reihenfolge, Anmeldung und Felder der Plugins laufen aber weiter über die Adressen und die Datei der Seite „Holen“. Für die Selbsterneuerung liefert sie eine stets leere Liste laufender Downloads, nur weil das gemeinsame Skript sie erwartet.
 - **Was es kostet:** Wer an der Plugin-Seite arbeitet, sucht in zwei Dateien und zwei Adressbereichen.
 - **Vorschlag:** Die Plugin-Knöpfe ganz zur Plugin-Seite ziehen; das Skript kommt ohne die Liste aus.

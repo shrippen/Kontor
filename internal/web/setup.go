@@ -2,7 +2,6 @@ package web
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -11,7 +10,6 @@ import (
 
 	"kontor/internal/i18n"
 	"kontor/internal/model"
-	"kontor/internal/services/auth"
 	"kontor/internal/services/setup"
 	"kontor/internal/settings"
 )
@@ -384,13 +382,11 @@ func (s *server) saveSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = s.Setup.Save(stamp, func() error { return s.Auth.Confirm(s.sender(r), r.PostForm.Get("passwort")) })
+	if status, word, ok := unconfirmed(err); ok {
+		s.showSave(w, r, status, word)
+		return
+	}
 	switch {
-	case errors.Is(err, auth.ErrWrong):
-		s.showSave(w, r, http.StatusUnauthorized, "signin.wrong")
-	case errors.Is(err, auth.ErrThrottled):
-		s.showSave(w, r, http.StatusTooManyRequests, "signin.throttled")
-	case errors.Is(err, auth.ErrNoPassword):
-		s.showSave(w, r, http.StatusUnauthorized, "signin.none")
 	case errors.Is(err, setup.ErrOutdated):
 		s.showSave(w, r, http.StatusConflict, "setup.save.stale")
 	case err != nil:
@@ -406,9 +402,7 @@ type setupAgain struct{ Boot string }
 // started tells which start of Kontor answers: the page that waits for the
 // next one asks.
 func (s *server) started(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	json.NewEncoder(w).Encode(map[string]string{"boot": s.boot})
+	apiAnswer(w, http.StatusOK, map[string]string{"boot": s.boot})
 }
 
 // SetupTabs is the list of the pages of the settings.

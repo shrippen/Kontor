@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -146,5 +147,44 @@ func TestPluginSourceSignIn(t *testing.T) {
 	}
 	if body := shows(t, server, "<b>other 2.0</b>"); strings.Contains(body, "nicht angemeldet") {
 		t.Error("not signed in after all")
+	}
+}
+
+// Each button of a plugin leads back to the page, which shows what it did.
+func TestPluginButtons(t *testing.T) {
+	server := supplied(t, "last")
+	shows(t, server, "<strong>fake</strong>")
+	const forget = "/einstellungen/plugins/plugin/fake/vergessen"
+	first := regexp.MustCompile(`<strong>(fake|last)</strong>`)
+	for _, c := range []struct {
+		path string
+		did  func(body string) bool
+	}{
+		{"plugin/fake/aus", func(body string) bool { return strings.Count(body, `data-state="off">aus</span>`) == 1 }},
+		{"plugin/fake/an", func(body string) bool { return !strings.Contains(body, `data-state="off">aus</span>`) }},
+		{"plugin/fake/runter", func(body string) bool { return first.FindStringSubmatch(body)[1] == "last" }},
+		{"plugin/fake/hoch", func(body string) bool { return first.FindStringSubmatch(body)[1] == "fake" }},
+		{"plugin/fake/speichern", func(body string) bool { return strings.Contains(body, forget) }},
+		{"plugin/fake/vergessen", func(body string) bool { return !strings.Contains(body, forget) }},
+		{"neu-laden", first.MatchString},
+	} {
+		code, body := send(t, server.URL, tokens[server], "/einstellungen/plugins/"+c.path, "", url.Values{"f.pass": {"x"}})
+		if code != http.StatusOK || !first.MatchString(body) || !c.did(body) {
+			t.Errorf("%s: %d, the page does not show it", c.path, code)
+		}
+	}
+}
+
+// Too many wrong passwords are "too many requests", not "not signed in".
+func TestPluginSourceThrottled(t *testing.T) {
+	server, forge := supplied(t), newForge(t)
+	form := sourceForm(forge, "passwort", "x")
+	var code int
+	var body string
+	for range 6 { // one more than a sender may get wrong
+		code, body = send(t, server.URL, tokens[server], "/einstellungen/plugins/quelle", "", form)
+	}
+	if code != http.StatusTooManyRequests || !strings.Contains(body, "Zu viele") {
+		t.Errorf("%d", code)
 	}
 }
