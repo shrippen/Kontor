@@ -31,6 +31,10 @@ type Judge struct {
 // UseJudge has replacements judged; without it none counts as proven.
 func (p *Planner) UseJudge(judge Judge) { p.judge = judge }
 
+// UseEars lets a replacement listen to the end of an MP3 of the old album that
+// does not say how long it is.
+func (p *Planner) UseEars(ears scan.Ears) { p.ears = ears }
+
 // UseSpectrum lets a replacement be checked for files made from lossy ones.
 func (p *Planner) UseSpectrum(spectrum Spectrum) { p.spectrum = spectrum }
 
@@ -49,6 +53,10 @@ func (p *Planner) doubtsOf(ctx context.Context, folder, old string, wishes []pla
 	for _, wish := range wishes {
 		track := wish.Track
 		track.Tags = plan.Merge(track.Tags, wish.Tags)
+		// As the old one is: a count beside a guess would not match.
+		if err := scan.Recount(p.folders, &track); err != nil {
+			return nil, err
+		}
 		next.Tracks = append(next.Tracks, track)
 	}
 	broken, err := p.damagedOf(ctx, folder, next.Tracks)
@@ -63,7 +71,8 @@ func (p *Planner) doubtsOf(ctx context.Context, folder, old string, wishes []pla
 }
 
 // oldOf is the album that would go: what cannot be read or is not whole has a
-// Problem, and a suspicion the owner hid is left out.
+// Problem, judged as the damage check does, and a suspicion the owner hid is
+// left out.
 func (p *Planner) oldOf(ctx context.Context, folder string) (model.AlbumCopy, error) {
 	found, err := scan.AsFound(p.folders, model.Place{Root: model.RootLibrary, Rel: folder})
 	if err != nil {
@@ -78,14 +87,23 @@ func (p *Planner) oldOf(ctx context.Context, folder string) (model.AlbumCopy, er
 			continue
 		}
 		// A file nobody can open is Unread beside its error.
-		what, _, err := scan.Check(p.folders, track.Place)
+		what, _, err := scan.CheckByEar(ctx, p.folders, track.Place, p.ears)
 		if what == model.Whole && err != nil {
 			return model.AlbumCopy{}, err
+		}
+		if errors.Is(err, scan.ErrUnheard) {
+			slog.Warn("listen to the end of a file", "file", track.Place, "err", err)
 		}
 		// A frayed one keeps its length, which pairs it.
 		frayed[i] = what == model.Frayed
 		if what != model.Whole && !frayed[i] {
 			found.Tracks[i].Problem = string(what)
+		}
+		if what == model.Unread {
+			continue
+		}
+		if err := scan.Recount(p.folders, &found.Tracks[i]); err != nil {
+			return model.AlbumCopy{}, err
 		}
 	}
 

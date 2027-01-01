@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"kontor/internal/drivers/ffmpeg"
+	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/services/library"
 	"kontor/internal/testkit"
@@ -21,7 +22,7 @@ func (d deaf) EndLevel(context.Context, string) (float64, error) { return -90, d
 func TestCheckSoundEnds(t *testing.T) {
 	for name, c := range map[string]struct {
 		end     testkit.Ending
-		ears    library.Ears
+		ears    scan.Ears
 		damaged int
 	}{
 		"faded":          {testkit.Faded, nil, 0},
@@ -52,4 +53,4 @@ func TestCheckSoundEnds(t *testing.T) {
 }
 
 // noEars marks the case with nobody to listen.
-type noEars struct{ library.Ears }
+type noEars struct{ scan.Ears }
