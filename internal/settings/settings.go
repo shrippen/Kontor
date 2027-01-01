@@ -272,6 +272,9 @@ func hasKey(text, key string) bool {
 }
 
 func strict(text string, into any) error {
+	if err := checkSpread([]byte(text)); err != nil {
+		return err
+	}
 	dec := yaml.NewDecoder(strings.NewReader(text))
 	dec.KnownFields(true)
 	return dec.Decode(into)
@@ -386,7 +389,14 @@ func defaults() Settings {
 
 func decodedFrom(file io.Reader) (Settings, error) {
 	set := defaults()
-	dec := yaml.NewDecoder(file)
+	text, err := io.ReadAll(file)
+	if err != nil {
+		return set, err
+	}
+	if err := checkSpread(text); err != nil {
+		return set, err
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(text))
 	dec.KnownFields(true)
 	if err := dec.Decode(&set); err != nil && !errors.Is(err, io.EOF) {
 		return set, err

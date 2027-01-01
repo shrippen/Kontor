@@ -69,6 +69,9 @@ func newRules(set settings.Paths, words vocabulary) (*Rules, error) {
 		return nil, fmt.Errorf("%w: max_name must be 1 to %d", ErrRule, maxMaxName)
 	}
 
+	if err := checkReplace(set.Replace); err != nil {
+		return nil, err
+	}
 	for _, r := range set.Replace {
 		find, err := regexp.Compile(r.Find)
 		if err != nil {
@@ -106,6 +109,9 @@ func checkOrder(rules []rule) error {
 }
 
 func compile(set settings.PathRule, words vocabulary) (rule, error) {
+	if len(set.Path) > maxPath {
+		return rule{}, fmt.Errorf("the path is too long: more than %d bytes", maxPath)
+	}
 	out := rule{when: map[string]string{}}
 	for name, text := range set.When {
 		if _, ok := words.fields[name]; !ok {
@@ -289,9 +295,12 @@ func (r *Rules) clean(name, ext string) string {
 	return name + ext
 }
 
+// replaced runs the replacements. Each may make the name longer, so it is cut
+// to what none needs before the next one.
 func (r *Rules) replaced(s string) string {
+	s = cut(s, maxWorking)
 	for _, each := range r.replace {
-		s = each.find.ReplaceAllString(s, each.put)
+		s = cut(each.find.ReplaceAllString(s, each.put), maxWorking)
 	}
 	return s
 }
@@ -300,6 +309,9 @@ func (r *Rules) replaced(s string) string {
 func cut(s string, n int) string {
 	if n <= 0 {
 		return ""
+	}
+	if len(s) <= n {
+		return s
 	}
 	for n > 0 && !utf8.RuneStart(s[n]) {
 		n--

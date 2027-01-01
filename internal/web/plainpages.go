@@ -154,6 +154,8 @@ var pageWordings = []wording{
 	says("problem.rule.nameless", `(?:a folder without a name|an album needs a folder|a folder or file without a name)`),
 	says("problem.rule.last", `the last rule, and only the last`),
 	says("problem.rule.merge", `path rule: "<<" is not taken apart`),
+	says("problem.rule.big", `path rule.*: (?:replace is too long|an entry is too long|the patterns are too large)`),
+	says("problem.rule.big", `the path is too long: more than \d+ bytes`),
 	says("problem.rule.none", `paths\.rules is empty`),
 	says("problem.genres", `genre rules`),
 	says("problem.tagrules", `tag rules`),
