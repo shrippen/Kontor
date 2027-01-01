@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -151,22 +152,26 @@ func TestPluginSourceSignIn(t *testing.T) {
 
 // Each button of a plugin leads back to the page, which shows what it did.
 func TestPluginButtons(t *testing.T) {
-	server := supplied(t)
+	server := supplied(t, "last")
 	shows(t, server, "<strong>fake</strong>")
-	token := tokens[server]
-	const on, off = `data-state="ok">an</span>`, `data-state="off">aus</span>`
-	for _, c := range []struct{ path, want string }{
-		{"/einstellungen/plugins/plugin/fake/aus", off},
-		{"/einstellungen/plugins/plugin/fake/an", on},
-		{"/einstellungen/plugins/plugin/fake/hoch", on},
-		{"/einstellungen/plugins/plugin/fake/runter", on},
-		{"/einstellungen/plugins/plugin/fake/vergessen", on},
-		{"/einstellungen/plugins/neu-laden", "<strong>fake</strong>"},
+	const forget = "/einstellungen/plugins/plugin/fake/vergessen"
+	first := regexp.MustCompile(`<strong>(fake|last)</strong>`)
+	for _, c := range []struct {
+		path string
+		did  func(body string) bool
+	}{
+		{"plugin/fake/aus", func(body string) bool { return strings.Count(body, `data-state="off">aus</span>`) == 1 }},
+		{"plugin/fake/an", func(body string) bool { return !strings.Contains(body, `data-state="off">aus</span>`) }},
+		{"plugin/fake/runter", func(body string) bool { return first.FindStringSubmatch(body)[1] == "last" }},
+		{"plugin/fake/hoch", func(body string) bool { return first.FindStringSubmatch(body)[1] == "fake" }},
+		{"plugin/fake/speichern", func(body string) bool { return strings.Contains(body, forget) }},
+		{"plugin/fake/vergessen", func(body string) bool { return !strings.Contains(body, forget) }},
+		{"neu-laden", first.MatchString},
 	} {
-		if code, body := send(t, server.URL, token, c.path, "", nil); code != http.StatusOK || !strings.Contains(body, c.want) {
-			t.Errorf("%s: %d, lacks %q", c.path, code, c.want)
+		code, body := send(t, server.URL, tokens[server], "/einstellungen/plugins/"+c.path, "", url.Values{"f.pass": {"x"}})
+		if code != http.StatusOK || !first.MatchString(body) || !c.did(body) {
+			t.Errorf("%s: %d, the page does not show it", c.path, code)
 		}
-		shows(t, server, c.want)
 	}
 }
 

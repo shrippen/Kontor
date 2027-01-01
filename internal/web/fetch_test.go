@@ -71,20 +71,26 @@ func send(t *testing.T, server, token, path, origin string, form url.Values) (in
 	return res.StatusCode, string(body)
 }
 
-// supplied serves the pages with a read-only fetch service, the plugin
-// describer and a paused download that holds files.
-func supplied(t *testing.T) *httptest.Server {
+func putPlugin(t *testing.T, dir string) {
 	t.Helper()
-	d := testkit.Database(t)
-	dir := t.TempDir()
-	plugin := filepath.Join(dir, "fake")
-	if err := os.MkdirAll(plugin, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	for name, text := range map[string]string{"plugin.yaml": "command: [/bin/sh, run.sh]\n", "run.sh": describer} {
-		if err := os.WriteFile(filepath.Join(plugin, name), []byte(text), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// supplied serves the pages with a read-only fetch service, the plugin
+// describer and a paused download that holds files.
+func supplied(t *testing.T, more ...string) *httptest.Server {
+	t.Helper()
+	d := testkit.Database(t)
+	dir := t.TempDir()
+	for _, name := range append(more, "fake") {
+		putPlugin(t, filepath.Join(dir, name))
 	}
 
 	downloads := repos.NewDownloads(d)
