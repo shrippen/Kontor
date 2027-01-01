@@ -159,6 +159,35 @@ legend.h-label{width:100%;margin-bottom:.7rem}
 @media(min-width:641px){.revised td:last-child{width:1%}.revised .btn-row{flex-wrap:nowrap}}
 /* A size stays on one line beside a long name of an original. */
 .originals td.num{white-space:nowrap}
+/* The builder of the path rules: rules beside the preview, below it on narrow
+   screens. */
+.pb-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1.8rem;align-items:start}
+/* Below the header, which sticks too. */
+.pb-preview{position:sticky;top:5rem;max-height:calc(100dvh - 6rem);overflow-y:auto;min-width:0}
+.pb[data-locked]:not([aria-busy])>.pb-grid{opacity:.4}
+.pb>[data-lost-said]{position:sticky;top:5rem;z-index:5}
+@media(max-width:940px){.pb-grid{grid-template-columns:minmax(0,1fr)}.pb-preview{position:static;max-height:none}}
+.pb-rule{border-top:2px solid var(--bg2);padding-top:.9rem}
+.pb-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem}
+.pb-head>.h-label{margin:0;border:0}
+.pb-when p{margin:0}
+.pb-cond{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:.5rem;align-items:center}
+.pb-level{display:flex;flex-direction:column;gap:.4rem;min-width:0}
+.pb-level>.field-label{margin:0}
+.pb-fields{display:flex;flex-wrap:wrap;gap:.8rem;align-items:flex-end}
+.pb-settings,.pb-adder{display:flex;flex-direction:column;gap:.6rem;padding:.6rem;background:var(--bg1)}
+.pb-settings[hidden],.pb-adder[hidden]{display:none}
+.pb-add>.select{width:auto}
+.pb-flaw:empty{display:none}
+.pb-path{font-family:var(--font-mono)}
+.pb-textmode[hidden],.pb-blocks[hidden]{display:none}
+.pb-combo{align-self:stretch}
+.pb-kind{margin-left:.5rem;color:var(--fg3);font-size:.75rem}
+@media(max-width:640px){
+  .pb .btn,.pb .select,.pb .input,.pb .switch,.pb .check,.pb [role=option]{min-height:var(--h-l)}
+  .pb .btn{min-width:var(--h-l)}
+  .pb-cond{grid-template-columns:minmax(0,1fr) auto}
+}
 .rules-text{height:auto;font-family:var(--font-mono);font-size:.85rem;line-height:1.5;white-space:pre;overflow-x:auto}
 #ergebnis{scroll-margin-top:5rem}
 .arrival-text{height:auto;line-height:1.5}

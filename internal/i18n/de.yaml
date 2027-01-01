@@ -890,7 +890,108 @@ rules.always: ohne Bedingung
 rules.shadowed: "Regel %d (%s) greift nie: Regel %d kommt zuerst und nimmt alles, was hier passt."
 rules.idle: "Regel %d (%s) greift bei keinem deiner %s Alben (am ersten Titel gemessen)."
 rules.idle.last: "Regel %d (ohne Bedingung) greift bei keinem deiner %s Alben (am ersten Titel gemessen)."
-rules.edit: Regeln ansehen und ändern
+rules.edit: Abschnitt als Text
+builder.away: "Der Baukasten erreicht Kontor nicht. Im Text geht es weiter."
+builder.lost: "Der Baukasten erreicht Kontor nicht. Deine letzte Änderung steht noch nicht im Text. Wenn du im Text weiterschreibst, verfällt sie."
+builder.again: Noch einmal
+builder.unread: "So ist der Text keine Liste von Regeln; der Baukasten wartet."
+builder.preview: Vorschau
+builder.preview.none: "Keine Vorschau, solange eine Regel nicht geht."
+builder.rule: "Regel %d"
+builder.rule.by: "Regel %d"
+builder.rule.add: "+ Regel"
+builder.rule.up: Regel nach oben
+builder.rule.down: Regel nach unten
+builder.rule.remove: Regel entfernen
+builder.when: Gilt für
+builder.when.rest: "Gilt für alle anderen Alben"
+builder.when.field: Feld
+builder.when.has: enthält
+builder.when.value: Text
+builder.when.add: "+ Bedingung"
+builder.when.remove: Bedingung entfernen
+builder.astext: Als Text bearbeiten
+builder.path: Pfad der Regel
+builder.suggest: Vorschläge
+builder.folder: "Ordner %d"
+builder.file: Datei
+builder.line.add: "+ Ordner"
+builder.line.remove: Ordner entfernen
+builder.add: Baustein einfügen
+builder.more: mehr …
+builder.text: Text
+builder.raw: Ausdruck
+builder.unique: Zusatz nur bei gleichem Namen
+builder.unique.about: "Nur wenn zwei Alben sonst gleich hießen, kommt ein Zusatz dazu. Leer: Vorgabe."
+builder.unique.keys: "Gleich heißen (Felder)"
+builder.unique.by: "Unterscheiden durch"
+builder.unique.brackets: Klammern
+builder.unique.none: keine Klammern
+builder.known: nur wenn bekannt
+builder.known.only: nur wenn bekannt
+builder.always: "Die Bedingung „%s“ ist fester Text und gilt immer."
+builder.before: Davor
+builder.after: Danach
+builder.case: Schreibweise
+builder.case.none: wie im Tag
+builder.case.title: Wortanfänge groß
+builder.case.upper: GROSS
+builder.case.lower: klein
+builder.case.left: nur die ersten Zeichen
+builder.count: Anzahl
+builder.left: nach links
+builder.right: nach rechts
+builder.up: Zeile höher
+builder.down: Zeile tiefer
+builder.remove: entfernen
+rules.kind.book: Hörbuch
+rules.kind.series: Band einer Reihe
+path.field.albumartist: "Albumkünstler"
+path.field.artist: "Künstler"
+path.field.album: "Album"
+path.field.year: "Jahr"
+path.field.disc: "Disc"
+path.field.track: "Nummer"
+path.field.title: "Titel"
+path.field.albumdisambig: "Albumzusatz"
+path.field.albumtype: "Albumart"
+path.field.albumtypes: "Albumarten"
+path.field.catalognum: "Katalognummer"
+path.field.comp: "Sampler (1)"
+path.field.composer: "Komponist"
+path.field.country: "Land"
+path.field.disctitle: "Disc-Titel"
+path.field.disctotal: "Anzahl Discs"
+path.field.genre: "Genre"
+path.field.label: "Label"
+path.field.mb_albumid: "MusicBrainz-Nummer"
+path.field.media: "Medium"
+path.field.original_year: "Erstes Jahr"
+path.field.tracktotal: "Anzahl Titel"
+path.field.asin: "ASIN"
+path.field.author: "Autor"
+path.field.haspart: "Hat Bandnummer (1)"
+path.field.inseries: "In einer Reihe (1)"
+path.field.language: "Sprache"
+path.field.narrator: "Sprecher"
+path.field.part: "Band"
+path.field.publisher: "Verlag"
+path.field.series: "Reihe"
+path.field.subtitle: "Untertitel"
+path.fn.if: "wenn …, dann"
+path.fn.if.example: "%if{$year,($year)}"
+path.fn.title: "Wortanfänge groß"
+path.fn.title.example: "%title{$album}"
+path.fn.upper: "alles groß"
+path.fn.upper.example: "%upper{$album}"
+path.fn.lower: "alles klein"
+path.fn.lower.example: "%lower{$album}"
+path.fn.left: "erste Zeichen"
+path.fn.left.example: "%left{$albumartist,1}"
+path.fn.right: "letzte Zeichen"
+path.fn.right.example: "%right{$year,2}"
+path.fn.aunique: "Zusatz bei gleichem Namen"
+path.fn.aunique.example: "%aunique{albumartist album,year}"
 rules.move: Alt → neu
 rules.try: Ausprobieren
 rules.reset: Regeln aus kontor.yaml zeigen
@@ -2527,6 +2628,7 @@ problem.busy: "Ein anderer Lauf von Kontor schreibt gerade. Versuch es später n
 problem.folder: "Ein Musikordner fehlt. Ist die Platte eingehängt?"
 problem.ending: "Die Endung einer Datei passt nicht zum Inhalt. Korrigier sie zuerst unter Wartung."
 problem.notags: "In den Tags fehlt etwas, das deine Ordnerregeln für den Pfad brauchen."
+problem.rule.merge: "Der Baukasten kann Regeln mit „<<“ nicht ändern: Ändere den Abschnitt als Text."
 problem.rule: "Die Ordnerregeln ergeben keinen gültigen Pfad. Prüf sie in kontor.yaml."
 problem.twofiles: "Zwei Dateien bekämen denselben Namen: „%s“. Prüf die Tags der Titel."
 problem.same: "Die Tags sind schon so."
@@ -2618,6 +2720,7 @@ activity.job.looks: "Bilder suchen"
 activity.job.compare: "Mit MusicBrainz vergleichen"
 activity.job.wanted: "Änderung vorbereiten"
 activity.job.example: "Beispiel zu den Regeln rechnen"
+activity.job.sample: "Beispielalben für die Regeln suchen"
 activity.job.loudness: "Lautheit messen"
 activity.job.many.plan: "Durchgang vorbereiten"
 activity.job.many.run: "Durchgang"

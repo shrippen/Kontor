@@ -15,6 +15,7 @@ const (
 	// accepted and stays empty.
 	noTag          = "releasegroupdisambig"
 	auniqueBracket = "[]"
+	auniqueArgs    = 3 // keys, disambiguators, brackets
 	// idLength is how much of the release ID tells albums apart when no
 	// field does; beets takes its own row number there.
 	idLength = 8
