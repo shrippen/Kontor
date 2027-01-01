@@ -45,3 +45,25 @@ func TestSaveWithoutWayBack(t *testing.T) {
 		t.Error("left", strings.Join(left, " "), err)
 	}
 }
+
+// A list filled and emptied again is no change.
+func TestStageEmptyList(t *testing.T) {
+	b := newBench(t, plain)
+	b.must(b.stage("trusted_proxies", "172.18.0.2"))
+	b.must(b.stage("trusted_proxies", ""))
+	if b.Count() != 0 {
+		t.Error("counts", b.Count(), "shows", b.planned().Changes)
+	}
+}
+
+// A key that cannot be read any more can be removed.
+func TestRemoveLostKey(t *testing.T) {
+	b := newBench(t, plain)
+	b.store["KEY_A"] = []byte("sealed with another secret")
+	b.Keys = NewRing(names, func(string) string { return "" }, secret, b.store)
+	b.must(b.StageKey("KEY_A", ""))
+	b.must(b.save())
+	if _, there := b.store["KEY_A"]; there {
+		t.Error("it is still there")
+	}
+}

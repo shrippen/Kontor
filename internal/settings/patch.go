@@ -196,7 +196,20 @@ func holder(path []string) *yaml.Node {
 	return &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 }
 
+// keepComments gives a new value the comments of the old one; the entries of a
+// list bring theirs along, and it is written as it was.
 func keepComments(old, value *yaml.Node) *yaml.Node {
 	value.HeadComment, value.LineComment, value.FootComment = old.HeadComment, old.LineComment, old.FootComment
+	if old.Kind != yaml.SequenceNode || value.Kind != yaml.SequenceNode || len(value.Content) == 0 {
+		return value
+	}
+	value.Style = old.Style
+	for _, entry := range value.Content {
+		for _, was := range old.Content {
+			if was.Value == entry.Value {
+				entry.HeadComment, entry.LineComment, entry.FootComment = was.HeadComment, was.LineComment, was.FootComment
+			}
+		}
+	}
 	return value
 }

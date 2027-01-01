@@ -74,7 +74,7 @@ func (b *bench) stage(pairs ...string) error {
 	for i := 0; i+1 < len(pairs); i += 2 {
 		values[pairs[i]] = pairs[i+1]
 	}
-	return b.Stage(settings.Fields(), values)
+	return b.Stage(settings.Fields(), values, nil)
 }
 
 func (b *bench) must(err error) {
@@ -214,14 +214,14 @@ func TestLibraries(t *testing.T) {
 	}
 	b.must(b.save())
 
-	b.must(b.Stage(settings.BookFields(0), map[string]string{"libraries.0.audible": "us"}))
+	b.must(b.Stage(settings.BookFields(0), map[string]string{"libraries.0.audible": "us"}, nil))
 	if plan := b.planned(); len(plan.Changes) != 1 || plan.Changes[0].Path != "libraries.0.audible" || plan.Guarded() {
 		t.Errorf("%+v", plan)
 	}
-	if err := b.RemoveLibrary(1); !errors.Is(err, ErrNoLibrary) {
+	if err := b.RemoveLibrary(1, ""); !errors.Is(err, ErrNoLibrary) {
 		t.Error(err)
 	}
-	b.must(b.RemoveLibrary(0))
+	b.must(b.RemoveLibrary(0, "Hörbücher"))
 	b.must(b.save())
 	if set, err := b.Settings(); err != nil || len(set.Libraries) != 0 {
 		t.Error(set.Libraries, err)

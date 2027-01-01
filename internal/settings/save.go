@@ -117,7 +117,8 @@ func cut(file, key string) (before, section, after string) {
 	end := start
 	for i := start; i < len(lines); i++ {
 		text := strings.TrimRight(lines[i], "\r\n")
-		inside := i == start || strings.HasPrefix(text, " ")
+		// A list may begin below its key without being moved in.
+		inside := i == start || strings.HasPrefix(text, " ") || strings.HasPrefix(text, "- ")
 		if !inside && text != "" && text[0] != '#' {
 			break
 		}

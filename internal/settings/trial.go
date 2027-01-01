@@ -1,10 +1,13 @@
 package settings
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -15,7 +18,11 @@ import (
 //	TryOut ─► save ─► restart ─► Starting ─┬─ runs ──► Settle
 //	                                      └─ fails ─► TakeBack ─► restart
 //
-// A start that ended without either, as after a crash, counts as failed.
+// A start that ended without either, as after a crash, counts as failed, unless
+// kontor.yaml was changed since: then that is tried.
+
+// refusedExt is between the name of kontor.yaml and the time it was taken back.
+const refusedExt = ".refused."
 
 // trialName is the file beside kontor.yaml that tells of it.
 const trialName = "kontor-trial.yaml"
@@ -24,9 +31,9 @@ const trialName = "kontor-trial.yaml"
 var errNotStarted = errors.New("the start with them ended without a word")
 
 type trial struct {
-	Before string `yaml:"before"` // the version to go back to
-	Tried  bool   `yaml:"tried,omitempty"`
-	Why    string `yaml:"why,omitempty"` // they were taken back
+	Before string `yaml:"before"`          // the version to go back to
+	Tried  string `yaml:"tried,omitempty"` // the checksum of what Kontor started with
+	Why    string `yaml:"why,omitempty"`   // they were taken back
 }
 
 // TryOut notes that kontor.yaml is new, and where the version before is. Saved
@@ -36,7 +43,7 @@ func TryOut(configDir, before string) error {
 	if err != nil {
 		return err
 	}
-	if on.Before != "" && !on.Tried && on.Why == "" {
+	if on.Before != "" && on.Tried == "" && on.Why == "" {
 		return nil
 	}
 	return writeTrial(configDir, trial{Before: before})
@@ -49,10 +56,16 @@ func Starting(configDir string) (bool, error) {
 	if err != nil || on.Before == "" || on.Why != "" {
 		return false, err
 	}
-	if on.Tried {
+	data, err := os.ReadFile(filepath.Join(configDir, FileName))
+	if err != nil {
+		return false, err
+	}
+	sum := sha256.Sum256(data)
+	trying := hex.EncodeToString(sum[:])
+	if on.Tried == trying {
 		return false, TakeBack(configDir, errNotStarted)
 	}
-	on.Tried = true
+	on.Tried = trying
 	return true, writeTrial(configDir, on)
 }
 
@@ -65,6 +78,7 @@ func Settle(configDir string) error {
 }
 
 // TakeBack puts the version before in the place of kontor.yaml and keeps why.
+// What it takes back stays beside it.
 func TakeBack(configDir string, why error) error {
 	on, err := readTrial(configDir)
 	if err != nil {
@@ -83,6 +97,13 @@ func TakeBack(configDir string, why error) error {
 		return err
 	}
 
+	refused, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if err := write(path+refusedExt+time.Now().Format(backupTime), refused, info.Mode()); err != nil {
+		return err
+	}
 	if err := swapIn(path, data, info.Mode(), nil); err != nil {
 		return err
 	}
@@ -93,7 +114,7 @@ func TakeBack(configDir string, why error) error {
 // TakeBackTried is TakeBack if the settings are still on trial; false if not.
 func TakeBackTried(configDir string, why error) (bool, error) {
 	on, err := readTrial(configDir)
-	if err != nil || !on.Tried || on.Why != "" {
+	if err != nil || on.Tried == "" || on.Why != "" {
 		return false, err
 	}
 	return true, TakeBack(configDir, why)

@@ -187,7 +187,7 @@
 {{define "setup-close"}}</div></div>{{end}}
 
 {{/* setup-field is one setting: (language, field). */}}
-{{define "setup-field"}}{{$l := index . 0}}{{with index . 1}}{{$hint := print .Label ".hint"}}
+{{define "setup-field"}}{{$l := index . 0}}{{with index . 1}}{{$hint := print .Label ".hint"}}<input type="hidden" name="{{.ShownName}}" value="{{.Shown}}">
 {{if eq .Kind "switch"}}<div class="setting{{if .Changed}} is-modified{{end}}"><b id="l-{{.Path}}">{{t $l .Label}}</b><span id="h-{{.Path}}">{{t $l $hint}}</span><span class="ctl"><input type="hidden" name="{{.Name}}" value="false"><label class="check"><input type="checkbox" name="{{.Name}}" value="true"{{if .On}} checked{{end}} aria-labelledby="l-{{.Path}}" aria-describedby="h-{{.Path}}"><span class="check-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></span></label></span></div>
 {{else}}<div class="field"><label for="f-{{.Path}}">{{t $l .Label}}{{if .Changed}} <span class="pill" data-state="run">{{t $l "setup.changed"}}</span>{{end}}</label>
 {{if eq .Kind "choice"}}{{$f := .}}<select class="select" id="f-{{.Path}}" name="{{.Name}}" autocomplete="off" aria-describedby="h-{{.Path}}">{{range .Choices}}<option value="{{.}}"{{if eq . $f.Value}} selected{{end}}>{{setupChoice $l $f.Label .}}</option>{{end}}</select>
