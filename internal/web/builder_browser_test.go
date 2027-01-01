@@ -191,6 +191,9 @@ func TestBuilderLateAnswerInBrowser(t *testing.T) {
 	site.fail.Store(false)
 	b.eval(onceMore)
 	b.wait(builderText + `.includes("$albumartist/$album$disc/$title")`)
+	if got := b.eval(`document.activeElement.dataset.key`); got != "plus-2-1" {
+		t.Errorf("once more leaves the focus at %v", got)
+	}
 
 	// A second "remove rule" before the answer removes no further one.
 	site.slow.Store(true)
@@ -468,6 +471,16 @@ func TestBuilderPlacesInBrowser(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Without its condition a field stands beside its texts: it stays open.
+func TestBuilderUncheckInBrowser(t *testing.T) {
+	demand(t)
+	b := newBuilderSite(t).open(t, "rules:\n  - path: '$albumartist/%if{$year,[$year] }$album/$title'\n")
+	b.click("b-0-1-0")
+	b.click("a-0-1-0-cond")
+	b.wait(builderText + `.includes("/[$year] $album")`)
+	b.wait(keyed("b-0-1-1") + `.getAttribute("aria-expanded") === "true" && ` + keyed("b-0-1-1") + `.textContent.includes("Jahr")`)
 }
 
 // A fault of a line goes with what made it.

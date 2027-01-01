@@ -258,6 +258,9 @@ func TestPlaceOf(t *testing.T) {
 		"text after text": {[]model.PathBlock{field, text("a"), text("b")}, 2, 1},
 		"past the texts":  {[]model.PathBlock{text("a"), raw(""), text("b"), field}, 3, 1},
 		"unreadable line": {[]model.PathBlock{field, raw("%if{")}, 1, 0},
+		"its own field":   {[]model.PathBlock{field, {Kind: model.BlockField, Field: "year", Before: "[", After: "] "}}, 1, 2},
+		"joined to text":  {[]model.PathBlock{text("a"), {Kind: model.BlockField, Field: "year", Before: "["}}, 1, 1},
+		"half typed":      {[]model.PathBlock{text("x"), {Kind: model.BlockField, Field: "genre"}, raw("$"), {Kind: model.BlockField, Field: "disc"}}, 3, -1},
 		"not there":       {[]model.PathBlock{field}, 1, -1},
 	} {
 		if got := PlaceOf(c.line, c.at, model.MusicWords); got != c.want {

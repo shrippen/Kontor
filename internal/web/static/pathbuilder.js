@@ -23,7 +23,7 @@
 // adding ("rule-line-block" and "rule-line" shown), asText (rules), locked,
 // dirty (a change is not in the textarea), failed (no answer came), refused (the
 // server could not make the change), behind (not every control shows what was
-// typed) and holding (the form).
+// typed), focus (for "once more") and holding (the form).
 
 // ---- the rules: what controls change in them
 (function () {
@@ -75,7 +75,7 @@
   function change(builder, el) {
     const { r, n, b, c } = where(el);
     const rule = builder.rules[r];
-    if (["text", "before", "after", "raw"].includes(el.dataset.set)) undivided(el);
+    if (["text", "before", "after", "raw"].includes(el.dataset.set) || el.dataset.arg !== undefined) undivided(el);
     if (el.matches("[data-typed]")) {
       typed.set(el, el.value);
       builder.behind = true;
@@ -232,7 +232,7 @@
 
   // retyped has the text count: a change still waiting is given up.
   function retyped(builder) {
-    Object.assign(builder, { rules: null, open: "", adding: "", locked: true, dirty: false });
+    Object.assign(builder, { rules: null, open: "", adding: "", locked: true, dirty: false, focus: undefined });
     tell(builder);
   }
 
@@ -337,8 +337,7 @@
 
   // act sends a change that is more than typing.
   function act(builder, focus) {
-    builder.locked = true;
-    builder.dirty = builder.rules !== null;
+    Object.assign(builder, { locked: true, dirty: builder.rules !== null, focus });
     return ask(builder, false, focus);
   }
 
@@ -647,7 +646,7 @@
   const path = window.kontorPath;
 
   function clicked(builder, event) {
-    if (event.target.closest("[data-again]")) return path.ask(builder, false);
+    if (event.target.closest("[data-again]")) return path.ask(builder, false, builder.focus ?? (builder.open && "b-" + builder.open));
     const option = event.target.closest('[role="option"]');
     if (option) return path.pick(builder, option.closest(".combo-search").querySelector("input"), option);
     const button = event.target.closest("[data-act]");
@@ -730,7 +729,7 @@
   const root = document.querySelector("[data-path-builder]");
   const source = root?.closest("form")?.elements[root.dataset.source];
   if (!source) return;
-  const builder = { root, source, words: root.dataset.words, rules: null, open: "", adding: "", asText: new Set(), locked: true, dirty: false, failed: false, refused: false, behind: false, holding: false };
+  const builder = { root, source, words: root.dataset.words, rules: null, open: "", adding: "", asText: new Set(), locked: true, dirty: false, failed: false, refused: false, behind: false, focus: undefined, holding: false };
   wire(builder);
   window.pageSignal?.addEventListener("abort", path.stop);
   path.ask(builder, false);

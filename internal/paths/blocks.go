@@ -227,7 +227,8 @@ func JoinBlocks(lines [][]model.PathBlock, of model.PathWords) string {
 
 // PlaceOf tells where the block at i of a line is once the line was written and
 // read again, as an empty block goes, texts side by side become one and a raw
-// block may become several; -1 if it is gone.
+// block may become several; -1 if it is gone. A field that falls apart from its
+// texts is where the field is.
 func PlaceOf(line []model.PathBlock, i int, of model.PathWords) int {
 	if i < 0 || i >= len(line) {
 		return -1
@@ -239,11 +240,19 @@ func PlaceOf(line []model.PathBlock, i int, of model.PathWords) int {
 	if len(own) == 0 {
 		return -1
 	}
-	at := len(before)
-	if at > 0 && own[0].Kind == model.BlockText && before[at-1].Kind == model.BlockText {
+	alike := func(b model.PathBlock) bool { return b.Kind == line[i].Kind && b.Field == line[i].Field }
+	at := len(before) + max(0, slices.IndexFunc(own, alike))
+	if last := len(before) - 1; last >= 0 && own[0].Kind == model.BlockText && before[last].Kind == model.BlockText {
 		at--
 	}
-	return min(at, len(read(line))-1)
+
+	all := read(line)
+	at = min(at, len(all)-1)
+	if line[i].Kind != model.BlockField || alike(all[at]) {
+		return at
+	}
+	// Half of an expression reads on into its neighbours, this one maybe too.
+	return slices.IndexFunc(all, alike)
 }
 
 // source is the text of a block.
