@@ -12,6 +12,7 @@
 <section{{if .Done}} id="ergebnis"{{end}} class="stack">
   {{if .Done}}<h2 class="h-label">{{t $l "rules.result"}}</h2>{{end}}
   {{if and .Edited (not .Wrong)}}<p class="callout callout-warn">{{t $l "rules.edited"}}</p>{{end}}
+  {{if .Broken}}<p class="callout callout-warn" role="alert">{{t $l "rules.broken"}}</p>{{end}}
   {{if and .Done .Stamp}}<textarea form="rules-form" name="probiert" hidden>
 {{.Text}}</textarea>
   <div class="btn-row"><button class="btn btn-accent" form="rules-form" formaction="/einstellungen/kuenstlernamen-speichern#ergebnis">{{t $l "rules.save"}}</button></div>

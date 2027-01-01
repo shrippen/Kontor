@@ -58,6 +58,7 @@ Text ihres Releases auf Gitea und GitHub.
 - What you ask for in the inbox is no longer dropped if the inbox is not mounted when its turn comes: it runs once the inbox is back.
 - If the disk of the inbox goes while Kontor works on it, no album gets the blame for it.
 - `kontor preview` works with `read_only: true` on a new install, where there is no trash yet.
+- Rules pages: if `kontor.yaml` cannot be read, saving names the file instead of the rules you typed, and keeps these.
 - The inbox says when storing from `auto` did not work and Kontor tries it again.
 - The API names when a failed preview is tried again (`next_preview`).
 - The preview of an album says when its genres are missing as Last.fm did not answer, and why.
@@ -131,6 +132,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Ein Auftrag im Eingang geht nicht mehr verloren, wenn der Eingang nicht eingehängt ist, sobald er an die Reihe kommt: Er läuft, wenn der Eingang wieder da ist.
 - Verschwindet die Platte des Eingangs, während Kontor darin arbeitet, bekommt kein Album mehr die Schuld dafür.
 - `kontor preview` geht mit `read_only: true` auch bei einer neuen Installation, in der es noch keinen Papierkorb gibt.
+- Regelseiten: Lässt sich `kontor.yaml` nicht lesen, nennt das Speichern die Datei statt der getippten Regeln als Ursache und behält diese.
 - Der Eingang sagt, wenn das Einlagern aus `auto` nicht geklappt hat und Kontor es wieder versucht.
 - Die API nennt, wann eine gescheiterte Vorschau wieder versucht wird (`next_preview`).
 - Die Vorschau eines Albums sagt, wenn Genres fehlen, weil Last.fm nicht geantwortet hat, und warum.

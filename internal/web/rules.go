@@ -7,6 +7,7 @@ import (
 
 	"kontor/internal/services/library"
 	"kontor/internal/services/setup"
+	"kontor/internal/settings"
 )
 
 // The page that tries path rules on the library (S-02) and writes them into
@@ -28,6 +29,7 @@ type rulesData struct {
 	Waits    bool   // kontor.yaml has other rules than those in use
 	Unread   bool   // the rules in kontor.yaml could not be read
 	Stale    bool   // kontor.yaml was changed since; nothing was saved
+	Broken   bool   // kontor.yaml does not work by itself; nothing was saved
 	Dropped  bool   // the draft no longer fitted kontor.yaml; nothing was saved
 	Wrong    string // why the rules do not work, or ""
 	Done     bool
@@ -45,9 +47,10 @@ func (d rulesData) FitsNow() int { return d.Albums - d.OffNow }
 // Open tells whether the text of the rules shows at once: the owner works on it.
 func (d rulesData) Open() bool { return d.Done || d.Stale || d.Dropped || d.Wrong != "" }
 
-// status is that of the page: nothing was saved as the draft is gone.
+// status is that of the page: nothing was saved as the draft is gone or
+// kontor.yaml is broken.
 func (d rulesData) status() int {
-	if d.Dropped && d.Tried != "" {
+	if d.Broken || d.Dropped && d.Tried != "" {
 		return http.StatusConflict
 	}
 	return http.StatusOK
@@ -128,8 +131,10 @@ func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave
 	// A kontor.yaml that is broken is no reason to stop: these rules may mend it.
 	err := page.save(data.Text, data.Stamp)
 	switch {
-	case errors.Is(err, setup.ErrRefused) && errors.Is(broken, setup.ErrBroken):
-		s.fail(w, r, broken)
+	case errors.Is(broken, setup.ErrBroken) && (errors.Is(err, setup.ErrRefused) || errors.Is(err, settings.ErrSection)):
+		// These rules work, or they had failed before the file was read.
+		data.Broken = true
+		page.tried(data)
 		return
 	case errors.Is(err, library.ErrRules):
 		data.Wrong = whyWrong(err)

@@ -998,6 +998,7 @@ rules.move: Old → new
 rules.try: Try
 rules.reset: Show the rules of kontor.yaml
 rules.wrong: "These rules do not work:"
+rules.broken: "Not saved: kontor.yaml does not work as it stands. Put the file right, then save again."
 rules.result: Result
 rules.now: "Today's rules: %s of %s albums are in place."
 rules.then: "These rules: %s of %s albums would be in place."
