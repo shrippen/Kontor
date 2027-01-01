@@ -247,6 +247,7 @@ func TestPlaceOf(t *testing.T) {
 	text := func(s string) model.PathBlock { return model.PathBlock{Kind: model.BlockText, Text: s} }
 	raw := func(s string) model.PathBlock { return model.PathBlock{Kind: model.BlockRaw, Raw: s} }
 	field := model.PathBlock{Kind: model.BlockField, Field: "album"}
+	year := model.PathBlock{Kind: model.BlockField, Field: "year"}
 	for name, c := range map[string]struct {
 		line     []model.PathBlock
 		at, want int
@@ -260,6 +261,8 @@ func TestPlaceOf(t *testing.T) {
 		"unreadable line": {[]model.PathBlock{field, raw("%if{")}, 1, 0},
 		"its own field":   {[]model.PathBlock{field, {Kind: model.BlockField, Field: "year", Before: "[", After: "] "}}, 1, 2},
 		"joined to text":  {[]model.PathBlock{text("a"), {Kind: model.BlockField, Field: "year", Before: "["}}, 1, 1},
+		"ends in a $":     {[]model.PathBlock{year, raw("$"), {Kind: model.BlockField, Field: "year", Cond: model.CondKnown}}, 2, 2},
+		"gone into a $":   {[]model.PathBlock{field, raw("$"), field}, 2, -1},
 		"half typed":      {[]model.PathBlock{text("x"), {Kind: model.BlockField, Field: "genre"}, raw("$"), {Kind: model.BlockField, Field: "disc"}}, 3, -1},
 		"not there":       {[]model.PathBlock{field}, 1, -1},
 	} {

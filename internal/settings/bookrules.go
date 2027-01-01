@@ -24,7 +24,7 @@ func BookRules(data []byte, number int) (Section, error) {
 		node = doc.Content[0]
 	}
 	for _, name := range []string{LibrariesKey, strconv.Itoa(number), PathsKey} {
-		if node = entry(node, name); node == nil {
+		if node = Entry(node, name); node == nil {
 			return Section{}, fmt.Errorf("%w: no %s", ErrSection, name)
 		}
 	}
@@ -58,15 +58,15 @@ func RulesNode(text string) (*yaml.Node, error) {
 	if doc.Kind == 0 {
 		return nil, ErrSection // no rules at all
 	}
-	if below := entry(doc.Content[0], PathsKey); below != nil {
+	if below := Entry(doc.Content[0], PathsKey); below != nil {
 		return below, nil
 	}
 	return doc.Content[0], nil
 }
 
-// entry is what a map holds under a name, or a list under a number; nil if
+// Entry is what a map holds under a name, or a list under a number; nil if
 // nothing.
-func entry(node *yaml.Node, name string) *yaml.Node {
+func Entry(node *yaml.Node, name string) *yaml.Node {
 	if node.Kind == yaml.SequenceNode {
 		if at, err := strconv.Atoi(name); err == nil && at >= 0 && at < len(node.Content) {
 			return node.Content[at]

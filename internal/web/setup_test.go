@@ -410,6 +410,40 @@ func (b setupBench) write(text string) {
 	}
 }
 
+// Rules with a name others refer to change for their library alone.
+func TestSetupBookRulesNamed(t *testing.T) {
+	b := newSetupBench(t, folderLines+`libraries:
+  # both alike so far
+  - { name: A, kind: audiobook, library: /b/a, trash: /b/ta, paths: &r { rules: [{ path: $author/$title }] } }
+  - { name: B, kind: audiobook, library: /b/b, trash: /b/tb, paths: *r }
+`)
+	stamp := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`).FindStringSubmatch(b.shows("/einstellungen/buchregeln?nummer=0", "de"))[1]
+	b.send("/einstellungen/buchregeln", http.StatusOK, "nummer", "0", "name", "A", "stand", stamp, "regeln", "paths:\n  rules:\n    - path: $title\n")
+	saveDraft(t, b.server)
+
+	data, err := os.ReadFile(b.path)
+	if err != nil || !strings.Contains(string(data), "# both alike") {
+		t.Fatalf("%s %v", data, err)
+	}
+	for number, want := range []string{"$title", "$author/$title"} {
+		rules, err := settings.BookRules(data, number)
+		if err != nil || rules.Paths.Rules[0].Path != want {
+			t.Errorf("library %d: %v %v\n%s", number, rules.Paths.Rules, err, data)
+		}
+	}
+}
+
+// A short text whose aliases spell out to megabytes never gets into the draft.
+func TestSetupBookRulesAliases(t *testing.T) {
+	b := newSetupBench(t, folderLines+shelfLines)
+	stamp := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`).FindStringSubmatch(b.shows("/einstellungen/buchregeln?nummer=0", "de"))[1]
+	big := "paths:\n  rules: [{path: $author/$title}]\n  replace:\n    - {find: x, put: &p " + strings.Repeat("y", 5000) + "}\n" + strings.Repeat("    - {find: x, put: *p}\n", 400)
+	body := b.send("/einstellungen/buchregeln", http.StatusBadRequest, "nummer", "0", "name", "Bücher", "stand", stamp, "regeln", big)
+	if !strings.Contains(body, settings.ErrAliases.Error()) {
+		t.Error("it is not said")
+	}
+}
+
 // Rules shared by an anchor are not taken apart: the page says where they are.
 func TestSetupBookRulesShared(t *testing.T) {
 	b := newSetupBench(t, folderLines+`libraries:

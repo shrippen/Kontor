@@ -91,7 +91,8 @@ func RawSection(data []byte, key string) string {
 
 // Put sets one value below the key of a section and returns its new text; the
 // comments in it stay. Path goes down by names and, in lists, by numbers; a nil
-// value takes the entry out.
+// value takes the entry out. A change of what an alias stands for is made in its
+// place alone: then the section is spelled out.
 //
 //	Put("concerts:\n  latitude: 1 # home\n", ["concerts", "latitude"], 2)
 func Put(section string, path []string, value *yaml.Node) (string, error) {
@@ -101,6 +102,21 @@ func Put(section string, path []string, value *yaml.Node) (string, error) {
 	}
 	if doc.Kind == 0 {
 		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode, Tag: "!!map"}}}
+	}
+	if named(doc.Content[0], path) {
+		spelled, err := SpellOut(&doc)
+		if err != nil {
+			return "", err
+		}
+		doc = *spelled
+	}
+	if value != nil {
+		// A name in it could be one of the section too, and take its references.
+		spelled, err := SpellOut(value)
+		if err != nil {
+			return "", err
+		}
+		value = spelled
 	}
 	if err := put1(doc.Content[0], path, value); err != nil {
 		return "", err
@@ -116,6 +132,27 @@ func Put(section string, path []string, value *yaml.Node) (string, error) {
 		return "", err
 	}
 	return out.String(), nil
+}
+
+// Place is where a new name goes in a map.
+type Place int
+
+// The places of a new name.
+const (
+	AtEnd Place = iota
+	AtStart
+)
+
+// SetEntry sets or adds an entry of a map, or takes it out with a nil value. The
+// comments of the value before stay; a new name goes to place.
+func SetEntry(mapping *yaml.Node, name string, value *yaml.Node, place Place) {
+	if place == AtStart && value != nil && Entry(mapping, name) == nil {
+		key := &yaml.Node{}
+		key.SetString(name)
+		mapping.Content = append([]*yaml.Node{key, value}, mapping.Content...)
+		return
+	}
+	_ = put1(mapping, []string{name}, value) // a map takes any name
 }
 
 // put1 sets, adds or removes the entry path names below node. A map or list

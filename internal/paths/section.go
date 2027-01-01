@@ -20,7 +20,6 @@ import (
 //	text ─► ReadRules ─► builder ─► WriteRules(text, rules) ─► text
 
 const (
-	sectionKey = "paths"
 	rulesKey   = "rules"
 	whenKey    = "when"
 	pathKey    = "path"
@@ -114,24 +113,18 @@ func WriteRules(text string, rules []model.RuleBlocks, of model.PathWords) (stri
 		return "", err
 	}
 
-	var doc yaml.Node
-	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
-		return "", err
-	}
-	// A changed node would leave the aliases of its anchor behind.
-	merged := false
-	doc = *spelledOut(&doc, &merged)
-	if merged {
-		return "", ErrMerge
-	}
-	root, err := sectionNode(&doc)
+	doc, err := ownNodes(text)
 	if err != nil {
 		return "", err
 	}
-	list := valueOf(root, rulesKey)
+	root, err := sectionNode(doc)
+	if err != nil {
+		return "", err
+	}
+	list := settings.Entry(root, rulesKey)
 	if list == nil {
 		list = &yaml.Node{Kind: yaml.SequenceNode}
-		root.Content = append([]*yaml.Node{scalar(rulesKey, 0), list}, root.Content...)
+		settings.SetEntry(root, rulesKey, list, settings.AtStart)
 	}
 
 	old := list.Content
@@ -143,28 +136,34 @@ func WriteRules(text string, rules []model.RuleBlocks, of model.PathWords) (stri
 	var out bytes.Buffer
 	enc := yaml.NewEncoder(&out)
 	enc.SetIndent(yamlIndent)
-	if err := errors.Join(enc.Encode(&doc), enc.Close()); err != nil {
+	if err := errors.Join(enc.Encode(doc), enc.Close()); err != nil {
 		return "", fmt.Errorf("write the rules: %w", err)
 	}
 	return strings.TrimRight(out.String(), "\n") + "\n", nil
 }
 
-// spelledOut copies a document with what each alias stands for in its place and
-// without anchors; merged tells of a "<<" key. ReadPaths has refused the
-// documents whose aliases have no end.
-func spelledOut(node *yaml.Node, merged *bool) *yaml.Node {
-	if node.Kind == yaml.AliasNode {
-		out := spelledOut(node.Alias, merged)
-		out.HeadComment, out.LineComment, out.FootComment = node.HeadComment, node.LineComment, node.FootComment
-		return out
+// ownNodes reads a text with every node in its place: a changed node would
+// leave the aliases of its anchor behind.
+func ownNodes(text string) (*yaml.Node, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+		return nil, err
 	}
-	out := *node
-	out.Anchor, out.Content = "", make([]*yaml.Node, len(node.Content))
-	for i, child := range node.Content {
-		*merged = *merged || child.Tag == mergeTag
-		out.Content[i] = spelledOut(child, merged)
+	spelled, err := settings.SpellOut(&doc)
+	if err != nil {
+		return nil, err
 	}
-	return &out
+	if merges(spelled) {
+		return nil, ErrMerge
+	}
+	return spelled, nil
+}
+
+// merges tells of a "<<" key anywhere below node.
+func merges(node *yaml.Node) bool {
+	return slices.ContainsFunc(node.Content, func(child *yaml.Node) bool {
+		return child.Tag == mergeTag || merges(child)
+	})
 }
 
 // sectionNode is the mapping that holds "rules": below "paths:" or the
@@ -174,7 +173,7 @@ func sectionNode(doc *yaml.Node) (*yaml.Node, error) {
 		doc.Kind, doc.Content = yaml.DocumentNode, []*yaml.Node{{Kind: yaml.MappingNode}}
 	}
 	root := doc.Content[0]
-	if below := valueOf(root, sectionKey); below != nil {
+	if below := settings.Entry(root, settings.PathsKey); below != nil {
 		root = below
 	}
 	if root.Kind == yaml.ScalarNode && root.Tag == "!!null" {
@@ -184,16 +183,6 @@ func sectionNode(doc *yaml.Node) (*yaml.Node, error) {
 		return nil, settings.ErrSection
 	}
 	return root, nil
-}
-
-// valueOf is the value of a key of a mapping, or nil.
-func valueOf(mapping *yaml.Node, key string) *yaml.Node {
-	for i := 0; i+1 < len(mapping.Content); i += 2 {
-		if mapping.Content[i].Value == key {
-			return mapping.Content[i+1]
-		}
-	}
-	return nil
 }
 
 func scalar(value string, style yaml.Style) *yaml.Node {
@@ -213,20 +202,12 @@ func ruleNode(old []*yaml.Node, from int, rule settings.PathRule) *yaml.Node {
 	var was settings.PathRule
 	_ = node.Decode(&was) // a new node decodes to nothing
 	if !maps.Equal(was.When, rule.When) {
-		replaceValue(node, whenKey, whenNode(rule.When))
+		settings.SetEntry(node, whenKey, whenNode(rule.When), settings.AtStart)
 	}
 	if was.Path != rule.Path {
-		replaceValue(node, pathKey, scalar(rule.Path, yaml.SingleQuotedStyle))
+		settings.SetEntry(node, pathKey, scalar(rule.Path, yaml.SingleQuotedStyle), settings.AtEnd)
 	}
 	return node
-}
-
-// replaceValue is setValue that keeps the comments of the value before.
-func replaceValue(mapping *yaml.Node, key string, value *yaml.Node) {
-	if prior := valueOf(mapping, key); prior != nil && value != nil {
-		value.LineComment, value.HeadComment, value.FootComment = prior.LineComment, prior.HeadComment, prior.FootComment
-	}
-	setValue(mapping, key, value)
 }
 
 // whenNode is {field: text, …}, nil without conditions.
@@ -239,28 +220,4 @@ func whenNode(when map[string]string) *yaml.Node {
 		node.Content = append(node.Content, scalar(field, 0), scalar(when[field], 0))
 	}
 	return node
-}
-
-// setValue sets, adds or drops (value nil) a key; "when" stands first.
-func setValue(mapping *yaml.Node, key string, value *yaml.Node) {
-	for i := 0; i+1 < len(mapping.Content); i += 2 {
-		if mapping.Content[i].Value != key {
-			continue
-		}
-		if value == nil {
-			mapping.Content = slices.Delete(mapping.Content, i, i+2)
-			return
-		}
-		mapping.Content[i+1] = value
-		return
-	}
-	if value == nil {
-		return
-	}
-	pair := []*yaml.Node{scalar(key, 0), value}
-	if key == whenKey {
-		mapping.Content = append(pair, mapping.Content...)
-		return
-	}
-	mapping.Content = append(mapping.Content, pair...)
 }

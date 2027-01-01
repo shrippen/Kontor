@@ -232,30 +232,36 @@ func JoinBlocks(lines [][]model.PathBlock, of model.PathWords) string {
 // read again, as an empty block goes, texts side by side become one and a raw
 // block may become several; -1 if it is gone. A field that falls apart from its
 // texts is where the field is.
+//
+// It is found by its bytes in the text: the blocks before it need not read
+// alone as they do in the line, e.g. one that ends in "$".
 func PlaceOf(line []model.PathBlock, i int, of model.PathWords) int {
 	if i < 0 || i >= len(line) {
 		return -1
 	}
-	read := func(blocks []model.PathBlock) []model.PathBlock {
-		return lineBlocks(JoinBlocks([][]model.PathBlock{blocks}, of), wordsOf(of))
+	write := func(blocks []model.PathBlock) string {
+		return JoinBlocks([][]model.PathBlock{blocks}, of)
 	}
-	own, before := read(line[i:i+1]), read(line[:i])
-	if len(own) == 0 {
+	own := write(line[i : i+1])
+	if own == "" {
 		return -1
 	}
-	alike := func(b model.PathBlock) bool { return b.Kind == line[i].Kind && b.Field == line[i].Field }
-	at := len(before) + max(0, slices.IndexFunc(own, alike))
-	if last := len(before) - 1; last >= 0 && own[0].Kind == model.BlockText && before[last].Kind == model.BlockText {
-		at--
-	}
+	// What follows may add braces to it, but does not move its start.
+	start := len(write(line[:i+1])) - len(own)
 
-	all := read(line)
-	at = min(at, len(all)-1)
-	if line[i].Kind != model.BlockField || alike(all[at]) {
-		return at
+	from := 0
+	for n, block := range lineBlocks(write(line), wordsOf(of)) {
+		to := from + len(block.Raw)
+		if line[i].Kind != model.BlockField && start < to {
+			return n
+		}
+		alike := block.Kind == line[i].Kind && block.Field == line[i].Field
+		if alike && from >= start && from < start+len(own) {
+			return n
+		}
+		from = to
 	}
-	// Half of an expression reads on into its neighbours, this one maybe too.
-	return slices.IndexFunc(all, alike)
+	return -1
 }
 
 // source is the text of a block.
