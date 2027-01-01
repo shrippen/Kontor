@@ -2,6 +2,7 @@ package settings
 
 import (
 	"errors"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 )
@@ -47,4 +48,74 @@ func spread(node *yaml.Node, known map[*yaml.Node]int) int {
 		known[node] = size
 	}
 	return size
+}
+
+// SpellOut copies a document with what each alias stands for in its place and
+// without anchors, so that a change of one place changes no other. ErrAliases
+// for what would fill the memory.
+//
+//	a: &x 1     a: 1
+//	b: *x   ─►  b: 1
+func SpellOut(node *yaml.Node) (*yaml.Node, error) {
+	if spread(node, map[*yaml.Node]int{}) > maxSpread {
+		return nil, ErrAliases
+	}
+	return spelledOut(node), nil
+}
+
+// spelledOut is SpellOut of what is known to be small enough; an alias keeps its
+// comments.
+func spelledOut(node *yaml.Node) *yaml.Node {
+	if node.Kind == yaml.AliasNode {
+		out := spelledOut(node.Alias)
+		out.HeadComment, out.LineComment, out.FootComment = node.HeadComment, node.LineComment, node.FootComment
+		return out
+	}
+
+	out := *node
+	out.Anchor, out.Content = "", make([]*yaml.Node, len(node.Content))
+	for i, child := range node.Content {
+		out.Content[i] = spelledOut(child)
+	}
+	return &out
+}
+
+// named says whether a change at path goes through an alias, or alters what an
+// alias stands for.
+func named(root *yaml.Node, path []string) bool {
+	referred := map[*yaml.Node]bool{}
+	aliases(root, referred)
+
+	node := root
+	for _, name := range path {
+		if node.Kind == yaml.AliasNode || referred[node] {
+			return true
+		}
+		if node = Entry(node, name); node == nil {
+			return false
+		}
+	}
+	return holds(node, referred)
+}
+
+// aliases notes what the aliases below node stand for.
+func aliases(node *yaml.Node, referred map[*yaml.Node]bool) {
+	if node.Kind == yaml.AliasNode {
+		referred[node.Alias] = true
+		return
+	}
+	for _, child := range node.Content {
+		aliases(child, referred)
+	}
+}
+
+// holds says whether node is an alias, or has something below it that one
+// stands for.
+func holds(node *yaml.Node, referred map[*yaml.Node]bool) bool {
+	if node.Kind == yaml.AliasNode || referred[node] {
+		return true
+	}
+	return slices.ContainsFunc(node.Content, func(child *yaml.Node) bool {
+		return child.Kind != yaml.AliasNode && holds(child, referred)
+	})
 }
