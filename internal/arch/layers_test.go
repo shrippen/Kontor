@@ -69,6 +69,8 @@ var allowed = map[string][]string{
 
 	"internal/services/fetch": {"internal/services/change", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/checks", "internal/crypto"},
 
+	// The plugins from the owner's Git server.
+	"internal/services/supply":  {"internal/repos", "internal/drivers/...", "internal/crypto"},
 	"internal/services/waiting": {"internal/services/jobs", "internal/repos", "internal/drivers/...", "internal/files", "internal/files/scan", "internal/wrkit"},
 
 	"internal/crypto": {},
@@ -98,6 +100,7 @@ var allowed = map[string][]string{
 	"internal/drivers/fpcalc":       {"internal/drivers/program"},
 	"internal/drivers/acoustid":     {"internal/drivers/outside"},
 	"internal/drivers/discogs":      {"internal/drivers/outside"},
+	"internal/drivers/forge":        {"internal/drivers/outside"},
 	"internal/drivers/audnexus":     {"internal/drivers/outside"},
 	"internal/drivers/audible":      {"internal/drivers/outside"},
 	"internal/drivers/coverart":     {"internal/drivers/outside"},

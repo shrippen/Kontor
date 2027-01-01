@@ -31,6 +31,7 @@ import (
 	"kontor/internal/services/menu"
 	"kontor/internal/services/originals"
 	"kontor/internal/services/setup"
+	"kontor/internal/services/supply"
 	"kontor/internal/services/volumes"
 	"kontor/internal/services/waiting"
 	"kontor/internal/services/watch"
@@ -72,6 +73,7 @@ type Parts struct {
 	Runs      Runs
 	Chores    func() []model.Chore // the runs of Kontor itself that are at work
 	Setup     *setup.Service
+	Supply    *supply.Service
 	Version   string // of the program, as the build names it
 }
 
@@ -128,6 +130,7 @@ func Handler(p Parts) http.Handler {
 	s.concertRoutes(mux)
 	s.soundRoutes(mux)
 	s.setupRoutes(mux)
+	s.pluginRoutes(mux)
 
 	// A form from another site must not store albums with the owner's cookie.
 	return guarded(swappable(limitBody(foreignGuard(s.guard(pagedRefusals(mux))), bodyTimeout)))
@@ -216,7 +219,7 @@ func (s *server) tagRoutes(mux *http.ServeMux) {
 // of the program, and each server of a test would read them again.
 var parse = sync.OnceValue(func() map[string]*template.Template {
 	out := map[string]*template.Template{}
-	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "kuenstler", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "konzerte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung", "ueber", "einstellungen", "neustart"} {
+	for _, page := range []string{"auswertung", "regal", "bibliothek", "album", "buecher", "buch", "buchwartung", "buchfrage", "anmelden", "wartung", "regeln", "tagregeln", "namen", "ordner", "eintraege", "eingang", "hoerbuch", "bestaetigen", "verlauf", "aenderung", "neues", "angekuendigt", "beobachtet", "diskografie", "kuenstler", "nachschub", "eintragen", "vgmdb", "tags", "originale", "abgleich", "zugang", "liedtexte", "liedtext", "klartext", "auswahltags", "auswahltexte", "entdecken", "konzerte", "durchgang", "schreibweisen", "bilder", "zuordnen", "lautheit", "doppelte", "gesundheit", "diagnose", "papierkorb", "suche", "endungen", "qualitaet", "laeuft", "buchaenderung", "ueber", "einstellungen", "plugins", "neustart"} {
 		t := template.New("layout.html").Funcs(funcs)
 		out[page] = template.Must(t.ParseFS(versionedFS{templateFiles}, "templates/layout.html", "templates/parts.html", "templates/blocks.html", "templates/"+page+".html"))
 	}
@@ -238,8 +241,9 @@ type view struct {
 	// Activity is what Kontor does, for the sign in the header.
 	Activity load
 
-	Topic  string // of the settings, for a page of theirs
-	Drafts int    // changes of the settings that wait to be saved
+	Topic      string // of the settings, for a page of theirs
+	NewPlugins int    // plugins in place that have a newer version
+	Drafts     int    // changes of the settings that wait to be saved
 
 	Mark    string // the name of outCookie, for static/signedout.js
 	Version string // of the program
@@ -280,6 +284,9 @@ func (s *server) show(w http.ResponseWriter, r *http.Request, status int, v view
 	s.count(&v)
 	if s.Setup != nil {
 		v.Drafts = s.Setup.Count()
+	}
+	if s.Supply != nil {
+		v.NewPlugins = s.Supply.News()
 	}
 	if v.Page != signInView {
 		v.Activity = s.doing().load(v.Lang)

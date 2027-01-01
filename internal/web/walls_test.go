@@ -33,7 +33,7 @@ func TestExposedPlugins(t *testing.T) {
 			Matches: repos.NewMatches(d), Dir: t.TempDir(), Staging: t.TempDir(), Mode: fetch.ReadOnly, Keep: []string{c.keep}}))
 		server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 
-		if body := shows(t, server, "Album holen"); strings.Contains(body, warning) != c.warn {
+		if body := shows(t, server, "Woher sie kommen"); strings.Contains(body, warning) != c.warn {
 			t.Errorf("%s: warned %v", c.keep, !c.warn)
 		}
 	}

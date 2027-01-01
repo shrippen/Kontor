@@ -1,0 +1,77 @@
+{{define "page"}}{{$l := .Lang}}
+<div class="page-head"><div><h1 class="page-title">{{t $l "plugins.title"}}</h1>
+<p class="sub">{{t $l "plugins.sub"}}</p></div></div>
+{{template "setup-open" .}}{{with .Data}}{{$d := .}}{{$s := .Supply}}
+<div class="stack"{{if .Busy}} data-live="{{.Stamp}}" data-live-url="/einstellungen/plugins/stand"{{end}}>
+<p class="callout" data-live-reload hidden><a href="/einstellungen/plugins">{{t $l "fetch.page"}}</a></p>
+{{with .Supply.Job}}{{if .Busy}}<p class="callout" role="status">{{t $l (print "plugins.job." .State) .Name}}</p>
+{{else if eq .State "done"}}<p class="callout callout-ok" role="status">{{if .Version}}{{t $l "plugins.job.done" .Name .Version}}{{else}}{{t $l "plugins.job.back" .Name}}{{end}}</p>
+{{else if eq .State "failed"}}<div class="callout callout-danger stack" role="alert"><p><strong>{{t $l "plugins.job.failed" .Name}}</strong></p>{{template "problem" (list $l (plainText $l .Why))}}</div>{{end}}{{end}}
+
+{{if .Supply.Offers}}<h2 class="h-label">{{t $l "plugins.offers"}}</h2>
+{{range .Supply.Offers}}<form class="setting" method="post" action="/einstellungen/plugins/einspielen"><input type="hidden" name="name" value="{{.Name}}"><b>{{.Name}} {{.Version}}</b><span>{{if not .There}}{{t $l "plugins.offer.new"}}{{else if .Newer}}{{t $l "plugins.offer.newer" .There}}{{else}}{{t $l "plugins.offer.same" .There}}{{end}}</span><span class="ctl"><button class="btn {{if .Newer}}btn-accent{{else}}btn-quiet{{end}} btn-sm"{{if $s.Job.Busy}} disabled{{end}}>{{if .Newer}}{{t $l "plugins.put"}}{{else}}{{t $l "plugins.again"}}{{end}}</button></span></form>
+{{end}}{{end}}
+
+{{with .Fetch}}{{$v := .}}
+{{if .Exposed}}<p class="callout callout-warn">{{t $l "fetch.exposed"}}</p>{{end}}
+{{with .Key}}{{if $v.Plugins}}<p class="callout callout-warn">{{t $l (print "fetch.key." .)}}</p>{{end}}{{end}}
+{{with .Broken}}{{template "problem" (list $l (led "fetch.broken" (plainText $l .)))}}{{end}}
+<h2 class="h-label">{{t $l "plugins.there"}}</h2>
+{{if .Loading}}<p class="callout" aria-live="polite">{{t $l "fetch.loading"}}</p>
+{{else if not .Plugins}}<p class="callout">{{t $l "plugins.none"}} {{t $l "plugins.byhand"}}</p>{{end}}
+{{range .Plugins}}{{$p := .}}<div class="callout stack">
+  <p><strong>{{.Name}}</strong>{{with .Version}} · {{.}}{{end}} <span class="pill" data-state="{{if .Failed}}failed{{else if .Enabled}}ok{{else}}off{{end}}">{{t $l (print "fetch.enabled." (str .Enabled))}}</span>{{if .SignedIn}} <span class="pill" data-state="ok">{{t $l "fetch.signedin"}}</span>{{end}}</p>
+  {{with .Failed}}{{template "problem" (list $l (plainText $l .))}}{{end}}
+  {{if .Locked}}<p class="callout callout-warn">{{t $l "fetch.locked"}}</p>{{end}}
+  <form class="btn-row" method="post">
+    {{if not .First}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/hoch" aria-label="{{t $l "fetch.up" .Name}}">↑</button>{{end}}
+    {{if not .Last}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/runter" aria-label="{{t $l "fetch.down" .Name}}">↓</button>{{end}}
+    {{if .Enabled}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/aus">{{t $l "fetch.off"}}</button>{{else}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/an">{{t $l "fetch.on"}}</button>{{end}}
+    {{if .CanAuth}}<button class="btn btn-outline btn-sm" formaction="/nachschub/plugin/{{.Name}}/anmelden"{{if or $v.Key.Locks (eq .Login.State "running")}} disabled{{end}}>{{t $l "fetch.signin"}}</button>{{end}}
+    {{if index $s.Before .Name}}<button class="btn btn-outline btn-sm" formaction="/einstellungen/plugins/zurueckholen" name="name" value="{{.Name}}"{{if $s.Job.Busy}} disabled{{end}}>{{t $l "plugins.before"}}</button>{{end}}
+    {{if .Kept}}<button class="btn btn-danger btn-sm" formaction="/nachschub/plugin/{{.Name}}/vergessen"{{if eq .Login.State "running"}} disabled{{end}}>{{t $l "fetch.forget"}}</button>{{end}}
+  </form>
+  {{if eq .Login.State "running"}}<p class="callout reasons" role="status">{{t $l "fetch.signin.wait"}}
+    {{if .Login.URL}}<br>{{if .Login.Link}}<a href="{{.Login.URL}}" target="_blank" rel="noopener noreferrer">{{.Login.URL}}</a>{{else}}{{.Login.URL}}{{end}}{{end}}
+    {{with .Login.Code}}<br><code>{{.}}</code>{{end}}</p>{{end}}
+  {{with .Login.Failed}}{{template "problem" (list $l (led "fetch.signin.failed" (plainText $l .)))}}{{end}}
+  {{if .Fields}}<details class="fold"><summary>{{t $l "fetch.settings"}}</summary>
+    <form class="panel-grid" method="post" action="/nachschub/plugin/{{.Name}}/speichern">
+      {{range .Fields}}<label class="field"><span class="field-label">{{.Label}}</span>
+        {{if .Secret}}<input class="input" type="password" name="f.{{.Key}}" autocomplete="new-password"{{if .Set}} placeholder="{{t $l "fetch.set"}}"{{end}}{{if $v.Key.Locks}} disabled{{end}}>
+        {{else}}<input class="input" type="text" name="f.{{.Key}}" value="{{.Value}}" autocomplete="off"{{if $v.Key.Locks}} disabled{{end}}>{{end}}</label>{{end}}
+      <div class="btn-row wide"><button class="btn btn-outline btn-sm"{{if $v.Key.Locks}} disabled{{end}}>{{t $l "fetch.save"}}</button></div>
+    </form></details>{{end}}
+</div>{{end}}
+<form class="btn-row" method="post" action="/nachschub/plugins"><button class="btn btn-outline btn-sm">{{t $l "fetch.reload"}}</button></form>{{end}}
+
+<h2 class="h-label" id="quelle">{{t $l "plugins.source"}}</h2>
+<p class="sub">{{t $l "plugins.source.sub"}}</p>
+{{with .Supply}}{{if .Lost}}<p class="callout callout-warn">{{t $l "plugins.lost"}}</p>{{end}}
+{{if .Plain}}<p class="callout callout-warn">{{t $l "plugins.plain"}}</p>{{end}}
+{{if .Named}}<div class="callout stack"><p><strong>{{.Source.Address}}</strong> {{if eq .Source.How "oauth"}}<span class="pill" data-state="{{if .SignedIn}}ok{{else}}off{{end}}">{{t $l (print "plugins.signed." (str .SignedIn))}}</span>{{end}}</p>
+<p class="sub">{{if .Looking}}{{t $l "plugins.looking"}}{{else if .Looked.IsZero}}{{t $l "plugins.notyet"}}{{else}}{{t $l "plugins.looked"}} {{when $l .Looked}}{{if and (not .Failed) (not .Offers)}}. {{t $l "plugins.nothing"}}{{end}}{{end}}</p>
+{{with .Failed}}{{template "problem" (list $l (plainText $l .))}}{{end}}
+<div class="btn-row">{{if eq .Source.How "oauth"}}<a class="btn {{if .SignedIn}}btn-quiet{{else}}btn-accent{{end}} btn-sm" href="/einstellungen/plugins/anmelden" target="_top">{{t $l "plugins.signin"}}</a>{{end}}
+<form method="post" action="/einstellungen/plugins/suchen"><button class="btn btn-outline btn-sm"{{if .Looking}} disabled{{end}}>{{t $l "plugins.look"}}</button></form>
+<form method="post" action="/einstellungen/plugins/quelle-entfernen"><button class="btn btn-quiet btn-sm">{{t $l "plugins.leave"}}</button></form></div></div>{{end}}{{end}}
+
+{{if not .Supply.CanKeep}}<p class="callout callout-warn">{{t $l "setup.key.nokey"}}</p>{{else}}
+<details class="fold"{{if or (not .Supply.Named) .Wrong .Word}} open{{end}}><summary>{{if .Supply.Named}}{{t $l "plugins.change"}}{{else}}{{t $l "plugins.name"}}{{end}}</summary>
+<form class="stack" method="post" action="/einstellungen/plugins/quelle#ergebnis">
+{{with .Wrong}}<div class="callout callout-danger" role="alert" id="ergebnis">{{template "problem" (list $l (plainText $l .))}}</div>{{end}}
+{{with .Word}}<p class="callout callout-danger" role="alert" id="ergebnis">{{t $l .}}</p>{{end}}
+<div class="field"><label for="q-art">{{t $l "plugins.kind"}}</label><select class="select" id="q-art" name="art">{{range .Kinds}}<option value="{{.}}"{{if eq . $d.Form.Kind}} selected{{end}}>{{t $l (print "plugins.kind." .)}}</option>{{end}}</select></div>
+<div class="field"><label for="q-adresse">{{t $l "plugins.address"}}</label><input class="input" id="q-adresse" type="url" name="adresse" value="{{.Form.Address}}" placeholder="https://git.example.org/name/plugins" maxlength="2000" autocomplete="off" required aria-describedby="q-adresse-h"><span class="field-hint" id="q-adresse-h">{{t $l "plugins.address.hint"}}</span></div>
+<div class="field"><label for="q-anmeldung">{{t $l "plugins.how"}}</label><select class="select" id="q-anmeldung" name="anmeldung" aria-describedby="q-anmeldung-h">{{range .Hows}}<option value="{{.}}"{{if eq . $d.Form.How}} selected{{end}}>{{t $l (print "plugins.how." .)}}</option>{{end}}</select><span class="field-hint" id="q-anmeldung-h">{{t $l "plugins.how.hint"}}</span></div>
+<div class="field"><label for="q-token">{{t $l "plugins.token"}}</label><input class="input" id="q-token" type="password" name="token" maxlength="2000" autocomplete="new-password"{{if .Supply.HasToken}} placeholder="{{t $l "fetch.set"}}"{{end}} aria-describedby="q-token-h"><span class="field-hint" id="q-token-h">{{t $l "plugins.token.hint"}}</span></div>
+<details class="fold"{{if eq .Form.How "oauth"}} open{{end}}><summary>{{t $l "plugins.app"}}</summary><div class="stack">
+<p class="sub">{{t $l "plugins.app.hint"}} <code>{{.Back}}</code></p>
+<div class="field"><label for="q-client">{{t $l "plugins.client"}}</label><input class="input" id="q-client" name="client" value="{{.Form.ClientID}}" maxlength="200" autocomplete="off"></div>
+<div class="field"><label for="q-geheimnis">{{t $l "plugins.secret"}}</label><input class="input" id="q-geheimnis" type="password" name="geheimnis" maxlength="2000" autocomplete="new-password"{{if .Supply.HasLogin}} placeholder="{{t $l "fetch.set"}}"{{end}}></div></div></details>
+<div class="field"><label for="q-passwort">{{t $l "signin.password"}}</label><input class="input" id="q-passwort" type="password" name="passwort" autocomplete="current-password" required aria-describedby="q-passwort-h"><span class="field-hint" id="q-passwort-h">{{t $l "plugins.password.hint"}}</span></div>
+<div class="btn-row"><button class="btn btn-accent">{{t $l "plugins.save"}}</button></div></form></details>{{end}}
+</div>
+{{if .Busy}}<div class="toast-stack">{{template "live-notes" $l}}</div><script src="/static/live.js" defer></script><script src="/static/nachschub.js" defer></script>{{end}}
+{{end}}{{template "setup-close"}}
+{{end}}

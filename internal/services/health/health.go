@@ -87,6 +87,7 @@ type Sources struct {
 	// Happened and Waiting are for the report that is sent.
 	Happened func(from, to time.Time) (model.Happened, error)
 	Waiting  []func() (model.Count, error) // the inboxes; they add up
+	Plugins  func() int                    // plugins with a newer version
 
 	// The rest is for Verdict and Holdups.
 

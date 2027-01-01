@@ -122,11 +122,16 @@ func supplied(t *testing.T) *httptest.Server {
 	return serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
 }
 
-// shows waits until the page holds want and returns it.
+// shows waits until the page of the plugins holds want and returns it.
 func shows(t *testing.T, server *httptest.Server, want string) string {
 	t.Helper()
+	return showsAt(t, server, "/einstellungen/plugins", want)
+}
+
+func showsAt(t *testing.T, server *httptest.Server, path, want string) string {
+	t.Helper()
 	for end := time.Now().Add(2 * time.Minute); ; time.Sleep(10 * time.Millisecond) {
-		code, body := get(t, server, "/neues/holen", "de")
+		code, body := get(t, server, path, "de")
 		if code == http.StatusOK && strings.Contains(body, want) {
 			return body
 		}
@@ -139,9 +144,15 @@ func shows(t *testing.T, server *httptest.Server, want string) string {
 func TestFetchPage(t *testing.T) {
 	server := supplied(t)
 	body := shows(t, server, "<strong>fake</strong>")
-	for _, want := range []string{`aria-current="page">Holen</a>`, "read_only ist an", "Album holen", "&lt;i&gt;2&lt;/i&gt;", "Anmelden", `type="password"`, "Dateien liegen schon"} {
+	for _, want := range []string{`aria-current="page">Plugins</a>`, "&lt;i&gt;2&lt;/i&gt;", "Anmelden", `type="password"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no %q", want)
+		}
+	}
+	downloads := showsAt(t, server, "/neues/holen", "Album holen")
+	for _, want := range []string{`aria-current="page">Holen</a>`, "read_only ist an", "Dateien liegen schon", `href="/einstellungen/plugins"`} {
+		if !strings.Contains(downloads, want) {
+			t.Errorf("the downloads lack %q", want)
 		}
 	}
 
@@ -223,5 +234,5 @@ func TestFetchReasonWithoutText(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := serve(t, d, library.New(repos.NewAlbums(d), repos.NewMark(d), testkit.Folders(t), rules(t)))
-	shows(t, server, "<li>fake: Meldung nicht gezeigt, sie könnte einen Schlüssel aus der Adresse enthalten</li>")
+	showsAt(t, server, "/neues/holen", "<li>fake: Meldung nicht gezeigt, sie könnte einen Schlüssel aus der Adresse enthalten</li>")
 }

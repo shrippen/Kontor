@@ -36,10 +36,10 @@ const (
 
 // setupTopics are the pages in the order of their list.
 var setupTopics = []string{string(settings.TopicFolders), topicPaths, string(settings.TopicImport), topicTags, topicArtists,
-	string(settings.TopicBooks), string(settings.TopicServices), string(settings.TopicRuns), string(settings.TopicAccess)}
+	string(settings.TopicBooks), string(settings.TopicServices), topicPlugins, string(settings.TopicRuns), string(settings.TopicAccess)}
 
 // topicOf are the pages of the settings with a template of their own.
-var topicOf = map[string]string{"regeln": topicPaths, "tagregeln": topicTags, "namen": topicArtists}
+var topicOf = map[string]string{"regeln": topicPaths, "tagregeln": topicTags, "namen": topicArtists, "plugins": topicPlugins}
 
 func (s *server) setupRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+setupPath, func(w http.ResponseWriter, r *http.Request) {
@@ -389,10 +389,17 @@ func (v view) SetupTabs() (out []menuItem) {
 		at = own
 	}
 	for _, topic := range setupTopics {
-		out = append(out, menuItem{Text: "setup.t." + topic, Link: setupPath + "/" + topic, On: topic == at})
+		tab := menuItem{Text: "setup.t." + topic, Link: setupPath + "/" + topic, On: topic == at}
+		if topic == topicPlugins {
+			tab.Count = v.NewPlugins
+		}
+		out = append(out, tab)
 	}
 	return out
 }
+
+// GearCount is the number beside the gear: what waits behind it.
+func (v view) GearCount() int { return v.Drafts + v.NewPlugins }
 
 // Again says whether the page waits for a restart.
 func (v view) Again() bool {

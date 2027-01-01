@@ -40,6 +40,7 @@ import (
 	"kontor/internal/services/originals"
 	"kontor/internal/services/prepare"
 	"kontor/internal/services/setup"
+	"kontor/internal/services/supply"
 	"kontor/internal/services/waiting"
 	"kontor/internal/settings"
 	"kontor/internal/web"
@@ -112,6 +113,7 @@ type app struct {
 	backedUp chan struct{}
 	machine  atomic.Pointer[health.Machine] // nil: askMachine has not ended
 	fetch    *fetch.Service
+	supply   *supply.Service
 	queue    *jobs.Queue
 	// examples works out what the path rules show, also while read-only.
 	examples *jobs.Queue
@@ -305,7 +307,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	return web.Handler(web.Parts{
 		Library: a.library, AlbumCare: a.albumCare, Books: a.books, Volumes: a.volumes, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
 		Fetch: a.fetch, Waiting: a.entries, Lyrics: a.lyrics, Auth: a.auth, Counts: counts, Health: a.health,
-		Setup: a.setup, Version: version, Finds: a.finds, Concerts: a.concerts, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
+		Setup: a.setup, Supply: a.supply, Version: version, Finds: a.finds, Concerts: a.concerts, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
 	})
 }
 

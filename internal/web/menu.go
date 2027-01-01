@@ -69,6 +69,7 @@ var menuOf = map[string]menuEntry{
 	"tagregeln":     "",
 	"namen":         "",
 	"einstellungen": "",
+	"plugins":       "",
 	"neustart":      "",
 	"eintraege":     menuUpkeep,
 	"lautheit":      menuUpkeep,

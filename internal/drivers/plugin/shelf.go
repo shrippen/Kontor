@@ -1,0 +1,288 @@
+package plugin
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"syscall"
+)
+
+// Shelf is the folder of the plugins, as far as packages are put into it. Both
+// work folders lie in it, so that each move is one rename; Find sees no plugin
+// in them, as theirs lie one folder deeper.
+//
+//	package ─► .new/<name> ─► <name> ─► .old/<name>
+//	                             └─ data/ goes along
+type Shelf struct{ dir string }
+
+const (
+	newFolder = ".new"
+	oldFolder = ".old"
+
+	maxEntries  = 50_000
+	maxUnpacked = 2 << 30
+
+	folderMode  = 0o755
+	programMode = 0o755
+	fileMode    = 0o644
+	anyExec     = 0o111
+)
+
+var (
+	// ErrPackage means a package holds what none may, or cannot be read.
+	ErrPackage = errors.New("the package is damaged or holds what none may")
+	// ErrNoneBefore means there is no version to go back to.
+	ErrNoneBefore = errors.New("there is no version before")
+
+	packageName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+)
+
+// PackageName tells whether a package may have this name; it becomes a folder.
+func PackageName(name string) bool { return packageName.MatchString(name) }
+
+// NewShelf returns that of the plugin folder.
+func NewShelf(dir string) (Shelf, error) {
+	abs, err := filepath.Abs(dir)
+	return Shelf{dir: abs}, err
+}
+
+func (s Shelf) place(name string) string { return filepath.Join(s.dir, name) }
+func (s Shelf) fresh(name string) string { return filepath.Join(s.dir, newFolder, name) }
+func (s Shelf) past(name string) string  { return filepath.Join(s.dir, oldFolder, name) }
+
+// Unpack puts a package beside the plugin of that name and returns it, ready to
+// describe itself. Nothing of it was run.
+func (s Shelf) Unpack(name string, from io.Reader) (Plugin, error) {
+	if !PackageName(name) {
+		return Plugin{}, fmt.Errorf("%w: the name %q", ErrPackage, name)
+	}
+	if err := s.Discard(name); err != nil {
+		return Plugin{}, err
+	}
+	dir := s.fresh(name)
+	if err := os.MkdirAll(dir, folderMode); err != nil {
+		return Plugin{}, err
+	}
+	if err := unpack(from, dir); err != nil {
+		return Plugin{}, err
+	}
+	out, err := read(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return out, fmt.Errorf("%w: no %s", ErrPackage, manifest)
+	}
+	return out, err
+}
+
+// Discard removes what was unpacked and not put in place.
+func (s Shelf) Discard(name string) error { return os.RemoveAll(s.fresh(name)) }
+
+// Put puts the unpacked plugin in the place of the one that is there, which is
+// kept. Nobody may use either. If it fails, all is as before.
+func (s Shelf) Put(name string) error { return s.swap(name, s.fresh(name), s.past(name)) }
+
+// Back puts the version before in place again, and keeps the one that was.
+func (s Shelf) Back(name string) error {
+	if !s.HasBefore(name) {
+		return ErrNoneBefore
+	}
+	if err := s.swap(name, s.past(name), s.fresh(name)); err != nil {
+		return err
+	}
+	return os.Rename(s.fresh(name), s.past(name))
+}
+
+// HasBefore tells whether there is a version to go back to.
+func (s Shelf) HasBefore(name string) bool {
+	return PackageName(name) && there(filepath.Join(s.past(name), manifest))
+}
+
+func (s Shelf) swap(name, from, out string) error {
+	// What a describe left there; the real one is in the plugin in use.
+	if err := os.RemoveAll(filepath.Join(from, dataFolder)); err != nil {
+		return err
+	}
+	place := s.place(name)
+	if !there(place) {
+		return os.Rename(from, place)
+	}
+
+	if err := os.RemoveAll(out); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(out), folderMode); err != nil {
+		return err
+	}
+	if err := os.Rename(place, out); err != nil {
+		return err
+	}
+	err := moveData(out, from)
+	if err == nil {
+		err = os.Rename(from, place)
+	}
+	if err != nil {
+		return errors.Join(err, moveData(from, out), os.Rename(out, place))
+	}
+	return nil
+}
+
+// moveData hands data/ on, if there is one.
+func moveData(from, to string) error {
+	err := os.Rename(filepath.Join(from, dataFolder), filepath.Join(to, dataFolder))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// Repair ends a swap that was killed, and removes what was only unpacked. Call
+// it before the plugins are used.
+func (s Shelf) Repair() error {
+	var errs []error
+	kept, err := os.ReadDir(filepath.Join(s.dir, oldFolder))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		errs = append(errs, err)
+	}
+	for _, entry := range kept {
+		if name := entry.Name(); !there(filepath.Join(s.place(name), manifest)) && s.HasBefore(name) {
+			errs = append(errs, s.restore(name))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return err // data/ may still lie in .new
+	}
+	return os.RemoveAll(filepath.Join(s.dir, newFolder))
+}
+
+// restore puts the kept version in the empty place, with data/ from wherever
+// the swap had it.
+func (s Shelf) restore(name string) error {
+	// Kontor may have made an empty data/ there. Anything else stays.
+	for _, path := range []string{filepath.Join(s.place(name), dataFolder), s.place(name)} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	if past := s.past(name); !there(filepath.Join(past, dataFolder)) {
+		if err := moveData(s.fresh(name), past); err != nil {
+			return err
+		}
+	}
+	return os.Rename(s.past(name), s.place(name))
+}
+
+func there(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
+}
+
+// unpack writes a tar.gz into the empty folder dir: files, folders and links
+// that stay inside. os.Root keeps every path from leaving.
+func unpack(from io.Reader, dir string) error {
+	packed, err := gzip.NewReader(from)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrPackage, err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+
+	var links []string
+	left := int64(maxUnpacked)
+	in := tar.NewReader(packed)
+	for count := 0; ; count++ {
+		head, err := in.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrPackage, err)
+		}
+		if left -= head.Size; count >= maxEntries || head.Size < 0 || left < 0 {
+			return fmt.Errorf("%w: too much", ErrPackage)
+		}
+		if head.Typeflag == tar.TypeSymlink {
+			links = append(links, path.Clean(head.Name))
+		}
+		if err := putEntry(root, head, in); err != nil {
+			return err
+		}
+	}
+
+	// Only now is all there that a link may lead to.
+	for _, link := range links {
+		if _, err := root.Stat(link); err != nil {
+			return fmt.Errorf("%w: the link %q leads nowhere inside", ErrPackage, link)
+		}
+	}
+	return nil
+}
+
+func putEntry(root *os.Root, head *tar.Header, content io.Reader) error {
+	name := path.Clean(head.Name)
+	if head.Typeflag == tar.TypeXGlobalHeader || name == "." {
+		return nil
+	}
+	top, _, _ := strings.Cut(name, "/")
+	if !filepath.IsLocal(name) || top == dataFolder {
+		return fmt.Errorf("%w: the path %q", ErrPackage, head.Name)
+	}
+
+	if err := root.MkdirAll(path.Dir(name), folderMode); err != nil {
+		return refused(err)
+	}
+	switch head.Typeflag {
+	case tar.TypeDir:
+		return refused(root.MkdirAll(name, folderMode))
+	case tar.TypeSymlink:
+		if path.IsAbs(head.Linkname) {
+			return fmt.Errorf("%w: the link %q", ErrPackage, head.Name)
+		}
+		return refused(root.Symlink(head.Linkname, name))
+	case tar.TypeReg:
+		return putFile(root, name, head, content)
+	}
+	return fmt.Errorf("%w: %q is neither file, folder nor link", ErrPackage, head.Name)
+}
+
+func putFile(root *os.Root, name string, head *tar.Header, content io.Reader) error {
+	mode := fs.FileMode(fileMode)
+	if head.Mode&anyExec != 0 {
+		mode = programMode
+	}
+	file, err := root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+	if err != nil {
+		return refused(err)
+	}
+	_, err = io.Copy(file, packedReader{content})
+	return errors.Join(err, file.Close())
+}
+
+// packedReader says of an error while reading that the package is to blame.
+type packedReader struct{ from io.Reader }
+
+func (r packedReader) Read(into []byte) (int, error) {
+	n, err := r.from.Read(into)
+	if err != nil && err != io.EOF {
+		err = fmt.Errorf("%w: %w", ErrPackage, err)
+	}
+	return n, err
+}
+
+// refused says of a path that cannot be that the package is to blame, not the
+// disk: one that is there twice, or leads through a file or out of the folder.
+func refused(err error) error {
+	if err == nil || errors.Is(err, syscall.ENOSPC) || errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrPackage, err)
+}

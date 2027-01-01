@@ -85,7 +85,7 @@ func TestSetupPages(t *testing.T) {
 	for _, lang := range []string{"de", "en"} {
 		start := b.shows("/einstellungen", lang)
 		links := setupTopic.FindAllStringSubmatch(start, -1)
-		if len(links) != 9 {
+		if len(links) != 10 {
 			t.Fatalf("%q", links)
 		}
 		for _, link := range links {

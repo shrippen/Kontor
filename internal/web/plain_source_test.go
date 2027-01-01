@@ -96,9 +96,10 @@ var neverShown = map[string]string{
 	"services/albumcare.errNoTasker": "cmd/kontor registers each kind of task",
 
 	// Words the source does not spell out.
-	"web.server.oidcStart": "net/http's Forbidden, said in TestPlainPages",
-	"web.errNoMethod":      "net/http's words, said in TestPlainPages",
-	"web.refuseForm":       "one of the constants of form.go, said in TestPlainPages",
+	"web.server.oidcStart":    "net/http's Forbidden, said in TestPlainPages",
+	"web.server.sourceSignIn": "net/http's Forbidden, said in TestPlainPages",
+	"web.errNoMethod":         "net/http's words, said in TestPlainPages",
+	"web.refuseForm":          "one of the constants of form.go, said in TestPlainPages",
 }
 
 // arrivesFrom is how the errors of a package begin when a page gets them.

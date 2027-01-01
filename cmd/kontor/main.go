@@ -101,9 +101,13 @@ func (a *app) serve(ctx context.Context) error {
 	ears.Store(&ear{to: a.health, hosts: hostsOf(a)})
 	defer ears.Store(nil)
 
+	// Before the plugins are read.
+	if err := a.supply.Repair(); err != nil {
+		slog.Error("repair the folder of the plugins", "err", err)
+	}
 	tell := a.tellNavidrome(ctx)
 	for _, work := range []func(context.Context){
-		a.fetch.Serve, a.noteCut, a.backup, a.measure, a.rescan, a.checkSound, a.findDoubles, a.findFakes, a.checkTags, a.checkRevised,
+		a.fetch.Serve, a.supply.Serve, a.lookForPlugins, a.noteCut, a.backup, a.measure, a.rescan, a.checkSound, a.findDoubles, a.findFakes, a.checkTags, a.checkRevised,
 		a.watchInbox, a.books.Watch, a.artists.Run, a.suggest, a.findConcerts, a.renewVolumes, a.askMachine, a.report,
 	} {
 		a.start(ctx, work)

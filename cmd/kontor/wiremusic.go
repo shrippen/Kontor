@@ -25,6 +25,7 @@ import (
 func (a *app) wireMusic(b *base) (*library.Service, *inbox.Service) {
 	prep, in := wireInbox(b)
 	a.fetch, a.artists = wireArtists(b, in)
+	a.supply = newSupply(b, a.fetch)
 	a.entries = wireEntries(b)
 	lib := wireLibrary(b)
 	lib.UseReleases(b.mb, b.set.ArtistLanguage, b.rules.Tags)

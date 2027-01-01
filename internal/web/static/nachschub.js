@@ -21,7 +21,7 @@
   const offer = () => { view.querySelector("[data-live-reload]").hidden = false; };
   window.kontorLive.poll({
     view,
-    url: "/nachschub/stand",
+    url: view.dataset.liveUrl || "/nachschub/stand",
     see: (state) => {
       state.running.forEach(move);
       if (state.stamp === view.dataset.live) return true;

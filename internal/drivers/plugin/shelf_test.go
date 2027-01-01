@@ -1,0 +1,260 @@
+package plugin
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// packed makes a package; a header without a type is a file with the content.
+func packed(t *testing.T, heads ...tar.Header) *bytes.Buffer {
+	t.Helper()
+	out := &bytes.Buffer{}
+	zipped := gzip.NewWriter(out)
+	archive := tar.NewWriter(zipped)
+	for _, head := range heads {
+		content := ""
+		if head.Typeflag == 0 {
+			head.Typeflag, content, head.Linkname = tar.TypeReg, head.Linkname, ""
+			head.Size = int64(len(content))
+		}
+		if err := archive.WriteHeader(&head); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := archive.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := errors.Join(archive.Close(), zipped.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func file(name, content string) tar.Header { return tar.Header{Name: name, Linkname: content} }
+
+func version1(text string) []tar.Header {
+	return []tar.Header{file("plugin.yaml", "command: [./run]\n"), {Name: "run", Linkname: text, Mode: 0o755}}
+}
+
+func textOf(t *testing.T, path string) string {
+	t.Helper()
+	text, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(text)
+}
+
+func newTestShelf(t *testing.T) (Shelf, string) {
+	t.Helper()
+	dir := t.TempDir()
+	shelf, err := NewShelf(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return shelf, dir
+}
+
+// install unpacks a version and puts it in place.
+func install(t *testing.T, shelf Shelf, text string) {
+	t.Helper()
+	if _, err := shelf.Unpack("one", packed(t, version1(text)...)); err != nil {
+		t.Fatal(err)
+	}
+	if err := shelf.Put("one"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestShelfPutAndBack(t *testing.T) {
+	shelf, dir := newTestShelf(t)
+	install(t, shelf, "1")
+	if shelf.HasBefore("one") {
+		t.Error("a first version has one before it")
+	}
+	if err := shelf.Back("one"); !errors.Is(err, ErrNoneBefore) {
+		t.Errorf("back from the first: %v", err)
+	}
+	kept := filepath.Join(dir, "one", dataFolder, "session")
+	if err := os.MkdirAll(filepath.Dir(kept), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kept, []byte("s"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	run := filepath.Join(dir, "one", "run")
+	install(t, shelf, "2")
+	if got := textOf(t, run) + textOf(t, kept); got != "2s" {
+		t.Errorf("after an update: %q", got)
+	}
+	for _, want := range []string{"1s", "2s", "1s"} {
+		if err := shelf.Back("one"); err != nil {
+			t.Fatal(err)
+		}
+		if got := textOf(t, run) + textOf(t, kept); got != want {
+			t.Errorf("after going back: %q, want %q", got, want)
+		}
+	}
+
+	found, err := Find(dir)
+	if err != nil || len(found) != 1 || found[0].Name != "one" {
+		t.Errorf("the work folders count as plugins: %v %v", found, err)
+	}
+}
+
+// A program that is killed at any point of a swap leaves one whole version
+// with its data after the next start.
+func TestShelfRepair(t *testing.T) {
+	type folders map[string]string // path: content
+	both := folders{".old/one/plugin.yaml": "p", ".old/one/run": "old", ".new/one/plugin.yaml": "p", ".new/one/run": "new"}
+	with := func(extra ...string) folders {
+		out := folders{}
+		for path, text := range both {
+			out[path] = text
+		}
+		for _, path := range extra {
+			out[path] = "s"
+		}
+		return out
+	}
+	for name, tree := range map[string]folders{
+		"old moved away":         with(".old/one/data/session"),
+		"data handed on":         with(".new/one/data/session"),
+		"only unpacked":          {"one/plugin.yaml": "p", "one/run": "old", "one/data/session": "s", ".new/one/half": "x"},
+		"back, not yet put away": {"one/plugin.yaml": "p", "one/run": "old", "one/data/session": "s", ".new/one/run": "new"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			shelf, dir := newTestShelf(t)
+			for path, text := range tree {
+				full := filepath.Join(dir, path)
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := shelf.Repair(); err != nil {
+				t.Fatal(err)
+			}
+			if got := textOf(t, filepath.Join(dir, "one/run")) + textOf(t, filepath.Join(dir, "one/data/session")); got != "olds" {
+				t.Errorf("got %q", got)
+			}
+			if there(filepath.Join(dir, newFolder)) {
+				t.Error("the work folder is left")
+			}
+		})
+	}
+}
+
+// Kontor made an empty data/ where the plugin was.
+func TestShelfRepairBesideKontor(t *testing.T) {
+	shelf, dir := newTestShelf(t)
+	install(t, shelf, "1")
+	install(t, shelf, "2")
+	if err := os.RemoveAll(shelf.place("one")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "one", dataFolder), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := shelf.Repair(); err != nil {
+		t.Fatal(err)
+	}
+	if got := textOf(t, filepath.Join(dir, "one/run")); got != "1" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestShelfRepairWithoutFolder(t *testing.T) {
+	shelf, err := NewShelf(filepath.Join(t.TempDir(), "none"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := shelf.Repair(); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestUnpack(t *testing.T) {
+	shelf, _ := newTestShelf(t)
+	whole := append(version1("1"), tar.Header{Name: "pax", Typeflag: tar.TypeXGlobalHeader, PAXRecords: map[string]string{"comment": "c"}},
+		tar.Header{Name: "./", Typeflag: tar.TypeDir}, tar.Header{Name: "bin/", Typeflag: tar.TypeDir},
+		tar.Header{Name: "bin/prog", Typeflag: tar.TypeSymlink, Linkname: "../lib/prog"}, file("lib/prog", "p"))
+	plugin, err := shelf.Unpack("one", packed(t, whole...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, mode := range map[string]os.FileMode{"run": 0o100, "plugin.yaml": 0} {
+		info, err := os.Stat(filepath.Join(plugin.dir, path))
+		if err != nil || info.Mode()&0o100 != mode {
+			t.Errorf("%s: %v %v", path, info.Mode(), err)
+		}
+	}
+	if got := textOf(t, filepath.Join(plugin.dir, "bin/prog")); got != "p" {
+		t.Errorf("the link leads to %q", got)
+	}
+}
+
+func TestUnpackRefuses(t *testing.T) {
+	link := func(name, to string) tar.Header {
+		return tar.Header{Name: name, Typeflag: tar.TypeSymlink, Linkname: to}
+	}
+	for name, heads := range map[string][]tar.Header{
+		"no manifest":       {file("run", "")},
+		"path out":          {file("../evil", "x")},
+		"absolute path":     {file("/evil", "x")},
+		"path out deeper":   {file("a/../../evil", "x")},
+		"data":              {file("data/session", "x")},
+		"data in disguise":  {file("./data/session", "x")},
+		"absolute link":     {link("a", "/etc/passwd")},
+		"link out":          {link("a", "../../secret")},
+		"link out by a dir": {link("a", ".."), link("b", "a/..")},
+		"link to nothing":   {link("a", "gone")},
+		"file by a link":    {link("a", ".."), file("a/evil", "x")},
+		"twice":             {file("a", "x"), file("a", "y")},
+		"over a link":       {file("b", "x"), link("a", "b"), file("a", "y")},
+		"hard link":         {file("b", "x"), {Name: "a", Typeflag: tar.TypeLink, Linkname: "b"}},
+		"device":            {{Name: "a", Typeflag: tar.TypeChar}},
+		"pipe":              {{Name: "a", Typeflag: tar.TypeFifo}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			shelf, dir := newTestShelf(t)
+			if err := os.WriteFile(filepath.Join(dir, "secret"), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if name != "no manifest" {
+				heads = append(version1("1"), heads...)
+			}
+			if _, err := shelf.Unpack("one", packed(t, heads...)); !errors.Is(err, ErrPackage) {
+				t.Errorf("got %v", err)
+			}
+			for _, path := range []string{"evil", ".new/evil"} {
+				if there(filepath.Join(dir, path)) {
+					t.Errorf("%s was written", path)
+				}
+			}
+		})
+	}
+}
+
+func TestUnpackRefusesDamage(t *testing.T) {
+	shelf, _ := newTestShelf(t)
+	whole := packed(t, version1("some text of the program")...).Bytes()
+	for name, data := range map[string][]byte{"no gzip": []byte("hello"), "cut": whole[:len(whole)-20]} {
+		if _, err := shelf.Unpack("one", bytes.NewReader(data)); !errors.Is(err, ErrPackage) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"", ".", "..", ".new", "a/b", "A", "-x"} {
+		if _, err := shelf.Unpack(name, bytes.NewReader(whole)); !errors.Is(err, ErrPackage) {
+			t.Errorf("the name %q: %v", name, err)
+		}
+	}
+}

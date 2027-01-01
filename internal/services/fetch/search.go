@@ -76,7 +76,13 @@ func (s *Service) seek(artist, title string, sought aim) error {
 			asked = append(asked, src)
 		}
 	}
+	s.asking++
 	s.start(func(ctx context.Context) {
+		defer func() {
+			s.mu.Lock()
+			s.asking--
+			s.mu.Unlock()
+		}()
 		for _, src := range asked {
 			s.ask(ctx, id, src, plugin.Query{Artist: artist, Title: title})
 		}

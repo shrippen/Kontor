@@ -70,6 +70,9 @@ var runs = map[string]struct {
 	why    string
 }{
 	"a.fetch.Serve":    {why: "the page reads the downloads from the database"},
+	"a.supply.Serve":   {why: "it waits for the jobs of the page"},
+	"a.supply.Repair":  {why: "some renames at the start"},
+	"a.lookForPlugins": {why: "one request, the page of the plugins tells"},
 	"a.noteCut":        {why: "a look of milliseconds each minute"},
 	"a.backup":         {chores: []string{"ChoreBackup"}},
 	"a.measure":        {chores: []string{"ChoreMeasure"}},

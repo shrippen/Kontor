@@ -58,6 +58,7 @@ func (a *app) wireHealth(d *sql.DB, dir string, past *history.Service) *health.S
 			Backup:   func() (time.Time, error) { return db.Newest(a.backups) },
 			Copy:     second,
 			Happened: past.Happened,
+			Plugins:  a.supply.News,
 			Waiting:  []func() (model.Count, error){a.inbox.Waiting, a.books.Waiting},
 			Block:    a.musicBlock,
 			Scan: func() (bool, string) {
