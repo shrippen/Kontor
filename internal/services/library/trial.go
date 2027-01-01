@@ -48,7 +48,7 @@ var ErrNoSave = model.Unavailable("the rules in kontor.yaml cannot be changed fr
 // RuleText is what the owner starts from when changing the path rules.
 type RuleText struct {
 	Text  string
-	Stamp string // for SaveRules; "" when they cannot be saved
+	Stamp string // for StageRules; "" when they cannot be staged
 	// Waits says that kontor.yaml has other rules than those in use: Kontor
 	// reads them when it starts.
 	Waits bool
@@ -64,7 +64,7 @@ type RuleStore interface {
 	StageSection(key, text, stamp string) error
 }
 
-// UseConfig lets the owner save rules. Call it before use.
+// UseConfig lets the owner stage rules. Call it before use.
 func (s *Service) UseConfig(store RuleStore) { s.config = store }
 
 // RulesText returns the path rules of kontor.yaml, or those in use when its
@@ -102,19 +102,19 @@ func (s *Service) ruleText(of ruleSection) (RuleText, error) {
 	return RuleText{Text: cmp.Or(section.Text, text), Stamp: section.Stamp, Waits: of.waits(section)}, nil
 }
 
-// SaveRules stages rules that work; they take effect with the next start. No
+// StageRules stages rules that work; they take effect with the next start. No
 // album moves.
-func (s *Service) SaveRules(text, stamp string) error {
+func (s *Service) StageRules(text, stamp string) error {
 	check := func() error {
 		_, err := s.Try(text)
 		return err
 	}
-	return s.saveSection(settings.PathsKey, check, text, stamp)
+	return s.stageSection(settings.PathsKey, check, text, stamp)
 }
 
-// saveSection puts text into the section of key, if check finds that its rules
+// stageSection puts text into the section of key, if check finds that its rules
 // work.
-func (s *Service) saveSection(key string, check func() error, text, stamp string) error {
+func (s *Service) stageSection(key string, check func() error, text, stamp string) error {
 	if s.config == nil || stamp == "" {
 		return ErrNoSave
 	}

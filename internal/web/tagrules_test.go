@@ -17,8 +17,8 @@ import (
 	"kontor/internal/testkit"
 )
 
-// Tag rules are tried, seen with the albums they meet, and saved into
-// kontor.yaml with the rest of the file as it was (S-05).
+// Tag rules are tried, seen with the albums they meet, staged and saved
+// into kontor.yaml with the rest of the file as it was (S-05).
 func TestTagRulesPage(t *testing.T) {
 	d := testkit.Database(t)
 	albums := repos.NewAlbums(d)

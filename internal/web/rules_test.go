@@ -75,9 +75,9 @@ func TestRuleExamples(t *testing.T) {
 		"Regel 2 (comp: 1) greift nie: Regel 1 kommt zuerst")
 }
 
-// Rules that were tried are saved in kontor.yaml and count from the next start;
-// not when the file got others meanwhile, nor rules that do not work.
-func TestSaveRules(t *testing.T) {
+// Rules that were tried are staged, saved with the draft and count from the next
+// start; not when the file got others meanwhile, nor rules that do not work.
+func TestStageRules(t *testing.T) {
 	d := testkit.Database(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "kontor.yaml")
@@ -97,16 +97,16 @@ func TestSaveRules(t *testing.T) {
 	const other = "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"
 	form := url.Values{"regeln": {other}, "stand": {stamp[1]}}
 	if _, body := send(t, server.URL, tokens[server], "/einstellungen/pfade", "", form); !strings.Contains(body, ">Vormerken</button>") {
-		t.Error("tried rules cannot be saved:", body)
+		t.Error("tried rules cannot be staged:", body)
 	}
 	fileHolds(t, path, inUse) // trying writes nothing
-	save := func(text string) (int, string) {
+	stage := func(text string) (int, string) {
 		return send(t, server.URL, tokens[server], "/einstellungen/pfade-speichern", "", url.Values{"regeln": {text}, "probiert": {text}, "stand": {stamp[1]}})
 	}
-	if _, body := save("rules: [{path: a/$nonsense}]"); !strings.Contains(body, "So gehen die Regeln nicht") {
+	if _, body := stage("rules: [{path: a/$nonsense}]"); !strings.Contains(body, "So gehen die Regeln nicht") {
 		t.Error("wrong rules:", body)
 	}
-	if code, body := save(other); code != http.StatusOK || !strings.Contains(body, "Diese Regeln sind noch nicht in Kraft") {
+	if code, body := stage(other); code != http.StatusOK || !strings.Contains(body, "Diese Regeln sind noch nicht in Kraft") {
 		t.Error("no word of the restart:", code, body)
 	}
 	fileHolds(t, path, inUse) // kept for saving, no more
@@ -114,8 +114,8 @@ func TestSaveRules(t *testing.T) {
 	if data, err := os.ReadFile(path); err != nil || string(data) != folderLines+other+"\nlyrics: true\n" {
 		t.Errorf("%q %v", data, err)
 	}
-	if _, body := save(inUse); !strings.Contains(body, "Nicht gespeichert") {
-		t.Error("an old form was saved:", body)
+	if _, body := stage(inUse); !strings.Contains(body, "Nicht gespeichert") {
+		t.Error("an old form was staged:", body)
 	}
 	if err := os.WriteFile(path, []byte(folderLines+"\"paths\":\n  max_name: 90\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -125,9 +125,9 @@ func TestSaveRules(t *testing.T) {
 	}
 }
 
-// Only what the field shows is saved: rules changed since they were tried
+// Only what the field shows is staged: rules changed since they were tried
 // are tried first, also without scripts.
-func TestSaveWhatShows(t *testing.T) {
+func TestStageWhatShows(t *testing.T) {
 	d := testkit.Database(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "kontor.yaml")
@@ -155,12 +155,12 @@ func TestSaveWhatShows(t *testing.T) {
 		t.Error("more than what shows can be sent:", body)
 	}
 
-	save := url.Values{"regeln": {strings.ReplaceAll(typed, "\n", "\r\n")}, "probiert": {tried}, "stand": {stamp[1]}}
-	_, body = send(t, server.URL, tokens[server], "/einstellungen/pfade-speichern", "", save)
+	stage := url.Values{"regeln": {strings.ReplaceAll(typed, "\n", "\r\n")}, "probiert": {tried}, "stand": {stamp[1]}}
+	_, body = send(t, server.URL, tokens[server], "/einstellungen/pfade-speichern", "", stage)
 	inOrder(t, body, `id="ergebnis"`, "seit dem Ausprobieren geändert", "Diese Regeln", `name="probiert" hidden>`+"\n"+typed)
 	fileHolds(t, path, inUse)
-	save.Set("probiert", typed)
-	send(t, server.URL, tokens[server], "/einstellungen/pfade-speichern", "", save)
+	stage.Set("probiert", typed)
+	send(t, server.URL, tokens[server], "/einstellungen/pfade-speichern", "", stage)
 	saveDraft(t, server)
 	fileHolds(t, path, "$year/$album")
 }

@@ -22,7 +22,7 @@ import (
 )
 
 // The rules of the artist names are tried on the artists of the kept answers
-// and saved into kontor.yaml; wrong ones are refused.
+// staged and saved into kontor.yaml; wrong ones are refused.
 func TestArtistRulesPage(t *testing.T) {
 	d := testkit.Database(t)
 	release, err := wrkit.ParseRelease([]byte(`{"id":"r","artist-credit":[{"name":"Česká filharmonie","artist":{"id":"c","name":"Česká filharmonie","country":"CZ",

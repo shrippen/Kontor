@@ -17,7 +17,7 @@ import (
 )
 
 // The page of the names of artists, like that of the tag rules: try, see which
-// artists get another name, save into kontor.yaml.
+// artists get another name, stage for kontor.yaml.
 
 // ArtistEffect is one artist some rules give another name, today's or those
 // tried.
@@ -46,14 +46,14 @@ func (s *Service) ArtistRulesText() (RuleText, error) {
 	})
 }
 
-// SaveArtistRules writes rules that work into kontor.yaml, for the next start.
-// No file of music changes.
-func (s *Service) SaveArtistRules(text, stamp string) error {
+// StageArtistRules stages rules that work, for the next start. No file of
+// music changes.
+func (s *Service) StageArtistRules(text, stamp string) error {
 	check := func() error {
 		_, err := readArtistRules(text)
 		return err
 	}
-	return s.saveSection(settings.ArtistsKey, check, text, stamp)
+	return s.stageSection(settings.ArtistsKey, check, text, stamp)
 }
 
 // readArtistRules reads the rules; ErrRules when they cannot be used.

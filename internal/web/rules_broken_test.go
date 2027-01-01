@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// While kontor.yaml cannot be read at all, saving rules that work blames the
+// While kontor.yaml cannot be read at all, staging rules that work blames the
 // file, not what was typed, and keeps that; wrong rules keep their own error.
 func TestRulesFileUnreadable(t *testing.T) {
 	const (
@@ -31,7 +31,7 @@ func TestRulesFileUnreadable(t *testing.T) {
 		}
 		body := b.send(c.page+"-speichern", http.StatusConflict, "regeln", c.right, "probiert", c.right, "stand", stamp)
 		if !strings.Contains(body, file) || !strings.Contains(body, why) || strings.Contains(body, rules) || !strings.Contains(body, c.typed) {
-			t.Error(c.page, "saving:", body[strings.Index(body, "<main"):])
+			t.Error(c.page, "staging:", body[strings.Index(body, "<main"):])
 		}
 		body = b.send(c.page+"-speichern", http.StatusOK, "regeln", c.wrong, "probiert", c.wrong, "stand", stamp)
 		if !strings.Contains(body, rules) || strings.Contains(body, file) {
