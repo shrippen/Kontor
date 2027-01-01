@@ -83,6 +83,11 @@ func TestLinksLead(t *testing.T) {
 	}
 	known := func(method, path string) bool {
 		out := ask(method, path)
+		// A link that reads "/kuenstler/<word>" takes the word for an ID and
+		// refuses it; a form sent empty may be refused so and still lead.
+		if method == http.MethodGet && out.Code == http.StatusBadRequest {
+			return false
+		}
 		return out.Code != http.StatusMethodNotAllowed && (out.Code != http.StatusNotFound || out.Body.String() != nowhere.Body.String())
 	}
 
