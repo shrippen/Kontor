@@ -891,6 +891,7 @@ rules.idle: "Rule %d (%s) applies to none of your %s albums (told by the first t
 rules.idle.last: "Rule %d (without a condition) applies to none of your %s albums (told by the first track)."
 rules.edit: The section as text
 builder.away: "The builder cannot reach Kontor. You can go on in the text."
+builder.out: "You are signed out. Sign in in another tab, then click “Once more”."
 builder.lost: "The builder cannot reach Kontor. Your last change is not in the text yet. If you go on in the text, it is dropped."
 builder.again: Once more
 builder.unread: "This text is no list of rules; the builder waits."
