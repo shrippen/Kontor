@@ -149,6 +149,9 @@ func asSection(text, key string) string {
 // whole reads a settings file of one document.
 func whole(data []byte) (Settings, error) {
 	var set Settings
+	if err := checkSpread(data); err != nil {
+		return set, err
+	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&set); err != nil && !errors.Is(err, io.EOF) {

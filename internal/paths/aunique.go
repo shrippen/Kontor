@@ -2,6 +2,7 @@ package paths
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"kontor/internal/model"
@@ -15,6 +16,7 @@ const (
 	// accepted and stays empty.
 	noTag          = "releasegroupdisambig"
 	auniqueBracket = "[]"
+	uniqueCall     = "%aunique"
 	auniqueArgs    = 3 // keys, disambiguators, brackets
 	// idLength is how much of the release ID tells albums apart when no
 	// field does; beets takes its own row number there.
@@ -42,9 +44,14 @@ func (c *Catalogue) Add(folder string, tags model.Tags) {
 // like returns the albums whose keys have the values have has: those in
 // the catalogue but self, and have.
 func (c *Catalogue) like(keys []string, have values, self string) []values {
+	keys = known(keys)
+	slices.Sort(keys)
 	spec := strings.Join(keys, " ")
 	groups, ok := c.groups[spec]
 	if !ok {
+		if len(c.groups) >= maxUnique {
+			clear(c.groups) // of rules tried before
+		}
 		groups = map[string][]string{}
 		for folder, v := range c.albums {
 			id := keyOf(keys, v)
@@ -57,6 +64,19 @@ func (c *Catalogue) like(keys []string, have values, self string) []values {
 	for _, folder := range groups[keyOf(keys, have)] {
 		if folder != self {
 			out = append(out, c.albums[folder])
+		}
+	}
+	return out
+}
+
+// known are the fields among the names, each once. The names may be the words of
+// a tag ("%aunique{$album}"), as many as it has; what is no field is empty for
+// every album and tells none apart.
+func known(names []string) []string {
+	var out []string
+	for _, name := range names {
+		if fields[name] != nil && !slices.Contains(out, name) {
+			out = append(out, name)
 		}
 	}
 	return out
@@ -78,7 +98,7 @@ func aunique(args []string, s scope) string {
 		return ""
 	}
 	keys := strings.Fields(argOr(args, 0, auniqueKeys))
-	disam := strings.Fields(argOr(args, 1, auniqueDisam))
+	disam := known(strings.Fields(argOr(args, 1, auniqueDisam)))
 	group := s.among.like(keys, s.have, s.self)
 	if len(group) < 2 {
 		return ""

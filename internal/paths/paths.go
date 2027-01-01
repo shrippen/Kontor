@@ -69,6 +69,9 @@ func newRules(set settings.Paths, words vocabulary) (*Rules, error) {
 		return nil, fmt.Errorf("%w: max_name must be 1 to %d", ErrRule, maxMaxName)
 	}
 
+	if err := errors.Join(checkSize(set.Rules), checkReplace(set.Replace)); err != nil {
+		return nil, err
+	}
 	for _, r := range set.Replace {
 		find, err := regexp.Compile(r.Find)
 		if err != nil {
@@ -289,9 +292,12 @@ func (r *Rules) clean(name, ext string) string {
 	return name + ext
 }
 
+// replaced runs the replacements. None makes a name longer than a file's may
+// be, or than it was.
 func (r *Rules) replaced(s string) string {
+	s = cut(s, maxWorking)
 	for _, each := range r.replace {
-		s = each.find.ReplaceAllString(s, each.put)
+		s = cut(each.find.ReplaceAllString(s, each.put), max(len(s), LongestName))
 	}
 	return s
 }
@@ -300,6 +306,9 @@ func (r *Rules) replaced(s string) string {
 func cut(s string, n int) string {
 	if n <= 0 {
 		return ""
+	}
+	if len(s) <= n {
+		return s
 	}
 	for n > 0 && !utf8.RuneStart(s[n]) {
 		n--

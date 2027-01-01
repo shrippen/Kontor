@@ -36,6 +36,9 @@ func Blocks(path string, of model.PathWords) [][]model.PathBlock {
 
 // lineBlocks is Blocks of one folder.
 func lineBlocks(text string, words vocabulary) []model.PathBlock {
+	if len(text) > maxPath {
+		return []model.PathBlock{{Kind: model.BlockRaw, Raw: text}}
+	}
 	out := []model.PathBlock{}
 	p := parser{rest: text, words: words}
 	for p.rest != "" {

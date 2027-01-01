@@ -225,6 +225,7 @@ var restWordings = []wording{
 
 	says("problem.form.unreadable", `the form lacks a field`),
 	says("problem.nopick", `no folder chosen`),
+	says("problem.aliases", `the aliases in kontor\.yaml stand for too much`),
 	says("problem.rules.comments", `the rules do not fit into kontor\.yaml: only comments differ`),
 	says("problem.rules.section", `the rules do not fit into kontor\.yaml`),
 	says("problem.rules.section", `more than one document`),

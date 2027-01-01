@@ -340,7 +340,8 @@ paths:
     - path: '$albumartist/%if{year,[$year] }$album%aunique{albumartist album albumdisambig,albumtype year albumdisambig country label}%if{$albumdisambig, [%title{$albumdisambig}]}/$disc.$track - $title'
 
   # Regular expressions, applied in this order to every name. A "/" inside a
-  # tag always becomes "_".
+  # tag always becomes "_". Limits: 100 rules, 100 replacements; repetitions in
+  # all patterns together up to about .{0,140}.
   replace:
     - { find: '^\.', put: _ }
     - { find: '[\x00-\x1f]', put: _ }
