@@ -43,7 +43,7 @@ type Watch int
 
 const (
 	Free    Watch = iota
-	Guarded       // folders, what may be written, who may sign in, who gets a secret
+	Guarded       // folders, what may be written, who may sign in, who gets a secret or is asked for tags
 )
 
 // Field is one setting of kontor.yaml with an entry on a page.
