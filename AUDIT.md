@@ -140,10 +140,12 @@ Behoben: #494
 - **Beleg:** `ARCHITECTURE.md:21`, `:25`, `:26`, `:27`.
 
 ### 16. Einige kleine Doppelungen und eine offene Stelle.
+Behoben: #494, #498
+
 - **Was es kostet:** Jede ist klein, wird aber zur Vorlage für die nächste Kopie.
-- **Arbeit im Hintergrund:** Das Holen von Musik und das Holen der Plugins starten und beenden ihre Arbeit mit demselben abgeschriebenen Block. `internal/services/fetch/fetch.go:171-181`, `internal/services/supply/supply.go:186-196`.
+- **Arbeit im Hintergrund:** Das Holen von Musik und das Holen der Plugins starten und beenden ihre Arbeit mit demselben abgeschriebenen Block (behoben: #498). `internal/services/fetch/fetch.go:171-181`, `internal/services/supply/supply.go:186-196`.
 - **Dateien eines Ordners mit Prüfsumme:** zweimal dieselbe Funktion (behoben: #494). `internal/services/prepare/replace.go:79`, `internal/services/albumcare/twice_run.go:204`.
-- **Innere Teile von außen erreichbar:** Drei Dienste legen ihre Bestandteile offen, darunter den Hauptschlüssel und den Speicher der Zugänge; fünf andere halten sie verborgen. Ich habe keine Stelle gefunden, die das ausnutzt. `internal/services/setup/setup.go:63`, `internal/services/supply/supply.go:118`, `internal/services/health/health.go:124`; verborgen zum Beispiel `internal/services/concerts/concerts.go:67`.
+- **Innere Teile von außen erreichbar:** Drei Dienste legen ihre Bestandteile offen, darunter den Hauptschlüssel und den Speicher der Zugänge; fünf andere halten sie verborgen. Ich habe keine Stelle gefunden, die das ausnutzt (behoben: #498). `internal/services/setup/setup.go:63`, `internal/services/supply/supply.go:118`, `internal/services/health/health.go:124`; verborgen zum Beispiel `internal/services/concerts/concerts.go:67`.
 - **Vorschlag:** Die offenen Bestandteile bald verbergen, den Rest mitnehmen, wenn die Stelle ohnehin geändert wird. **Aufwand:** je klein. **Risiko:** gering.
 
 ## Sicherheit
