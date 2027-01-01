@@ -94,13 +94,16 @@ window.kontorPath = {}; // loaded first: a swapped page starts anew
   // why says what kept the answer away.
   function why(builder, error) {
     const { root } = builder;
-    if (error === window.kontorLive.SIGNED_OUT) return root.dataset.out;
-    return window.kontorPath.unsaved(builder) ? root.dataset.lost : root.dataset.away;
+    const waits = window.kontorPath.unsaved(builder);
+    if (error === window.kontorLive.SIGNED_OUT) return waits ? root.dataset.outLost : root.dataset.out;
+    return waits ? root.dataset.lost : root.dataset.away;
   }
 
   // lost says that no answer came, and offers to ask once more.
   function lost(builder, error) {
     const { root } = builder;
+    // The button of the note takes the focus and goes with it: back to the field.
+    if (root.contains(document.activeElement)) builder.focus ??= document.activeElement.dataset.key;
     root.hidden = false;
     root.querySelector("[data-lost-said]")?.remove();
     const said = document.createElement("div");
@@ -281,8 +284,8 @@ window.kontorPath = {}; // loaded first: a swapped page starts anew
   // typed sends what is typed in a field, after a pause.
   function typed(builder, pause = PAUSE) {
     stop();
-    builder.state = path.locked(builder) ? path.STATE.CHANGING : path.STATE.TYPED;
-    builder.failed = false;
+    const state = path.locked(builder) ? path.STATE.CHANGING : path.STATE.TYPED;
+    Object.assign(builder, { state, failed: false, focus: undefined });
     path.tell(builder);
     timer = setTimeout(ask, pause, builder, true);
   }

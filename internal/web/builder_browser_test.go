@@ -223,7 +223,8 @@ func TestBuilderTypeAfterFailInBrowser(t *testing.T) {
 	b.wait(builderText + `.includes(" - ($album/$title")`)
 }
 
-// "Once more" after typing failed does not go back to an action done before.
+// "Once more" after typing failed goes back to the field, not to an action done
+// before.
 func TestBuilderAgainFocusInBrowser(t *testing.T) {
 	demand(t)
 	site := newBuilderSite(t)
@@ -237,8 +238,8 @@ func TestBuilderAgainFocusInBrowser(t *testing.T) {
 	site.fail.Store(false)
 	b.eval(onceMore)
 	b.wait(`!document.querySelector("[data-again]")`)
-	if got := b.eval(`document.activeElement.dataset.key ?? ""`); got == "rule-add" {
-		t.Error("the focus is back at the action before")
+	if got := b.eval(`document.activeElement.dataset.key ?? ""`); got != "ch-0-comp" {
+		t.Errorf("the focus is at %q", got)
 	}
 }
 

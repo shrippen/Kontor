@@ -893,6 +893,7 @@ rules.idle.last: "Regel %d (ohne Bedingung) greift bei keinem deiner %s Alben (a
 rules.edit: Abschnitt als Text
 builder.away: "Der Baukasten erreicht Kontor nicht. Im Text geht es weiter."
 builder.out: "Du bist abgemeldet. Melde dich in einem anderen Tab an und klicke dann auf „Noch einmal“."
+builder.out.lost: "Du bist abgemeldet, und deine letzte Änderung steht noch nicht im Text. Melde dich in einem anderen Tab an und klicke dann auf „Noch einmal“. Wenn du im Text weiterschreibst, verfällt sie."
 builder.lost: "Der Baukasten erreicht Kontor nicht. Deine letzte Änderung steht noch nicht im Text. Wenn du im Text weiterschreibst, verfällt sie."
 builder.again: Noch einmal
 builder.unread: "So ist der Text keine Liste von Regeln; der Baukasten wartet."

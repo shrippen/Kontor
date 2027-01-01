@@ -38,7 +38,7 @@ func TestBuilderSignedOutInBrowser(t *testing.T) {
 	b.call("Network.clearBrowserCookies", nil)
 	b.retype("ch-0-albumtypes", "2")
 	b.wait(`document.querySelector("[data-lost-said]")`)
-	if got, _ := b.eval(`document.querySelector("[data-lost-said] p").textContent`).(string); !strings.Contains(got, "in einem anderen Tab") {
+	if got, _ := b.eval(`document.querySelector("[data-lost-said] p").textContent`).(string); !strings.Contains(got, "in einem anderen Tab") || !strings.Contains(got, "verfällt sie") {
 		t.Errorf("the builder says %q", got)
 	}
 }

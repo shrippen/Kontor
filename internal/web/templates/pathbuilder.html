@@ -3,7 +3,7 @@ path-builder-box is where static/pathbuilder.js puts the builder of the rules
 whose section stands in the textarea named .source: (language, words, source).
 Without scripts only that textarea shows.
 */}}
-{{define "path-builder-box"}}{{$l := index . 0}}<div class="pb stack" data-path-builder data-words="{{index . 1}}" data-source="{{index . 2}}" data-url="/einstellungen/pfade/bausteine" data-lost="{{t $l "builder.lost"}}" data-away="{{t $l "builder.away"}}" data-out="{{t $l "builder.out"}}" data-more="{{t $l "builder.again"}}" hidden></div>{{end}}
+{{define "path-builder-box"}}{{$l := index . 0}}<div class="pb stack" data-path-builder data-words="{{index . 1}}" data-source="{{index . 2}}" data-url="/einstellungen/pfade/bausteine" data-lost="{{t $l "builder.lost"}}" data-away="{{t $l "builder.away"}}" data-out="{{t $l "builder.out"}}" data-out-lost="{{t $l "builder.out.lost"}}" data-more="{{t $l "builder.again"}}" hidden></div>{{end}}
 
 {{/* path-builder-js are the scripts of the builder, in this order (pathbuilder.js). */}}
 {{define "path-builder-js"}}<script src="/static/pathask.js" defer></script><script src="/static/pathsuggest.js" defer></script><script src="/static/pathbuilder.js" defer></script>{{end}}
