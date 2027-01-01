@@ -251,15 +251,16 @@ func (s Shelf) mend(name string) error {
 		}
 	}
 	for _, from := range []string{s.fresh(name), s.past(name)} {
-		if there(filepath.Join(place, dataFolder)) {
-			break
+		if !there(filepath.Join(from, dataFolder)) {
+			continue
+		}
+		// Kontor may have made an empty one there; os.Remove takes no other.
+		if err := os.Remove(filepath.Join(place, dataFolder)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("%w: %s has another data/ by now: %w", ErrStuck, name, err)
 		}
 		if err := moveData(from, place); err != nil {
 			return err
 		}
-	}
-	if there(filepath.Join(s.fresh(name), dataFolder)) {
-		return fmt.Errorf("%w: %s has another data/ by now", ErrStuck, name)
 	}
 	return os.Remove(s.mark(name))
 }

@@ -330,16 +330,25 @@ func TestShelfBackRemoved(t *testing.T) {
 // Repair leaves it where it is and says so.
 func TestShelfRepairKeepsData(t *testing.T) {
 	for name, files := range map[string]map[string]string{
-		"only data was there":   {".old/one/other": "x", ".new/one/plugin.yaml": "p", ".new/one/data/session": "s"},
-		"put back by the owner": {"one/plugin.yaml": "p", ".new/one/plugin.yaml": "p", ".new/one/data/session": "s"},
-		"and kept in the old":   {"one/plugin.yaml": "p", ".old/one/plugin.yaml": "p", ".old/one/data/session": "s"},
-		"another data is there": {"one/plugin.yaml": "p", "one/data/other": "o", ".new/one/data/session": "s"},
+		"only data was there":             {".old/one/other": "x", ".new/one/plugin.yaml": "p", ".new/one/data/session": "s"},
+		"put back by the owner":           {"one/plugin.yaml": "p", ".new/one/plugin.yaml": "p", ".new/one/data/session": "s"},
+		"and kept in the old":             {"one/plugin.yaml": "p", ".old/one/plugin.yaml": "p", ".old/one/data/session": "s"},
+		"Kontor made an empty one":        {"one/plugin.yaml": "p", "one/data/": "", ".new/one/data/session": "s"},
+		"and the real one is in the old":  {"one/plugin.yaml": "p", "one/data/": "", ".old/one/plugin.yaml": "p", ".old/one/data/session": "s"},
+		"another data is there, old kept": {"one/plugin.yaml": "p", "one/data/other": "o", ".old/one/data/session": "s"},
+		"another data is there":           {"one/plugin.yaml": "p", "one/data/other": "o", ".new/one/data/session": "s"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			shelf, dir := newTestShelf(t)
 			files[".old/one.swap"] = ""
 			for path, text := range files {
 				full := filepath.Join(dir, path)
+				if strings.HasSuffix(path, "/") {
+					if err := os.MkdirAll(full, 0o755); err != nil {
+						t.Fatal(err)
+					}
+					continue
+				}
 				if err := errors.Join(os.MkdirAll(filepath.Dir(full), 0o755), os.WriteFile(full, []byte(text), 0o600)); err != nil {
 					t.Fatal(err)
 				}
@@ -351,7 +360,8 @@ func TestShelfRepairKeepsData(t *testing.T) {
 				}
 				return
 			}
-			if err == nil || !there(filepath.Join(dir, ".new/one/data/session")) {
+			kept := there(filepath.Join(dir, ".new/one/data/session")) || there(filepath.Join(dir, ".old/one/data/session"))
+			if err == nil || !kept || !there(shelf.mark("one")) {
 				t.Errorf("the session is gone: %v", err)
 			}
 		})

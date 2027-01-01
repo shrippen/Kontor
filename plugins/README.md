@@ -51,7 +51,9 @@ Forgejo, GitHub, GitLab). Am Release hängen zwei Dateien:
 
 - `<name>` besteht aus `a-z`, `0-9` und `-`. `describe` nennt genau diesen Namen und diese Version.
 - Im Archiv sind nur Dateien, Ordner und relative Links, die darin bleiben; kein `data/`. Gepackt
-  höchstens 500 MB, entpackt 2 GB.
+  höchstens 500 MB, entpackt 2 GB, 50.000 Dateien und Ordner, 64 Ordner tief.
+- `plugin.yaml` hat höchstens 64 KiB (auch bei einem Plugin, das du von Hand hinlegst). `plugins/<name>`
+  ist ein Ordner, kein Link.
 - Kontors Image ist Alpine (musl) ohne Python. Das Paket muss an jedem Ort laufen.
 - Je Plugin zählt das neueste Release mit einem Paket für den Rechner. Entwürfe und Vorabversionen
   zählen nicht.
