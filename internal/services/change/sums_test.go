@@ -51,3 +51,22 @@ func TestSums(t *testing.T) {
 		t.Errorf("a stopped run: %v", err)
 	}
 }
+
+// Held hashes every file below a folder, named from it.
+func TestHeld(t *testing.T) {
+	folders := testkit.Folders(t)
+	dir := filepath.Join(folders[model.RootInbox], "Ann", "CD1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "1.txt"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256([]byte("one"))
+
+	got, err := change.Held(context.Background(), folders, model.Place{Root: model.RootInbox, Rel: "Ann"})
+	want := []plan.Held{{Name: "CD1/1.txt", Sum: hex.EncodeToString(sum[:])}}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("%+v, %v, want %+v", got, err, want)
+	}
+}

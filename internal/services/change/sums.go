@@ -11,6 +11,15 @@ import (
 	"kontor/internal/plan"
 )
 
+// Held lists every file below a folder with its hash.
+func Held(ctx context.Context, folders files.Folders, folder model.Place) ([]plan.Held, error) {
+	names, err := scan.Names(folders, folder)
+	if err != nil {
+		return nil, err
+	}
+	return Sums(ctx, folders, folder, names)
+}
+
 // Sums lists the files named, by their names below the folder, with their
 // hashes, as a change holds them: a file written to later is refused.
 func Sums(ctx context.Context, folders files.Folders, folder model.Place, names []string) ([]plan.Held, error) {

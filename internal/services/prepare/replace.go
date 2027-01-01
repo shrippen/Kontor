@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"kontor/internal/files/scan"
 	"kontor/internal/model"
 	"kontor/internal/plan"
 	"kontor/internal/services/change"
@@ -51,7 +50,7 @@ func (p *Planner) replacing(ctx context.Context, planned model.Change, old strin
 		return model.Change{}, err
 	}
 
-	held, err := p.Held(ctx, model.Place{Root: model.RootLibrary, Rel: old})
+	held, err := change.Held(ctx, p.folders, model.Place{Root: model.RootLibrary, Rel: old})
 	if err != nil {
 		return model.Change{}, err
 	}
@@ -69,13 +68,4 @@ func (p *Planner) Alone(folder string) error {
 		return fmt.Errorf("%w: %s", ErrNested, nested[0])
 	}
 	return nil
-}
-
-// Held lists every file below a folder with its hash.
-func (p *Planner) Held(ctx context.Context, folder model.Place) ([]plan.Held, error) {
-	names, err := scan.Names(p.folders, folder)
-	if err != nil {
-		return nil, err
-	}
-	return change.Sums(ctx, p.folders, folder, names)
 }

@@ -10,6 +10,7 @@ import (
 
 	"kontor/internal/model"
 	"kontor/internal/plan"
+	"kontor/internal/services/change"
 	"kontor/internal/services/jobs"
 	"kontor/internal/services/prepare"
 )
@@ -238,7 +239,7 @@ var errWritten = errors.New("the folder was written to")
 // there afterwards for it, and reading the sums takes a while. Later writes
 // are refused by the sums.
 func (s *Service) shelve(ctx context.Context, f model.Found, to model.Place, kind jobs.Kind) error {
-	held, err := s.prep.Held(ctx, model.Place{Root: model.RootInbox, Rel: f.Folder})
+	held, err := change.Held(ctx, s.folders, model.Place{Root: model.RootInbox, Rel: f.Folder})
 	if err != nil {
 		return err
 	}
