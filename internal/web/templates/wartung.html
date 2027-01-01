@@ -78,7 +78,8 @@
       </span></label> {{end -}}
       {{template "album-cell" (list .Card (or (and $words (lyricsURL .Card.Folder)) (albumURL .Card.Folder)))}}</td><td data-label="{{t $l "upkeep.artist"}}">{{.Card.Artist}}</td>
       {{if or $folders $twin}}<td data-label="{{t $l "upkeep.is"}}"><span class="path-blocks">{{range $i, $p := parts .Card.Folder}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}
-      {{if $folders}}<td data-label="{{t $l "upkeep.want"}}"><span class="path-blocks">{{range $i, $p := parts .Want}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}{{if $rule}}<td data-label="{{t $l "upkeep.rule"}}"><code>{{.Rule}}</code></td>{{end}}{{if $twin}}<td data-label="{{t $l "upkeep.format"}}">{{format $l .Card.Codec}}</td><td data-label="{{t $l "upkeep.tracks"}}">{{.Card.Tracks}}</td>{{end}}{{if $compare}}<td>{{template "twice-ask" (list $l .Card.Folder "twice.compare")}}</td>{{end}}{{if $acts}}{{template "care-act" (list $l (index $acts .Card.Folder) .Card)}}{{end}}</tr>{{end}}</tbody>
+      {{if $folders}}<td data-label="{{t $l "upkeep.want"}}"><span class="path-blocks">{{range $i, $p := parts .Want}}{{if $i}}<i>/</i>{{end}}<span>{{$p}}</span>{{end}}</span></td>{{end}}{{if $rule}}<td data-label="{{t $l "upkeep.rule"}}"><code>{{.Rule}}</code></td>{{end -}}
+      {{if $twin}}<td data-label="{{t $l "upkeep.format"}}">{{format $l .Card.Codec}}</td><td data-label="{{t $l "upkeep.tracks"}}">{{.Card.Tracks}}</td>{{end}}{{if $compare}}<td>{{template "twice-ask" (list $l .Card.Folder "twice.compare")}}</td>{{end}}{{if $acts}}{{template "care-act" (list $l (index $acts .Card.Folder) .Card)}}{{end}}</tr>{{end}}</tbody>
   {{end}}
   </table></div>
   {{if eq .Kind "plain"}}<p class="btn-row"><a class="btn btn-outline btn-sm" href="/wartung/liedtexte">{{t $l "lyrics.plain.title"}}</a></p>{{end}}
