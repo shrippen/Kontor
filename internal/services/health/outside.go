@@ -33,8 +33,8 @@ func (s *Service) Heard(name model.OutsideService, problem model.OutsideProblem,
 	}
 
 	if problem == model.OutsideAnswered {
-		warn("keep an answer of a service", s.Store.Answered(name, now))
+		warn("keep an answer of a service", s.parts.Store.Answered(name, now))
 		return
 	}
-	warn("keep a failure of a service", s.Store.Unanswered(name, now, problem, status))
+	warn("keep a failure of a service", s.parts.Store.Unanswered(name, now, problem, status))
 }

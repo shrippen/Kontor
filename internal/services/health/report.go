@@ -119,13 +119,13 @@ func (s *Service) urgent(out *Report) (err error) {
 	if err := s.storage(out); err != nil {
 		return err
 	}
-	if out.NotOver, err = s.From.NotOver(); err != nil {
+	if out.NotOver, err = s.parts.From.NotOver(); err != nil {
 		return err
 	}
 	if out.Backup, out.BackupOld, err = s.age(backupNote); err != nil {
 		return err
 	}
-	if out.Mirrored = s.From.Copy != nil; out.Mirrored {
+	if out.Mirrored = s.parts.From.Copy != nil; out.Mirrored {
 		out.Copy, out.CopyOld, err = s.age(copyNote)
 	}
 	return err
@@ -134,7 +134,7 @@ func (s *Service) urgent(out *Report) (err error) {
 // age is when the newest copy of the database was written, and whether that is
 // too long ago; never looked: it is not.
 func (s *Service) age(note string) (at time.Time, old bool, err error) {
-	unix, noted, err := s.Store.Note(note)
+	unix, noted, err := s.parts.Store.Note(note)
 	if unix != 0 {
 		at = time.Unix(unix, 0)
 	}
@@ -153,11 +153,11 @@ func (s *Service) Report() (out Report, err error) {
 
 // scans lists the libraries with how their last scan ended.
 func (s *Service) scans(out *Report) error {
-	scans, err := s.Store.Scans()
+	scans, err := s.parts.Store.Scans()
 	if err != nil {
 		return err
 	}
-	for _, name := range append([]string{model.MusicLibrary}, s.Libraries...) {
+	for _, name := range append([]string{model.MusicLibrary}, s.parts.Libraries...) {
 		out.Libraries = append(out.Libraries, Library{Name: name, Scan: scans[name]})
 	}
 	return nil
@@ -165,12 +165,12 @@ func (s *Service) scans(out *Report) error {
 
 // collection adds what is wrong with the files of each library.
 func (s *Service) collection(out *Report) error {
-	damaged, err := s.From.Damaged()
+	damaged, err := s.parts.From.Damaged()
 	if err != nil {
 		return err
 	}
 	for i := range out.Libraries {
-		shut, err := s.From.Shut(out.Libraries[i].Name)
+		shut, err := s.parts.From.Shut(out.Libraries[i].Name)
 		if err != nil {
 			return err
 		}
@@ -187,14 +187,14 @@ func (s *Service) collection(out *Report) error {
 
 // storage groups the measured folders by their disk.
 func (s *Service) storage(out *Report) error {
-	found, err := s.Store.Places()
+	found, err := s.parts.Store.Places()
 	if err != nil {
 		return err
 	}
 	out.Measured = len(found) > 0
 
 	disks := map[uint64]int{}
-	for _, p := range s.Places {
+	for _, p := range s.parts.Places {
 		m, ok := found[p.name()]
 		if !ok {
 			continue
@@ -220,7 +220,7 @@ func (s *Service) storage(out *Report) error {
 // the trash folders.
 func (s *Service) histories(out *Report) error {
 	trashes := map[string]int{}
-	for _, p := range s.Places {
+	for _, p := range s.parts.Places {
 		if p.Kind != KindTrash {
 			continue
 		}
@@ -230,7 +230,7 @@ func (s *Service) histories(out *Report) error {
 	}
 	for i := range out.Disks {
 		for _, p := range out.Disks[i].Places {
-			days, err := s.Store.Days(freePrefix + p.name())
+			days, err := s.parts.Store.Days(freePrefix + p.name())
 			if err != nil {
 				return err
 			}
@@ -251,13 +251,13 @@ func (s *Service) trash(out *Report, at map[string]int, p Place) error {
 	}
 	out.Trashes[i].Places = append(out.Trashes[i].Places, p)
 
-	shut, _, err := s.Store.Note(shutPrefix + p.name())
+	shut, _, err := s.parts.Store.Note(shutPrefix + p.name())
 	if err != nil {
 		return err
 	}
 	out.Trashes[i].Shut = max(out.Trashes[i].Shut, int(shut))
 
-	days, err := s.Store.Days(trashPrefix + p.name())
+	days, err := s.parts.Store.Days(trashPrefix + p.name())
 	if len(days) > len(out.Trashes[i].History) {
 		out.Trashes[i].History = days
 	}
@@ -265,13 +265,13 @@ func (s *Service) trash(out *Report, at map[string]int, p Place) error {
 }
 
 func (s *Service) outside(out *Report) error {
-	heard, err := s.Store.Outside()
+	heard, err := s.parts.Store.Outside()
 	if err != nil {
 		return err
 	}
-	for _, name := range s.Outside {
+	for _, name := range s.parts.Outside {
 		one := heard[name]
-		one.Name, one.Misset = name, slices.Contains(s.Misset, name)
+		one.Name, one.Misset = name, slices.Contains(s.parts.Misset, name)
 		out.Outside = append(out.Outside, one)
 	}
 	return nil
@@ -279,7 +279,7 @@ func (s *Service) outside(out *Report) error {
 
 // itself adds what Kontor knows about its own work and does not warn about.
 func (s *Service) itself(out *Report) error {
-	failed, err := s.From.Failed()
+	failed, err := s.parts.From.Failed()
 	if err != nil {
 		return err
 	}
@@ -290,7 +290,7 @@ func (s *Service) itself(out *Report) error {
 		out.Failed.Count += one.Count
 	}
 
-	days, err := s.Store.Days(failedJobs)
+	days, err := s.parts.Store.Days(failedJobs)
 	if len(days) > 0 && days[len(days)-1].Day == s.today() {
 		out.FailedJobs = days[len(days)-1].Value
 	}

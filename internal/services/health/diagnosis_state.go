@@ -65,19 +65,19 @@ func add(to []diagCount, one diagCount) []diagCount {
 
 func (s *Service) diagCounts(out *diagnosis) (err error) {
 	c := &out.Counts
-	c.BookLibraries, c.Books, c.InboxByLane = len(s.Libraries), map[string]int{}, map[string]int{}
-	if c.Albums, c.Tracks, err = s.Store.Albums(); err != nil {
+	c.BookLibraries, c.Books, c.InboxByLane = len(s.parts.Libraries), map[string]int{}, map[string]int{}
+	if c.Albums, c.Tracks, err = s.parts.Store.Albums(); err != nil {
 		return err
 	}
 
-	books, err := s.Store.Books()
+	books, err := s.parts.Store.Books()
 	if err != nil {
 		return err
 	}
 	for library, n := range books {
 		c.Books[s.libraryName(library)] += n
 	}
-	folders, err := s.Store.Waiting()
+	folders, err := s.parts.Store.Waiting()
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func (s *Service) diagCounts(out *diagnosis) (err error) {
 		c.InboxByLane[laneOf(folder)]++
 	}
 
-	changes, err := s.Store.ChangeCounts()
+	changes, err := s.parts.Store.ChangeCounts()
 	for _, one := range changes {
 		c.Changes = add(c.Changes, diagCount{Kind: oneOf(one.Kind, changeKinds), State: oneOf(one.State, changeStates), Count: one.Count})
 	}
@@ -94,7 +94,7 @@ func (s *Service) diagCounts(out *diagnosis) (err error) {
 
 // diagTrouble adds what did not go through, and counts the jobs on the way.
 func (s *Service) diagTrouble(out *diagnosis) error {
-	broken, err := s.Store.BrokenChanges(s.now().Add(-recent))
+	broken, err := s.parts.Store.BrokenChanges(s.now().Add(-recent))
 	if err != nil {
 		return err
 	}
@@ -118,7 +118,7 @@ func (s *Service) diagTrouble(out *diagnosis) error {
 		}
 	}
 
-	days, err := s.Store.Days(failedJobs)
+	days, err := s.parts.Store.Days(failedJobs)
 	since := s.now().Add(-recent).Format(model.DateFormat)
 	for _, day := range days {
 		if day.Day >= since {

@@ -33,12 +33,12 @@ func TestVerdict(t *testing.T) {
 		t.Fatalf("%+v %v", got, err)
 	}
 
-	s.From.BookGaps = func(name string) (model.Gaps, error) { return model.Gaps{Partial: name == plays}, nil }
+	s.parts.From.BookGaps = func(name string) (model.Gaps, error) { return model.Gaps{Partial: name == plays}, nil }
 	if got, err := s.Verdict(model.Gaps{}); err != nil || got.Fine() || !got.Unread || got.Library != plays {
 		t.Errorf("books: %+v %v", got, err)
 	}
-	s.From.Failing = func(name string) (model.Failing, error) { return model.Failing{Count: len(name) - 5}, nil }
-	s.From.Failed = func() (map[string]model.NotOver, error) {
+	s.parts.From.Failing = func(name string) (model.Failing, error) { return model.Failing{Count: len(name) - 5}, nil }
+	s.parts.From.Failed = func() (map[string]model.NotOver, error) {
 		return map[string]model.NotOver{plays: {Count: 2}, model.MusicLibrary: {Count: 1}}, nil
 	}
 	got, err := s.Verdict(model.Gaps{Partial: true})
@@ -64,19 +64,19 @@ func TestHoldups(t *testing.T) {
 	music := Holdup{Library: model.MusicLibrary}
 	check("calm")
 
-	s.From.Scan = func() (bool, string) { return true, "away" }
+	s.parts.From.Scan = func() (bool, string) { return true, "away" }
 	check("reading")
-	s.From.Scan = func() (bool, string) { return false, "away" }
+	s.parts.From.Scan = func() (bool, string) { return false, "away" }
 	check("scan failed", music)
-	s.From.Scan = func() (bool, string) { return false, "" }
+	s.parts.From.Scan = func() (bool, string) { return false, "" }
 
-	s.From.Block = func() (Block, string, error) { return BlockFolders, "auto", nil }
+	s.parts.From.Block = func() (Block, string, error) { return BlockFolders, "auto", nil }
 	check("folders without any shut")
-	s.From.LanesShut = func() model.Shut { return model.Shut{"auto"} }
+	s.parts.From.LanesShut = func() model.Shut { return model.Shut{"auto"} }
 	check("lanes", music)
 
-	s.From.Block = func() (Block, string, error) { return BlockOther, "read-only", nil }
-	s.From.BookHalts = func(name string) ([]model.Halt, error) {
+	s.parts.From.Block = func() (Block, string, error) { return BlockOther, "read-only", nil }
+	s.parts.From.BookHalts = func(name string) ([]model.Halt, error) {
 		if name != plays {
 			return nil, nil
 		}

@@ -24,8 +24,8 @@ import (
 // does, and returns the services on health and lyrics.
 func asKontor(t *testing.T, d *sql.DB, folders files.Folders, changes *change.Service, lib *library.Service, queue *jobs.Queue, in *inbox.Service, novels *books.Service, care *bookcare.Care, past *history.Service) (*health.Service, *lyrics.Service, *albumcare.Service) {
 	t.Helper()
-	state, texts := healthOf(t, d, folders), lyricsOf(t, d, folders, changes)
-	orderSources(state, lib, in, novels, care, past)
+	state := healthOf(t, d, folders, func(parts *health.Parts) { orderSources(parts, lib, in, novels, care, past) })
+	texts := lyricsOf(t, d, folders, changes)
 	albums := albumCareOf(t, d, lib, folders)
 	albums.UseChanges(changes, queue)
 	albums.UseTasks(albumcare.ForWords, lyricsTasks(texts))
@@ -34,7 +34,7 @@ func asKontor(t *testing.T, d *sql.DB, folders files.Folders, changes *change.Se
 
 // orderSources hands the service on health what it says by whether all is in
 // order, as cmd/kontor does. What is not over a test of the page on health may fake.
-func orderSources(state *health.Service, lib *library.Service, in *inbox.Service, novels *books.Service, care *bookcare.Care, past *history.Service) {
+func orderSources(state *health.Parts, lib *library.Service, in *inbox.Service, novels *books.Service, care *bookcare.Care, past *history.Service) {
 	state.Libraries = novels.Names()
 	from := &state.From
 	from.Shut = func(name string) (model.Shut, error) {

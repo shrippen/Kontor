@@ -139,8 +139,8 @@ func (s *Service) install(ctx context.Context, client *forge.Client, o offer) er
 
 // swap changes folders while no plugin works, and has them read again.
 func (s *Service) swap(ctx context.Context, work func() error) error {
-	err := s.Plugins.Still(ctx, work)
-	s.Plugins.Reload()
+	err := s.plugins.Still(ctx, work)
+	s.plugins.Reload()
 	if err := s.shelf.Sweep(); err != nil {
 		slog.Warn("remove the version before the last", "err", err)
 	}

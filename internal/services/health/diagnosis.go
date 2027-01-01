@@ -159,11 +159,11 @@ func toldPrograms(programs []Program) map[string]string {
 }
 
 func (s *Service) diagData(out *diagnosis) error {
-	version, err := s.Store.Schema()
+	version, err := s.parts.Store.Schema()
 	if err != nil {
 		return err
 	}
-	size, err := s.Store.Size()
+	size, err := s.parts.Store.Size()
 	const mb = 1000 * 1000
 	out.Database = diagDatabase{Migrations: version, SizeMB: (size + mb - 1) / mb}
 	return err
@@ -194,7 +194,7 @@ func (s *Service) libraryName(name string) string {
 	if name == model.MusicLibrary {
 		return "music"
 	}
-	if i := slices.Index(s.Libraries, name); i >= 0 {
+	if i := slices.Index(s.parts.Libraries, name); i >= 0 {
 		return fmt.Sprintf("audiobooks %d", i+1)
 	}
 	return "other"

@@ -22,12 +22,16 @@ const stuckNote = "test-stuck"
 // healths holds the service on health of each server.
 var healths = map[*httptest.Server]*health.Service{}
 
+// healthAs changes what the service on health of a test is made of, before the
+// next server of the test is built.
+var healthAs = map[*testing.T]func(*health.Parts){}
+
 // healthOf is the service on health of a test: the library, the trash and the
 // database's folder, with no backup yet.
-func healthOf(t *testing.T, d *sql.DB, folders files.Folders) *health.Service {
+func healthOf(t *testing.T, d *sql.DB, folders files.Folders, wire func(*health.Parts)) *health.Service {
 	t.Helper()
 	store := repos.NewHealth(d)
-	return health.New(health.Parts{
+	parts := health.Parts{
 		Store: store,
 		Places: []health.Place{
 			{Kind: health.KindLibrary, Path: folders[model.RootLibrary]},
@@ -50,18 +54,23 @@ func healthOf(t *testing.T, d *sql.DB, folders files.Folders) *health.Service {
 			Backup:   func() (time.Time, error) { return time.Time{}, nil },
 			Happened: func(time.Time, time.Time) (model.Happened, error) { return model.Happened{}, nil },
 		},
-	})
+	}
+	wire(&parts)
+	if change := healthAs[t]; change != nil {
+		change(&parts)
+	}
+	return health.New(parts)
 }
 
 // The page says whether a report is sent and shows the next one.
 func TestHealthReport(t *testing.T) {
 	server := site(t)
-	service := healths[server]
 	if _, body := get(t, server, "/gesundheit", "de"); !strings.Contains(body, "unter „Zeiten und Berichte“") {
 		t.Error("off is not told")
 	}
 
-	service.Every = model.ReportWeekly
+	keep(t, healthAs, t, func(p *health.Parts) { p.Every = model.ReportWeekly })
+	server = site(t)
 	_, body := get(t, server, "/gesundheit", "de")
 	for _, want := range []string{"fehlt die Adresse für Nachrichten", "montags um 8 Uhr", "Nichts zu melden", "noch nie"} {
 		if !strings.Contains(body, want) {
@@ -69,10 +78,14 @@ func TestHealthReport(t *testing.T) {
 		}
 	}
 
-	service.Send = func(context.Context, string, string) error { return nil }
-	service.From.Happened = func(time.Time, time.Time) (model.Happened, error) {
-		return model.Happened{Albums: []string{"Ann – <Fog>"}}, nil
-	}
+	keep(t, healthAs, t, func(p *health.Parts) {
+		p.Every = model.ReportWeekly
+		p.Send = func(context.Context, string, string) error { return nil }
+		p.From.Happened = func(time.Time, time.Time) (model.Happened, error) {
+			return model.Happened{Albums: []string{"Ann – <Fog>"}}, nil
+		}
+	})
+	server = site(t)
 	_, body = get(t, server, "/gesundheit", "en")
 	if !strings.Contains(body, "Kontor: Wochenbericht") || !strings.Contains(body, "- Ann – &lt;Fog&gt;") || strings.Contains(body, "fehlt die Adresse für Nachrichten") {
 		t.Error("no preview")

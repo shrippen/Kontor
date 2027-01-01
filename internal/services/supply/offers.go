@@ -100,12 +100,12 @@ func (s *Service) Look(ctx context.Context) error {
 	if s.turn != turn {
 		return nil
 	}
-	s.looked, s.failed = s.Now(), ""
+	s.looked, s.failed = s.now(), ""
 	if err != nil {
 		s.failed = err.Error()
 		return err
 	}
-	s.offers = offersOf(releases, s.Arch)
+	s.offers = offersOf(releases, s.arch)
 	return nil
 }
 
@@ -176,7 +176,7 @@ func (s *Service) View() (View, error) {
 	source.Token, source.Secret, source.Grant = "", "", forge.Grant{}
 	out.Source = source
 
-	there := s.Plugins.Versions()
+	there := s.plugins.Versions()
 	for name := range there {
 		out.Before[name] = s.shelf.HasBefore(name)
 	}
@@ -192,7 +192,7 @@ func (s *Service) View() (View, error) {
 
 // News counts the plugins in place that have a newer version.
 func (s *Service) News() int {
-	there := s.Plugins.Versions()
+	there := s.plugins.Versions()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	count := 0

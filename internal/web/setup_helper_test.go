@@ -25,6 +25,9 @@ var setups = map[*library.Service]*setup.Service{}
 // restarts counts how often each was to start Kontor anew.
 var restarts = map[*setup.Service]*int{}
 
+// setupAs changes what the settings of a test are made of, before useSetup.
+var setupAs = map[*testing.T]func(*setup.Parts){}
+
 // useSetup has the pages change the kontor.yaml in dir.
 func useSetup(t *testing.T, d *sql.DB, lib *library.Service, dir string, env ...string) *setup.Service {
 	t.Helper()
@@ -38,7 +41,11 @@ func useSetup(t *testing.T, d *sql.DB, lib *library.Service, dir string, env ...
 		return ""
 	}
 	keys := setup.NewRing([]string{"KONTOR_LASTFM_KEY", "KONTOR_OIDC_SECRET"}, given, given("KONTOR_SECRET_KEY"), store)
-	out := setup.New(setup.Parts{Dir: dir, Store: store, Keys: keys, Restart: func() { count++ }})
+	parts := setup.Parts{Dir: dir, Store: store, Keys: keys, Restart: func() { count++ }}
+	if change := setupAs[t]; change != nil {
+		change(&parts)
+	}
+	out := setup.New(parts)
 	lib.UseConfig(out)
 	keep(t, setups, lib, out)
 	keep(t, restarts, out, &count)

@@ -32,18 +32,18 @@ func (s *Service) Measure(ctx context.Context) error {
 
 	var places []model.HealthPlace
 	var errs []error
-	for _, p := range s.Places {
+	for _, p := range s.parts.Places {
 		m := found[p.Path]
 		places = append(places, model.HealthPlace{Name: p.name(), State: m.state, Disk: m.room.Disk, Free: m.room.Free, Memory: m.room.Memory})
 		if m.state == model.PlaceOK {
-			errs = append(errs, s.Store.SetDay(freePrefix+p.name(), s.today(), m.room.Free))
+			errs = append(errs, s.parts.Store.SetDay(freePrefix+p.name(), s.today(), m.room.Free))
 		}
 		if m.state == model.PlaceOK && p.Kind == KindTrash {
 			errs = append(errs, s.sizeTrash(ctx, p))
 		}
 	}
-	errs = append(errs, s.Store.SetPlaces(places), s.noteBackup(backupNote, s.From.Backup), s.noteCopy(ctx),
-		s.Store.DropDays(s.now().AddDate(0, 0, -keptDays).Format(model.DateFormat)))
+	errs = append(errs, s.parts.Store.SetPlaces(places), s.noteBackup(backupNote, s.parts.From.Backup), s.noteCopy(ctx),
+		s.parts.Store.DropDays(s.now().AddDate(0, 0, -keptDays).Format(model.DateFormat)))
 	return errors.Join(errs...)
 }
 
@@ -51,9 +51,9 @@ func (s *Service) Measure(ctx context.Context) error {
 // from before is not asked again, so none pile up.
 func (s *Service) probeAll(ctx context.Context) map[string]measured {
 	out := map[string]measured{}
-	answers := make(chan measured, len(s.Places))
+	answers := make(chan measured, len(s.parts.Places))
 	open := 0
-	for _, p := range s.Places {
+	for _, p := range s.parts.Places {
 		if _, asked := out[p.Path]; asked {
 			continue
 		}
@@ -122,7 +122,7 @@ func (s *Service) release(path string) {
 // sizeTrash counts a trash once a day, beside the measuring: it takes long.
 func (s *Service) sizeTrash(ctx context.Context, p Place) error {
 	name, day := trashPrefix+p.name(), s.today()
-	days, err := s.Store.Days(name)
+	days, err := s.parts.Store.Days(name)
 	if err != nil || len(days) > 0 && days[len(days)-1].Day == day {
 		return err
 	}
@@ -136,12 +136,12 @@ func (s *Service) sizeTrash(ctx context.Context, p Place) error {
 		defer s.sizing.Done()
 		defer s.release(key)
 
-		size, shut, err := s.From.Trash(ctx, p.Library)
+		size, shut, err := s.parts.From.Trash(ctx, p.Library)
 		if ctx.Err() != nil {
 			return
 		}
 		if err == nil {
-			err = errors.Join(s.Store.SetNote(shutPrefix+p.name(), int64(shut)), s.Store.SetDay(name, day, size))
+			err = errors.Join(s.parts.Store.SetNote(shutPrefix+p.name(), int64(shut)), s.parts.Store.SetDay(name, day, size))
 		}
 		warn("count the trash", err)
 	}()
@@ -151,13 +151,13 @@ func (s *Service) sizeTrash(ctx context.Context, p Place) error {
 // noteCopy is noteBackup for the second folder. Its disk may not answer: it has
 // the time of a probe, and is not asked again until it did.
 func (s *Service) noteCopy(ctx context.Context) error {
-	if s.From.Copy == nil || !s.claim(copyNote) {
+	if s.parts.From.Copy == nil || !s.claim(copyNote) {
 		return nil
 	}
 	done := make(chan error, 1)
 	go func() {
 		defer s.release(copyNote)
-		done <- s.noteBackup(copyNote, s.From.Copy)
+		done <- s.noteBackup(copyNote, s.parts.From.Copy)
 	}()
 	select {
 	case err := <-done:
@@ -175,14 +175,14 @@ func (s *Service) noteBackup(name string, newest func() (time.Time, error)) erro
 	if err != nil {
 		return err
 	}
-	if known, _, err := s.Store.Note(name); err != nil || at.IsZero() && known != 0 {
+	if known, _, err := s.parts.Store.Note(name); err != nil || at.IsZero() && known != 0 {
 		return err
 	}
 	var unix int64
 	if !at.IsZero() {
 		unix = at.Unix()
 	}
-	return s.Store.SetNote(name, unix)
+	return s.parts.Store.SetNote(name, unix)
 }
 
 // warn logs what nobody is waiting for.

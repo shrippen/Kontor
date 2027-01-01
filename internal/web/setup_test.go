@@ -353,11 +353,13 @@ func TestSetupFileBroken(t *testing.T) {
 // Rules that are wrong in kontor.yaml are put right on their own page, though the
 // file does not work until then. Those that leave it broken are not taken.
 func TestSetupRulesRepair(t *testing.T) {
+	keep(t, setupAs, t, func(p *setup.Parts) {
+		p.Works = func(set settings.Settings) error {
+			_, err := paths.New(set.Paths)
+			return err
+		}
+	})
 	b := newSetupBench(t, folderLines)
-	b.setup.Works = func(set settings.Settings) error {
-		_, err := paths.New(set.Paths)
-		return err
-	}
 	wrong := folderLines + "paths:\n  rules:\n    - path: $albumartist/%nofunc{$album}/$title\n"
 	page, right := "/einstellungen/pfade", "paths:\n  rules:\n    - path: $albumartist/$album/$title\n"
 	stampOf := regexp.MustCompile(`name="stand" value="([0-9a-f]+)"`)

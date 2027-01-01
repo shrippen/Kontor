@@ -231,8 +231,8 @@ func TestRounded(t *testing.T) {
 // A service whose address is none is named so, without the address.
 func TestDiagnoseTellsMisset(t *testing.T) {
 	service := secretWorld(t)
-	service.Outside = append(service.Outside, model.ServiceNotify)
-	service.Misset = []model.OutsideService{model.ServiceNotify}
+	service.parts.Outside = append(service.parts.Outside, model.ServiceNotify)
+	service.parts.Misset = []model.OutsideService{model.ServiceNotify}
 
 	text, err := service.Diagnose()
 	if err != nil {

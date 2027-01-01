@@ -263,12 +263,12 @@ func TestSecondCopy(t *testing.T) {
 	}
 
 	made := w.now
-	w.From.Copy = func() (time.Time, error) { return made, nil }
+	w.parts.From.Copy = func() (time.Time, error) { return made, nil }
 	if r := w.measure(); !r.Mirrored || r.CopyOld || r.Copy.Unix() != made.Unix() {
 		t.Errorf("fresh: %+v", r)
 	}
 
-	w.From.Copy = func() (time.Time, error) { return time.Time{}, nil }
+	w.parts.From.Copy = func() (time.Time, error) { return time.Time{}, nil }
 	w.now = w.now.Add(stale)
 	if r := w.measure(); !r.CopyOld || r.Copy.Unix() != made.Unix() {
 		t.Errorf("away: %+v", r)
@@ -281,9 +281,9 @@ func TestHungCopy(t *testing.T) {
 	dir := t.TempDir()
 	stuck := make(chan struct{})
 	defer close(stuck)
-	w.Places = append(w.Places, Place{Kind: KindCopy, Path: dir})
+	w.parts.Places = append(w.parts.Places, Place{Kind: KindCopy, Path: dir})
 	w.hung[dir] = stuck
-	w.From.Copy = func() (time.Time, error) { <-stuck; return time.Time{}, nil }
+	w.parts.From.Copy = func() (time.Time, error) { <-stuck; return time.Time{}, nil }
 
 	for range 2 {
 		start := time.Now()
@@ -300,9 +300,9 @@ func TestHungCopy(t *testing.T) {
 // An empty mount point is no library, and its missing trash is not empty.
 func TestAway(t *testing.T) {
 	w := newWorld(t)
-	for i := range w.Places {
-		if kind := w.Places[i].Kind; kind == KindLibrary || kind == KindTrash {
-			w.Places[i].Away = func() bool { return true }
+	for i := range w.parts.Places {
+		if kind := w.parts.Places[i].Kind; kind == KindLibrary || kind == KindTrash {
+			w.parts.Places[i].Away = func() bool { return true }
 		}
 	}
 	if err := os.Remove(w.dirs[KindTrash]); err != nil {
@@ -321,7 +321,7 @@ func TestAway(t *testing.T) {
 func TestSmallCopyDisk(t *testing.T) {
 	w := newWorld(t)
 	dir := t.TempDir()
-	w.Places = append(w.Places, Place{Kind: KindCopy, Path: dir})
+	w.parts.Places = append(w.parts.Places, Place{Kind: KindCopy, Path: dir})
 	w.disks[dir] = files.Room{Disk: 9, Free: 30 * gb}
 	if got := w.measure(); got.LowDisks() != 0 {
 		t.Errorf("%+v", got.Disks)

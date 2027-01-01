@@ -43,7 +43,7 @@ func TestDiagnosisSkipsGoneBooks(t *testing.T) {
 // A change cut short counts as not over, so it is listed as such.
 func TestDiagnosisTellsInterrupted(t *testing.T) {
 	service := secretWorld(t)
-	if _, err := service.Store.Schema(); err != nil {
+	if _, err := service.parts.Store.Schema(); err != nil {
 		t.Fatal(err)
 	}
 	d := testkit.Database(t)
@@ -51,7 +51,7 @@ func TestDiagnosisTellsInterrupted(t *testing.T) {
 		VALUES ('import', 't', 'f', 'running', 'interrupted', 0)`); err != nil {
 		t.Fatal(err)
 	}
-	service.Store = repos.NewHealth(d)
+	service.parts.Store = repos.NewHealth(d)
 	text, err := service.Diagnose()
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestDiagnosisTellsFailedWhen(t *testing.T) {
 		VALUES ('import', 't', 'f', 'failed', '', 0, ?)`, failed.Unix()); err != nil {
 		t.Fatal(err)
 	}
-	service.Store = repos.NewHealth(d)
+	service.parts.Store = repos.NewHealth(d)
 	text, err := service.Diagnose()
 	if err != nil {
 		t.Fatal(err)
