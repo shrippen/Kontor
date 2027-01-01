@@ -2,6 +2,7 @@ package checks
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -78,6 +79,43 @@ func TestSpares(t *testing.T) {
 	} {
 		if got, blocked := Spares(c.in); !reflect.DeepEqual(got, c.want) || blocked != nil {
 			t.Errorf("%s: %v %v, want %v", name, got, blocked, c.want)
+		}
+	}
+}
+
+// A file that lacks only its last moment is worse than a whole one, but
+// nothing better goes for it.
+func TestSparesFrayed(t *testing.T) {
+	frayed := func(r Release) Release {
+		r.Songs = slices.Clone(r.Songs)
+		r.Songs[0].Frayed = true
+		return r
+	}
+	// last frays the last title only.
+	last := func(r Release) Release {
+		r.Songs = slices.Clone(r.Songs)
+		r.Songs[len(r.Songs)-1].Frayed = true
+		return r
+	}
+	flac, hires, mp3 := release("flac", 900, 1, 2), release("flac", 900, 1, 2), release("mp3", 320, 1, 2)
+	part := release("flac", 900, 1, 2)
+	part.Expected = 3
+	hires.Songs[0].Depth, hires.Songs[1].Depth = 24, 24
+
+	for name, c := range map[string]struct {
+		in      []Release
+		want    []Spare
+		blocked []Blocked
+	}{
+		"the whole one stays": {[]Release{frayed(flac), flac}, []Spare{{0, 1, ByFrayed, false}}, nil},
+		"higher but frayed":   {[]Release{frayed(hires), flac}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"lossless but frayed": {[]Release{frayed(flac), mp3}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"more but frayed":     {[]Release{flac, last(release("flac", 900, 1, 2, 3))}, []Spare{{0, 1, ByOwner, false}}, nil},
+		"complete but frayed": {[]Release{part, frayed(flac)}, []Spare{{1, 0, ByOwner, true}}, nil},
+		"larger but frayed":   {[]Release{flac, frayed(release("flac", 900, 1, 2, 3))}, nil, []Blocked{{0, 1, BarBetter}}},
+	} {
+		if got, blocked := Spares(c.in); !reflect.DeepEqual(got, c.want) || !reflect.DeepEqual(blocked, c.blocked) {
+			t.Errorf("%s: %v %v, want %v %v", name, got, blocked, c.want, c.blocked)
 		}
 	}
 }

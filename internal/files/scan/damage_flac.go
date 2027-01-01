@@ -15,6 +15,9 @@ const (
 	// reserved and broke off. They leave a checksum of 0 as it is, so the frame
 	// seems to reach to their end.
 	zeroTail = 3
+	// flacRest is the most some programs leave behind the last frame: 15 to
+	// 31 bytes in the files seen.
+	flacRest = 64
 )
 
 // checkFLAC walks the frames. A frame does not say how long it is; it ends
@@ -23,9 +26,10 @@ const (
 //
 //	fLaC | metadata ... | head(number) sound crc16 | head(number+1) ...
 //
-// The metadata says how many samples there are; 0 is "not known".
+// The metadata says how many samples there are; 0 is "not known". More than
+// that many are no damage.
 func checkFLAC(f *os.File, start, size int64) (model.Damage, error) {
-	at, total, err := flacStart(f, start)
+	at, stream, err := flacStart(f, start)
 	if err != nil {
 		return cutOr(err)
 	}
@@ -41,7 +45,7 @@ func checkFLAC(f *os.File, start, size int64) (model.Damage, error) {
 	}
 
 	w := newWindow(f, end)
-	what := walkFLAC(w, at, total)
+	what := walkFLAC(w, at, stream)
 	if w.err != nil {
 		return model.Whole, w.err
 	}
@@ -60,7 +64,7 @@ func beforeID3v1(f *os.File, start, size int64) (int64, error) {
 
 // walkFLAC goes from frame to frame, the first at at, and compares the
 // samples with the total.
-func walkFLAC(w *window, at int64, total uint64) model.Damage {
+func walkFLAC(w *window, at int64, stream flacStream) model.Damage {
 	if at >= w.end {
 		return model.Cut
 	}
@@ -68,19 +72,14 @@ func walkFLAC(w *window, at int64, total uint64) model.Damage {
 	if !ok || head.number != 0 {
 		return model.Holed
 	}
-	if total == 0 && w.end-at > zeroTail && w.zeros(w.end-zeroTail) {
+	if stream.total == 0 && w.end-at > zeroTail && w.zeros(w.end-zeroTail) {
 		return model.Cut
 	}
 	var samples uint64
 	for at < w.end {
 		end, next := w.frameEnd(at, head)
 		if end < 0 {
-			// The last frame of a cut file is broken too, but nothing
-			// whole comes after it.
-			if w.anotherFrame(at+1, head) {
-				return model.Holed
-			}
-			return model.Cut
+			return w.brokenFrame(at, head, samples, stream)
 		}
 		samples += head.samples
 		at = end
@@ -89,42 +88,84 @@ func walkFLAC(w *window, at int64, total uint64) model.Damage {
 		}
 		head = next
 	}
-	switch {
-	case total == 0 || samples == total:
+	if stream.total == 0 || samples >= stream.total {
 		return model.Whole
-	case samples < total:
-		return model.Cut
 	}
-	return model.Holed
+	return stream.lacking(samples)
 }
 
-// flacStart returns where the frames begin and how many samples the
-// metadata promises; -1 if this is no FLAC.
-func flacStart(f *os.File, at int64) (int64, uint64, error) {
+// brokenFrame judges a frame at start without an end, behind so many samples.
+func (w *window) brokenFrame(start int64, head frame, samples uint64, stream flacStream) model.Damage {
+	// The last frame of a cut file is broken too, but nothing whole comes
+	// after it.
+	if w.anotherFrame(start+1, head) {
+		return model.Holed
+	}
+	// This frame holds the last samples, and something follows it.
+	if samples+head.samples == stream.total && w.leftBehind(start) {
+		return model.Whole
+	}
+	// Not one whole frame: more than the end lacks.
+	if samples == 0 {
+		return model.Cut
+	}
+	return stream.lacking(samples)
+}
+
+// flacStream is what the metadata says of the sound; 0: not known.
+type flacStream struct{ total, rate uint64 }
+
+// lacking judges an end with only so many samples whole: less than half a
+// second is the last moment.
+func (s flacStream) lacking(samples uint64) model.Damage {
+	if s.total > 0 && s.total-min(samples, s.total) < s.rate/2 {
+		return model.Frayed
+	}
+	return model.Cut
+}
+
+// leftBehind says whether the frame at start ends shortly before the file
+// does: where its checksum comes out. By chance it does at 1 of 65536 places,
+// so the samples must tell too that this is the last frame.
+func (w *window) leftBehind(start int64) bool {
+	at := max(start+2, w.end-flacRest)
+	for crc := w.crc16(0, start, at); at < w.end; at++ {
+		if crc == 0 {
+			return true
+		}
+		crc = w.crc16(crc, at, at+1)
+	}
+	return false
+}
+
+// flacStart returns where the frames begin and what the metadata promises;
+// -1 if this is no FLAC.
+func flacStart(f *os.File, at int64) (int64, flacStream, error) {
+	var stream flacStream
 	head := make([]byte, 4)
 	if _, err := f.ReadAt(head, at); err != nil {
-		return 0, 0, err
+		return 0, stream, err
 	}
 	if string(head) != "fLaC" {
-		return -1, 0, nil
+		return -1, stream, nil
 	}
 	at += 4
-	var total uint64
 	for last := false; !last; {
 		if _, err := f.ReadAt(head, at); err != nil {
-			return 0, 0, err
+			return 0, stream, err
 		}
 		last = head[0]&0x80 != 0
-		if head[0]&0x7f == 0 { // STREAMINFO: the samples are 36 bits
+		if head[0]&0x7f == 0 { // STREAMINFO: rate 20 bits, samples 36
 			info := make([]byte, 18)
 			if _, err := f.ReadAt(info, at+4); err != nil {
-				return 0, 0, err
+				return 0, stream, err
 			}
-			total = binary.BigEndian.Uint64(info[10:]) & (1<<36 - 1)
+			both := binary.BigEndian.Uint64(info[10:])
+			stream = flacStream{total: both & (1<<36 - 1), rate: both >> 44}
 		}
 		at += 4 + int64(head[1])<<16 + int64(head[2])<<8 + int64(head[3])
 	}
-	return at, total, nil
+	return at, stream, nil
 }
 
 // frame is the head of a FLAC frame. number counts frames, or samples

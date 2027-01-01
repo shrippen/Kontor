@@ -69,8 +69,9 @@ func TestCheckCut(t *testing.T) {
 				t.Errorf("%s: %d of %d bytes are whole", name, n, len(data))
 			}
 		}
-		if got := checked(t, name, data[:len(data)*2/3]); got != model.Cut {
-			t.Errorf("%s: two thirds are %q", name, got)
+		// The FLAC lasts one second: a third of it would be the last moment.
+		if got := checked(t, name, data[:len(data)/2]); got != model.Cut {
+			t.Errorf("%s: half is %q", name, got)
 		}
 	}
 

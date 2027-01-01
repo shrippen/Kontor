@@ -20,6 +20,9 @@ const (
 	endSlack = 4 << 10
 	// chained is how many frames in a row make sure they are frames.
 	chained = 4
+	// frayedFrames is from how many lacking frames on the end is missing, not
+	// just the last moment: 20 are half a second.
+	frayedFrames = 20
 )
 
 // withoutID3v1 takes the old tags from the end.
@@ -31,34 +34,34 @@ func withoutID3v1(data []byte) []byte {
 }
 
 // checkMP3 walks from frame to frame. The first may be no sound but say how
-// many follow ("Xing", "Info", or "VBRI").
-func checkMP3(f *os.File, start, size int64) (model.Damage, error) {
+// many follow ("Xing", "Info", or "VBRI"). untold: it is Cut as Untold says.
+func checkMP3(f *os.File, start, size int64) (what model.Damage, untold bool, err error) {
 	if start >= size {
-		return model.Cut, nil
+		return model.Cut, false, nil
 	}
 	end, err := beforeTags(f, size)
 	if err == nil && end < start { // no tag is larger than all there is
 		end, err = beforeID3v1(f, start, size)
 	}
 	if err != nil {
-		return model.Whole, err
+		return model.Whole, false, err
 	}
 
 	w := newWindow(f, end)
-	what := walkMP3(w, start)
+	what, untold = walkMP3(w, start)
 	if w.err != nil {
-		return model.Whole, w.err
+		return model.Whole, false, w.err
 	}
-	return what, nil
+	return what, untold, nil
 }
 
-func walkMP3(w *window, start int64) model.Damage {
+func walkMP3(w *window, start int64) (model.Damage, bool) {
 	at := w.firstFrame(start, min(w.end, start+startSlack))
 	if at < 0 {
-		return model.Alien
+		return model.Alien, false
 	}
 	promised := frameCount(w.from(at, startSlack))
-	count := 0
+	count, part := 0, false
 	if promised > 0 {
 		at += int64(mp3Frame(w.from(at, mp3Head)))
 	}
@@ -68,21 +71,37 @@ func walkMP3(w *window, start int64) model.Damage {
 		if long == 0 {
 			// Zeros or odd bytes behind the last frame are no sound; if
 			// frames go on later, some are missing here.
-			begun := w.end-at < mp3Head && len(head) > 0 && head[0] == 0xff
+			part = w.end-at < mp3Head && len(head) > 0 && head[0] == 0xff
 			if w.firstFrame(at, w.end) >= 0 {
-				return model.Holed
+				return model.Holed, false
 			}
-			// Cut in a head, or a download that had its space reserved.
-			if begun || promised <= 1 && w.reserved(at) {
-				return model.Cut
+			// A download that had its space reserved.
+			if !part && promised <= 1 && w.reserved(at) {
+				return model.Cut, false
 			}
 			break
 		}
 		at += int64(long)
 		count++
 	}
-	if at > w.end || count < promised-1 {
+	// The last frame may reach beyond the file: it counts as there, in part.
+	part = part || at > w.end
+	return mp3End(promised, count, part), part && promised <= 1
+}
+
+// mp3End judges an end: so many frames promised (0 or 1: not told) and there,
+// and whether one is there in part only. One fewer than promised is usual.
+func mp3End(promised, there int, part bool) model.Damage {
+	lacking := 0
+	if promised > 1 {
+		lacking = promised - there
+	}
+	switch {
+	// Without a count nobody knows how much lacks.
+	case lacking >= frayedFrames || part && promised <= 1:
 		return model.Cut
+	case part || lacking > 1:
+		return model.Frayed
 	}
 	return model.Whole
 }

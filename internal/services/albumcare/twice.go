@@ -56,6 +56,7 @@ type Side struct {
 	Length               time.Duration
 	Compilation          bool
 	Doubted              bool     // lossless files that look made from lossy ones (Z-10)
+	Frayed               bool     // a title lacks its last moment
 	Others               int      // files that are no audio, which go with it
 	OtherNames           []string // of those
 	Cover                bool
@@ -232,12 +233,17 @@ func (s *Service) marker() (func(*twin), error) {
 	if err != nil {
 		return nil, err
 	}
+	frayed, err := s.albums.Frayed()
+	if err != nil {
+		return nil, err
+	}
 	cuts, err := s.lib.Cutoffs(model.CutAll)
 	if err != nil {
 		return nil, err
 	}
 	return func(one *twin) {
 		markDamaged(one, damaged)
+		markFrayed(one, frayed)
 		markDoubted(one, cuts)
 	}, nil
 }
@@ -424,6 +430,18 @@ func markDamaged(one *twin, damaged map[string][]model.Damaged) {
 	}
 }
 
+// markFrayed notes the songs that lack only their last moment.
+func markFrayed(one *twin, frayed map[string][]model.Damaged) {
+	for _, folder := range one.folders {
+		for _, file := range frayed[folder] {
+			named := func(song model.SongFile) bool { return song.Folder == folder && song.Name == file.File }
+			if i := slices.IndexFunc(one.songs, named); i >= 0 {
+				one.release.Songs[i].Frayed = true
+			}
+		}
+	}
+}
+
 // markDoubted notes an album that looks made from lossy files.
 func markDoubted(one *twin, cuts map[string][]model.Cutoff) {
 	var all []model.Cutoff
@@ -484,7 +502,8 @@ func (s *Service) barred(parts checks.Parts, one twin, discs checks.Discs) (chec
 func (s *Service) sideOf(ctx context.Context, one twin) (Side, error) {
 	first := one.albums[0]
 	out := Side{Folders: one.folders, Title: first.HistoryName(), Artist: first.Artist, Year: first.Year, Tracks: len(one.songs),
-		Compilation: one.release.Compilation, Doubted: one.release.Doubted, Goes: one.span.goes, Beside: one.span.beside}
+		Compilation: one.release.Compilation, Doubted: one.release.Doubted, Goes: one.span.goes, Beside: one.span.beside,
+		Frayed: slices.ContainsFunc(one.release.Songs, func(s checks.Song) bool { return s.Frayed })}
 	for _, album := range one.albums {
 		out.Cover = out.Cover || album.Cover != model.CoverNone
 	}

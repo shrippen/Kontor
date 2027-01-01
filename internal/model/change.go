@@ -115,8 +115,9 @@ type AlbumCopy struct {
 	Tracks []Track
 	// Cuts say where the highs of its lossless files stop; of the new copy one
 	// for each of Tracks, empty if not measured.
-	Cuts  []Cutoff
-	Quiet []bool // of the new copy: too little sound to tell, nothing failed
+	Cuts   []Cutoff
+	Quiet  []bool // of the new copy: too little sound to tell, nothing failed
+	Frayed []bool // of the old copy: it lacks only its last moment
 }
 
 // Doubt is one such reason.

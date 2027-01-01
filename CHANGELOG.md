@@ -63,6 +63,7 @@ Text ihres Releases auf Gitea und GitHub.
 - The damage check and the writing of tags no longer load a whole file into the memory.
 - A picture file over 100 MB no longer counts as the cover of an album or an audiobook; reading it took twice its size in memory.
 - Kontor now refuses a `kontor.yaml` in which `backup` and `artist_images` are the same folder or one lies in the other: pictures and originals would mix.
+- The damage check no longer reports files that lost nothing, or only their last moment; new files are still warned of for the latter, and such a copy never pushes out a whole one by itself.
 
 ### Deutsch
 
@@ -122,6 +123,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Die Schadensprüfung und das Schreiben von Tags laden keine ganze Datei mehr in den Speicher.
 - Eine Bilddatei über 100 MB gilt nicht mehr als Cover eines Albums oder Hörbuchs; sie zu lesen brauchte doppelt so viel Arbeitsspeicher.
 - Kontor lehnt jetzt eine `kontor.yaml` ab, in der `backup` und `artist_images` derselbe Ordner sind oder einer im anderen liegt: Bilder und Originale würden sich vermischen.
+- Die Schadensprüfung meldet keine Dateien mehr, denen nichts oder nur der letzte Augenblick fehlt; bei neuen Dateien warnt sie davor weiter, und so eine Kopie verdrängt nie von selbst eine ganze.
 
 ## [0.1.2] — 2026-12-31
 
