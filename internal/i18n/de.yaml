@@ -3291,6 +3291,7 @@ problem.git.key: "Der Git-Server lehnt den Zugang ab. Trag einen neuen Token ein
 problem.git.busy: "Der Git-Server will gerade weniger Anfragen. Versuch es später noch einmal."
 problem.git.status: "Der Git-Server meldet einen Fehler. Versuch es später noch einmal."
 problem.git.norepo: "Der Git-Server zeigt dieses Repo nicht. Stimmt die Adresse, und darf dein Zugang es lesen?"
+problem.git.plain: "Der Git-Server bietet die Datei unverschlüsselt an, obwohl das Repository über https eingetragen ist. Kontor lädt sie nicht."
 problem.git.answer: "Dort antwortet etwas anderes als dieser Git-Server. Prüfe die Adresse und die Art des Servers."
 problem.git.signin: "Der Git-Server gibt keinen Zugang mehr. Melde dich dort neu an."
 problem.git.stale: "Diese Anmeldung ist abgelaufen oder abgebrochen. Fang sie neu an."

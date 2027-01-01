@@ -106,7 +106,7 @@ func Fields() []Field {
 		on(TopicServices, KindNumber, "navidrome_library"),
 		on(TopicServices, KindSwitch, "discover"),
 		on(TopicServices, KindNumber, "concerts.latitude", "concerts.longitude", "concerts.radius_km"),
-		on(TopicServices, KindText, "musicbrainz.url"),
+		guarded(on(TopicServices, KindText, "musicbrainz.url")), // what it answers becomes tags
 		on(TopicServices, KindNumber, "musicbrainz.per_second"),
 		on(TopicServices, KindDuration, "answers_for", "misses_for"),
 
