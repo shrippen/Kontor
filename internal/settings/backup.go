@@ -66,10 +66,10 @@ func (s Settings) apart(configDir string) error {
 		if err != nil {
 			return err
 		}
-		if within(other, backup) || sameAbove(other, backup) {
+		if encloses(other, backup) || sameAbove(other, backup) {
 			return fmt.Errorf("%s lies in %s", backupKey, name)
 		}
-		if within(backup, other) || sameAbove(backup, other) {
+		if encloses(backup, other) || sameAbove(backup, other) {
 			return fmt.Errorf("%s lies in %s", name, backupKey)
 		}
 	}
@@ -108,7 +108,7 @@ func (s Settings) checkDatabaseCopy(configDir string) error {
 		return errors.New("database_copy is the folder of the first copy")
 	}
 	for name, path := range s.notForCopies() {
-		if within(filepath.Clean(path), filepath.Clean(s.DatabaseCopy)) {
+		if encloses(filepath.Clean(path), filepath.Clean(s.DatabaseCopy)) {
 			return fmt.Errorf("database_copy lies in %s", name)
 		}
 	}
@@ -156,7 +156,7 @@ func (s Settings) CheckCopy() error {
 		if err != nil {
 			return err
 		}
-		if within(outer, inner) || sameAbove(outer, inner) {
+		if encloses(outer, inner) || sameAbove(outer, inner) {
 			return fmt.Errorf("database_copy lies in %s", name)
 		}
 	}
@@ -187,8 +187,8 @@ func (s Settings) LibrariesThere() bool {
 	})
 }
 
-// within says whether inner is outer or lies in it.
-func within(outer, inner string) bool {
+// encloses says whether inner is outer or lies in it.
+func encloses(outer, inner string) bool {
 	rel, err := filepath.Rel(outer, inner)
 	return err == nil && filepath.IsLocal(rel)
 }
