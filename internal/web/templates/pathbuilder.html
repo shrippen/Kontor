@@ -5,6 +5,9 @@ Without scripts only that textarea shows.
 */}}
 {{define "path-builder-box"}}{{$l := index . 0}}<div class="pb stack" data-path-builder data-words="{{index . 1}}" data-source="{{index . 2}}" data-url="/einstellungen/pfade/bausteine" data-lost="{{t $l "builder.lost"}}" data-away="{{t $l "builder.away"}}" data-out="{{t $l "player.signedout"}}" data-more="{{t $l "builder.again"}}" hidden></div>{{end}}
 
+{{/* path-builder-js are the scripts of the builder, in this order (pathbuilder.js). */}}
+{{define "path-builder-js"}}<script src="/static/pathask.js" defer></script><script src="/static/pathsuggest.js" defer></script><script src="/static/pathbuilder.js" defer></script>{{end}}
+
 {{/* path-builder is the answer of /einstellungen/pfade/bausteine. */}}
 {{define "path-builder"}}{{$l := .Lang}}{{$v := .}}
 {{with .Unread}}<div class="callout callout-warn" data-live="unread" role="alert"><p>{{t $l "builder.unread"}}</p>{{template "flaw" (list $l .)}}</div>{{else}}
