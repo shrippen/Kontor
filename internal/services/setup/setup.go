@@ -9,6 +9,7 @@ package setup
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -34,6 +35,8 @@ var (
 	// ErrRefused means Kontor could not work with these settings; what it says
 	// is wrong comes with it.
 	ErrRefused = errors.New("these settings do not work")
+	// ErrBroken means kontor.yaml does not work by itself, whatever the draft.
+	ErrBroken = model.Unavailable("kontor.yaml does not work as it stands")
 	// ErrNoKey means keys cannot be stored.
 	ErrNoKey = model.Unavailable("set KONTOR_SECRET_KEY to a key made with \"openssl rand -base64 32\"")
 	// ErrNoLibrary means there is no library of this number.
@@ -114,6 +117,27 @@ func (s *Service) Settings() (settings.Settings, error) {
 	defer s.mu.Unlock()
 	_, set, err := s.draft(s.parts)
 	return set, err
+}
+
+// Fitted is Settings, but drops a draft that no longer fits kontor.yaml, as that
+// was changed by hand. While the file itself is at fault (ErrBroken), the draft
+// waits.
+func (s *Service) Fitted() (set settings.Settings, dropped bool, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, set, err = s.draft(s.parts)
+	if !errors.Is(err, ErrRefused) {
+		return set, false, err
+	}
+	_, set, err = s.draft(nil)
+	if errors.Is(err, ErrRefused) {
+		return set, false, fmt.Errorf("%w: %w", ErrBroken, err)
+	}
+	if err != nil {
+		return set, false, err
+	}
+	s.clear()
+	return set, true, nil
 }
 
 // Stage takes the values of fields, by their paths, into the draft. None is

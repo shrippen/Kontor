@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"kontor/internal/services/library"
+	"kontor/internal/services/setup"
 )
 
 // The page that tries path rules on the library (S-02) and writes them into
@@ -27,6 +28,7 @@ type rulesData struct {
 	Waits    bool   // kontor.yaml has other rules than those in use
 	Unread   bool   // the rules in kontor.yaml could not be read
 	Stale    bool   // kontor.yaml was changed since; nothing was saved
+	Dropped  bool   // the draft no longer fitted kontor.yaml; nothing was saved
 	Wrong    string // why the rules do not work, or ""
 	Done     bool
 	Counting bool // the examples are not there yet
@@ -41,7 +43,15 @@ func (d rulesData) Fits() int    { return d.Albums - d.Off }
 func (d rulesData) FitsNow() int { return d.Albums - d.OffNow }
 
 // Open tells whether the text of the rules shows at once: the owner works on it.
-func (d rulesData) Open() bool { return d.Done || d.Stale || d.Wrong != "" }
+func (d rulesData) Open() bool { return d.Done || d.Stale || d.Dropped || d.Wrong != "" }
+
+// status is that of the page: nothing was saved as the draft is gone.
+func (d rulesData) status() int {
+	if d.Dropped && d.Tried != "" {
+		return http.StatusConflict
+	}
+	return http.StatusOK
+}
 
 func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 	data, ok := s.startRules(w, r, s.Library.RulesText)
@@ -63,18 +73,20 @@ func (s *server) rulesPage(w http.ResponseWriter, r *http.Request) {
 // albums can be moved.
 func (s *server) renderRules(w http.ResponseWriter, r *http.Request, data rulesData) {
 	data.Move = s.AlbumCare.CanRun()
-	s.render(w, r, "regeln", "rules.title", data)
+	s.renderAs(w, r, data.status(), "regeln", "rules.title", data)
 }
 
 // startRules is the form of a page of rules before anything was sent; false if
 // it answered.
 func (s *server) startRules(w http.ResponseWriter, r *http.Request, read func() (library.RuleText, error)) (rulesData, bool) {
+	// The rules show even while kontor.yaml does not work; saving tells that.
+	_, dropped, _ := s.Setup.Fitted()
 	text, err := read()
 	if err != nil {
 		s.fail(w, r, err)
 		return rulesData{}, false
 	}
-	return rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread}, true
+	return rulesData{Text: text.Text, Stamp: text.Stamp, Waits: text.Waits, Unread: text.Unread, Dropped: dropped}, true
 }
 
 // rulesForm reads what was sent; false if it did not do, then it answered.
@@ -106,8 +118,19 @@ func (s *server) saveTried(w http.ResponseWriter, r *http.Request, page ruleSave
 		page.tried(data)
 		return
 	}
+	// What was typed stays in the form.
+	_, dropped, broken := s.Setup.Fitted()
+	if dropped {
+		data.Dropped = true
+		page.show(data)
+		return
+	}
+	// A kontor.yaml that is broken is no reason to stop: these rules may mend it.
 	err := page.save(data.Text, data.Stamp)
 	switch {
+	case errors.Is(err, setup.ErrRefused) && errors.Is(broken, setup.ErrBroken):
+		s.fail(w, r, broken)
+		return
 	case errors.Is(err, library.ErrRules):
 		data.Wrong = whyWrong(err)
 	case errors.Is(err, library.ErrOutdated):

@@ -21,6 +21,9 @@ var (
 // signOutPath ends the session the test asks with, so it is not asked.
 const signOutPath = "/abmelden"
 
+// needed is what an address needs to be one: without it the page says it is none.
+var needed = map[string]string{"/einstellungen/buchregeln": "?nummer=0"}
+
 // link is an address and how it is asked for.
 type link struct {
 	address string
@@ -99,7 +102,7 @@ func TestLinksLead(t *testing.T) {
 		}
 		for _, found := range addressesIn(path, string(text)) {
 			seen++
-			if !slices.ContainsFunc(found.methods, func(method string) bool { return known(method, found.address) }) {
+			if !slices.ContainsFunc(found.methods, func(method string) bool { return known(method, found.address+needed[found.address]) }) {
 				t.Errorf("%s names %s, which is no page for %v", path, found.address, found.methods)
 			}
 		}

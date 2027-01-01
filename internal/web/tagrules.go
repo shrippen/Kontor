@@ -65,7 +65,7 @@ func (s *server) renderTagRules(w http.ResponseWriter, r *http.Request, data tag
 		return
 	}
 	data.Genres, data.Run = genres, s.Library.HasGenreRules() && s.AlbumCare.CanBack()
-	s.render(w, r, "tagregeln", "tagrules.title", data)
+	s.renderAs(w, r, data.status(), "tagregeln", "tagrules.title", data)
 }
 
 func (s *server) askGenres(w http.ResponseWriter, r *http.Request) {

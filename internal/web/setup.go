@@ -142,7 +142,7 @@ func (s *server) showSetup(w http.ResponseWriter, r *http.Request, topic string,
 		notFound(w, r)
 		return
 	}
-	set, dropped, err := s.drafted()
+	set, dropped, err := s.Setup.Fitted()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -180,18 +180,6 @@ func (s *server) showSetup(w http.ResponseWriter, r *http.Request, topic string,
 		status = cmp.Or(data.Status, http.StatusBadRequest)
 	}
 	s.show(w, r, status, view{Page: "einstellungen", Title: "setup.title", Topic: topic, Data: data, Scan: s.Library.Progress()})
-}
-
-// drafted are the settings with the draft. One that no longer fits kontor.yaml,
-// as that was changed by hand, is dropped.
-func (s *server) drafted() (set settings.Settings, dropped bool, err error) {
-	set, err = s.Setup.Settings()
-	if !errors.Is(err, setup.ErrRefused) || s.Setup.Count() == 0 {
-		return set, false, err
-	}
-	s.Setup.DropAll()
-	set, err = s.Setup.Settings()
-	return set, true, err
 }
 
 // keysOf are the keys of a page.
@@ -235,7 +223,7 @@ func (s *server) stageFields(w http.ResponseWriter, r *http.Request) {
 		notFound(w, r)
 		return
 	}
-	set, dropped, err := s.drafted()
+	set, dropped, err := s.Setup.Fitted()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -363,7 +351,7 @@ func (s *server) setupSavePage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) showSave(w http.ResponseWriter, r *http.Request, status int, trouble string) {
-	_, dropped, err := s.drafted()
+	_, dropped, err := s.Setup.Fitted()
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -387,6 +375,13 @@ func (s *server) saveSetup(w http.ResponseWriter, r *http.Request) {
 	stamp, err := strconv.Atoi(r.PostForm.Get(stampField))
 	if err != nil {
 		stamp = -1 // no draft has it
+	}
+	if _, dropped, err := s.Setup.Fitted(); err != nil {
+		s.fail(w, r, err)
+		return
+	} else if dropped {
+		s.showSave(w, r, http.StatusConflict, "setup.dropped")
+		return
 	}
 	err = s.Setup.Save(stamp, func() error { return s.Auth.Confirm(s.sender(r), r.PostForm.Get("passwort")) })
 	switch {

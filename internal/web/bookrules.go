@@ -32,7 +32,7 @@ func (d bookRulesData) Open() bool { return d.Wrong != "" || d.Stale }
 func (s *server) bookRulesPage(w http.ResponseWriter, r *http.Request) {
 	number, err := strconv.Atoi(r.URL.Query().Get("nummer"))
 	if err != nil {
-		http.NotFound(w, r)
+		notFound(w, r)
 		return
 	}
 	s.showBookRules(w, r, http.StatusOK, bookRulesData{Number: number})
@@ -41,13 +41,18 @@ func (s *server) bookRulesPage(w http.ResponseWriter, r *http.Request) {
 // showBookRules shows the rules of the draft, or those sent. Those sent stay with
 // the name they were sent for: the number may be another library's by now.
 func (s *server) showBookRules(w http.ResponseWriter, r *http.Request, status int, data bookRulesData) {
-	_, dropped, err := s.drafted()
+	_, dropped, err := s.Setup.Fitted()
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	data.Dropped = data.Dropped || dropped
 	rules, name, err := s.Setup.BookRules(data.Number)
+	// The library was new in the draft.
+	if data.Dropped && errors.Is(err, setup.ErrNoLibrary) {
+		s.showSetup(w, r, string(settings.TopicBooks), nil, setupData{Trouble: "setup.dropped", Status: http.StatusConflict})
+		return
+	}
 	data.Shared = errors.Is(err, settings.ErrSection)
 	if err != nil && !data.Shared {
 		s.fail(w, r, err)
@@ -70,7 +75,7 @@ func (s *server) stageBookRules(w http.ResponseWriter, r *http.Request) {
 		number = -1 // there is none
 	}
 	data := bookRulesData{Number: number, Name: r.PostForm.Get("name"), Text: sent.Text, Stamp: sent.Stamp}
-	_, dropped, err := s.drafted()
+	_, dropped, err := s.Setup.Fitted()
 	if err != nil {
 		s.fail(w, r, err)
 		return

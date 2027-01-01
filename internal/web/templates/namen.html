@@ -3,6 +3,7 @@
 <p class="sub"><a href="/einstellungen">{{t $l "setup.title"}}</a> · {{t $l "artists.sub"}}</p></div></div>
 {{template "setup-open" $}}
 <div class="stack">
+{{if .Dropped}}<p class="callout callout-warn" role="alert">{{t $l "setup.dropped"}}</p>{{end}}
 {{if .Waits}}<p class="callout">{{t $l "rules.waits"}}</p>{{end}}
 {{if .Unread}}<p class="callout callout-warn">{{t $l "artists.unread"}}</p>{{end}}
 {{if .Stale}}<p class="callout callout-warn" id="ergebnis">{{t $l "rules.stale"}} <a href="/einstellungen/kuenstlernamen">{{t $l "rules.reset"}}</a></p>{{end}}

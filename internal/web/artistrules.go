@@ -56,7 +56,7 @@ func (s *server) saveArtistRules(w http.ResponseWriter, r *http.Request) {
 		save:  s.Library.SaveArtistRules,
 		tried: func(data rulesData) { s.showArtistRules(w, r, artistRulesData{rulesData: data}) },
 		show: func(data rulesData) {
-			s.render(w, r, "namen", "artists.title", artistRulesData{rulesData: data})
+			s.renderAs(w, r, data.status(), "namen", "artists.title", artistRulesData{rulesData: data})
 		},
 	})
 }

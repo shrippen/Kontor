@@ -57,6 +57,7 @@ Text ihres Releases auf Gitea und GitHub.
 - The inbox says when storing from `auto` did not work and Kontor tries it again.
 - The API names when a failed preview is tried again (`next_preview`).
 - The preview of an album says when its genres are missing as Last.fm did not answer, and why.
+- Settings: if `kontor.yaml` was changed by hand so that the waiting changes no longer fit it, saving and the pages of the rules say that these are discarded, and keep what you typed. While the file itself has a mistake, the changes wait.
 - After Kontor writes tags into a fragmented MP4 file, players that use its seek table (GStreamer) find the sound again after a jump.
 - Signed out, the search from anywhere says so. A list of tracks or chapters that does not come is given up after two minutes, and its button is free again.
 - A file whose tags are far too large no longer fills the memory: Kontor names it as unreadable and goes on.
@@ -124,6 +125,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Der Eingang sagt, wenn das Einlagern aus `auto` nicht geklappt hat und Kontor es wieder versucht.
 - Die API nennt, wann eine gescheiterte Vorschau wieder versucht wird (`next_preview`).
 - Die Vorschau eines Albums sagt, wenn Genres fehlen, weil Last.fm nicht geantwortet hat, und warum.
+- Einstellungen: Passen die vorgemerkten Änderungen nach einer Änderung von Hand nicht mehr zu `kontor.yaml`, sagen auch das Speichern und die Seiten der Regeln, dass sie verworfen sind, und behalten, was du getippt hast. Steckt der Fehler in der Datei selbst, warten die Änderungen.
 - Schreibt Kontor Tags in eine fragmentierte MP4-Datei, finden Player, die deren Sprungtabelle nutzen (GStreamer), nach einem Sprung den Ton wieder.
 - Abgemeldet sagt die Suche über alles das jetzt. Eine Liste mit Titeln oder Kapiteln, die nicht kommt, wird nach zwei Minuten aufgegeben, und ihr Knopf ist wieder frei.
 - Eine Datei mit viel zu großen Tags füllt nicht mehr den Arbeitsspeicher: Kontor meldet sie als unlesbar und macht weiter.
