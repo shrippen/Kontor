@@ -17,10 +17,11 @@ func TestFaultPasses(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := os.WriteFile(filepath.Join(b.Dir, settings.FileName), []byte("sure: 12\n"), 0o600); err != nil {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, settings.FileName), []byte("sure: 12\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := b.Fitted(); !errors.Is(err, ErrBroken) || !errors.As(err, &fault) {
+	if _, _, err := New(Parts{Dir: dir}).Fitted(); !errors.Is(err, ErrBroken) || !errors.As(err, &fault) {
 		t.Fatal(err)
 	}
 }
