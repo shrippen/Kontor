@@ -58,8 +58,8 @@ const (
 
 // The errors name no address: it may hold a password.
 var (
-	errAddress = errors.New("navidrome: need an address such as http://navidrome:4533, without query")
-	errLogin   = errors.New("navidrome: the address must not hold a user or password; they come from KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD")
+	errAddress = fault(faultNavidrome, errors.New("navidrome: need an address such as http://navidrome:4533, without query"), "navidrome")
+	errLogin   = fault(faultLogin, errors.New("navidrome: the address must not hold a user or password; they come from KONTOR_NAVIDROME_USER and KONTOR_NAVIDROME_PASSWORD"), "navidrome")
 )
 
 // Settings is the content of kontor.yaml.
@@ -432,13 +432,13 @@ func (s Settings) FoldersOf(library Library) map[model.Root]string {
 // that do not fit.
 func (s Settings) check() error {
 	if s.ScanEvery < shortestScanEvery {
-		return fmt.Errorf("scan_every: at least %v, got %v", shortestScanEvery, s.ScanEvery)
+		return fault(faultScan, fmt.Errorf("scan_every: at least %v, got %v", shortestScanEvery, s.ScanEvery), "scan_every")
 	}
 	if s.Sure < lowestSure || s.Sure > 100 {
-		return fmt.Errorf("sure: from %d to 100, got %d", lowestSure, s.Sure)
+		return fault(faultSure, fmt.Errorf("sure: from %d to 100, got %d", lowestSure, s.Sure), "sure")
 	}
 	if s.QuietFor < shortestQuiet {
-		return fmt.Errorf("quiet_for: at least %v, got %v", shortestQuiet, s.QuietFor)
+		return fault(faultQuiet, fmt.Errorf("quiet_for: at least %v, got %v", shortestQuiet, s.QuietFor), "quiet_for")
 	}
 	if err := checkAgain(s.SearchAgain); err != nil {
 		return err
@@ -449,7 +449,7 @@ func (s Settings) check() error {
 		}
 	}
 	if s.LoudnessTarget < quietestTarget || s.LoudnessTarget > loudestTarget {
-		return fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget)
+		return fault(faultTarget, fmt.Errorf("loudness_target: from %v to %v LUFS, got %v", quietestTarget, loudestTarget, s.LoudnessTarget), "loudness_target")
 	}
 	if err := checkReport(s.Report); err != nil {
 		return err
@@ -461,7 +461,7 @@ func (s Settings) check() error {
 		return err
 	}
 	if s.AnswersFor < 0 || s.MissesFor < 0 {
-		return fmt.Errorf("answers_for, misses_for: not below 0, got %v and %v", s.AnswersFor, s.MissesFor)
+		return fault(faultAnswers, fmt.Errorf("answers_for, misses_for: not below 0, got %v and %v", s.AnswersFor, s.MissesFor), "answers_for", "misses_for")
 	}
 	return s.checkLibraries()
 }
@@ -469,7 +469,7 @@ func (s Settings) check() error {
 // checkReport takes daily, weekly or none.
 func checkReport(every model.ReportEvery) error {
 	if every != "" && every != model.ReportDaily && every != model.ReportWeekly {
-		return fmt.Errorf("report: %s or %s, got %q", model.ReportDaily, model.ReportWeekly, every)
+		return fault(faultReport, fmt.Errorf("report: %s or %s, got %q", model.ReportDaily, model.ReportWeekly, every), "report")
 	}
 	return nil
 }
@@ -477,9 +477,17 @@ func checkReport(every model.ReportEvery) error {
 // checkNavidrome refuses a library number or an address Navidrome cannot have.
 func (s Settings) checkNavidrome() error {
 	if s.NavidromeLibrary < 1 {
-		return fmt.Errorf("navidrome_library: more than 0, got %d", s.NavidromeLibrary)
+		return fault(faultNavidromeLibrary, fmt.Errorf("navidrome_library: more than 0, got %d", s.NavidromeLibrary), "navidrome_library")
 	}
 	return checkAddress(s.Navidrome)
+}
+
+// settingOf is the setting that names a folder of the music.
+func settingOf(root model.Root) string {
+	if root == model.RootArtists {
+		return "artist_images"
+	}
+	return string(root)
 }
 
 // checkLibraries takes libraries told apart by name, all of whose folders lie
@@ -488,29 +496,31 @@ func (s Settings) checkNavidrome() error {
 func (s Settings) checkLibraries() error {
 	folders := map[string]string{}
 	for root, path := range s.Folders() {
-		folders[string(root)] = path
+		folders[settingOf(root)] = path
 	}
 
-	names := map[string]bool{}
+	names := map[string]int{} // the number of the library of each
 	for i, library := range s.Libraries {
 		if strings.TrimSpace(library.Name) == "" {
-			return errors.New("libraries: each needs a name")
+			return fault(faultName, errors.New("libraries: each needs a name"), bookPath(i, "name"))
 		}
 		if strings.Contains(library.Name, "/") {
-			return fmt.Errorf("libraries: %s: a name has no /", library.Name) // addresses and jobs set it before one
+			// Addresses and jobs set the name before a /.
+			return fault(faultSlash, fmt.Errorf("libraries: %s: a name has no /", library.Name), bookPath(i, "name"))
 		}
-		if names[library.Name] {
-			return fmt.Errorf("libraries: two are named %q", library.Name)
+		if first, twice := names[library.Name]; twice {
+			return fault(faultTwice, fmt.Errorf("libraries: two are named %q", library.Name), bookPath(first, "name"), bookPath(i, "name"))
 		}
-		names[library.Name] = true
+		names[library.Name] = i
 		if library.Kind != kindAudiobook {
-			return fmt.Errorf("libraries: %s: kind: %s, got %q", library.Name, kindAudiobook, library.Kind)
+			return fault(faultKind, fmt.Errorf("libraries: %s: kind: %s, got %q", library.Name, kindAudiobook, library.Kind)) // no field
 		}
 		if !slices.Contains(model.AudibleShops, library.Shop()) {
-			return fmt.Errorf("libraries: %s: audible: one of %s, got %q", library.Name, strings.Join(model.AudibleShops, ", "), library.Audible)
+			return fault(faultAudible, fmt.Errorf("libraries: %s: audible: one of %s, got %q", library.Name, strings.Join(model.AudibleShops, ", "), library.Audible), bookPath(i, "audible"))
 		}
 		if other := sharingInbox(library, s.Libraries[:i]); other != "" {
-			return fmt.Errorf("libraries: %s and %s: their folders need different names, as both would take their books from %s of the inbox", other, library.Name, library.Inbox())
+			return fault(faultInbox, fmt.Errorf("libraries: %s and %s: their folders need different names, as both would take their books from %s of the inbox", other, library.Name, library.Inbox()),
+				bookPath(names[other], "library"), bookPath(i, "library"))
 		}
 		for root, path := range s.FoldersOf(library) {
 			if root != model.RootInbox {
@@ -518,7 +528,7 @@ func (s Settings) checkLibraries() error {
 			}
 		}
 	}
-	return checkFolders(folders)
+	return s.checkFolders(folders)
 }
 
 // sharingInbox is the name of one of others whose folder of the inbox is that of
@@ -536,7 +546,7 @@ func sharingInbox(library Library, others []Library) string {
 func checkSources(sources []model.LyricSource) error {
 	for i, source := range sources {
 		if !slices.Contains(model.LyricSources, source) || slices.Contains(sources[:i], source) {
-			return fmt.Errorf("lyrics_sources: each once of %v, got %q", model.LyricSources, source)
+			return fault(faultSources, fmt.Errorf("lyrics_sources: each once of %v, got %q", model.LyricSources, source), "lyrics_sources")
 		}
 	}
 	return nil
@@ -545,11 +555,11 @@ func checkSources(sources []model.LyricSource) error {
 // checkAgain takes the waits between the searches of prepare.
 func checkAgain(waits []time.Duration) error {
 	if len(waits) == 0 {
-		return errors.New("search_again: need at least one wait, e.g. [24h, 72h, 168h]")
+		return fault(faultAgain, errors.New("search_again: need at least one wait, e.g. [24h, 72h, 168h]"), "search_again")
 	}
 	for _, wait := range waits {
 		if wait < shortestAgain {
-			return fmt.Errorf("search_again: each at least %v, got %v", shortestAgain, wait)
+			return fault(faultAgain, fmt.Errorf("search_again: each at least %v, got %v", shortestAgain, wait), "search_again")
 		}
 	}
 	return nil
@@ -557,16 +567,16 @@ func checkAgain(waits []time.Duration) error {
 
 // checkFolders refuses folders that lie in one another, as a trash inside
 // the library would be scanned as music.
-func checkFolders(folders map[string]string) error {
+func (s Settings) checkFolders(folders map[string]string) error {
 	for name, path := range folders {
 		if !filepath.IsAbs(path) {
-			return fmt.Errorf("%s: need an absolute path, got %q", name, path)
+			return fault(faultAbsolute, fmt.Errorf("%s: need an absolute path, got %q", name, path), s.fieldsOf(name)...)
 		}
 	}
 	for a, outer := range folders {
 		for b, inner := range folders {
 			if a != b && strings.HasPrefix(inner+"/", outer+"/") {
-				return fmt.Errorf("%s lies in %s", b, a)
+				return fault(faultNested, fmt.Errorf("%s lies in %s", b, a), s.fieldsOf(b, a)...)
 			}
 		}
 	}

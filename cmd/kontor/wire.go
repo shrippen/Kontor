@@ -307,7 +307,7 @@ func (a *app) pages(pulse *repos.Pulse) http.Handler {
 	return web.Handler(web.Parts{
 		Library: a.library, AlbumCare: a.albumCare, Books: a.books, Volumes: a.volumes, Care: a.care, Originals: a.originals, Inbox: a.inbox, History: a.history, Artists: a.artists,
 		Fetch: a.fetch, Waiting: a.entries, Lyrics: a.lyrics, Auth: a.auth, Counts: counts, Health: a.health,
-		Setup: a.setup, Supply: a.supply, Version: version, Finds: a.finds, Concerts: a.concerts, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
+		Setup: a.setup, SignInKey: oidcSecretEnv, Supply: a.supply, Version: version, Finds: a.finds, Concerts: a.concerts, Trusted: a.set.Proxies(), Runs: runs, Chores: a.chores.list,
 	})
 }
 

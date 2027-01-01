@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 // ownPages are the sections with a page of their own.
@@ -274,5 +276,35 @@ func TestShortTime(t *testing.T) {
 		if got := shortTime(d); got != want {
 			t.Errorf("%v: %q, want %q", d, got, want)
 		}
+	}
+}
+
+// The rules of a new library are those kontor.yaml's example shows.
+func TestNewBooksAsExample(t *testing.T) {
+	example, err := os.ReadFile("../../kontor.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The libraries stand there commented out, up to the next empty line.
+	_, block, found := strings.Cut(string(example), "\n# libraries:\n")
+	block, _, _ = strings.Cut(block, "\n\n")
+	var shown struct {
+		Libraries []Library `yaml:"libraries"`
+	}
+	text := "libraries:\n" + strings.ReplaceAll("\n"+block, "\n# ", "\n")
+	if err := yaml.Unmarshal([]byte(text), &shown); !found || err != nil || len(shown.Libraries) != 1 {
+		t.Fatal(found, err, text)
+	}
+
+	node, err := NewBooks("a", "/a", "/b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var made Library
+	if err := node.Decode(&made); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(made.Paths, shown.Libraries[0].Paths) {
+		t.Errorf("a new library has\n%+v\nthe example\n%+v", made.Paths, shown.Libraries[0].Paths)
 	}
 }

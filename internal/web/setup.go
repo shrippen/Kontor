@@ -92,16 +92,19 @@ type setupShelf struct {
 }
 
 type setupData struct {
-	Fields  []setupField
-	Shelves []setupShelf
-	New     map[string]string // what was entered for a new library that does not work
-	Keys    []setup.Key
-	CanKeep bool   // keys can be stored
-	Wrong   string // why what was sent does not work
-	Trouble string // key of a text that says it, or ""
-	Plan    setup.Plan
-	Status  int    // of the answer, if it is not told by Wrong or Trouble
-	Why     string // the last saved settings were taken back
+	Fields   []setupField
+	Shelves  []setupShelf
+	New      map[string]string // what was entered for a new library that does not work
+	Keys     []setup.Key
+	CanKeep  bool            // keys can be stored
+	Wrong    string          // why what was sent does not work
+	Said     problemText     // Wrong in words
+	Blamed   []string        // the paths of the settings it is about
+	NewWrong map[string]bool // its entries that are at fault: "name"
+	Trouble  string          // key of a text that says it, or ""
+	Plan     setup.Plan
+	Status   int    // of the answer, if it is not told by Wrong or Trouble
+	Why      string // the last saved settings were taken back
 }
 
 func (s *server) setupPage(w http.ResponseWriter, r *http.Request) {
@@ -164,14 +167,17 @@ func (s *server) showSetup(w http.ResponseWriter, r *http.Request, topic string,
 		shown := setupField{Field: field, Value: now, Shown: now, Label: labelOf(field.Path), Changed: changed[field.Path]}
 		if value, sent := values[field.Path]; sent {
 			shown.Value = value
-			shown.Wrong = blames(data.Wrong, field.Path)
 		}
+		shown.Wrong = slices.Contains(data.Blamed, field.Path)
 		data.Fields = append(data.Fields, shown)
 	}
 	if topic == string(settings.TopicBooks) {
 		data.Shelves, data.Fields = shelvesOf(set, data.Fields), nil
 	}
 	data.Keys, data.CanKeep = s.keysOf(topic), s.Setup.CanKeep()
+	if data.New != nil {
+		data.NewWrong = newBlamed(len(set.Libraries), data.Blamed)
+	}
 
 	status := http.StatusOK
 	if data.Wrong != "" || data.Trouble != "" {
@@ -184,7 +190,7 @@ func (s *server) showSetup(w http.ResponseWriter, r *http.Request, topic string,
 func (s *server) keysOf(topic string) (out []setup.Key) {
 	for _, key := range s.Setup.KeyList() {
 		page := settings.TopicServices
-		if key.Name == oidcKey {
+		if key.Name == s.SignInKey {
 			page = settings.TopicAccess
 		}
 		if string(page) == topic {
@@ -194,13 +200,28 @@ func (s *server) keysOf(topic string) (out []setup.Key) {
 	return out
 }
 
-// oidcKey belongs to the sign-in, not to the services.
-const oidcKey = "KONTOR_OIDC_SECRET"
+// newBlamed are the entries for a new library, by their names, that an error is
+// about: "name" for "libraries.1.name" if the new one has number 1.
+func newBlamed(number int, blamed []string) map[string]bool {
+	out := map[string]bool{}
+	for _, field := range settings.BookFields(number) {
+		name := field.Path[strings.LastIndex(field.Path, ".")+1:]
+		out[name] = slices.Contains(blamed, field.Path)
+	}
+	return out
+}
 
-// blames says whether the words of an error begin with the name of a setting:
-// "quiet_for: at least 10s", "oidc: issuer: need ...".
-func blames(why, path string) bool {
-	return why != "" && strings.HasPrefix(why, strings.ReplaceAll(path, ".", ": ")+":")
+// refused takes in why what was sent does not work. An error of the settings
+// names its sentence and fields itself; others are known by their words.
+func (d *setupData) refused(lang i18n.Lang, err error) {
+	d.Wrong = reasonOf(err, setup.ErrRefused)
+	var fault *settings.Fault
+	if !errors.As(err, &fault) {
+		d.Said = plainText(lang, d.Wrong)
+		return
+	}
+	d.Said = problemText{Said: i18n.T(lang, "problem.set."+string(fault.Kind)), Original: d.Wrong}
+	d.Blamed = fault.Fields
 }
 
 func shelvesOf(set settings.Settings, fields []setupField) (out []setupShelf) {
@@ -252,7 +273,7 @@ func (s *server) staged(w http.ResponseWriter, r *http.Request, topic string, va
 		http.Redirect(w, r, setupPath+"/"+topic, http.StatusSeeOther)
 		return
 	case errors.Is(err, setup.ErrRefused):
-		data.Wrong = strings.TrimSpace(strings.TrimPrefix(err.Error(), setup.ErrRefused.Error()))
+		data.refused(langOf(r), err)
 	case errors.Is(err, setup.ErrBadKey):
 		data.Trouble = "setup.key.bad"
 	case errors.Is(err, setup.ErrNoKey):
@@ -272,7 +293,7 @@ func (s *server) stageKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name, topic := r.PostForm.Get("name"), string(settings.TopicServices)
-	if name == oidcKey {
+	if name == s.SignInKey {
 		topic = string(settings.TopicAccess)
 	}
 	value := r.PostForm.Get("wert")
