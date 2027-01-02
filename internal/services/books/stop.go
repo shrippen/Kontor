@@ -27,7 +27,7 @@ const (
 	// mostRate is the highest rate a book is encoded with, in bytes a second.
 	mostRate = 128_000 / 8
 	// mostFrays is how often in a row a book with a file that lacks its last moment
-	// may fail to join before that counts as damage.
+	// may fail to join, or cannot be heard, before that counts as damage.
 	mostFrays = 3
 )
 
@@ -101,7 +101,7 @@ func stopOf(waiting []model.WaitingBook) (out model.BookTry) {
 //	the inbox is not the known one       the next round: it is none of the book
 //	its folder is taken                  after a short pause
 //	a fault of its own                   not with these files
-//	a frayed file does not join          as all else, the third time as damage
+//	a file may lack more than its end    as all else, the third time as damage
 //	inbox, library, program, room gone   all after a short pause: looking costs little
 //	a full disk                          all after a pause that grows
 //	all else, maybe the book's own       all after a short pause, it after one that grows
@@ -173,7 +173,7 @@ func failsOf(book model.WaitingBook) int {
 	return 0
 }
 
-// fraysOf is failsOf for a frayed file that did not join.
+// fraysOf is failsOf for errFrayed.
 func fraysOf(book model.WaitingBook) int {
 	if failsOf(book) == 0 {
 		return 0

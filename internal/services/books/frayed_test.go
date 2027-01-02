@@ -42,7 +42,7 @@ func TestFrayedBook(t *testing.T) {
 		"faded":       {testkit.Faded, hears, nil},
 		"loud":        {testkit.Loud, hears, errDamaged},
 		"nobody":      {testkit.Faded, nil, errDamaged},
-		"cannot hear": {testkit.Faded, deaf{}, errDamaged},
+		"cannot hear": {testkit.Faded, deaf{}, errFrayed},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newIntake(t)
@@ -78,7 +78,7 @@ func TestFrayedBook(t *testing.T) {
 }
 
 // What the joining refuses of a book with such a file may be damage, or a share
-// that was away: Kontor tries it three times, a longer pause between each, and
+// that was away, and so may an end that cannot be heard: Kontor tries it three times, a longer pause between each, and
 // then calls it damaged. Without such a file it goes on, as after any failure.
 func TestFrayedRefused(t *testing.T) {
 	hears, err := ffmpeg.New(ffmpeg.Program)
@@ -87,16 +87,18 @@ func TestFrayedRefused(t *testing.T) {
 	}
 	for name, c := range map[string]struct {
 		frayed bool
+		ears   scan.Ears
 		amid   error // what the second try fails with, if not the same
 		held   []model.BookHeld
 	}{
-		"frayed":     {true, nil, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldFailed, model.HeldFailed}},
-		"in a row":   {true, syscall.EIO, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldRetry, model.HeldRetry, model.HeldFailed}},
-		"not at all": {false, nil, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldRetry, model.HeldRetry}},
+		"frayed":     {true, hears, nil, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldFailed, model.HeldFailed}},
+		"in a row":   {true, hears, syscall.EIO, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldRetry, model.HeldRetry, model.HeldFailed}},
+		"not at all": {false, hears, nil, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldRetry, model.HeldRetry}},
+		"unheard":    {true, deaf{}, nil, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldFailed, model.HeldFailed}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w, _ := newAuto(t)
-			w.in.Ears = hears
+			w.in.Ears = c.ears
 			w.joiner.do = func(context.Context, string) error {
 				if c.amid != nil && len(w.joiner.calls) == 2 {
 					return c.amid
@@ -120,10 +122,7 @@ func TestFrayedRefused(t *testing.T) {
 				}
 				w.waited(t)
 			}
-			tries := len(c.held)
-			if name == "frayed" {
-				tries = 3
-			}
+			tries := map[string]int{"frayed": 3, "in a row": 5, "not at all": 4, "unheard": 0}[name]
 			if len(w.joiner.calls) != tries {
 				t.Errorf("joined %d times, want %d", len(w.joiner.calls), tries)
 			}

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"path"
 	"path/filepath"
 	"slices"
@@ -34,7 +33,7 @@ var (
 	errChapters = errors.New("the chapters taken do not fit the files any more: take their own")
 	errPicture  = errors.New("the cover of Audible is not there any more: look the book up again, or take that of the files")
 	errDamaged  = errors.New("the file is damaged")
-	errFrayed   = errors.New("a file without its last moment does not join")
+	errFrayed   = errors.New("a file may lack more than its last moment")
 )
 
 // build makes the preview of a book: one m4b, joined if need be, and the plan
@@ -239,17 +238,19 @@ func (b *build) m4b(ctx context.Context) (from plan.BookFiles, work string, err 
 }
 
 // sound refuses a book with a damaged file. One that lacks only its last moment
-// is none (owner, 02.01.2027); it is noted in frayed.
+// is none (owner, 02.01.2027); it is noted in frayed. If an end could not be
+// listened to, another try may help: errFrayed, unless another file is damaged.
 func (b *build) sound(ctx context.Context) error {
 	b.frayed = nil
+	var unheard error
 	for _, part := range b.book.Files[:b.book.Audio] {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		damage, _, err := scan.CheckByEar(ctx, b.lib.Folders, b.at(part.Name), b.s.in.Ears)
 		if errors.Is(err, scan.ErrUnheard) && ctx.Err() == nil {
-			slog.Warn("listen to the end of a file", "folder", b.book.Folder, "file", part.Name, "err", err)
-			err = nil // it stays cut
+			unheard = fmt.Errorf("%w: %s: %w", errFrayed, part.Name, err)
+			continue
 		}
 		if err != nil {
 			return err
@@ -262,7 +263,7 @@ func (b *build) sound(ctx context.Context) error {
 			return fmt.Errorf("%w: %s", errDamaged, part.Name)
 		}
 	}
-	return nil
+	return unheard
 }
 
 // joins says whether an m4b must be made of the files of a book.
