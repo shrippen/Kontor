@@ -32,6 +32,9 @@ import (
 type Part struct {
 	File string // absolute
 	Name string
+	// Frayed says that the file is known to lack its last moment: what is
+	// there of it is taken.
+	Frayed bool
 }
 
 // errFailed means ffmpeg failed at more than reading: a full disk, say.
@@ -48,6 +51,10 @@ const (
 	mostChannels = 2
 	sampleBytes  = 4 // of f32le
 )
+
+// frayedEnd is how much sound a Frayed part may lack. Of an MP3 that is up to 20
+// frames: half a second, at 8000 Hz nearly three times that.
+const frayedEnd = 1500 * time.Millisecond
 
 // method is how the sound gets into the book.
 type method int
@@ -210,22 +217,54 @@ func (s *sink) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// strict has ffmpeg end at the first error.
+var strict = []string{"-xerror"}
+
 // read sends the first sound of a file to out. Any complaint of ffmpeg
 // means the file is damaged: it would go on and leave a gap.
 func (c *Client) read(ctx context.Context, file string, out io.Writer, how ...string) error {
-	args := append([]string{"-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
-		"-i", "file:" + file, "-map", "0:a:0"}, how...)
-	cmd := program.Command(ctx, c.program, append(args, "-")...)
-	cmd.Stdout = out
-
-	log, err := run(ctx, cmd)
+	log, err := c.pull(ctx, file, out, strict, how)
 	if err == nil && log != "" {
-		err = errDecode
+		err = ErrDecode
 	}
 	if err != nil {
 		return fmt.Errorf("%s: %w: %s", file, err, log)
 	}
 	return nil
+}
+
+// readFrayed is read for a file of that length that lacks its last moment,
+// where ffmpeg may complain:
+//
+//	├──────── read first, strictly ────────┤╌╌ frayedEnd ╌╌┤
+//	├──────── then all there is, to out ──────────┤
+func (c *Client) readFrayed(ctx context.Context, file string, length time.Duration, out io.Writer, how ...string) error {
+	if sure := length - frayedEnd; sure > 0 {
+		until := append([]string{"-t", strconv.FormatFloat(sure.Seconds(), 'f', 3, 64)}, strict...)
+		log, err := c.pull(ctx, file, nil, until, []string{"-f", "null"})
+		if err == nil && log != "" {
+			err = ErrDecode
+		}
+		if err != nil {
+			return fmt.Errorf("%s: %w: %s", file, err, log)
+		}
+	}
+
+	log, err := c.pull(ctx, file, out, nil, how)
+	if err != nil {
+		return fmt.Errorf("%s: %w: %s", file, err, log)
+	}
+	return nil
+}
+
+// pull runs ffmpeg over the first sound of a file, with options for reading
+// and for writing it, and returns its complaints.
+func (c *Client) pull(ctx context.Context, file string, out io.Writer, reading, writing []string) (string, error) {
+	args := append([]string{"-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe"}, reading...)
+	args = append(append(args, "-i", "file:"+file, "-map", "0:a:0"), writing...)
+	cmd := program.Command(ctx, c.program, append(args, "-")...)
+	cmd.Stdout = out
+	return run(ctx, cmd)
 }
 
 // run waits for a command and returns what it wrote to stderr.
@@ -277,9 +316,13 @@ func (c *Client) encodeParts(ctx context.Context, parts []Part, sources []source
 	}
 
 	count := &counter{to: in, frame: int64(channels) * sampleBytes, rate: out.rate, progress: progress}
-	for _, part := range parts {
+	for i, part := range parts {
 		before := count.bytes
-		err = c.read(ctx, part.File, count, raw...)
+		if part.Frayed {
+			err = c.readFrayed(ctx, part.File, sources[i].length, count, raw...)
+		} else {
+			err = c.read(ctx, part.File, count, raw...)
+		}
 		if err != nil {
 			break
 		}
@@ -301,7 +344,7 @@ func (c *Client) encodeParts(ctx context.Context, parts []Part, sources []source
 
 // writing says that a run failed which was not only reading.
 func writing(err error, log string) error {
-	if errors.Is(err, errDecode) {
+	if errors.Is(err, ErrDecode) {
 		err = errFailed
 	}
 	return fmt.Errorf("%w: %s", err, strings.TrimSpace(log))
@@ -353,8 +396,12 @@ func layOut(parts []Part, sources []source, joined sound, chapters []model.Chapt
 	before := int64(0)
 	for i, s := range sources {
 		got := span(joined.samples[i], joined.rate)
-		if (got - s.length).Abs() > s.slack() {
-			return out, fmt.Errorf("%s: %w: %s of sound, but %s long", parts[i].File, errDecode, got, s.length)
+		lacks := s.slack()
+		if parts[i].Frayed {
+			lacks = max(lacks, frayedEnd)
+		}
+		if got < s.length-lacks || got > s.length+s.slack() {
+			return out, fmt.Errorf("%s: %w: %s of sound, but %s long", parts[i].File, ErrDecode, got, s.length)
 		}
 		if len(chapters) == 0 {
 			out.chapters = append(out.chapters, model.Chapter{Start: span(before, joined.rate), Title: parts[i].Name})

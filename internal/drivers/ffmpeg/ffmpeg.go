@@ -29,8 +29,8 @@ var ErrMissing = errors.New("ffmpeg is missing")
 // ErrStopped means ffmpeg was killed: that says nothing about the file.
 var ErrStopped = errors.New("ffmpeg was stopped")
 
-// errDecode means ffmpeg cannot decode the file.
-var errDecode = errors.New("ffmpeg cannot decode the file")
+// ErrDecode means ffmpeg cannot decode the file, or not to its end.
+var ErrDecode = errors.New("ffmpeg cannot decode the file")
 
 const (
 	// absoluteGate is the loudness EBU R 128 takes as silence, in LUFS.
@@ -77,7 +77,7 @@ func (c *Client) Measure(ctx context.Context, file string) (model.Loudness, erro
 	cmd.Stderr, cmd.Stdout = &log, &blocks
 
 	err := failure(ctx, cmd.Run())
-	if errors.Is(err, errDecode) {
+	if errors.Is(err, ErrDecode) {
 		return model.Loudness{Unknown: true}, nil
 	}
 	if err != nil {
@@ -86,7 +86,7 @@ func (c *Client) Measure(ctx context.Context, file string) (model.Loudness, erro
 	return loudness(log.String(), blocks.String()), nil
 }
 
-// failure says what the end of a run means: errDecode is about the file.
+// failure says what the end of a run means: ErrDecode is about the file.
 func failure(ctx context.Context, err error) error {
 	switch program.Ended(ctx, err) {
 	case program.Done:
@@ -96,7 +96,7 @@ func failure(ctx context.Context, err error) error {
 	case program.Stopped:
 		return fmt.Errorf("%w: %w", ErrStopped, err)
 	case program.Failed:
-		return errDecode
+		return ErrDecode
 	}
 	return fmt.Errorf("%w: %w", ErrMissing, err)
 }

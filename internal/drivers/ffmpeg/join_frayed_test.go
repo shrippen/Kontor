@@ -1,21 +1,66 @@
 package ffmpeg
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
 	"kontor/internal/testkit"
 )
 
-// A part that ends inside a frame is joined up to there.
+// shorten takes bytes off the end of a file.
+func shorten(t *testing.T, file string, bytes int) {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, data[:len(data)-bytes], 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Parts that lack only their last moment are joined up to there, wherever the
+// file breaks off.
 func TestJoinFrayed(t *testing.T) {
 	c := realClient(t)
 	dir := t.TempDir()
-	whole := makeTone(t, c, filepath.Join(dir, "1.mp3"), 2)
-	frayed := Part{File: filepath.Join(dir, "2.mp3"), Name: "2.mp3"}
-	testkit.Broken(t, frayed.File, testkit.Faded)
-	for name, parts := range map[string][]Part{"last": {whole, frayed}, "first": {frayed, whole}, "alone": {frayed}} {
-		if err := c.Join(t.Context(), parts, nil, filepath.Join(t.TempDir(), "book.m4b"), nil); err != nil {
+	whole := makeTone(t, c, filepath.Join(dir, "whole.mp3"), 2)
+
+	frayed := map[string]Part{}
+	for name, off := range map[string]int{"a few bytes.flac": 300, "a frame.flac": 3000, "more.flac": 9000,
+		"a few bytes.mp3": 100, "odd.mp3": 1251, "ten frames.mp3": 10 * 209} {
+		frayed[name] = makeTone(t, c, filepath.Join(dir, name), 5)
+		shorten(t, frayed[name].File, off)
+	}
+	for name, off := range map[string]int{"untold.mp3": 0, "untold, a head left.mp3": 312} {
+		frayed[name] = Part{File: filepath.Join(dir, name), Name: name}
+		testkit.Broken(t, frayed[name].File, testkit.Faded)
+		shorten(t, frayed[name].File, off)
+	}
+
+	for name, part := range frayed {
+		part.Frayed = true
+		for where, parts := range map[string][]Part{"last": {whole, part}, "first": {part, whole}, "alone": {part}} {
+			if err := c.Join(t.Context(), parts, nil, filepath.Join(t.TempDir(), "book.m4b"), nil); err != nil {
+				t.Errorf("%s, %s: %v", name, where, err)
+			}
+		}
+	}
+}
+
+// Nothing but the end is forgiven: not a break in the middle, nor two seconds.
+func TestJoinFrayedOnly(t *testing.T) {
+	c := realClient(t)
+	for name, off := range map[string]int{"cut.mp3": 2 * 8000, "broken.mp3": 0, "broken.flac": 0} {
+		part := makeTone(t, c, filepath.Join(t.TempDir(), name), 5)
+		if part.Frayed = true; off > 0 {
+			shorten(t, part.File, off)
+		} else {
+			damage(t, part.File, "junk")
+		}
+		if err := c.Join(t.Context(), []Part{part}, nil, filepath.Join(t.TempDir(), "book.m4b"), nil); !errors.Is(err, ErrDecode) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

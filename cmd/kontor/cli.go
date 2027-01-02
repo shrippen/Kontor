@@ -362,6 +362,10 @@ func printChange(out io.Writer, c model.Change) {
 		fmt.Fprintf(out, "  replaces %s: its files go to the trash\n", oneLine(c.Replaces))
 	}
 	for _, d := range c.Doubts {
+		if d.Kind == model.DoubtFrayed {
+			fmt.Fprintf(out, "  lacks at most its last moment: %s\n", oneLine(d.Name))
+			continue
+		}
 		fmt.Fprintf(out, "  not proven better: %s %s\n", d.Kind, oneLine(d.Name))
 	}
 	if len(c.Joins) > 0 {

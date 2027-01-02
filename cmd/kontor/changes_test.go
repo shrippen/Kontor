@@ -43,3 +43,13 @@ func TestChangesByEnd(t *testing.T) {
 		t.Errorf("history:\n%s", out)
 	}
 }
+
+// A book with a file that lacks its last moment replaces nothing: it is told in
+// words of its own.
+func TestShowFrayed(t *testing.T) {
+	var out strings.Builder
+	printChange(&out, model.Change{Library: "Novels", Kind: model.ChangeImport, Title: "Fog", Doubts: []model.Doubt{{Kind: model.DoubtFrayed, Name: "2.mp3"}}})
+	if got := out.String(); !strings.Contains(got, "lacks at most its last moment: 2.mp3") || strings.Contains(got, "better") {
+		t.Errorf("%s", got)
+	}
+}

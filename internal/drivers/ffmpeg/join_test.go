@@ -479,7 +479,7 @@ func TestJoinCopyFullDisk(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = c.copyParts(context.Background(), []Part{part}, sources, full, func(time.Duration) {})
-	if !errors.Is(err, errFailed) || errors.Is(err, errDecode) {
+	if !errors.Is(err, errFailed) || errors.Is(err, ErrDecode) {
 		t.Errorf("%v", err)
 	}
 }

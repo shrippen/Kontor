@@ -299,9 +299,13 @@ func (b build) join(ctx context.Context) (work string, err error) {
 		}
 	}
 	defer b.s.in.forget(b.book.Folder)
-	return work, b.s.in.Joiner.Join(ctx, parts, chapters, to, func(done time.Duration) {
+	err = b.s.in.Joiner.Join(ctx, parts, chapters, to, func(done time.Duration) {
 		b.s.in.joining(b.book.Folder, done, b.book.Length)
 	})
+	if errors.Is(err, ffmpeg.ErrDecode) && len(b.frayed) > 0 {
+		err = fmt.Errorf("%w: %w", errDamaged, err) // more than the end: no other try helps
+	}
+	return work, err
 }
 
 // parts are the files by their names in the folder, each a chapter; or the
@@ -310,7 +314,8 @@ func (b build) parts() ([]ffmpeg.Part, []model.Chapter) {
 	one := len(b.book.Chapters) == b.book.Audio
 	parts := make([]ffmpeg.Part, b.book.Audio)
 	for i, file := range b.book.Files[:b.book.Audio] {
-		parts[i] = ffmpeg.Part{File: file.Name, Name: filepath.Base(file.Name)}
+		frayed := slices.ContainsFunc(b.frayed, func(d model.Doubt) bool { return d.Name == file.Name })
+		parts[i] = ffmpeg.Part{File: file.Name, Name: filepath.Base(file.Name), Frayed: frayed}
 		if one {
 			parts[i].Name = model.OneLine(b.book.Chapters[i].Title)
 		}

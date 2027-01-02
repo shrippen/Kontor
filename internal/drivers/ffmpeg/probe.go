@@ -127,7 +127,7 @@ func (c *Client) probeAll(ctx context.Context, parts []Part) ([]source, error) {
 		}
 		s, ok := firstSound(found)
 		if !ok {
-			return nil, fmt.Errorf("%s: %w: no sound", part.File, errDecode)
+			return nil, fmt.Errorf("%s: %w: no sound", part.File, ErrDecode)
 		}
 		out = append(out, s)
 	}

@@ -32,7 +32,7 @@ func (c *Client) EndLevel(ctx context.Context, file string) (float64, error) {
 		return 0, err
 	}
 	if len(data) < floatBytes {
-		return 0, fmt.Errorf("%w: no sound at the end", errDecode)
+		return 0, fmt.Errorf("%w: no sound at the end", ErrDecode)
 	}
 
 	square, samples := 0.0, len(data)/floatBytes

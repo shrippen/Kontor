@@ -127,7 +127,7 @@ type Doubt struct {
 	Name string    `json:"name,omitempty"` // of the title or file it is about
 }
 
-// DoubtKind names a Doubt; the texts are inbox.doubt.<kind>.
+// DoubtKind names a Doubt; the texts are inbox.doubt.<kind>, of DoubtFrayed arrival.frayed.
 type DoubtKind string
 
 const (

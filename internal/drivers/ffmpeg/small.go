@@ -35,7 +35,7 @@ func (c *Client) Decode(ctx context.Context, file string) (time.Duration, error)
 	count := &counter{to: io.Discard, frame: sampleSize, rate: smallRate, progress: func(time.Duration) {}}
 
 	err := c.read(ctx, file, count, "-ac", "1", "-ar", strconv.Itoa(smallRate), "-f", "s16le")
-	if errors.Is(err, errDecode) {
+	if errors.Is(err, ErrDecode) {
 		return 0, nil
 	}
 	if err != nil {
@@ -48,7 +48,7 @@ func (c *Client) Decode(ctx context.Context, file string) (time.Duration, error)
 // cannot.
 func (c *Client) small(ctx context.Context, file, format string, start, length time.Duration) ([]byte, error) {
 	out, err := c.mono(ctx, file, start, length, smallRate, "-c:a", "pcm_s16le", "-f", format)
-	if errors.Is(err, errDecode) {
+	if errors.Is(err, ErrDecode) {
 		return nil, nil
 	}
 	return out, err

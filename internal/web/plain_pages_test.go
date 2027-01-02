@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"testing"
 
+	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/drivers/musicbrainz"
 	"kontor/internal/drivers/navidrome"
 	"kontor/internal/files"
@@ -210,6 +211,7 @@ func libraryCases(t *testing.T) []saidAs {
 		{declared(t, "services/books", "the chapters taken do not fit the files any more: take their own"), "Kapitel"},
 		{declared(t, "services/books", "the cover of Audible is not there any more: look the book up again, or take that of the files"), "Cover"},
 		{declared(t, "services/books", "the file is damaged"), "beschädigt"},
+		{fmt.Errorf("%w: 1.mp3: %w", declared(t, "services/books", "the file is damaged"), ffmpeg.ErrDecode), "beschädigt"},
 		{fmt.Errorf("%w for %s: 1 MB free, 2 MB needed", declared(t, "services/books", "too little room"), "work"), "Zu wenig Speicherplatz"},
 		{declared(t, "services/books", "the files of the book still change"), "ändern sich noch"},
 		{declared(t, "services/books", "the inbox cannot be read"), "Eingang lässt sich nicht lesen"},

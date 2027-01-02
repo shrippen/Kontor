@@ -55,7 +55,7 @@ func (c *Client) Cutoff(ctx context.Context, file string, rate int, length time.
 	starts, part := partsOf(length)
 	for _, start := range starts {
 		data, err := c.mono(ctx, file, start, part, rate, "-c:a", "pcm_f32le", "-f", "f32le")
-		if errors.Is(err, errDecode) {
+		if errors.Is(err, ErrDecode) {
 			partial = true
 			continue
 		}
@@ -90,7 +90,7 @@ func (c *Client) decodes(ctx context.Context) error {
 		"-t", "0.1", "-ac", "1", "-c:a", "pcm_f32le", "-f", "f32le", "-")
 	out, err := cmd.Output()
 	err = failure(ctx, err)
-	if errors.Is(err, errDecode) || err == nil && len(out) == 0 {
+	if errors.Is(err, ErrDecode) || err == nil && len(out) == 0 {
 		return fmt.Errorf("%w: it decodes nothing", ErrMissing)
 	}
 	return err
