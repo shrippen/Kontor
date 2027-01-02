@@ -92,6 +92,9 @@ func TestHealthReport(t *testing.T) {
 	}
 }
 
+// lastMonth is a day the health page still shows: days a year old are dropped.
+func lastMonth() time.Time { return time.Now().AddDate(0, 0, -30) }
+
 // A measured collection is shown with its warnings, chart and services; the
 // menu and the maintenance lead there.
 func TestHealthPage(t *testing.T) {
@@ -102,12 +105,12 @@ func TestHealthPage(t *testing.T) {
 		t.Fatalf("unmeasured: %d", code)
 	}
 
-	store := repos.NewHealth(d)
+	store, measured := repos.NewHealth(d), lastMonth()
 	if err := store.SetNote(stuckNote, 1); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"free:library", "trash:trash"} {
-		if err := store.SetDay(name, "2026-01-01", 3_000_000); err != nil {
+		if err := store.SetDay(name, measured.Format(model.DateFormat), 3_000_000); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -123,7 +126,7 @@ func TestHealthPage(t *testing.T) {
 	service.Heard(model.ServiceNavidrome, model.OutsideAnswered, 0)
 
 	_, body = get(t, server, "/gesundheit", "de")
-	for _, want := range []string{"Originale: nicht vorhanden", `class="line s1"`, "data-labels=\"01.01.2026|", "Freier Platz je Tag",
+	for _, want := range []string{"Originale: nicht vorhanden", `class="line s1"`, "data-labels=\"" + measured.Format("02.01.2006") + "|", "Freier Platz je Tag",
 		"disk gone", "Antwort 503", "MusicBrainz", `href="/verlauf/7"`, `href="/wartung?art=damaged#liste"`, "noch nie", "Gesperrt",
 		"Nicht gelesen, keine Rechte: 1 Ordner"} {
 		if !strings.Contains(body, want) {
