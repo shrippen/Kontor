@@ -44,7 +44,8 @@ func lockConfig(dir string) (release func(), err error) {
 
 // rebuild reads the catalogue anew from the files (A-04). What only Kontor
 // knows stays: it lies in other tables. A library that is not there fails as
-// in any scan and keeps its catalogue.
+// in any scan and keeps its catalogue. It copies kontor.db first and does not
+// run beside the server (lockConfig).
 func (a *app) rebuild(ctx context.Context, out io.Writer) error {
 	release, err := a.lockConfig()
 	if err != nil {

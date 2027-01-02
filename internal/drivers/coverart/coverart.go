@@ -1,7 +1,7 @@
 // Package coverart loads covers: of books (G-03) from Amazon's picture hosts,
 // whose addresses Audible and Audnexus name; of albums (C-01, C-03) from the
 // Cover Art Archive, by the ID of a release of MusicBrainz, and from Deezer,
-// by the ISRC of a track.
+// by the ISRC of a track. The archive has the pictures of discs too.
 //
 //	Amazon ───────────────────► m.media-amazon.com ...
 //	Front ─► coverartarchive.org ─307─► archive.org ─302─► ia….archive.org

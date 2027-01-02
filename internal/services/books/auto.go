@@ -22,6 +22,8 @@ import (
 )
 
 // A sure book is taken in without the owner (G-06), as an album in auto is:
+// every audio file names the same ASIN, title and authors, and the length is
+// within a minute of what Audible says (held.go).
 //
 //	pass, scan ─► sift ─► held, why ─► label on the page
 //	               │ only the length is missing      ▲
@@ -320,7 +322,7 @@ func full(err error) error {
 }
 
 // askLength asks Audible for the length of a book, by its ASIN alone, and has the next
-// job queued.
+// job queued. An answer is kept with the waiting book: one per ASIN and shop.
 func (s *Service) askLength(ctx context.Context, folder string) error {
 	err := s.askedLength(ctx, folder)
 	s.turn.Lock()

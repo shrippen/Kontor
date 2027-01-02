@@ -112,7 +112,7 @@ type Parts struct {
 	Now     func() time.Time
 }
 
-// Service gets plugins.
+// Service gets plugins. What it found and its one job are in memory only.
 type Service struct {
 	store    Store
 	dir      string // the plugins

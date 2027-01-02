@@ -23,7 +23,9 @@ const (
 	FromLost    From = "lost"  // stored, but sealed with another KONTOR_SECRET_KEY
 )
 
-// Ring holds the keys of other services as they were when Kontor started.
+// Ring holds the keys of other services as they were when Kontor started, from
+// the environment or unsealed from the database; cmd/kontor hands each to who
+// needs it.
 type Ring struct {
 	names  []string // those of the environment variables
 	values map[string]string

@@ -47,8 +47,8 @@ var ErrUnmarked = errors.New("the mark " + mirrorMark + " is missing or of anoth
 // from the files; jobs would be done again when a copy is put back.
 // Ticketmaster allows keeping its answers for a reasonable time only, which
 // daily copies would outlast; without what was asked and when, all is asked
-// anew. The database a restore replaced is kept whole, its answers too: it is
-// the way back.
+// anew; only the places of MusicBrainz stay. The database a restore replaced is
+// kept whole, its answers too: it is the way back.
 var leftOut = []string{"prints", "jobs", "concerts", "concert_asked", "concert_attractions", "concert_sources"}
 
 // Pictures found for a cover or an artist are large too, and can be searched
@@ -301,7 +301,8 @@ func write(d *sql.DB, path string) error {
 }
 
 // copyTo makes the part owner-only before SQLite writes into it, so it is
-// never readable by others, also in a folder open to them.
+// never readable by others, also in a folder open to them. The copy is checked
+// (verify) before it gets its name.
 func copyTo(d *sql.DB, part string) error {
 	f, err := os.OpenFile(part, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {

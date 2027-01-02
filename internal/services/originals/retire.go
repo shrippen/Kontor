@@ -89,8 +89,9 @@ func (s *Service) Retirable(name string) (Match, error) {
 	return matches[i], nil
 }
 
-// AskRetire queues moving an original to the trash. shown is the book the
-// owner was told it became. Asked twice, the one that waits does it.
+// AskRetire queues moving an original to the trash, in the queue of what is put
+// right: a change of the library of its book. shown is the book the owner was
+// told it became. Asked twice, the one that waits does it.
 func (s *Service) AskRetire(name string, shown BookAt) error {
 	if s.backup == nil {
 		return books.ErrNoBackup

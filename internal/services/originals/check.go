@@ -87,7 +87,8 @@ func (s *Service) UseDecoder(program Decoder, queue *jobs.Queue) {
 func (s *Service) checkWork(string, struct{}) func(context.Context) error { return s.checkOriginals }
 
 // UseRescan has the check order the scan of a library a change ended in from
-// who reads them; order waits for nothing.
+// who reads them, cmd/kontor, on the way a change rings for it; order waits for
+// nothing.
 func (s *Service) UseRescan(order func(library string)) {
 	if s.backup != nil {
 		s.backup.rescan = order
@@ -172,10 +173,10 @@ func (s *Service) checkOriginals(ctx context.Context) error {
 	return nil
 }
 
-// awaitRead compares once all is read. It waits for what ends by itself, orders
-// the scan of a library that is behind, and is errUnsettled for what stays:
-// else nothing is sure and all would be passed over. It reads no library
-// itself, so stopping it cuts no scan short.
+// awaitRead compares once all is read. It waits for what ends by itself, as a
+// scan or a change at work, orders the scan of a library that is behind, and is
+// errUnsettled for what stays: else nothing is sure and all would be passed
+// over. It reads no library itself, so stopping it cuts no scan short.
 func (s *Service) awaitRead(ctx context.Context) (compared, error) {
 	asked := map[string]ordered{}
 	for {

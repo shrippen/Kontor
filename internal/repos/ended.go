@@ -6,7 +6,8 @@ import "kontor/internal/model"
 // steps elsewhere. An undo is one more, and like what it takes back. Steps are
 // read only where the kind does not tell, as that is slow with a long history: a
 // shelve stays within the inbox and the trash, so it counts only without steps;
-// a picture of an artist may stay outside the library.
+// a picture of an artist may stay outside the library. What was retired from
+// backup does not count: no library has to be read for it.
 func (r *Changes) Ended() (int64, error) {
 	var n int64
 	err := r.db.QueryRow(`SELECT count(*) FROM changes c LEFT JOIN changes u ON u.id = c.undoes

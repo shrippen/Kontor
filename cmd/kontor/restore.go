@@ -41,7 +41,7 @@ func copiesIn(first, second string, wait time.Duration) ([]db.Stored, error) {
 }
 
 // restore puts a copy in the place of kontor.db (A-04), or lists those there
-// are. It opens no database but the copy.
+// are. It opens no database but the copy, and takes the lock of rebuild.
 func restore(out io.Writer, args []string, now time.Time) error {
 	dir := configDir()
 	set, err := settings.Load(dir)
