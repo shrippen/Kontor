@@ -193,7 +193,7 @@ func TestAPIHealth(t *testing.T) {
 	}
 	// The count of today goes on beside; of the folders it writes the same.
 	store := repos.NewHealth(databases[server])
-	if err := errors.Join(store.SetDay("trash:trash", "2026-01-01", 3_000_000), store.SetNote("shut:trash", 1)); err != nil {
+	if err := errors.Join(store.SetDay("trash:trash", lastMonth().Format(model.DateFormat), 3_000_000), store.SetNote("shut:trash", 1)); err != nil {
 		t.Fatal(err)
 	}
 	healths[server].Heard(model.ServiceMusicBrainz, model.OutsideStatus, http.StatusServiceUnavailable)
