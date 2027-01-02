@@ -3,6 +3,7 @@ package web_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -226,6 +227,25 @@ func TestArrivalStored(t *testing.T) {
 	if strings.Contains(a.page(t, "/eingang"), "Fog") {
 		t.Error("taken in, but still on the page")
 	}
+}
+
+// A file that lacks only its last moment is named beside the preview, and with
+// the change.
+func TestArrivalFrayed(t *testing.T) {
+	a := newArrivals(t)
+	a.serve(t)
+	post(t, a.server, "/eingang/hoerbuch/vorschau", fogForm(), "same-origin")
+	found := a.idle(fogArrival)
+	if found.Change == nil {
+		t.Fatalf("no preview: %v", found.Failed)
+	}
+	if _, err := a.db.Exec("UPDATE changes SET doubts = ? WHERE id = ?", `[{"kind":"frayed","name":"<1>.mp3"}]`, found.Change.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	const note = "fehlt höchstens der letzte Augenblick"
+	a.page(t, arrivalAt("", fogArrival), note, "<code>&lt;1&gt;.mp3</code>")
+	a.page(t, fmt.Sprint("/verlauf/", found.Change.ID), note, "<code>&lt;1&gt;.mp3</code>")
 }
 
 // A book with a problem is not offered its old preview.

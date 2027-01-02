@@ -25,8 +25,9 @@ var ErrUnheard = errors.New("the end cannot be heard")
 // ends inside a frame without saying its length may lack a moment or much. If
 // the sound had faded out, it lacks at most the moment and is Frayed; if it is
 // loud or nobody can tell (ears is nil or fails), it stays Cut. A failure to
-// listen comes beside Cut. The damage check of the music and the replacing of
-// an album use this one judgement, each deciding what follows.
+// listen comes beside Cut. The damage check of the music, the replacing of
+// an album and the import of an audiobook use this one judgement, each deciding
+// what follows.
 func CheckByEar(ctx context.Context, folders files.Folders, place model.Place, ears Ears) (model.Damage, model.File, error) {
 	what, file, err := Check(folders, place)
 	if what != model.Cut || ears == nil {

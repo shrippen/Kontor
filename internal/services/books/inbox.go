@@ -51,6 +51,8 @@ type Inbox struct {
 	Waiting *repos.WaitingBooks
 	Queue   *jobs.Queue
 	Joiner  Joiner // nil: the program is missing
+	// Ears hear whether an MP3 that may be cut had faded out; nil: it counts as cut.
+	Ears scan.Ears
 	// Asks is the queue for what is asked of the services, beside the long joining.
 	Asks        *jobs.Queue
 	Audible     Audible

@@ -26,6 +26,7 @@ Text ihres Releases auf Gitea und GitHub.
 - On wide screens the covers of “Music” and “Audiobooks” use the free margins.
 
 #### Fixed
+- Audiobooks: a file that lacks only its last moment no longer keeps the book out. The preview and the history name it; a file that is really cut off still keeps it out.
 - Albums of several discs list their tracks under a head for each disc, with its name if it has one, instead of numbers like “2.1”.
 - Tidier pages: heads of number columns match the others, numbers no longer take a third of a table, rows with a play button are level, headings keep clear of the text above, and each section has one yellow button.
 - Lists in “Maintenance” show the cover beside each album and book.
@@ -105,6 +106,7 @@ Text ihres Releases auf Gitea und GitHub.
 - Jeder Künstler hat eine Seite: deine Alben, darunter, was fehlt, dazu Beobachten, Bild und Konzerte. Der Künstler auf der Albumseite und die Suche führen dorthin, auch ohne MusicBrainz-Nummer.
 
 #### Behoben
+- Hörbücher: Eine Datei, der nur der letzte Augenblick fehlt, hält das Buch nicht mehr auf. Vorschau und Verlauf nennen sie; eine wirklich abgeschnittene hält es weiter auf.
 - Alben mit mehreren CDs zeigen ihre Titel unter einer Überschrift je CD, mit deren Namen, wenn sie einen hat, statt mit Nummern wie „2.1“.
 - Aufgeräumtere Seiten: Köpfe von Zahlenspalten passen zu den anderen, Nummern nehmen nicht mehr ein Drittel der Tabelle ein, Zeilen mit Abspielknopf stehen gerade, Überschriften halten Abstand, und jeder Abschnitt hat einen gelben Knopf.
 - Die Listen der „Wartung“ zeigen neben jedem Album und Hörbuch das Cover.

@@ -68,10 +68,10 @@ func newBooks(b *base, rules map[string]*paths.Rules, changes change.Libraries, 
 	if len(libraries) > 0 {
 		program, err := ffmpeg.New(ffmpeg.Program)
 		if err != nil {
-			slog.Warn("reading audiobooks without their chapters, and joining none", "err", err)
+			slog.Warn("reading audiobooks without their chapters, joining none and hearing no ends", "err", err)
 		} else {
 			out.UseChapters(program)
-			in.Joiner = program
+			in.Joiner, in.Ears = program, program
 		}
 	}
 	out.UseInbox(in)

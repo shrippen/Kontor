@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"path"
 	"path/filepath"
 	"slices"
@@ -42,6 +43,8 @@ type build struct {
 	lib  *shelf
 	book model.WaitingBook
 	held []plan.Held
+	// frayed are the files that lack only their last moment.
+	frayed []model.Doubt
 }
 
 // preview is the job behind AskPreview, and the first half of takeSure.
@@ -87,6 +90,7 @@ func (s *Service) preview(ctx context.Context, folder string, origin model.Chang
 	if err != nil {
 		return err
 	}
+	planned.Doubts = b.frayed
 	if planned, err = lib.Changes.Preview(planned, origin); err != nil {
 		return err
 	}
@@ -209,22 +213,11 @@ func (b build) sumOf(name string) string {
 
 // m4b is the finished file of the book: the one that lies there, else one
 // joined in the folder work of RootWork.
-func (b build) m4b(ctx context.Context) (from plan.BookFiles, work string, err error) {
-	parts := b.book.Files[:b.book.Audio]
-	for _, part := range parts {
-		if ctx.Err() != nil {
-			return from, "", ctx.Err()
-		}
-		damage, _, err := scan.Check(b.lib.Folders, b.at(part.Name))
-		if err != nil {
-			return from, "", err
-		}
-		if damage != model.Whole {
-			return from, "", fmt.Errorf("%w: %s", errDamaged, part.Name)
-		}
+func (b *build) m4b(ctx context.Context) (from plan.BookFiles, work string, err error) {
+	if err := b.sound(ctx); err != nil {
+		return from, "", err
 	}
-
-	place := b.at(parts[0].Name)
+	place := b.at(b.book.Files[0].Name)
 	if joins(b.book) {
 		if work, err = b.join(ctx); err != nil {
 			return from, "", err
@@ -242,6 +235,33 @@ func (b build) m4b(ctx context.Context) (from plan.BookFiles, work string, err e
 	from.Sum, err = scan.SumAt(b.lib.Folders, place)
 	from.Was = plan.ReadBook(from.Track.Tags)
 	return from, work, err
+}
+
+// sound refuses a book with a damaged file. One that lacks only its last moment
+// is none (owner, 02.01.2027); it is noted in frayed.
+func (b *build) sound(ctx context.Context) error {
+	b.frayed = nil
+	for _, part := range b.book.Files[:b.book.Audio] {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		damage, _, err := scan.CheckByEar(ctx, b.lib.Folders, b.at(part.Name), b.s.in.Ears)
+		if errors.Is(err, scan.ErrUnheard) && ctx.Err() == nil {
+			slog.Warn("listen to the end of a file", "folder", b.book.Folder, "file", part.Name, "err", err)
+			err = nil // it stays cut
+		}
+		if err != nil {
+			return err
+		}
+		switch damage {
+		case model.Whole:
+		case model.Frayed:
+			b.frayed = append(b.frayed, model.Doubt{Kind: model.DoubtFrayed, Name: part.Name})
+		default:
+			return fmt.Errorf("%w: %s", errDamaged, part.Name)
+		}
+	}
+	return nil
 }
 
 // joins says whether an m4b must be made of the files of a book.

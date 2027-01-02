@@ -1554,6 +1554,7 @@ arrival.title: Audiobook in the inbox
 arrival.hint: "Kontor stores a book by itself if all files name the same ASIN, title and authors and the length is within a minute of what Audible says. Otherwise open it and ask for the preview."
 arrival.for: "Audiobook for %s"
 arrival.new: new
+arrival.frayed: "These files lack at most their last moment. That does not keep the book out; if in doubt, listen to the end:"
 arrival.ready: preview ready
 arrival.building: Preview is being prepared
 arrival.storing: Being stored

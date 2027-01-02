@@ -1554,6 +1554,7 @@ arrival.title: Hörbuch im Eingang
 arrival.hint: "Kontor lagert ein Buch von selbst ein, wenn alle Dateien dieselbe ASIN, denselben Titel und dieselben Autoren nennen und die Länge auf höchstens eine Minute zu Audible passt. Sonst öffne es und lass dir die Vorschau zeigen."
 arrival.for: "Hörbuch für %s"
 arrival.new: neu
+arrival.frayed: "Diesen Dateien fehlt höchstens der letzte Augenblick. Das hält das Buch nicht auf; hör im Zweifel das Ende an:"
 arrival.ready: Vorschau bereit
 arrival.building: Vorschau wird vorbereitet
 arrival.storing: Wird eingelagert

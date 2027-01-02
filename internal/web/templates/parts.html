@@ -159,3 +159,6 @@
 
 {{/* volumes-wait shows the page anew once Audible has answered: (language, address). */}}
 {{define "volumes-wait"}}{{$l := index . 0}}{{template "await" (list $l (t $l "volumes.asking") (index . 1))}}{{end}}
+
+{{/* frayed names the files of a book that lack only their last moment: (language, doubts). */}}
+{{define "frayed"}}{{$l := index . 0}}{{with index . 1}}<div class="callout callout-warn"><p>{{t $l "arrival.frayed"}}</p><ul class="reasons">{{range .}}<li><code>{{.Name}}</code></li>{{end}}</ul></div>{{end}}{{end}}

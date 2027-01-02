@@ -93,7 +93,8 @@ type Change struct {
 	Proposed bool
 	Spared   []string
 	// Doubts are why a replacement is not proven to be better and whole
-	// (Z-12); the owner decides.
+	// (Z-12); the owner decides. Of an audiobook they name the files that lack
+	// only their last moment.
 	Doubts []Doubt
 	// Report is what a previewed import was decided by (#291). It is written
 	// with the change and read on its own, never with it.
@@ -134,6 +135,7 @@ const (
 	DoubtWorse      DoubtKind = "worse"      // a title comes in lesser quality
 	DoubtSame       DoubtKind = "same"       // no title is better
 	DoubtDamaged    DoubtKind = "damaged"    // a new file is not whole
+	DoubtFrayed     DoubtKind = "frayed"     // a file of an audiobook lacks only its last moment
 	DoubtFake       DoubtKind = "fake"       // a new file looks made from a lossy one
 	DoubtUnmeasured DoubtKind = "unmeasured" // nobody could measure whether these do
 	DoubtUnread     DoubtKind = "unread"     // an old file that cannot be read may be lacking

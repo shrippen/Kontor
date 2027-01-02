@@ -128,7 +128,7 @@
   </section>
   {{template "replacepage-js"}}<script src="/static/kontor.js" defer></script>
   {{else if not .Problem}}
-  {{if .Steps}}{{if .Writes}}<div class="btn-row" data-news><button class="btn btn-accent" form="buch" formaction="/eingang/hoerbuch/einlagern" formnovalidate name="change" value="{{.Change.ID}}">{{t $l "inbox.store"}}</button></div>{{end}}
+  {{if .Steps}}{{template "frayed" (list $l .Change.Doubts)}}{{if .Writes}}<div class="btn-row" data-news><button class="btn btn-accent" form="buch" formaction="/eingang/hoerbuch/einlagern" formnovalidate name="change" value="{{.Change.ID}}">{{t $l "inbox.store"}}</button></div>{{end}}
   <p class="sub">{{many $l "inbox.originals" .Originals}}</p>
   <details class="fold"><summary>{{t $l "arrival.steps" (num $l (len .Steps))}}</summary><div class="stack reasons">{{template "steps" (list $l .Steps)}}</div></details>{{end}}
   {{if and .Writes (not .Open)}}<div class="btn-row"><button class="btn{{if .Steps}} btn-outline btn-sm{{else}} btn-accent{{end}}" form="buch">{{if .Steps}}{{t $l "arrival.again"}}{{else}}{{t $l "inbox.preview"}}{{end}}</button></div>
