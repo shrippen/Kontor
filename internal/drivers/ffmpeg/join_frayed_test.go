@@ -2,9 +2,11 @@ package ffmpeg
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"kontor/internal/testkit"
 )
@@ -47,6 +49,46 @@ func TestJoinFrayed(t *testing.T) {
 				t.Errorf("%s, %s: %v", name, where, err)
 			}
 		}
+	}
+}
+
+// However far ffmpeg reads ahead, which goes by the processors, the end it is
+// not to look at stays out of the strict part: with blocks as the program flac
+// makes them, and at a low rate, where an MP3 lacks the most.
+func TestJoinFrayedAhead(t *testing.T) {
+	c := realClient(t)
+	for _, f := range []struct {
+		name, rate string
+		off        int
+	}{
+		{"44.flac", "44100", 3000}, {"44 more.flac", "44100", 9000}, {"48.flac", "48000", 100}, {"22.flac", "22050", 3000},
+		{"8.mp3", "8000", 1289}, {"8 more.mp3", "8000", 1433},
+	} {
+		how := []string{"-ar", f.rate}
+		if filepath.Ext(f.name) == ".flac" {
+			how = append(how, "-frame_size", "4096")
+		}
+		part := makeTone(t, c, filepath.Join(t.TempDir(), f.name), 20, how...)
+		shorten(t, part.File, f.off)
+		part.Frayed = true
+		for range 3 {
+			if err := c.Join(t.Context(), []Part{part}, nil, filepath.Join(t.TempDir(), "book.m4b"), nil); err != nil {
+				t.Errorf("%s: %v", f.name, err)
+			}
+		}
+	}
+}
+
+// A file that cannot be reached is no damaged one: another try may help.
+func TestJoinGone(t *testing.T) {
+	c := realClient(t)
+	part := Part{File: filepath.Join(t.TempDir(), "gone.mp3"), Name: "gone", Frayed: true}
+	err := c.Join(t.Context(), []Part{part}, nil, filepath.Join(t.TempDir(), "book.m4b"), nil)
+	if err == nil || errors.Is(err, ErrDecode) {
+		t.Errorf("gone before: %v", err)
+	}
+	if err := c.readFrayed(t.Context(), part.File, time.Minute, io.Discard, "-f", "f32le"); err == nil || !away(err) {
+		t.Errorf("gone after the first look: %v", err)
 	}
 }
 

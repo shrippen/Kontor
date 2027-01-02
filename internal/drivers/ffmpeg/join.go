@@ -56,6 +56,9 @@ const (
 // frames: half a second, at 8000 Hz nearly three times that.
 const frayedEnd = 1500 * time.Millisecond
 
+// openEnd is how long before its end a Frayed part is no longer read strictly.
+const openEnd = 2 * frayedEnd
+
 // method is how the sound gets into the book.
 type method int
 
@@ -75,8 +78,26 @@ type sound struct {
 // lies. Without chapters each part is one. progress, if not nil, is told how
 // much of the sound is done. A part whose end is missing is refused only if
 // its format tells: Ogg, Opus, MP2, bare AAC and MP3 without a length in the
-// file do not.
+// file do not. ErrDecode is about the sound of a part: a file that could not be
+// reached is none.
 func (c *Client) Join(ctx context.Context, parts []Part, chapters []model.Chapter, to string, progress func(time.Duration)) error {
+	err := c.join(ctx, parts, chapters, to, progress)
+	if errors.Is(err, ErrDecode) && away(err) {
+		return fmt.Errorf("%w: %s", errFailed, err)
+	}
+	return err
+}
+
+// unreached are the errors of a file ffmpeg could not get at, as it writes them
+// at the end of a line: a share that was away for a moment, say.
+var unreached = []syscall.Errno{syscall.ENOENT, syscall.EACCES, syscall.EIO, syscall.ESTALE, syscall.ENOTCONN, syscall.ETIMEDOUT}
+
+func away(err error) bool {
+	log := strings.ToLower(err.Error()) + "\n"
+	return slices.ContainsFunc(unreached, func(why syscall.Errno) bool { return strings.Contains(log, ": "+why.Error()+"\n") })
+}
+
+func (c *Client) join(ctx context.Context, parts []Part, chapters []model.Chapter, to string, progress func(time.Duration)) error {
 	if err := refuse(parts, chapters, to); err != nil {
 		return err
 	}
@@ -236,11 +257,14 @@ func (c *Client) read(ctx context.Context, file string, out io.Writer, how ...st
 // readFrayed is read for a file of that length that lacks its last moment,
 // where ffmpeg may complain:
 //
-//	├──────── read first, strictly ────────┤╌╌ frayedEnd ╌╌┤
+//	├──────── read first, strictly ────────┤╌╌ openEnd ╌╌┤
 //	├──────── then all there is, to out ──────────┤
+//
+// Strictly with one thread: more read ahead, by the number of processors, and
+// would meet the broken end.
 func (c *Client) readFrayed(ctx context.Context, file string, length time.Duration, out io.Writer, how ...string) error {
-	if sure := length - frayedEnd; sure > 0 {
-		until := append([]string{"-t", strconv.FormatFloat(sure.Seconds(), 'f', 3, 64)}, strict...)
+	if sure := length - openEnd; sure > 0 {
+		until := append([]string{"-threads", "1", "-t", strconv.FormatFloat(sure.Seconds(), 'f', 3, 64)}, strict...)
 		log, err := c.pull(ctx, file, nil, until, []string{"-f", "null"})
 		if err == nil && log != "" {
 			err = ErrDecode
