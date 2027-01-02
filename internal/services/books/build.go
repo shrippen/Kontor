@@ -34,6 +34,7 @@ var (
 	errChapters = errors.New("the chapters taken do not fit the files any more: take their own")
 	errPicture  = errors.New("the cover of Audible is not there any more: look the book up again, or take that of the files")
 	errDamaged  = errors.New("the file is damaged")
+	errFrayed   = errors.New("a file without its last moment does not join")
 )
 
 // build makes the preview of a book: one m4b, joined if need be, and the plan
@@ -303,7 +304,7 @@ func (b build) join(ctx context.Context) (work string, err error) {
 		b.s.in.joining(b.book.Folder, done, b.book.Length)
 	})
 	if errors.Is(err, ffmpeg.ErrDecode) && len(b.frayed) > 0 {
-		err = fmt.Errorf("%w: %w", errDamaged, err) // more than the end: no other try helps
+		err = fmt.Errorf("%w: %w", errFrayed, err) // damage, or it was away for a moment
 	}
 	return work, err
 }

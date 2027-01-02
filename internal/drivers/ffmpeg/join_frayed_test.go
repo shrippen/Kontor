@@ -2,11 +2,9 @@ package ffmpeg
 
 import (
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"kontor/internal/testkit"
 )
@@ -76,19 +74,6 @@ func TestJoinFrayedAhead(t *testing.T) {
 				t.Errorf("%s: %v", f.name, err)
 			}
 		}
-	}
-}
-
-// A file that cannot be reached is no damaged one: another try may help.
-func TestJoinGone(t *testing.T) {
-	c := realClient(t)
-	part := Part{File: filepath.Join(t.TempDir(), "gone.mp3"), Name: "gone", Frayed: true}
-	err := c.Join(t.Context(), []Part{part}, nil, filepath.Join(t.TempDir(), "book.m4b"), nil)
-	if err == nil || errors.Is(err, ErrDecode) {
-		t.Errorf("gone before: %v", err)
-	}
-	if err := c.readFrayed(t.Context(), part.File, time.Minute, io.Discard, "-f", "f32le"); err == nil || !away(err) {
-		t.Errorf("gone after the first look: %v", err)
 	}
 }
 

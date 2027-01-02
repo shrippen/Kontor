@@ -78,26 +78,9 @@ type sound struct {
 // lies. Without chapters each part is one. progress, if not nil, is told how
 // much of the sound is done. A part whose end is missing is refused only if
 // its format tells: Ogg, Opus, MP2, bare AAC and MP3 without a length in the
-// file do not. ErrDecode is about the sound of a part: a file that could not be
-// reached is none.
+// file do not. ErrDecode may also mean that a file could not be read
+// for a moment: ffmpeg does not reliably tell.
 func (c *Client) Join(ctx context.Context, parts []Part, chapters []model.Chapter, to string, progress func(time.Duration)) error {
-	err := c.join(ctx, parts, chapters, to, progress)
-	if errors.Is(err, ErrDecode) && away(err) {
-		return fmt.Errorf("%w: %s", errFailed, err)
-	}
-	return err
-}
-
-// unreached are the errors of a file ffmpeg could not get at, as it writes them
-// at the end of a line: a share that was away for a moment, say.
-var unreached = []syscall.Errno{syscall.ENOENT, syscall.EACCES, syscall.EIO, syscall.ESTALE, syscall.ENOTCONN, syscall.ETIMEDOUT}
-
-func away(err error) bool {
-	log := strings.ToLower(err.Error()) + "\n"
-	return slices.ContainsFunc(unreached, func(why syscall.Errno) bool { return strings.Contains(log, ": "+why.Error()+"\n") })
-}
-
-func (c *Client) join(ctx context.Context, parts []Part, chapters []model.Chapter, to string, progress func(time.Duration)) error {
 	if err := refuse(parts, chapters, to); err != nil {
 		return err
 	}

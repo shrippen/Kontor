@@ -6,7 +6,11 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strings"
+	"syscall"
 	"testing"
+
+	"go.senan.xyz/taglib"
 
 	"kontor/internal/drivers/ffmpeg"
 	"kontor/internal/files/scan"
@@ -73,29 +77,55 @@ func TestFrayedBook(t *testing.T) {
 	}
 }
 
-// What the joining refuses of a book with such a file is damage: no other try
-// helps. Without one it may be over later.
+// What the joining refuses of a book with such a file may be damage, or a share
+// that was away: Kontor tries it three times, a longer pause between each, and
+// then calls it damaged. Without such a file it goes on, as after any failure.
 func TestFrayedRefused(t *testing.T) {
 	hears, err := ffmpeg.New(ffmpeg.Program)
 	if err != nil {
 		t.Skip(err)
 	}
-	refuse := func(context.Context, string) error { return fmt.Errorf("1.mp3: %w", ffmpeg.ErrDecode) }
-	for name, damaged := range map[string]bool{"frayed": true, "whole": false} {
+	for name, c := range map[string]struct {
+		frayed bool
+		amid   error // what the second try fails with, if not the same
+		held   []model.BookHeld
+	}{
+		"frayed":     {true, nil, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldFailed, model.HeldFailed}},
+		"in a row":   {true, syscall.EIO, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldRetry, model.HeldRetry, model.HeldFailed}},
+		"not at all": {false, nil, []model.BookHeld{model.HeldRetry, model.HeldRetry, model.HeldRetry, model.HeldRetry}},
+	} {
 		t.Run(name, func(t *testing.T) {
-			w := newIntake(t)
-			w.in.Ears, w.joiner.do = hears, refuse
-			w.fog(t)
-			if damaged {
-				testkit.Broken(t, w.path(fogFolder+"/CD2/1.mp3"), testkit.Faded)
+			w, _ := newAuto(t)
+			w.in.Ears = hears
+			w.joiner.do = func(context.Context, string) error {
+				if c.amid != nil && len(w.joiner.calls) == 2 {
+					return c.amid
+				}
+				return fmt.Errorf("1.mp3: %w", ffmpeg.ErrDecode)
 			}
-			w.pass(t)
-			if err := w.AskPreview(fogFolder, typed(fogBook)); err != nil {
-				t.Fatal(err)
+			testkit.Audio(t, w.path(fogFolder+"/1.mp3"), sureTags())
+			if c.frayed {
+				testkit.Broken(t, w.path(fogFolder+"/1.mp3"), testkit.Faded)
+				must(t, taglib.WriteTags(w.path(fogFolder+"/1.mp3"), sureTags(), 0))
 			}
-			w.idle(t)
-			if got := w.arrival(t, fogFolder).Failed; !errors.Is(got, ffmpeg.ErrDecode) || errors.Is(got, errDamaged) != damaged {
-				t.Errorf("failed with %v", got)
+
+			for i, want := range c.held {
+				w.watched(t)
+				book := w.arrival(t, fogFolder)
+				if book.Held() != want {
+					t.Fatalf("after try %d: held %q, want %q: %+v", i+1, book.Held(), want, noted(book.WaitingBook).Try)
+				}
+				if damaged := strings.HasPrefix(noted(book.WaitingBook).Try.Flaw, errDamaged.Error()); damaged != (want == model.HeldFailed) {
+					t.Errorf("after try %d: %s", i+1, noted(book.WaitingBook).Try.Flaw)
+				}
+				w.waited(t)
+			}
+			tries := len(c.held)
+			if name == "frayed" {
+				tries = 3
+			}
+			if len(w.joiner.calls) != tries {
+				t.Errorf("joined %d times, want %d", len(w.joiner.calls), tries)
 			}
 		})
 	}

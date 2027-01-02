@@ -134,6 +134,7 @@ var pageWordings = []wording{
 	says("problem.inboxread", `the inbox cannot be read`),
 	says("problem.link.empty", `a link to nothing`),
 	says("problem.mixed", `the files name different albums or authors`),
+	says("problem.ffmpeg", `a file without its last moment does not join`),
 	says("problem.ffmpeg", `ffmpeg (?:is missing|failed|cannot decode|could not decode|was stopped)`),
 
 	// Services and writing, more rarely.

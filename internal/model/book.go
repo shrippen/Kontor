@@ -268,6 +268,7 @@ type BookTry struct {
 	Flaw  string    // the error
 	Files string    // those it was for: with others it counts no more
 	Fails int       // in a row
+	Frays int       // in a row that a file without its last moment did not join
 	Again time.Time // it is tried again then; zero: not with these files
 	Stop  time.Time // no other book is taken in until then; zero: the fault is its own
 	Stops int       // full disks in a row, of whichever books
