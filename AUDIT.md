@@ -93,7 +93,7 @@ Behoben: #496, #497
 - **Pfadregeln einer neuen Hörbuch-Bibliothek:** eine Kopie der Beispieldatei; kein Test hält beide gleich (behoben: #496). `internal/settings/fields.go:274`, `kontor.example.yaml:86-90`.
 
 ### 9. Ob eine Datei beschädigt ist, entscheidet Kontor je nach Stelle verschieden.
-Behoben: #500, #505 (ein Hörbuch kommt jetzt herein, wenn einer Datei nur der letzte Moment fehlt)
+Behoben: #500, #506 (ein Hörbuch kommt jetzt herein, wenn einer Datei nur der letzte Moment fehlt)
 
 - **Was ist:** Manche MP3 sagen nicht, wie lang sie sind, und enden mitten in einem Stück. Die nächtliche Prüfung hört dann das Ende ab: Ist es ausgeklungen, fehlt nur der letzte Moment, und die Datei gilt nicht als beschädigt. Soll ein Album ersetzt werden, wird dieselbe Bibliotheksdatei ohne dieses Abhören geprüft und gilt als abgeschnitten. Ihre Länge zählt dann beim Zuordnen der Titel nicht. Hörbücher haben eine dritte Regel: Schon eine Datei, der nur der letzte Moment fehlt, verhindert dort die Übernahme.
 - **Was es kostet:** Dieselbe Datei gilt auf einer Seite als in Ordnung und auf der nächsten als beschädigt. Jede Verbesserung der Prüfung erreicht nur einen Teil der Stellen.
